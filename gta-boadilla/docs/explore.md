@@ -18,10 +18,13 @@ The preset list includes the palace, **Playa del Sur**, **Avenida Infante Don Lu
 
 | Action | Keyboard or mouse |
 | --- | --- |
-| Move forward, left, back and right | W, A, S, D |
-| Look around | Drag the scene or press the arrow keys |
-| Climb or descend | E or Q, or turn the wheel |
-| Move faster | Hold Shift |
+| Move forward, left, back and right | W, A, S, D or the arrow keys |
+| Move the map | Drag it. The ground stays under the pointer |
+| Turn and tilt | Drag with the right button, or with Shift or Ctrl held |
+| Turn and tilt without a mouse | Shift with the arrow keys |
+| Zoom toward the pointer | Turn the wheel, or pinch on a trackpad |
+| Climb or descend | E or Q |
+| Move faster | Hold Shift with W, A, S, D, E or Q |
 | Switch between **A pie** and **Vuelo libre** | V |
 | Open **Mapa** or **Controles** | M or H |
 | Hide or restore the interface | C |
@@ -29,7 +32,11 @@ The preset list includes the palace, **Playa del Sur**, **Avenida Infante Don Lu
 | Return to the palace | R |
 | Dismiss a panel or restore the interface | Escape |
 
-On a touch screen, use the joystick to move, drag elsewhere to look and pinch or use the arrow buttons to change altitude. Tap the current view name to change modes. The gamepad button opens **Controles**. Use **Ocultar interfaz** for a clean view and the eye button to bring the controls back.
+A tap on a key moves, turns or tilts by one fixed step. Hold the key to continue. The view tilts from the sky to straight down. A drag to the right with the right button turns the view clockwise, and a drag down looks further down. In flight it circles the ground at the center of the screen.
+
+There is no map to pull on foot, so dragging looks around instead, with the scene following the pointer. Dragging the sky does the same in flight. Zooming all the way in leaves you on foot, and zooming out takes off again.
+
+On a touch screen, drag with one finger to move the map, pinch to zoom, twist two fingers to turn and slide them up or down together to tilt. The joystick also moves you, and while you hold it a second finger looks around. The arrow buttons change altitude. Tap the current view name to change modes. The button with a gamepad icon opens **Controles**. Use **Ocultar interfaz** for a clean view and the eye button to bring the controls back.
 
 Walking places your eyes 1.75 metres above the terrain. The first switch to walking at the palace starts outside the building. You can pass through buildings and trees. If you end up inside a wall, rise with **E** or select **Vuelo libre**.
 

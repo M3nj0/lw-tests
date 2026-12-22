@@ -1,0 +1,5 @@
+# Fly the map with the controls of other 3D maps
+
+Visitors got lost because the arrow keys turned the view, the wheel changed the height and a drag moved nothing. The [camera](../../src/navigation.ts) adopted the conventions of Google Earth and Google Maps for the pointer: a drag pulls the ground, the right button or a modifier orbits and tilts, and the wheel zooms toward the pointer. The arrow keys moved like W, A, S and D, and Shift with the arrows turned and tilted. E, Q and Shift kept the roles they have in game editors. Each tap became one fixed step at any frame rate, and the tilt reached exactly straight down.
+
+On foot a drag looked around, as in Street View. Touch gained the same map gestures and kept the joystick. The [interface](../../src/interface.ts), the [on-screen hints and help](../../index.html) and the [guide](../../docs/explore.md) described the new scheme. The [navigation checks](../../tests/navigation.test.mjs) and the [browser journeys](../../tests/explore.e2e.mjs) covered it. W and S deliberately stayed horizontal, and a drag follows the terrain and not the roofs above it.
