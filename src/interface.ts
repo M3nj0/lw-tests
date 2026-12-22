@@ -154,9 +154,9 @@ function touchControls(flight: Flight) {
   document.querySelectorAll<HTMLElement>('[data-move]').forEach(button => {
     button.onpointerdown = e => {
       button.setPointerCapture(e.pointerId)
-      flight.keys.add(button.dataset.move!)
+      flight.press(button.dataset.move!)
     }
-    button.onlostpointercapture = () => flight.keys.delete(button.dataset.move!)
+    button.onlostpointercapture = () => flight.release(button.dataset.move!)
   })
 }
 
@@ -217,6 +217,7 @@ export function controls(flight: Flight, island: Island, stream: StreamingMap) {
   document.querySelectorAll<HTMLElement>('[data-view]').forEach(button => button.onclick = () => changeView(button.dataset.view!))
   touchControls(flight)
   window.addEventListener('keydown', e => {
+    flight.fast = e.shiftKey
     if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
     const code = e.code
     if (active()) {
@@ -238,7 +239,7 @@ export function controls(flight: Flight, island: Island, stream: StreamingMap) {
     else if (code === 'KeyC') hide()
     else if (code === 'Space' && e.target instanceof HTMLButtonElement) return
     else {
-      flight.keys.add(code)
+      flight.press(code)
       if (code.startsWith('Arrow') || code === 'Space') e.preventDefault()
     }
   })
@@ -262,6 +263,7 @@ export function controls(flight: Flight, island: Island, stream: StreamingMap) {
     if (view !== lastView) {
       el('mode-icon').replaceChildren(icon(view))
       el('mode-name').textContent = view === 'globe' ? 'Vista de la isla' : view === 'walk' ? 'A pie' : 'Vuelo libre'
+      el('drag-hint').textContent = view === 'walk' ? 'Mirar' : 'Arrastrar'
       lastView = view
     }
     el('altitude').textContent = height > 1000 ? (height/1000).toFixed(1).replace('.',',') + ' km' : Math.round(height) + ' m'

@@ -120,3 +120,66 @@ test('a late tile failure is reported and retried even when the camera stays sti
   await expect(world).toHaveAttribute('data-tiles', '49')
   await expect(page.locator('#status')).toBeHidden()
 })
+
+test('the keys, the mouse and the wheel move the camera as in other 3D maps', async ({page}) => {
+  await page.goto('/')
+  const world = page.locator('#world')
+  await expect(world).toHaveAttribute('data-ready','true')
+  // Reads the camera once it has come to rest.
+  async function rest() {
+    let last
+    await expect.poll(async () => {
+      const before = last
+      last = await world.getAttribute('data-position')
+      return last === before
+    }, {intervals: [400]}).toBe(true)
+    const [x, z, height, heading] = last.split(',').map(Number)
+    return {x, z, height, heading}
+  }
+  async function drag(button, dx, dy) {
+    const {width, height} = page.viewportSize()
+    await page.mouse.move(width / 2, height * .6)
+    await page.mouse.down({button})
+    await page.mouse.move(width / 2 + dx, height * .6 + dy, {steps: 5})
+    await page.mouse.up({button})
+  }
+  const start = await rest()
+  expect(start).toEqual({x: 969, z: -240, height: 57, heading: 293})
+  await page.keyboard.press('ArrowUp')
+  const ahead = await rest()
+  expect(ahead.heading).toBe(start.heading)
+  expect(ahead.x).toBeLessThan(start.x)
+  await page.keyboard.press('ArrowDown')
+  await rest()
+  await page.keyboard.press('Shift+ArrowRight')
+  const turned = await rest()
+  expect(turned.heading).toBeCloseTo(start.heading + 15, 1)
+  expect(Math.abs(turned.x - start.x)).toBeLessThan(1)
+  await page.keyboard.press('e')
+  expect((await rest()).height).toBeGreaterThan(start.height)
+
+  await page.keyboard.press('r')
+  await drag('left', 0, 100)
+  const pulled = await rest()
+  expect(pulled.heading).toBe(start.heading)
+  expect(pulled.x).toBeLessThan(start.x)
+
+  await page.keyboard.press('r')
+  await drag('right', 100, 0)
+  expect((await rest()).heading).toBeGreaterThan(start.heading + 5)
+
+  for (let i = 0; i < 9; i++) await page.keyboard.press('Shift+ArrowDown')
+  // The reported position does not include the tilt, so allow its nine steps to finish.
+  await page.waitForTimeout(3000)
+  const above = await rest()
+  const {width, height} = page.viewportSize()
+  await page.mouse.move(width / 2, height / 2)
+  await page.mouse.wheel(0, -300)
+  const closer = await rest()
+  expect(closer.height).toBeLessThan(above.height * .8)
+  // Looking straight down, zooming at the center only descends.
+  expect(Math.hypot(closer.x - above.x, closer.z - above.z)).toBeLessThan(1)
+  await expect(page.locator('#drag-hint')).toHaveText('Arrastrar')
+  await page.keyboard.press('v')
+  await expect(page.locator('#drag-hint')).toHaveText('Mirar')
+})
