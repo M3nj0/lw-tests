@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { colorTexture, grain, picture } from './environment.ts'
-import { Island, ORIGIN, SPAN, STEP, TILE, tileCorner, type Geography, type Point } from './map.ts'
+import { Island, ORIGIN, SPAN, STEP, TILE, tileCorner, type Geography, type Point, type Road } from './map.ts'
 
 async function repeating(name: string) {
   const tile = colorTexture(await picture('/textures/' + name + '.jpg'))
@@ -120,6 +120,15 @@ function trace(ctx: CanvasRenderingContext2D, points: Point[]) {
   for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i])
 }
 
+// Opaque strokes: the photo beneath carries vehicles that must not bleed through.
+export function roadStrokes(road: Road) {
+  return [
+    { width: road.w + (road.t.includes('motorway') ? 1 : 2.5), color: '#d6cbb6' },
+    { width: road.w + .55, color: '#8c817b' },
+    { width: road.w, color: road.t === 'pedestrian' ? '#c1ab96' : '#585a5d' },
+  ]
+}
+
 function streets(ctx: CanvasRenderingContext2D, data: Geography) {
   ctx.lineCap = ctx.lineJoin = 'round'
   for (const shape of data.areas) {
@@ -136,17 +145,19 @@ function streets(ctx: CanvasRenderingContext2D, data: Geography) {
   const roads = data.roads.filter(r => r.w >= 3 && !['track','path','footway','steps','bridleway'].includes(r.t))
   for (const road of roads) {
     trace(ctx, road.p)
-    ctx.lineWidth = road.w + (road.t.includes('motorway') ? 1 : 2.5)
-    ctx.strokeStyle = '#d6cbb696'
+    const [shoulder, curb] = roadStrokes(road)
+    ctx.lineWidth = shoulder.width
+    ctx.strokeStyle = shoulder.color
     ctx.stroke()
-    ctx.lineWidth = road.w + .55
-    ctx.strokeStyle = '#8c817bbb'
+    ctx.lineWidth = curb.width
+    ctx.strokeStyle = curb.color
     ctx.stroke()
   }
   for (const road of roads) {
     trace(ctx, road.p)
-    ctx.lineWidth = road.w
-    ctx.strokeStyle = road.t === 'pedestrian' ? '#c1ab96c0' : '#585a5dce'
+    const { width, color } = roadStrokes(road)[2]
+    ctx.lineWidth = width
+    ctx.strokeStyle = color
     ctx.stroke()
   }
   ctx.lineCap = 'butt'

@@ -13,6 +13,7 @@ def write_source(output):
     project = Transformer.from_crs(25830, 4326, always_xy=True)
     source = ET.Element("osm", version="0.6")
     ways = []
+    named = {}
 
     def node(x, z, tags=None):
         identifier = str(len(source) + 1)
@@ -54,6 +55,13 @@ def write_source(output):
     way([(50, 190), (450, 190)], {"railway": "light_rail", "tunnel": "yes"})
     node(100, 300, {"natural": "tree"})
     node(625, 300, {"natural": "tree"})
+    # OSM footprints: one in the buffer ring, one beyond it, one inside the municipality.
+    named["ring_house"] = way([(700, 300), (730, 300), (730, 330), (700, 330)],
+                              {"building": "yes", "building:levels": "3"}, closed=True)
+    named["far_house"] = way([(900, 300), (930, 300), (930, 330), (900, 330)],
+                             {"building": "yes"}, closed=True)
+    named["inside_house"] = way([(100, 100), (130, 100), (130, 130), (100, 130)],
+                                {"building": "yes", "building:levels": "2"}, closed=True)
     source.extend(ways)
 
     def relation(identifier, members, tags):
@@ -66,6 +74,7 @@ def write_source(output):
     relation("1", [(forest_ring, "outer"), (forest_hole, "inner")], {"type": "multipolygon", "natural": "wood"})
     relation("345607", [(municipal_ring, "outer")], {"type": "boundary", "boundary": "administrative"})
     ET.ElementTree(source).write(output, encoding="utf-8")
+    return named
 
 
 class GenerateTest(unittest.TestCase):
@@ -74,7 +83,7 @@ class GenerateTest(unittest.TestCase):
         self.addCleanup(working.cleanup)
         source = Path(working.name) / "fixture.osm"
         self.output = Path(working.name) / "geo"
-        write_source(source)
+        self.ids = write_source(source)
         subprocess.run(
             [sys.executable, Path(__file__).with_name("generate.py"), source, "--output", self.output],
             check=True,
@@ -89,7 +98,7 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual(self.read("0_0")["rails"], [[[50,180],[400,180]]])
         self.assertEqual(self.read("1_0")["rails"], [[[400,180],[450,180]]])
 
-    def test_extract_clips_roads_to_the_municipality_and_tile_edges(self):
+    def test_extract_clips_roads_to_the_buffer_ring_and_tile_edges(self):
         tile_ids = self.read("index")
         self.assertEqual(len(tile_ids), 9)
         self.assertEqual({value for value in tile_ids if value.endswith("_0")}, {"-1_0", "0_0", "1_0"})
@@ -97,9 +106,11 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual(boundary[0], boundary[-1])
         self.assertEqual(min(point[0] for point in boundary), -200)
         roads = [self.read(tile)["roads"][0] for tile in ("-1_0", "0_0", "1_0")]
-        self.assertEqual([road["p"] for road in roads], [
-            [[-200, 200], [0, 200]], [[0, 200], [400, 200]], [[400, 200], [600, 200]],
-        ])
+        # The road now reaches its true ends (-300 and 700) instead of stopping at the
+        # municipal edge (-200 and 600); projection jitter keeps z within a centimetre of 200.
+        self.assertAlmostEqual(roads[0]["p"][0][0], -300, delta=0.05)
+        self.assertAlmostEqual(roads[2]["p"][-1][0], 700, delta=0.05)
+        self.assertTrue(all(abs(z - 200) < 0.05 for road in roads for _, z in road["p"]))
         self.assertTrue(all(road["w"] == 7.5 and road["n"] == "Calle del Álamos" for road in roads))
         self.assertTrue(all(road["t"] == "residential" for road in roads))
 
@@ -125,6 +136,19 @@ class GenerateTest(unittest.TestCase):
         park = next(area for area in east["areas"] if area["t"] == "park")
         self.assertEqual({tuple(point) for point in park["p"]}, {(500, 0), (600, 0), (600, 100), (500, 100)})
         self.assertFalse(any(area["t"] == "park" for area in self.read("1_1")["areas"]))
+
+    def test_ring_buildings_cover_only_the_band_outside_the_municipality(self):
+        ring = json.loads((self.output / "ring-buildings.json").read_text())
+        by_id = {building["id"]: building for building in ring}
+        # The house 100 m past the eastern edge is inside the buffer ring.
+        house = by_id[f"osm{self.ids['ring_house']}"]
+        self.assertEqual(house["parts"][0]["floors"], 3)
+        self.assertAlmostEqual(house["center"][0], 715, delta=1)
+        self.assertAlmostEqual(house["center"][1], 315, delta=1)
+        self.assertEqual(len(house["parts"][0]["rings"][0]), 4)
+        # The house beyond the ring and the house inside the municipality are excluded.
+        self.assertNotIn(f"osm{self.ids['far_house']}", by_id)
+        self.assertNotIn(f"osm{self.ids['inside_house']}", by_id)
 
 
 if __name__ == "__main__":

@@ -170,7 +170,14 @@ def garden_plot(parcel, footprint, floors, use):
     return None
 
 
-def convert_archive(archive_path, destination, height_path=None, parcel_path=None):
+def merge_ring(tiles, ring_path):
+    """Append OSM footprints from the municipal buffer band, keyed by their center tile."""
+    for building in json.loads(Path(ring_path).read_text()):
+        x, z = building["center"]
+        tiles[f"{floor(x / TILE_SIZE)}_{floor(z / TILE_SIZE)}"].append(building)
+
+
+def convert_archive(archive_path, destination, height_path=None, parcel_path=None, ring_path=None):
     parcels = read_parcels(parcel_path) if parcel_path else {}
     height_source = rasterio.open(height_path) if height_path else nullcontext(None)
     with ZipFile(archive_path) as archive, height_source as heights:
@@ -205,6 +212,8 @@ def convert_archive(archive_path, destination, height_path=None, parcel_path=Non
                 building["garden"] = garden
             tiles[f"{floor(x / TILE_SIZE)}_{floor(z / TILE_SIZE)}"].append(building)
 
+    if ring_path is not None:
+        merge_ring(tiles, ring_path)
     destination.mkdir(parents=True, exist_ok=True)
     for key, buildings in tiles.items():
         (destination / f"{key}.json").write_text(json.dumps(buildings, separators=(",", ":")) + "\n")
@@ -218,6 +227,7 @@ def main():
     parser.add_argument("--archive", type=Path, help="Use a local INSPIRE municipal ZIP instead of downloading it")
     parser.add_argument("--parcels", type=Path, help="Local municipal cadastral parcels ZIP")
     parser.add_argument("--heights", type=Path, help="Use a local IGN MDSnE2.5 GeoTIFF")
+    parser.add_argument("--ring", type=Path, help="Merge OSM ring-buildings.json footprints from the buffer band")
     parser.add_argument("--download-heights", action="store_true", help="Download the IGN building-height raster")
     parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[2] / "public/buildings")
     args = parser.parse_args()
@@ -232,7 +242,7 @@ def main():
         parcels = args.parcels or Path(temporary) / "parcels.zip"
         if args.parcels is None:
             urlretrieve(PARCEL_URL, parcels)
-        buildings, tiles = convert_archive(archive, args.output, heights, parcels)
+        buildings, tiles = convert_archive(archive, args.output, heights, parcels, args.ring)
     print(f"Wrote {buildings:,} buildings in {tiles:,} tiles to {args.output}")
 
 

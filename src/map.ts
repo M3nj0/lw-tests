@@ -94,12 +94,35 @@ function municipalDistances(ring: Point[]) {
   return distances
 }
 
+export type Terminus = { x: number, z: number, angle: number, w: number }
+
+// A fragment whose tip lands on the municipal ring was cut by the boundary clip.
+export function clippedEnds(roads: Road[], ring: Point[]): Terminus[] {
+  const ends = new Map<string, Terminus>()
+  for (const road of roads) {
+    if (road.p.length < 2) continue
+    const tips = [road.p[0], road.p[road.p.length - 1]]
+    const neighbours = [road.p[1], road.p[road.p.length - 2]]
+    for (const [i, tip] of tips.entries()) {
+      const other = neighbours[i]
+      const clipped = ring.some((a, k) => segmentDistance(tip[0], tip[1], a, ring[(k + 1) % ring.length]) < 1.5)
+      if (!clipped) continue
+      const key = `${Math.round(tip[0])}_${Math.round(tip[1])}`
+      if (ends.has(key)) continue
+      ends.set(key, { x: tip[0], z: tip[1], angle: Math.atan2(tip[1] - other[1], tip[0] - other[0]), w: road.w })
+    }
+  }
+  return [...ends.values()]
+}
+
 export class Island {
   elevation = new Float32Array(SIDE ** 2)
   shore = new Float32Array(SIDE ** 2)
+  ring: Point[]
 
   constructor(raw: Int16Array, ring: Point[]) {
     if (raw.length !== SIDE ** 2) throw new Error('La cuadrícula de alturas está incompleta.')
+    this.ring = ring
     const distances = municipalDistances(ring)
     for (let i = 0; i < distances.length; i++) {
       const x = (i % SIDE) * STEP, z = Math.floor(i / SIDE) * STEP

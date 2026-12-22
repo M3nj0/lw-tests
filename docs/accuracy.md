@@ -7,8 +7,8 @@ One world unit represents one metre. The island follows Boadilla del Monte's mun
 ## Real data and approximations
 
 - **Relief and imagery** use IGN aerial photography and a ground elevation grid sampled every 10 metres. The viewer shifts mainland elevations down by 562 metres to make room for an artificial sea level. Relative heights inland retain their scale.
-- **Buildings** use 6,811 cadastral footprints with distinct parts, floor counts and courtyards. For 5,842 buildings at least one part has a usable LiDAR height estimate. Other parts use storey counts. Roof shapes, windows, doors and materials are reconstructed. The palace and formal gardens have custom detailing.
-- **Streets** follow mapped paths with measured or estimated widths. Road markings, streetlights, kerbs, tracks and intersections are simplified. Bridges and tunnels can appear at ground level. Neighbourhood labels are approximate.
+- **Buildings** use 6,811 cadastral footprints with distinct parts, floor counts and courtyards, plus 173 OpenStreetMap footprints from a buffer band just beyond the boundary that carry nearby developments such as Montepríncipe. For 5,842 buildings at least one part has a usable LiDAR height estimate. Other parts use storey counts. Roof shapes, windows, doors and materials are reconstructed. The palace and formal gardens have custom detailing.
+- **Streets** follow mapped paths with measured or estimated widths and run into a 260-metre buffer band beyond the boundary so nearby developments stay connected. Road markings, streetlights, kerbs, tracks and intersections are simplified. Bridges and tunnels can appear at ground level. Neighbourhood labels are approximate.
 - **Gardens and trees** include 5,008 residential plot outlines and 184,531 potential canopy peaks. Hedges, gates, species and individual trees are estimates. Photography and the surveys come from different years.
 - **Coast** extends roughly 285 metres beyond the real boundary with a gradual transition to sand and water. The shoreline, coastal planting, beach furniture and beach names are invented.
 

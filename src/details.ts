@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Building } from './buildings.ts'
-import { Island, segmentDistance, TILE, tileCorner, type Geography, type Point } from './map.ts'
+import { clippedEnds, Island, segmentDistance, TILE, tileCorner, type Geography, type Point } from './map.ts'
 
 const solid = new THREE.MeshLambertMaterial()
 const shapes = {
@@ -131,6 +131,18 @@ function transport(field: Island, objects: Objects, data: Geography) {
   }
 }
 
+// Clipped road tips get a jersey barrier so the cut reads as a closed municipal limit.
+function termini(field: Island, objects: Objects, key: string, data: Geography) {
+  const [x0, z0] = tileCorner(key)
+  for (const end of clippedEnds(data.roads, field.ring)) {
+    if (end.x < x0 || end.x >= x0 + TILE || end.z < z0 || end.z >= z0 + TILE) continue
+    const dx = Math.cos(end.angle), dz = Math.sin(end.angle)
+    const cx = end.x + dx * (end.w / 2 + 1.15), cz = end.z + dz * (end.w / 2 + 1.15)
+    const half = end.w / 2 + .8
+    objects.line([cx - dz * half, cz + dx * half], [cx + dz * half, cz - dx * half], field, 0xbfb9aa, .3, -.12, .74)
+  }
+}
+
 function randomForTile(x: number, z: number) {
   let n = 27 + x * 1021 + z * 7129
   return () => {
@@ -237,5 +249,6 @@ export function details(field: Island, key: string, data: Geography, buildings: 
   gardens(field,objects,data,buildings)
   transport(field,objects,data)
   streetLights(field,objects,data)
+  termini(field,objects,key,data)
   return objects.build()
 }

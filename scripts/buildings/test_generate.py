@@ -60,6 +60,26 @@ class BuildingTiles(unittest.TestCase):
 
 
 
+class RingMerge(unittest.TestCase):
+    def test_ring_buildings_are_merged_into_their_center_tiles(self):
+        with tempfile.TemporaryDirectory() as workdir:
+            path = Path(workdir)
+            with zipfile.ZipFile(path / "input.zip", "w") as archive:
+                archive.writestr("test.building.gml", collection(feature("Building", "catastro1", [rectangle(90, 90, 20, 20)])))
+                archive.writestr("test.buildingpart.gml", collection(
+                    feature("BuildingPart", "catastro1_part1", [rectangle(90, 90, 20, 20)], 2),
+                ))
+            ring = path / "ring-buildings.json"
+            ring.write_text(json.dumps([{
+                "id": "osm99", "center": [715, 315],
+                "parts": [{"floors": 3, "rings": [[[700, 300], [730, 300], [730, 330], [700, 330]]]}],
+            }]))
+            convert_archive(path / "input.zip", path / "tiles", ring_path=ring)
+            self.assertEqual(json.loads((path / "tiles/index.json").read_text()), ["0_0", "1_0"])
+            self.assertEqual({b["id"] for b in json.loads((path / "tiles/1_0.json").read_text())}, {"osm99"})
+            self.assertEqual({b["id"] for b in json.loads((path / "tiles/0_0.json").read_text())}, {"catastro1"})
+
+
 class GardenPlots(unittest.TestCase):
     def test_only_the_low_rise_residential_building_gets_a_setback_perimeter(self):
         from generate import garden_plot

@@ -19,6 +19,9 @@ MUNICIPALITY = 345607
 SEARCH_BOUNDS = (-3.97, 40.36, -3.82, 40.47)
 TILE_SIZE = 400
 PRECISION = 0.01
+# The island renders land up to ~285 m past the municipal ring, so streets and the
+# footprints of the neighbouring municipalities are kept inside this buffer band.
+RING = 260
 PROJECT = Transformer.from_crs(4326, 25830, always_xy=True)
 WKB = osmium.geom.WKBFactory()
 
@@ -55,7 +58,7 @@ AREA_TAGS = {
     "waterway": {"riverbank": "water", "dock": "water"},
 }
 AREA_ORDER = ("leisure", "waterway", "natural", "golf", "amenity", "landuse")
-FILTER_KEYS = ("railway", "boundary", "highway", "area:highway", *AREA_TAGS)
+FILTER_KEYS = ("railway", "boundary", "highway", "area:highway", "building", "building:levels", *AREA_TAGS)
 MEASURE = re.compile(r"\s*(\d+(?:[.,]\d+)?)\s*(?:m)?\s*")
 TILE_NAME = re.compile(r"-?\d+_-?\d+\.json")
 
@@ -113,7 +116,7 @@ def projected(wkb):
 def read_osm(source):
     objects = osmium.FileProcessor(source).with_areas().with_filter(osmium.filter.KeyFilter(*FILTER_KEYS))
     boundary = None
-    roads, areas, trees, crossings, rails = [], [], [], [], []
+    roads, areas, trees, crossings, rails, buildings = [], [], [], [], [], []
     area_ways, assembled_relations = [], set()
     outer_members = {}
     for feature in objects:
@@ -155,8 +158,13 @@ def read_osm(source):
                 ]
         elif feature.is_area():
             is_boundary = not feature.from_way() and feature.orig_id() == MUNICIPALITY
+            building = tags.get("building")
+            is_building = (
+                feature.from_way() and building and building not in {"no", "roof"}
+                and tags.get("location") != "underground" and not tags.get("building:part")
+            )
             kind = area_kind(tags)
-            if not (is_boundary or kind):
+            if not (is_boundary or kind or is_building):
                 continue
             try:
                 shape = projected(WKB.create_multipolygon(feature))
@@ -170,6 +178,10 @@ def read_osm(source):
                 if len(polygons) != 1 or polygons[0].interiors:
                     raise ValueError(f"Municipal relation {MUNICIPALITY} must have one exterior ring")
                 boundary = polygons[0]
+            elif is_building:
+                levels = tags.get("building:levels", "")
+                floors = int(levels) if levels.isdigit() and int(levels) > 0 else 2
+                buildings.extend((part, floors, feature.orig_id()) for part in polygons if part.area >= 4)
             elif feature.from_way():
                 area_ways.extend((part, kind, feature.orig_id()) for part in polygons)
             else:
@@ -183,7 +195,7 @@ def read_osm(source):
         (way, kind) for relation, kind in assembled_relations for way in outer_members.get(relation, [])
     }
     areas.extend((part, kind) for part, kind, way in area_ways if (way, kind) not in repeated)
-    return boundary, roads, areas, trees, crossings, rails
+    return boundary, roads, areas, trees, crossings, rails, buildings
 
 
 def grid_ids(geometry):
@@ -213,12 +225,13 @@ def coordinates(line, closed=True):
     return [[round(x, 2), round(z, 2)] for x, z in points]
 
 
-def build_tiles(boundary, roads, areas, trees, crossings, rails):
+def build_tiles(boundary, ring, roads, areas, trees, crossings, rails):
     shapely.prepare(boundary)
-    bounds = {tile: tile_geometry(*tile) for tile in grid_ids(boundary)}
+    shapely.prepare(ring)
+    bounds = {tile: tile_geometry(*tile) for tile in grid_ids(ring)}
     tiles = defaultdict(lambda: {"roads": [], "areas": []})
     for shape, road in roads:
-        for tile, line in tile_parts(shape, boundary, bounds, "LineString"):
+        for tile, line in tile_parts(shape, ring, bounds, "LineString"):
             tiles[tile]["roads"].append({"p": coordinates(line), **road})
     for shape, kind in sorted(areas, key=lambda entry: -entry[0].area):
         for tile, polygon in tile_parts(shape, boundary, bounds, "Polygon"):
@@ -237,6 +250,33 @@ def build_tiles(boundary, roads, areas, trees, crossings, rails):
                 tile = next(grid_ids(point))
                 tiles[tile].setdefault(label, []).extend(coordinates(point))
     return tiles
+
+
+def ring_building_data(boundary, ring, buildings):
+    shapely.prepare(boundary)
+    shapely.prepare(ring)
+    result = []
+    for polygon, floors, identifier in buildings:
+        # Inside-the-municipality volumes come from the cadastral archive; only the
+        # band outside the ring is filled from OpenStreetMap.
+        if polygon.intersects(boundary) or not ring.covers(polygon):
+            continue
+        polygon = shapely.set_precision(polygon, PRECISION)
+        if polygon.is_empty or polygon.area < 4:
+            continue
+        fixed = shapely.orient_polygons(polygon)
+        rings = [coordinates(fixed.exterior, closed=False)]
+        rings += [coordinates(hole, closed=False) for hole in fixed.interiors]
+        rings = [ring for ring in rings if len({tuple(point) for point in ring}) >= 3]
+        if not rings:
+            continue
+        center = fixed.centroid
+        result.append({
+            "id": f"osm{identifier}",
+            "center": [round(center.x, 2), round(center.y, 2)],
+            "parts": [{"floors": floors, "rings": rings}],
+        })
+    return result
 
 
 def write_json(path, data):
@@ -270,9 +310,13 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[2] / "public/geo")
     args = parser.parse_args()
-    boundary, *layers = read_osm(args.source)
-    tiles = build_tiles(boundary, *layers)
+    boundary, roads, areas, trees, crossings, rails, buildings = read_osm(args.source)
+    ring = boundary.buffer(RING)
+    ring_buildings = ring_building_data(boundary, ring, buildings)
+    tiles = build_tiles(boundary, ring, roads, areas, trees, crossings, rails)
     write_tiles(args.output, boundary, tiles)
+    write_json(args.output / "ring-buildings.json", ring_buildings)
+    print(f"{len(ring_buildings)} ring buildings written to ring-buildings.json")
 
 
 if __name__ == "__main__":
