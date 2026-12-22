@@ -1,0 +1,3 @@
+# Explore Boadilla in a single-page application
+
+The [entry point](../../src/main.ts) loaded the local layers for the [Vite app](../../vite.config.ts). The [camera](../../src/navigation.ts) followed the terrain and supported flight, walking and an island overview. The [interface](../../src/interface.ts) added a compass, rotating minimap, searchable atlas, keyboard shortcuts, touch controls and a way to restore a hidden display. The [browser checks](../../tests/explore.e2e.mjs) covered travel between destinations, tile release, mobile layout and unavailable WebGL. The camera deliberately passed through walls.

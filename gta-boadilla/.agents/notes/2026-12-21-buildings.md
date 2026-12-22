@@ -1,0 +1,3 @@
+# Render Boadilla's building footprints and heights
+
+The [building generator](../../scripts/buildings/generate.py) combined INSPIRE footprints and storeys with IGN LiDAR height measurements and exported building volumes by tile. The [building renderer](../../src/buildings.ts) added flat and hipped roofs, brick and stucco façades, and a model of the Palacio del Infante Don Luis with its two rooftop towers. The [generator tests](../../scripts/buildings/test_generate.py) and [renderer tests](../../tests/buildings.test.mjs) exercised the tile contract, courtyards, terrain placement, and geometry batching.
