@@ -1,0 +1,3 @@
+# Paint the ground from mapped surfaces
+
+The [landscape painter](../../src/landscape.ts) replaced aerial tiles with coloured land cover and a meadow fallback. The [paving painter](../../src/paving.ts) kept walking paths beneath the palace plan and traffic lanes. The [terrain material](../../src/terrain.ts) added paving joints and [grass and flowers](../../src/vegetation.ts) near the camera. The [stream](../../src/stream.ts) stopped downloading aerial imagery for the ground and roofs. [Browser checks](../../tests/explore.e2e.mjs) verified the change and exercised recovery after a failed geography request.

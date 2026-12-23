@@ -14,7 +14,7 @@ The generator downloads the municipal INSPIRE building and parcel ZIP archives a
 uv run scripts/buildings/generate.py --archive /path/to/28022.zip --parcels /path/to/parcels.zip --heights /path/to/building-heights.tif
 ```
 
-If the local certificate store cannot verify the source server, obtain the archives from [INSPIRE](https://www.catastro.hacienda.gob.es/webinspire/index.html) with a trusted browser and supply the local paths. Use `--output` to direct a trial export to another directory. The generator emits the current tile index, and the application only loads tiles included in that index. Update the [source credits](README.md#data-attribution) if the input snapshot changes. When footprints change, regenerate the [canopy](../terrain/DEVELOPMENT.md) to refresh vegetation exclusions, then rebuild the [OSM atlas](../osm/README.md).
+If the local certificate store cannot verify the source server, obtain the archives from [INSPIRE](https://www.catastro.hacienda.gob.es/webinspire/index.html) with a trusted browser and supply the local paths. Use `--output` to direct a trial export to another directory. The generator emits the current tile index, and the application only loads tiles included in that index. Update the [source credits](README.md#data-attribution) if the input snapshot changes. When footprints change, regenerate the [canopy and painted overview](../terrain/DEVELOPMENT.md), then rebuild the [OSM atlas](../osm/README.md).
 
 ## Tile and rendering conventions
 

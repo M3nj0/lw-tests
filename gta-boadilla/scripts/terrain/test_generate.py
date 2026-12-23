@@ -8,6 +8,7 @@ from PIL import Image
 
 from generate import (
     EXTENT,
+    ROOT,
     TILE_METRES,
     bounds,
     detail_blocks,
@@ -18,6 +19,20 @@ from generate import (
 
 
 class TerrainTests(unittest.TestCase):
+    def test_island_view_keeps_the_woodland_green_beside_the_pozuelo_road(self):
+        with Image.open(ROOT / "public/terrain/painted.webp") as image:
+            left, top, right, bottom = EXTENT
+            self.assertEqual(image.width % ((right - left) // TILE_METRES), 0)
+
+            def colour(x, z):
+                return image.getpixel((int((x - left) * image.width / (right - left)),
+                                       int((z - top) * image.height / (bottom - top))))
+
+            for x, z in [(591, -607), (635, -595), (723, -575)]:
+                red, green, blue = colour(x, z)
+                self.assertGreater(green - max(red, blue), 18)
+            self.assertLess(max(colour(605, -639)), 160)
+
     def test_map_requests_use_easting_northing_and_north_up_bounds(self):
         self.assertEqual(bounds(*EXTENT), (418600, 4468200, 429800, 4479400))
         self.assertIn("BBOX=418600%2C4468200%2C429800%2C4479400", ortho_url(EXTENT, 4096, 4096))

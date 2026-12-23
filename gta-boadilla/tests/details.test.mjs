@@ -1,11 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Island } from '../src/map.ts'
+import { Island, segmentDistance, tileCorner } from '../src/map.ts'
 import { coastTrees, details } from '../src/details.ts'
+import { woodland } from '../src/vegetation.ts'
 
 const ring = JSON.parse(readFileSync('public/geo/boundary.json', 'utf8'))
 const island = new Island(new Int16Array(readFileSync('public/terrain/heights.bin').buffer), ring)
+
+test('green and golden tree crowns keep their colors as detail changes', () => {
+  const trees = Int16Array.from([50, 100, 150, 200, 250, 300, 350, 400].flatMap(x => [x, 30, 80]))
+  function crowns(level) {
+    const color = woodland(island, '2_-1', trees, level).geometry.getAttribute('color')
+    const stride = color.count / (trees.length / 3)
+    return Array.from({length: trees.length / 3}, (_, i) => {
+      const top = i * stride + 2
+      return [color.getX(top), color.getY(top), color.getZ(top)]
+    })
+  }
+  const near = crowns('close')
+  assert.ok(near.some(([r,g]) => g > r))
+  assert.ok(near.some(([r,g,b]) => r > g && g > b))
+  assert.deepEqual(crowns('middle'), near)
+  assert.deepEqual(crowns('far'), near)
+})
 
 test('coastal planting stays on the newly created slopes and repeats after unloading', () => {
   const values = coastTrees(island,'3_7')
@@ -16,6 +34,28 @@ test('coastal planting stays on the newly created slopes and repeats after unloa
     assert.ok(d > 48 && d < 253)
   }
   assert.equal(coastTrees(island,'2_-1').length,0)
+})
+
+test('the exported trees leave the palace forecourt and garden paths clear', () => {
+  const key = '2_-1'
+  const [x0,z0] = tileCorner(key)
+  const {roads} = JSON.parse(readFileSync('public/geo/2_-1.json'))
+  const file = readFileSync('public/trees/2_-1.bin')
+  const trees = new Int16Array(file.buffer, file.byteOffset, file.byteLength / 2)
+  assert.ok(trees.length > 0)
+  for (let i=0; i<trees.length; i+=3) {
+    const x = x0 + trees[i]/10, z = z0 + trees[i+1]/10
+    // Both patches are bare paving in the 2023 orthophoto.
+    assert.ok(Math.hypot(x-818.9,z+276.5) > 2)
+    assert.ok(Math.hypot(x-813.9,z+271.5) > 2)
+    // Measure along and across the palace terrace, including the strip next to the facade.
+    const along = (x - 799.8) * .742 - (z + 242) * .67
+    const depth = (x - 799.8) * .67 + (z + 242) * .742
+    assert.ok(along < 0 || along > 108 || depth < -14 || depth > 57, `tree on the terrace at ${x}, ${z}`)
+    for (const {p,w} of roads) for (let j=1; j<p.length; j++) {
+      assert.ok(segmentDistance(x,z,p[j-1],p[j]) > w/2, `trunk in a path at ${x}, ${z}`)
+    }
+  }
 })
 
 test('the historic garden, road furniture and beaches use finite, batched geometry', () => {

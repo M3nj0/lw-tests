@@ -1,0 +1,3 @@
+# Rebuild the palace garden terraces
+
+The [garden plan](../../src/gardens.ts) replaced the grey aerial image with planted beds, lawns and gravel walks. The [upper terrace](../../scripts/terrain/generate_trees.py) kept its hedges and fountain clear of trees. The [lower garden](../../src/details.ts) gained raised borders, shrubs and flowers in 32 plots, and the [exporter](../../scripts/terrain/planting.mjs) placed tree rows beside the walks. The [garden checks](../../tests/gardens.test.mjs) covered the borders, planting and upper lawns. The layout followed the aerial view and used estimated planting heights.

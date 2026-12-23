@@ -1,12 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
+import { environment } from '../src/environment.ts'
 import { Island } from '../src/map.ts'
 import { stops, district, islandView } from '../src/navigation.ts'
 
 const ring = JSON.parse(readFileSync('public/geo/boundary.json', 'utf8'))
 const island = new Island(new Int16Array(readFileSync('public/terrain/heights.bin').buffer), ring)
+
+test('low afternoon sunlight and warm haze follow the camera from the palace to the coast', () => {
+  const scene = new Scene()
+  const update = environment(scene, island, {}, false)
+  const camera = new PerspectiveCamera()
+  const sun = scene.children.find(object => object.isDirectionalLight)
+  for (const {x, z, height} of stops.slice(0, 2)) {
+    camera.position.set(x, island.ground(x, z) + height, z)
+    update(camera, height, 0, true)
+    const direction = sun.position.clone().sub(sun.target.position).normalize()
+    assert.ok(direction.y > 0 && direction.y < .5, 'the sun is below 30 degrees')
+    assert.ok(sun.color.r > sun.color.g && sun.color.g > sun.color.b)
+    assert.ok(scene.fog.color.r > scene.fog.color.b, 'the horizon has a warm tint')
+  }
+})
 
 test('the overview frames the entire coast in portrait and landscape', () => {
   for (const aspect of [390 / 844, 1440 / 900, 16 / 9]) {

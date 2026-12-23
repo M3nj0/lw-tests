@@ -1,7 +1,7 @@
 import {
   createElement, Map as MapIcon, Gamepad2, Maximize, Minimize, MapPin, X, Search, Eye,
   Mouse, ChevronUp, ChevronDown, Camera, Navigation, Footprints, Globe2, Landmark,
-  Waves, Trees, Building2, House, MoveUp, MoveDown, type IconNode,
+  Waves, Trees, Building2, House, MoveUp, MoveDown, Info, type IconNode,
 } from 'lucide'
 import { clamp, Island, ORIGIN, SPAN, streetKey } from './map.ts'
 import { district, Flight, islandView, stops, streetLevel, type View } from './navigation.ts'
@@ -11,7 +11,7 @@ const icons: Record<string, IconNode> = {
   map: MapIcon, gamepad: Gamepad2, maximize: Maximize, pin: MapPin, close: X, search: Search,
   eye: Eye, mouse: Mouse, chevron: ChevronUp, camera: Camera, flight: Navigation, walk: Footprints,
   globe: Globe2, landmark: Landmark, waves: Waves, trees: Trees, buildings: Building2, house: House,
-  up: MoveUp, down: MoveDown,
+  up: MoveUp, down: MoveDown, info: Info,
 }
 export const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const icon = (name: string) => createElement(icons[name], { 'aria-hidden': 'true' })
@@ -53,8 +53,8 @@ function minimap(view: View) {
   ctx.drawImage(chart, ORIGIN - view.x, ORIGIN - view.z, SPAN, SPAN)
   ctx.setTransform(1,0,0,1,0,0)
   const beam = ctx.createRadialGradient(side/2,side/2,5,side/2,side/2,side*.48)
-  beam.addColorStop(0,'#d0ff558f')
-  beam.addColorStop(1,'#d0ff5500')
+  beam.addColorStop(0,'#ffce7299')
+  beam.addColorStop(1,'#ffce7200')
   ctx.fillStyle = beam
   ctx.beginPath()
   ctx.moveTo(side/2,side/2)

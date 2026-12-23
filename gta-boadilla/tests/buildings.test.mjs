@@ -33,6 +33,19 @@ test('both detail levels keep the roof silhouette and share each tile material',
   assert.equal(high.children[0].material, createBuildings(data, () => 5, true).children[0].material);
 });
 
+test('residential roof tiles keep their terracotta color beyond the detailed view', () => {
+  const data = [building([rectangle(0, 0, 18, 12)])];
+  const roofs = [true, false].map(detail => createBuildings(data, () => 0, detail).children[0].geometry);
+  const finishes = roofs[0].getAttribute('buildingFinish').array;
+  const tile = finishes.indexOf(5);
+  assert.ok(tile >= 0);
+  for (const mesh of roofs) {
+    const color = mesh.getAttribute('color');
+    assert.ok(color.getX(tile) > .5 && color.getX(tile) > color.getY(tile) * 2);
+    assert.ok(color.getY(tile) > color.getZ(tile));
+  }
+});
+
 test('detailed roofs keep separate finish codes from walls and sample the matching aerial tile', () => {
   const block = building([rectangle(12, 14, 20, 9)], 2);
   const texture = { name:'aerial' };

@@ -119,8 +119,8 @@ detailedMaterial.onBeforeCompile = (shader) => {
           float shutterOpen = step(0.48, cellVariation(floor(grid) + vec2(2.0, 7.0)));
           float shutterLouver = smoothstep(0.15, 0.36, fract(windowCell.y * 37.0));
           float reflectance = smoothstep(0.01, 0.32, windowCell.y + windowCell.x * 0.23);
-          float variation = cellVariation(floor(grid) + vec2(3.0,1.0));
-          vec3 pane = mix(vec3(.016, .027, .035), vec3(.13,.21,.27), reflectance);
+          float variation = cellVariation(floor(grid) + floor(vColor.rg * 1000.));
+          vec3 pane = mix(vec3(.034, .062, .08), vec3(.26,.32,.38), reflectance);
           pane *= .56 + variation * .74;
           if (!palace && !warehouse) {
             float shutter = (1.0 - shutterOpen) * step(0.02, windowCell.y);
@@ -128,7 +128,14 @@ detailedMaterial.onBeforeCompile = (shader) => {
           }
           float mullion = 1.0 - smoothstep(0.018, 0.025 + gridAA.x, abs(windowCell.x));
           float crossbar = 1.0 - smoothstep(0.012, 0.022 + gridAA.y, abs(windowCell.y - 0.07));
-          pane = mix(pane, palace ? vec3(0.16, 0.12, 0.09) : vec3(0.28, 0.26, 0.21), max(mullion, crossbar) * 0.68);
+          float bars = max(mullion, crossbar);
+          pane = mix(pane, palace ? vec3(0.16, 0.12, 0.09) : vec3(0.28, 0.26, 0.21), bars * 0.68);
+          // Keep the same rooms lit when their tile streams back in.
+          if (!warehouse && (palace || grid.y >= 1. || grid.x >= 1.)) {
+            float lamp = step(palace ? .62 : .78, variation);
+            vec3 light = mix(vec3(1.,.7,.22), vec3(1.,.36,.06), smoothstep(-.25,.3,windowCell.y));
+            totalEmissiveRadiance += light * lamp * glass * (1. - bars * .88);
+          }
           vec3 frameColor = palace ? vec3(0.57, 0.48, 0.39) : diffuseColor.rgb * 0.52 + vec3(0.16);
           float recess = insideRectangle(windowCell + vec2(.015, .034), extent + vec2(.055,.058),gridAA);
           diffuseColor.rgb *= 1. - .32 * recess;
@@ -151,7 +158,7 @@ detailedMaterial.onBeforeCompile = (shader) => {
           vec2 uv = (worldXZ - tileCorner) / 400.;
           float edge = min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
           vec3 ortho = texture2D(aerial,vec2(uv.x,1.-uv.y)).rgb;
-          float ratio = smoothstep(0.,.012,edge) * (mode > 8.5 ? .77 : .49);
+          float ratio = smoothstep(0.,.012,edge) * (mode > 8.5 ? .29 : .14);
           diffuseColor.rgb = mix(diffuseColor.rgb,ortho,ratio);
         }
       #endif`);
@@ -160,8 +167,8 @@ detailedMaterial.customProgramCacheKey = () => 'boadilla-building-finishes';
 
 const brickColors = [0xb57453, 0xa9644d, 0xb98664, 0xc89268, 0xad6d57, 0xc18a6b];
 const plasterColors = [0xe3d5b9, 0xd5cfbc, 0xe7d9c7, 0xc6b298, 0xd7b99a, 0xebdfcc];
-const tileColors = [0xa6553c, 0x9d553e, 0xb26b46, 0xa76b52, 0x995640, 0xba795a];
-const flatColors = [0x80766b, 0x8e8477, 0x9a8b7b, 0xa49a89, 0x777c78];
+const tileColors = [0xc46043, 0xbd5b40, 0xd97a50, 0xc36a4c, 0xc4573e, 0xe48b60];
+const flatColors = [0xa36f5a, 0xbd886c, 0xc99979, 0xcaad88, 0x939789];
 const limestone = new THREE.Color(0xd0c1ad);
 const granite = new THREE.Color(0x9b9080);
 const iron = new THREE.Color(0x35312d);
@@ -477,8 +484,7 @@ function addPart(mesh: TileMesh, building: Building, part: BuildingPart, ground:
   }
 }
 
-// Ground and roofs share the same tile texture. A distinct uniform set prevents
-// one tile from borrowing its neighbor's imagery during asynchronous replacement.
+// Callers that supply an optional roof texture need uniforms local to their tile.
 function roofMaterial(photo: RoofPhoto) {
   const material = detailedMaterial.clone();
   material.defines = { ...material.defines, LOCAL_ROOF: 1 };

@@ -43,15 +43,15 @@ async function start() {
   })
 
   el('bar').style.width = '27%'
-  const [ring, heights, photo, sky, indices] = await Promise.all([
+  const [ring, heights, base, sky, indices] = await Promise.all([
     json<Point[]>('/geo/boundary.json'),
     fetchAsset('/terrain/heights.bin').then(res => res.arrayBuffer()),
-    picture('/terrain/base.webp'), picture('/textures/sky.jpg'), catalog(), surfaceTextures(),
+    picture('/terrain/painted.webp'), picture('/textures/sky.jpg'), catalog(), surfaceTextures(),
   ])
   el('bar').style.width = '53%'
   const island = new Island(new Int16Array(heights), ring)
   const lighting = environment(scene, island, sky, mobile)
-  const map = new StreamingMap(scene, island, photo, indices)
+  const map = new StreamingMap(scene, island, base, indices)
   const flight = new Flight(canvas, island, camera)
   const updateHUD = controls(flight, island, map)
   let previous = performance.now()

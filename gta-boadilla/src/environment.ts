@@ -33,8 +33,8 @@ function noiseTexture() {
 }
 
 export const grain = noiseTexture()
-const haze = new THREE.Color(0xc0d9e7)
-const sunDirection = new THREE.Vector3(0.072, 0.79, 0.96).normalize()
+const haze = new THREE.Color(0xffcfb2)
+const sunDirection = new THREE.Vector3(-.24, .45, .96).normalize()
 const skyVertex = `
   varying vec3 ray;
   void main() {
@@ -46,13 +46,20 @@ const skyFragment = `
   varying vec3 ray;
   uniform sampler2D clouds;
   uniform vec3 haze;
+  uniform vec3 lightDir;
   void main() {
     vec3 n = normalize(ray);
     vec2 uv = vec2(atan(n.z, n.x) * .159155 + .5, asin(n.y) * .31831 + .515);
-    vec3 sky = textureLod(clouds, uv, 0.).rgb;
-    sky = mix(sky, vec3(.16,.52,.9), .15);
-    sky *= vec3(.94,1.15,1.15);
-    gl_FragColor = vec4(mix(haze, sky, smoothstep(-.03,.095,n.y)), 1.);
+    vec3 photo = textureLod(clouds, uv, 0.).rgb;
+    float cloud = smoothstep(.32, .92, photo.r / max(photo.b, .01));
+    float sun = max(dot(n, lightDir), 0.);
+    vec3 sky = mix(haze, vec3(.25,.48,.74), smoothstep(.0,.24,n.y));
+    sky = mix(sky, vec3(.11,.29,.55), smoothstep(.27,1.,n.y));
+    vec3 cotton = mix(vec3(.85,.45,.47), vec3(1.,.9,.68), photo.r);
+    sky = mix(sky, cotton, cloud * smoothstep(.0,.075,n.y));
+    float glow = pow(sun, 6.) * .6 + pow(sun, 160.) + smoothstep(.9994,.9996,sun);
+    sky += vec3(1.,.6,.19) * glow * smoothstep(.0,.09,n.y);
+    gl_FragColor = vec4(sky, 1.);
     #include <colorspace_fragment>
   }
 `
@@ -97,7 +104,7 @@ const seaFragment = `
     color *= .53 + flecks*.54 + wide*.15 + swell*.14 + wavelet*.16;
     float sparkle = smoothstep(.60,.82,flecks*.56+wavelet*.44);
     color += vec3(.55,.74,.89) * sparkle * .24;
-    color = mix(color, vec3(.45,.71,.88), .46*fresnel);
+    color = mix(color, haze, .65*fresnel);
     color += specular * vec3(1.,.96,.79) * 2.8;
     color = mix(color, vec3(.91,.97,.94), clamp(surf*(.4+flecks*.9),0.,1.));
     color = mix(color,haze,1.-exp(-density*density*d*d*.72));
@@ -112,7 +119,7 @@ export function environment(scene: THREE.Scene, island: Island, sky: HTMLImageEl
   const skyTexture = colorTexture(sky)
   skyTexture.wrapS = THREE.RepeatWrapping
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({
-    uniforms: { clouds: { value: skyTexture }, haze: { value: haze } },
+    uniforms: { clouds: { value: skyTexture }, haze: { value: haze }, lightDir: { value: sunDirection } },
     vertexShader: skyVertex, fragmentShader: skyFragment,
     side: THREE.BackSide, depthWrite: false,
   }))
@@ -133,11 +140,12 @@ export function environment(scene: THREE.Scene, island: Island, sky: HTMLImageEl
     }))
   sea.renderOrder = 1
   scene.add(sea)
-  const sun = new THREE.DirectionalLight(0xffe6c6, 3.65)
-  const light = new THREE.HemisphereLight(0xd5edff, 0xe6d7ce, 1.49)
+  const sun = new THREE.DirectionalLight(0xffc187, 4.5)
+  const light = new THREE.HemisphereLight(0xe4e0ff, 0xf6c7bd, 1.95)
   const size = mobile ? 1024 : 2048
   sun.shadow.mapSize.set(size, size)
   sun.shadow.normalBias = 0.18
+  sun.shadow.radius = 1.6
   sun.shadow.bias = -0.00012
   sun.shadow.camera.near = 10
   sun.shadow.camera.far = 1750
@@ -147,7 +155,7 @@ export function environment(scene: THREE.Scene, island: Island, sky: HTMLImageEl
   let previousRadius = 0
   return (camera: THREE.PerspectiveCamera, height: number, time: number, dirty: boolean) => {
     const { x, z } = camera.position
-    fog.density = 0.00065 / (1 + Math.max(0, height - 90) * .00125) / (1 + Math.max(0, height - 2800) * .00023)
+    fog.density = .00135 / (1 + Math.max(0, height - 90) * .0028) / (1 + Math.max(0, height - 2800) * .00023)
     sea.material.uniforms.time.value = time
     sea.material.uniforms.density.value = fog.density
     const radius = height < 30 ? 155 : height < 160 ? 350 : 555

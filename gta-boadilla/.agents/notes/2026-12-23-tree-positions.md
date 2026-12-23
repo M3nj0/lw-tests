@@ -1,0 +1,3 @@
+# Check tree positions against the map and aerial photos
+
+The [canopy generator](../../scripts/terrain/generate_trees.py) checked trunk clearances against vector features across tile boundaries and used the newer aerial images to reject outdated peaks. The [planting script](../../scripts/terrain/planting.mjs) sent coastal trees through the same checks. The [viewer](../../src/stream.ts) loaded the resulting [tree tiles](../../public/trees/index.json) once without adding a second layer of coastal trees. [Fixtures](../../scripts/terrain/test_generate_trees.py) covered paths, building edges, holes and foliage samples.

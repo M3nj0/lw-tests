@@ -3,7 +3,7 @@
 See [Development](DEVELOPMENT.md) for regeneration, tile structure, and tests.
 
 - [Generator](generate.py) converts municipal INSPIRE building parts, parcels and a LiDAR height raster into the [building tiles](../../public/buildings).
-- [Renderer](../../src/buildings.ts) builds façades and roofs in world coordinates with one mesh per tile and shared materials for distant tiles. Close tiles use their own roof texture from the aerial imagery.
+- [Renderer](../../src/buildings.ts) builds façades and roofs in world coordinates with one mesh per tile. The viewer uses shared materials and adds tile courses and surface detail to nearby roofs.
 - [Generator tests](test_generate.py) and [renderer tests](../../tests/buildings.test.mjs) cover the tile contract, courtyards, height placement, detail levels, and material sharing.
 
 The buildings use the municipality of Boadilla del Monte (28022), with 6,811 building records in 174 tiles. The generator also exported simplified outlines of 5,008 residential plots for fences and garden walls. Entrances are inferred from the nearest roads. Roof height estimates use LiDAR wherever sufficient measurements fall inside the footprint. The remaining parts use floor counts. Façades, roof shapes, and architectural details are visual approximations. The Palacio del Infante Don Luis uses its cadastral wings and separate tower volumes, with a façade modeled using the municipal plans and restoration photographs. [Palace plans](https://palaciodeboadilla.es/planos-del-palacio-del-infante-don-luis-madrid/), [restoration photographs](https://www.comunidad.madrid/patrimonio-cultural/restauracion-ala-este-palacio-infante-don-luis).

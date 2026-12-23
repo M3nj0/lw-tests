@@ -1,5 +1,62 @@
 import { test, expect } from '@playwright/test'
 
+test('the town, woodland and distant island load painted terrain without aerial photographs', async ({page}) => {
+  const photos = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (/^\/terrain\/(base|-?\d+_-?\d+)\.webp$/.test(path)) photos.push(path)
+  })
+  await page.goto('/')
+  const world = page.locator('#world')
+  await expect(world).toHaveAttribute('data-ready', 'true')
+  await page.keyboard.press('m')
+  await page.getByRole('button', {name:'Monte de Boadilla', exact:true}).click()
+  await expect(page.locator('#district')).toHaveText('Monte de Boadilla')
+  await expect(world).toHaveAttribute('data-evicted', /^[1-9]/)
+  await page.locator('#mode').click()
+  await page.locator('[data-view="island"]').click()
+  await expect(world).toHaveAttribute('data-tiles', '0')
+  expect(photos).toEqual([])
+})
+
+test('the toolbar opens all map credits without source notes over the city', async ({page}) => {
+  await page.goto('/')
+  await expect(page.locator('#world')).toHaveAttribute('data-ready', 'true')
+  expect(await page.locator('#hud').innerText()).not.toMatch(/OpenStreetMap|IGN|Catastro|Créditos/i)
+  const sources = page.getByRole('navigation').getByRole('button', { name: 'Fuentes y créditos' })
+  await sources.press('Enter')
+  const credits = page.getByRole('dialog', { name: 'Cartografía' })
+  await expect(credits).toBeVisible()
+  await expect(credits.getByRole('link', { name: 'OpenStreetMap contributors' })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
+  await expect(credits).toContainText('IGN y OA CNIG')
+  await expect(credits).toContainText('Dirección General del Catastro')
+  await page.keyboard.press('Escape')
+  await expect(credits).toBeHidden()
+  await expect(sources).toBeFocused()
+})
+
+test('the toolbar leaves the compass clear on small landscape screens', async ({page}) => {
+  await page.goto('/')
+  await expect(page.locator('#world')).toHaveAttribute('data-ready', 'true')
+  for (const [width, height] of [[820,610], [568,320]]) {
+    await page.setViewportSize({width, height})
+    const compass = await page.locator('#compass').boundingBox()
+    const tools = await page.getByRole('navigation').boundingBox()
+    expect(compass.x + compass.width).toBeLessThan(tools.x)
+  }
+})
+
+test('the amber location arrow matches the position marker in the atlas', async ({page}) => {
+  await page.goto('/')
+  await expect(page.locator('#world')).toHaveAttribute('data-ready', 'true')
+  const arrow = await page.locator('#radar .arrow').evaluate(el => getComputedStyle(el).fill)
+  const [red,green,blue] = arrow.match(/\d+/g).map(Number)
+  expect(red).toBeGreaterThan(green)
+  expect(green).toBeGreaterThan(blue)
+  await page.keyboard.press('m')
+  await expect(page.locator('#you')).toHaveCSS('background-color', arrow)
+})
+
 test('the map keeps local directions without a town banner or postcode', async ({page}) => {
   await page.goto('/')
   await expect(page.locator('#world')).toHaveAttribute('data-ready','true')
@@ -66,6 +123,9 @@ test('touch mode opens the atlas and fits both it and the island on screen', asy
   const page = await browser.newPage({ viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true })
   await page.goto('/')
   await expect(page.locator('#world')).toHaveAttribute('data-ready','true')
+  await page.getByRole('button', { name: 'Fuentes y créditos' }).tap()
+  await expect(page.getByRole('dialog', { name: 'Cartografía' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar créditos' }).tap()
   await page.locator('#open-map').tap()
   await expect(page.locator('#places')).toBeInViewport()
   await page.locator('#places button').last().tap()
@@ -82,6 +142,29 @@ test('the initial viewpoint names the palace alongside the historic district', a
   await page.goto('/')
   await expect(page.locator('#world')).toHaveAttribute('data-ready','true')
   await expect(page.locator('#street')).toHaveText('Palacio del Infante Don Luis', {timeout: 2000})
+})
+
+test('some palace windows glow amber on the shaded facade at street level', async ({page}) => {
+  await page.goto('/')
+  const world = page.locator('#world')
+  await expect(world).toHaveAttribute('data-ready', 'true')
+  await page.keyboard.press('v')
+  await expect(page.locator('#mode-name')).toHaveText('A pie')
+  // Sample the upper floors between the roof and the doors, away from the sky and HUD.
+  const lit = await world.evaluate(async canvas => {
+    await new Promise(requestAnimationFrame)
+    const ctx = document.createElement('canvas').getContext('2d')
+    const { width, height } = canvas
+    ctx.drawImage(canvas, width * .25, height * .27, width * .5, height * .17, 0, 0, 300, 60)
+    const pixels = ctx.getImageData(0, 0, 300, 60).data
+    let count = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 230 && pixels[i+1] > 145 && pixels[i+1] - pixels[i+2] > 55) count++
+    }
+    return count
+  })
+  expect(lit).toBeGreaterThan(30)
+  expect(lit).toBeLessThan(300 * 60 / 4)
 })
 
 test('an unavailable 3D context provides a Spanish explanation and an option to retry', async ({page}) => {
@@ -107,7 +190,8 @@ test('the map shortcut leaves the search field ready for the first letter', asyn
 
 test('a late tile failure is reported and retried even when the camera stays still', async ({page}) => {
   const { promise: waiting, resolve: release } = Promise.withResolvers()
-  await page.route('**/terrain/2_-1.webp', async route => {
+  // The palace ground now depends on the vector tile containing its land cover.
+  await page.route('**/geo/2_-1.json', async route => {
     await waiting
     await route.abort()
   }, { times: 1 })

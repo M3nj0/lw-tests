@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#11181d">
+    <meta name="theme-color" content="#1b2c26">
     <title>Mapa 3D</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml">
   </head>
@@ -17,6 +17,7 @@
       <nav class="toolbox" aria-label="Explorar">
         <button id="open-map" aria-label="Abrir mapa" title="Mapa (M)"><i data-icon="map"></i><b>Mapa</b><kbd>M</kbd></button>
         <button id="help" class="square" title="Controles (H)" aria-label="Controles"><i data-icon="gamepad"></i></button>
+        <button id="sources" class="square" title="Fuentes y créditos" aria-label="Fuentes y créditos" aria-haspopup="dialog"><i data-icon="info"></i></button>
         <button id="screen" class="square" title="Pantalla completa (F)" aria-label="Pantalla completa"><i data-icon="maximize"></i></button>
       </nav>
       <div class="location">
@@ -52,7 +53,6 @@
         <button class="square" data-move="KeyE" aria-label="Subir"><i data-icon="up"></i></button>
         <button class="square" data-move="KeyQ" aria-label="Bajar"><i data-icon="down"></i></button>
       </div>
-      <div class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <button id="sources">IGN · Catastro · Créditos</button></div>
       <div id="status" role="status" hidden></div>
     </main>
     <button id="restore" class="square" hidden aria-label="Mostrar interfaz" title="Mostrar interfaz (C)"><i data-icon="eye"></i></button>

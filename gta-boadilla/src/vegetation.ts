@@ -9,7 +9,44 @@ function generator(seed: number) {
   }
 }
 
-// Each row contains a side view and a crown viewed from above, with the same palette.
+const crownColors = [0xc1db79, 0x7db985, 0x539479, 0xffb451].map(hex => new THREE.Color(hex))
+
+// One repeating patch in metres, shared by every grassy surface.
+export const meadowSpan = 32
+export function paintMeadow(ctx: CanvasRenderingContext2D) {
+  const random = generator(28660)
+  function mark(x: number, z: number, radius: number, width: number, angle: number, color: string) {
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.ellipse(x, z, radius, width, angle, 0, Math.PI*2)
+    ctx.fill()
+  }
+  for (let i=0; i<860; i++) {
+    const x = .4 + random()*(meadowSpan-.8), z = .4 + random()*(meadowSpan-.8)
+    const size = .07 + random()*.1, a = random()*Math.PI*2
+    const tint = random() < .6 ? '#48824975' : '#cce87570'
+    const blades = random() < .5 ? 2 : 3
+    for (let j=0; j<blades; j++) {
+      const angle = a + j*.78, r = size * (.55 + random()*.65)
+      mark(x + Math.cos(angle)*r, z + Math.sin(angle)*r, r, r*.31, angle, tint)
+    }
+  }
+  for (let i=0; i<24; i++) {
+    const x = 1+random()*(meadowSpan-2), z = 1+random()*(meadowSpan-2)
+    const petals = ['#fff8dd', '#ffdb69', '#fff8dd', '#ffaf8a'][i%4]
+    for (let j=0; j<3; j++) {
+      const u = x + random()*1.4-.7, v = z + random()*1.4-.7, r = .065 + random()*.045
+      mark(u, v, r*1.95, r, random()*Math.PI, '#518542')
+      for (let k=0; k<5; k++) {
+        const a = k*Math.PI*.4
+        mark(u+Math.cos(a)*r*.77, v+Math.sin(a)*r*.77, r*.73, r*.49, a, petals)
+      }
+      mark(u,v,r*.52,r*.52,0,'#f39835')
+    }
+  }
+}
+
+// Each species shares the same shading and tint between its side and overhead views.
 function canopyAtlas() {
   const size = 384
   const canvas = document.createElement('canvas')
@@ -21,14 +58,13 @@ function canopyAtlas() {
     ctx.setTransform(size, 0, 0, size, size * top, species * size)
     const pine = species === 1, cypress = species === 2
     const base = pine ? .32 : cypress ? .47 : .395
-    const hue = [82, 91, 108, 70][species]
     const clusters: { x:number, y:number, r:number }[] = []
-    for (let i = 0; i < 116; i++) {
+    for (let i = 0; i < 54; i++) {
       const t = Math.PI * random() * 2, d = Math.sqrt(random())
-      const y = top ? .5 + Math.cos(t) * d * .38 : base + Math.cos(t) * d * (pine ? .2 : cypress ? .39 : .302)
-      const width = cypress && !top ? .09 + .34 * y : .385
+      const y = top ? .5 + Math.cos(t) * d * .34 : base + Math.cos(t) * d * (pine ? .16 : cypress ? .34 : .258)
+      const width = cypress && !top ? .05 + .3 * y : .34
       const x = .5 + Math.sin(t) * d * width
-      const r = .044 + random() * .058
+      const r = .085 + random() * .064
       clusters.push({ x, y, r })
     }
     if (!top) {
@@ -56,14 +92,20 @@ function canopyAtlas() {
       ctx.fill()
     }
     for (const {x, y, r} of clusters.sort((a,b) => b.y - a.y)) {
-      const brightness = random() * 10 + (1 - y) * 17 + (top ? 6 : 0)
-      for (let leaf = 0; leaf < 105; leaf++) {
-        const t = random() * 6.28, d = Math.sqrt(random()) * r
-        const dx = Math.cos(t) * d, dy = Math.sin(t) * d
-        const light = brightness + random() * 12 - (dy/r) * 8 + 5
-        ctx.fillStyle = `hsl(${Math.round(hue + random()*12)} ${Math.round(24+random()*24)}% ${Math.round(light)}%)`
+      const light = 49 + (1 - y) * 34 + random() * 10 + (top ? 6 : 0)
+      const shade = ctx.createLinearGradient(x - r*.4, y - r, x + r*.4, y + r)
+      shade.addColorStop(0, `hsl(47 95% ${light + 8}%)`)
+      shade.addColorStop(.35, `hsl(48 25% ${light}%)`)
+      shade.addColorStop(1, `hsl(212 22% ${light - 25}%)`)
+      ctx.fillStyle = shade
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = `hsl(48 94% ${light + 12}% / .65)`
+      for (let leaf = 0; leaf < 6; leaf++) {
+        const t = random() * Math.PI, d = (.45 + .44 * random()) * r
         ctx.beginPath()
-        ctx.ellipse(x + dx, y + dy, .008 + random() * .013, .006 + random() * .008, t, 0, Math.PI * 2)
+        ctx.ellipse(x + Math.cos(t)*d, y - Math.sin(t)*d, r*.15, r*.07, t, 0, Math.PI * 2)
         ctx.fill()
       }
     }
@@ -99,6 +141,7 @@ export function woodland(field: Island, key: string, heights: Int16Array, detail
     const y = field.ground(x,z) - .18
     const r = random()
     const species = r < .44 ? 0 : r < .75 ? 1 : r < .81 && h > 6 ? 2 : 3
+    const tint = crownColors[species]
     const radius = Math.min(6.6, h * (species === 2 ? .18 : .35 + random() * .26))
     const angle = random() * Math.PI
     const tone = .65 + random() * .53
@@ -116,7 +159,7 @@ export function woodland(field: Island, key: string, heights: Int16Array, detail
       uv.push(u+.002,v+.001, u+.498,v+.001, u+.498,v+.249, u+.002,v+.249)
       for (let k = 0; k < 4; k++) {
         const shade = tone * (top ? 1 : k < 2 ? .54 : 1.15)
-        color.push(shade,shade,shade)
+        color.push(tint.r * shade, tint.g * shade, tint.b * shade)
       }
       index.push(first, first+1, first+2, first, first+2, first+3)
     }

@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { createBuildings, type Building } from './buildings.ts'
-import { closestStreet, desiredTiles, Island, tileAt, tileCorner, type Detail, type Geography } from './map.ts'
+import { closestStreet, desiredTiles, Island, tileAt, type Detail, type Geography } from './map.ts'
 import { detailGround, overview } from './terrain.ts'
-import { coastTrees, details } from './details.ts'
+import { details } from './details.ts'
 import { roadPaint } from './markings.ts'
 import { woodland } from './vegetation.ts'
 
@@ -27,7 +27,7 @@ export async function catalog(): Promise<Catalog> {
 
 type Payload = {
   key: string, level: Detail, data: Geography,
-  buildings: Building[], trees: Int16Array, photo?: ImageBitmap,
+  buildings: Building[], trees: Int16Array,
 }
 type Resident = {
   level: Detail, group: THREE.Group, roads: Geography['roads'],
@@ -36,15 +36,13 @@ type Resident = {
 
 async function download(catalog: Catalog, key: string, level: Detail, signal: AbortSignal): Promise<Payload> {
   const near = level !== 'far'
-  const [data, buildings, trees, image] = await Promise.all([
+  const [data, buildings, trees] = await Promise.all([
     near && catalog.geo.has(key) ? json<Geography>(`/geo/${key}.json`, signal) : { roads: [], areas: [] },
     catalog.buildings.has(key) ? json<Building[]>(`/buildings/${key}.json`, signal) : [],
     catalog.trees.has(key) ? fetchAsset(`/trees/${key}.bin`, signal).then(r => r.arrayBuffer()).then(b => new Int16Array(b)) : new Int16Array(),
-    near && catalog.terrain.has(key) ? fetchAsset(`/terrain/${key}.webp`, signal).then(r => r.blob()) : undefined,
   ])
   signal.throwIfAborted()
-  const photo = image && await createImageBitmap(image)
-  return { key, level, data, buildings, trees, photo }
+  return { key, level, data, buildings, trees }
 }
 
 export class StreamingMap {
@@ -101,14 +99,10 @@ export class StreamingMap {
     this.evicted++
   }
 
-  private attach({ key, level, photo, data, buildings, trees }: Payload) {
+  private attach({ key, level, data, buildings, trees }: Payload) {
     const close = level === 'close'
-    const surface = photo && detailGround(this.field, key, photo, data, close)
-    const [x,z] = tileCorner(key)
-    const roof = surface?.material.map ? { texture: surface.material.map, x, z } : undefined
-    const group = createBuildings(buildings, this.field.ground, close, roof)
-    const planted = coastTrees(this.field,key)
-    if (planted.length) group.add(woodland(this.field, key, planted, level))
+    const surface = level === 'far' ? undefined : detailGround(this.field, key, data, close)
+    const group = createBuildings(buildings, this.field.ground, close)
     if (trees.length) group.add(woodland(this.field, key, trees, level))
     if (close) {
       group.add(details(this.field, key, data, buildings))
@@ -137,22 +131,16 @@ export class StreamingMap {
         this.pending.delete(key)
       }
     }
-    this.ready = this.ready.filter(tile => {
-      if (this.wanted.get(tile.key) === tile.level) return true
-      tile.photo?.close()
-      return false
-    })
+    this.ready = this.ready.filter(tile => this.wanted.get(tile.key) === tile.level)
   }
 
   private request(key: string, level: Detail) {
     const controller = new AbortController()
     this.pending.set(key, { controller, level })
     download(this.catalog, key, level, controller.signal).then(tile => {
-      if (controller.signal.aborted) tile.photo?.close()
-      else {
-        this.failures.delete(key)
-        this.ready.push(tile)
-      }
+      if (controller.signal.aborted) return
+      this.failures.delete(key)
+      this.ready.push(tile)
     }).catch(error => {
       if (controller.signal.aborted) return
       console.warn('Tile unavailable', key, error)

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Building } from './buildings.ts'
+import { gardenPoint, isParterre, plots } from './gardens.ts'
 import { clippedEnds, Island, segmentDistance, TILE, tileCorner, type Geography, type Point } from './map.ts'
 
 const solid = new THREE.MeshLambertMaterial()
@@ -52,10 +53,42 @@ class Objects {
   }
 }
 
+function lowerGarden(field: Island, objects: Objects) {
+  function border(u: number, v: number, width: number, depth: number, height: number) {
+    const corners = [gardenPoint(u,v), gardenPoint(u+width,v),
+      gardenPoint(u+width,v+depth), gardenPoint(u,v+depth)]
+    for (let i=0; i<4; i++) {
+      objects.line(corners[i], corners[(i+1)%4], field, 0x50813b, .65, -.1, height)
+    }
+  }
+  function shrub(u: number, v: number, tint: number, size: number) {
+    const [x,z] = gardenPoint(u,v)
+    objects.add('stone', tint, x, field.ground(x,z) + size*.32, z, size, size*.84, size)
+  }
+  for (const {left, top, width, height, pattern} of plots) {
+    border(left, top, width, height, .62)
+    for (const i of [0,1]) for (const j of [0,1]) {
+      const u = left + i*width/2, v = top + j*height/2
+      shrub(left+i*width, top+j*height, 0x467c32, 1.65)
+      if (pattern === 'knot') {
+        border(u+1.4, v+1.4, width/2-2.8, height/2-2.8, .54)
+        border(u+3.4, v+3.4, width/2-6.8, height/2-6.8, .44)
+      }
+      if (pattern === 'orchard' || pattern === 'rows') {
+        for (let a=0; a<4; a++) for (let b=0; b<3; b++) {
+          const tint = pattern === 'orchard' ? 0x52873e : [0xda7855,0xe9a344,0xb88cc3][b]
+          shrub(u+2+a*2.7, v+2.4+b*2.8, tint, pattern === 'orchard' ? 1.8 : 1.15)
+        }
+      }
+    }
+  }
+}
+
 function palaceGarden(field: Island, objects: Objects, data: Geography) {
+  lowerGarden(field, objects)
   // The mapped parterres give both sides of the garden their distinct outlines.
   for (const area of data.areas) {
-    if (area.t !== 'park' || !area.p.every(([x,z]) => x >= 801 && x < 918 && z < -198 && z > -308)) continue
+    if (!isParterre(area)) continue
     const color = [0x385d25,0x4d702e,0x406725][area.p.length % 3]
     for (let i=0; i<area.p.length; i++) {
       objects.line(area.p[i],area.p[(i+1) % area.p.length],field,color,.38,-.1,.56)

@@ -2,7 +2,7 @@
 
 [Explorer guide](docs/README.md) · [Development](DEVELOPMENT.md) · [Project rules](AGENTS.md)
 
-Fly over Boadilla del Monte, follow a real street at eye level or see the whole municipality as an island. The Vite SPA renders a metric 3D map with Three.js. It streams nearby detail from local files and releases it as the camera moves. Free movement through walls is intentional.
+Explore Boadilla del Monte in late afternoon light. Follow the painted roads between meadows, fly over the palace gardens or see the whole municipality as an island. The Vite SPA renders a metric 3D map with Three.js. It streams nearby detail from local files and releases it as the camera moves. Free movement through walls is intentional.
 
 ![View of the palace, gardens and old town from the viewer](docs/palace.jpg)
 
