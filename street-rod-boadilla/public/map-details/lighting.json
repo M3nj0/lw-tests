@@ -1,0 +1,13 @@
+{
+  "fog": "#ffcfb2",
+  "sun": "#ffc187",
+  "sunIntensity": 4.5,
+  "sunDirection": [
+    -0.2207789298643526,
+    0.4139604934956612,
+    0.8831157194574105
+  ],
+  "sky": "#e4e0ff",
+  "ground": "#f6c7bd",
+  "ambientIntensity": 1.95
+}

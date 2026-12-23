@@ -1,0 +1,9 @@
+# Complete the Track 1 map treatment
+
+SOL reviewed the 2.3 km route and joined the approved Nacedero and Mártires streets to the M-513 and the palace avenue. The earlier treatment gained localized kerb breaks for driveways and the surface join. The [Pozuelo road](../../public/map-details/corridors/pozuelo-surfaces.json) gained its measured carriageway, center and edge markings, gravel shoulders and dry verges. [Palace approach geometry](../../public/map-details/corridors/palace-surfaces.json) added the eastern junction, avenue paving and street fixtures. The opening at the finish cuts only the older kerb within the turn onto the avenue.
+
+The [map loader](../../src/editor/map.ts) selects independently bounded corridor atlases by terrain tile and shares the same layer order with the export paint mask. The [paint mesh](../../src/editor/corridor-mesh.ts) cuts polygons along each terrain triangle before lifting them. That correction addressed missing patches in paint on slopes found during the first driving-height checks.
+
+The [map asset guide](../../public/README.md#pozuelo-road-and-palace-approach) records the aerial and street-level references. The [M-513 investigation](../investigations/map-02.md) lists the exact IGN panel bounds. The installed map uses authored materials and geometry informed by those references.
+
+All 46 tests and the TypeScript check passed with Node.js 24.24.0. The production bundle built with `npm.cmd run build` on Node.js 26.7.0. Chrome 159 with SwiftShader loaded the bundled corridor assets and rendered Avenida de España, Calle de los Mártires and Avenida de Adolfo Suárez without browser or tile errors. The final M-513 playback produced 22 driving-height views from before the Flag Roundabout exit through the join with the palace approach. The adjacent sectors were reviewed in separate road-level passes with overhead views at their joins and junctions.

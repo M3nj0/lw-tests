@@ -1,0 +1,232 @@
+{
+  "axis": [582.82, 163.08000000000004],
+  "fronts": [],
+  "tiles": {},
+  "trees": [
+    {
+      "point": [306, -736],
+      "height": 5.9,
+      "species": 1
+    },
+    {
+      "point": [318, -734.7],
+      "height": 5,
+      "species": 0
+    },
+    {
+      "point": [322.4, -724],
+      "height": 6,
+      "species": 1
+    },
+    {
+      "point": [303, -761],
+      "height": 6.1,
+      "species": 1
+    },
+    {
+      "point": [327, -757.2],
+      "height": 5.5,
+      "species": 1
+    },
+    {
+      "point": [353, -720.8],
+      "height": 5.3,
+      "species": 0
+    },
+    {
+      "point": [375, -747.9],
+      "height": 6.5,
+      "species": 1
+    },
+    {
+      "point": [385, -753.5],
+      "height": 7.1,
+      "species": 1
+    },
+    {
+      "point": [384, -738.5],
+      "height": 4.9,
+      "species": 0
+    },
+    {
+      "point": [376, -711],
+      "height": 6.3,
+      "species": 1
+    },
+    {
+      "point": [391, -709],
+      "height": 6.2,
+      "species": 1
+    },
+    {
+      "point": [410, -705],
+      "height": 5.5,
+      "species": 1
+    },
+    {
+      "point": [417, -744],
+      "height": 6.8,
+      "species": 1
+    },
+    {
+      "point": [429, -705.2],
+      "height": 5.5,
+      "species": 1
+    },
+    {
+      "point": [440, -704.4],
+      "height": 5.3,
+      "species": 0
+    },
+    {
+      "point": [447, -698.5],
+      "height": 3.6,
+      "species": 1
+    },
+    {
+      "point": [465, -680.5],
+      "height": 6.3,
+      "species": 1
+    },
+    {
+      "point": [469, -719.3],
+      "height": 7.2,
+      "species": 1
+    },
+    {
+      "point": [479, -685.3],
+      "height": 5.2,
+      "species": 1
+    },
+    {
+      "point": [484, -708.4],
+      "height": 4.4,
+      "species": 0
+    },
+    {
+      "point": [490, -701.4],
+      "height": 3.4,
+      "species": 1
+    },
+    {
+      "point": [495, -674.3],
+      "height": 5.2,
+      "species": 1
+    },
+    {
+      "point": [503, -671.9],
+      "height": 6.8,
+      "species": 1
+    },
+    {
+      "point": [510, -716.4],
+      "height": 5,
+      "species": 0
+    },
+    {
+      "point": [515, -697.3],
+      "height": 5.6,
+      "species": 1
+    },
+    {
+      "point": [515, -662.4],
+      "height": 5.7,
+      "species": 1
+    },
+    {
+      "point": [522, -694.3],
+      "height": 4.3,
+      "species": 1
+    },
+    {
+      "point": [542, -680.8],
+      "height": 2.7,
+      "species": 0
+    },
+    {
+      "point": [568, -671],
+      "height": 6.9,
+      "species": 1
+    },
+    {
+      "point": [577, -640],
+      "height": 5.9,
+      "species": 1
+    },
+    {
+      "point": [597, -654],
+      "height": 5.3,
+      "species": 1
+    },
+    {
+      "point": [623, -654],
+      "height": 6.9,
+      "species": 1
+    },
+    {
+      "point": [642, -644.1],
+      "height": 3.7,
+      "species": 1
+    },
+    {
+      "point": [661, -604],
+      "height": 4.4,
+      "species": 0
+    },
+    {
+      "point": [674, -594.9],
+      "height": 7.2,
+      "species": 1
+    },
+    {
+      "point": [683, -633.8],
+      "height": 5.6,
+      "species": 1
+    },
+    {
+      "point": [691, -592.5],
+      "height": 5.7,
+      "species": 0
+    },
+    {
+      "point": [730, -586.8],
+      "height": 5.4,
+      "species": 1
+    },
+    {
+      "point": [747, -618.1],
+      "height": 7.2,
+      "species": 1
+    },
+    {
+      "point": [754, -614.2],
+      "height": 6.2,
+      "species": 1
+    },
+    {
+      "point": [756, -578.1],
+      "height": 2.4,
+      "species": 0
+    },
+    {
+      "point": [774, -579.2],
+      "height": 3.6,
+      "species": 1
+    },
+    {
+      "point": [793, -608.5],
+      "height": 5.7,
+      "species": 1
+    },
+    {
+      "point": [819, -568.3],
+      "height": 3.2,
+      "species": 0
+    },
+    {
+      "point": [835, -571],
+      "height": 4.4,
+      "species": 1
+    }
+  ]
+}

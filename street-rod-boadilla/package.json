@@ -1,0 +1,26 @@
+{
+  "name": "street-rod-boadilla",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "postinstall": "node -e \"require('node:fs').mkdirSync('.tmp', { recursive: true })\"",
+    "dev": "vite",
+    "test": "node --test tests/*.test.mjs",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build",
+    "preview": "vite preview",
+    "game:dev": "vite --config vite.game.config.ts",
+    "game:build": "npm run check && vite build --config vite.game.config.ts",
+    "game:preview": "vite preview --config vite.game.config.ts"
+  },
+  "dependencies": {
+    "three": "0.184.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.184.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

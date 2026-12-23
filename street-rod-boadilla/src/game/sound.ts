@@ -1,0 +1,183 @@
+import type { Drive } from './course.ts'
+
+type Motor = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'skid' | 'airborne' | 'shudder'>
+type SoundFrame = Motor & Pick<Drive, 'speed' | 'landingCount' | 'landingSpeed'>
+
+export function audioLevels(frame: Motor) {
+  return {
+    // Two firings per revolution in a four-stroke inline four.
+    frequency: frame.rpm / 30,
+    engine: frame.engineFailed || frame.limiterCut ? 0 : (.125 + .15 * frame.throttle) * (1 + .55 * (frame.shudder ?? 0)),
+    skid: frame.airborne ? 0 : frame.skid,
+  }
+}
+
+export function tyreLevels(skid: number, speed: number) {
+  const slip = Math.min(1, speed * skid / 25)
+  return {
+    slip,
+    scrub: .17 * skid * Math.sqrt(Math.min(1, speed / 12)),
+    squeal: .76 * skid * Math.sqrt(slip),
+  }
+}
+
+// All sources run continuously. This also lets an OfflineAudioContext render the
+// exact same graph as the client, including fast changes between video frames.
+export function createVoices(ctx: BaseAudioContext) {
+  function gain(output: AudioNode) {
+    const node = ctx.createGain()
+    node.gain.value = 0
+    node.connect(output)
+    return node
+  }
+
+  function filter(type: BiquadFilterType, frequency: number, output: AudioNode) {
+    const node = ctx.createBiquadFilter()
+    node.type = type
+    node.frequency.value = frequency
+    node.Q.value = .7
+    node.connect(output)
+    return node
+  }
+
+  const master = ctx.createDynamicsCompressor()
+  master.threshold.value = -10
+  master.knee.value = 8
+  master.ratio.value = 3
+  master.attack.value = .003
+  master.release.value = .1
+  // Leave headroom for the compressor's automatic makeup gain.
+  const output = gain(ctx.destination)
+  output.gain.value = .58
+  master.connect(output)
+  const volume = gain(master)
+  const motor = gain(volume), mechanical = gain(volume), intake = gain(volume)
+  const scrub = gain(volume), squeal = gain(volume), impact = gain(volume)
+  const exhaust = filter('lowpass', 240, motor)
+  const pulse = ctx.createOscillator(), rumble = ctx.createOscillator()
+  const harmonics = new Float32Array([0, 1, .52, .31, .19, .11, .13, .07, .04, .06, .02, .03, .02])
+  pulse.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics))
+  pulse.connect(exhaust)
+  rumble.connect(mechanical)
+
+  const noise = ctx.createBufferSource()
+  noise.buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
+  const samples = noise.buffer.getChannelData(0)
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+  noise.loop = true
+  // Broad road friction feeds two tyre resonances. Let them wander with
+  // low-frequency noise so even a sustained lock has no fixed pitch.
+  const hiss = filter('bandpass', 620, scrub)
+  noise.connect(hiss)
+  const lower = filter('bandpass', 690, squeal), upper = filter('bandpass', 1170, squeal)
+  lower.Q.value = 16
+  upper.Q.value = 23
+  noise.connect(lower)
+  noise.connect(upper)
+  const flutter = ctx.createGain()
+  flutter.gain.value = 2600
+  noise.connect(filter('lowpass', 16, flutter))
+  flutter.connect(lower.frequency)
+  flutter.connect(upper.frequency)
+  noise.connect(filter('bandpass', 540, intake))
+  noise.connect(filter('lowpass', 160, impact))
+  const sources = [pulse, rumble, noise]
+  for (const source of sources) source.start()
+  const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
+    motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain]
+  let landings = 0, last = 0
+  return {
+    start(count: number, rpm = 900) {
+      last = ctx.currentTime
+      landings = count
+      for (const param of parameters) param.cancelScheduledValues(last)
+      pulse.frequency.setValueAtTime(rpm / 30, last)
+      rumble.frequency.setValueAtTime(rpm / 60, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact]) node.gain.setValueAtTime(0, last)
+      volume.gain.setTargetAtTime(1, last, .018)
+    },
+    update(frame: SoundFrame, time = ctx.currentTime) {
+      // Separate ticks pumped in the same audio quantum while bounding latency
+      // after a long frame. No stale events survive a pause.
+      const at = last = Math.min(time + .055, Math.max(time, last + .003))
+      const { frequency, engine, skid } = audioLevels(frame)
+      pulse.frequency.setTargetAtTime(frequency, at, .012)
+      rumble.frequency.setTargetAtTime(frequency / 2, at, .018)
+      exhaust.frequency.setTargetAtTime(190 + frequency * 1.6 + frame.throttle * 2100, at, .02)
+      motor.gain.setTargetAtTime(engine, at, engine ? .012 : .005)
+      intake.gain.setTargetAtTime(engine * frame.throttle * .26, at, .012)
+      mechanical.gain.setTargetAtTime(frame.engineFailed ? 0 : .035, at, frame.engineFailed ? .065 : .015)
+      const tyre = tyreLevels(skid, frame.speed)
+      hiss.frequency.setTargetAtTime(480 + 640 * tyre.slip, at, .026)
+      lower.frequency.setTargetAtTime(620 + 235 * tyre.slip, at, .032)
+      upper.frequency.setTargetAtTime(1090 + 290 * tyre.slip, at, .042)
+      scrub.gain.setTargetAtTime(tyre.scrub, at, .019)
+      squeal.gain.setTargetAtTime(tyre.squeal, at, .028)
+      if (frame.landingCount !== landings && frame.landingSpeed > 1.5) {
+        impact.gain.setTargetAtTime(Math.min(.68, frame.landingSpeed * .13), at, .003)
+        impact.gain.setTargetAtTime(0, at + .015, .048)
+      }
+      landings = frame.landingCount
+    },
+    fade() {
+      volume.gain.setTargetAtTime(0, ctx.currentTime, .009)
+    },
+    dispose() {
+      for (const source of sources) {
+        source.stop()
+        source.disconnect()
+      }
+      master.disconnect()
+      output.disconnect()
+    },
+  }
+}
+
+export function drivingSound(signal: AbortSignal) {
+  let context: AudioContext | undefined
+  let voices: ReturnType<typeof createVoices> | undefined
+  let suspendTimer = 0
+  let playing = false
+
+  function dispose() {
+    clearTimeout(suspendTimer)
+    voices?.dispose()
+    voices = undefined
+    void context?.close().catch(() => {})
+    context = undefined
+  }
+  signal.addEventListener('abort', dispose, { once: true })
+
+  return {
+    play(frame: SoundFrame, trusted = false) {
+      if (signal.aborted) return
+      clearTimeout(suspendTimer)
+      if (!context && trusted) {
+        try {
+          context = new AudioContext()
+          voices = createVoices(context)
+        } catch {
+          dispose()
+          return
+        }
+      }
+      if (!context || !voices) return
+      if (context.state !== 'running') void context.resume().catch(() => {})
+      if (!playing) {
+        playing = true
+        voices.start(frame.landingCount, frame.rpm)
+        voices.update(frame)
+      }
+      return context
+    },
+    update(frame: SoundFrame) {
+      if (playing && context?.state === 'running') voices?.update(frame)
+    },
+    pause() {
+      if (!playing) return
+      playing = false
+      voices?.fade()
+      suspendTimer = window.setTimeout(() => { void context?.suspend().catch(() => {}) }, 65)
+    },
+  }
+}

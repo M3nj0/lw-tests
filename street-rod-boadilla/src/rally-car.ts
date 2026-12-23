@@ -1,0 +1,156 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+
+const radius = .34
+const paint = 0x13899b, highlight = 0x35afb7, cream = 0xffedc4, gold = 0xffa634
+const rubber = 0x20212a, trim = 0x303443, glass = 0x365568, steel = 0x989baa
+type Point = [number, number, number]
+
+// Bake rigid pieces together. The shell and each spinning wheel need one draw apiece.
+function assembly() {
+  const parts: THREE.BufferGeometry[] = []
+  function add(shape: THREE.BufferGeometry, color: number) {
+    const part = shape.index ? shape.toNonIndexed() : shape
+    part.deleteAttribute('uv')
+    const rgb = new THREE.Color(color)
+    const colors = new THREE.BufferAttribute(new Float32Array(part.attributes.position.count * 3), 3)
+    for (let i = 0; i < colors.count; i++) colors.setXYZ(i, rgb.r, rgb.g, rgb.b)
+    part.setAttribute('color', colors)
+    parts.push(part)
+    return part
+  }
+  function box(color: number, center: Point, size: Point, bevel = 0, tilt = 0) {
+    const part = bevel ? new RoundedBoxGeometry(...size, 1, bevel) : new THREE.BoxGeometry(...size)
+    add(part, color).rotateX(tilt).translate(...center)
+  }
+  function disc(color: number, center: Point, r: number, depth: number, sideways = false) {
+    const part = new THREE.CylinderGeometry(r, r, depth, 24)
+    if (sideways) part.rotateZ(Math.PI / 2)
+    else part.rotateX(Math.PI / 2)
+    add(part, color).translate(...center)
+  }
+  function panel(color: number, a: Point, b: Point, c: Point, d: Point) {
+    const shape = new THREE.BufferGeometry()
+    shape.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...c, ...d, ...a], 3))
+    shape.computeVertexNormals()
+    add(shape, color)
+  }
+  function finish() {
+    return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({
+      vertexColors: true, flatShading: true, side: THREE.DoubleSide,
+    }))
+  }
+  return { box, disc, panel, finish }
+}
+
+function wheel() {
+  const { box, disc, finish } = assembly()
+  disc(rubber, [0, 0, 0], radius - .012, .235, true)
+  for (let i = 0; i < 32; i++) {
+    const a = i * Math.PI / 16
+    box(0x292931, [0, .33 * Math.cos(a), .33 * Math.sin(a)], [.217, .02, .052], 0, a)
+  }
+  for (const side of [-1, 1]) {
+    disc(cream, [.12 * side, 0, 0], .213, .013, true)
+    disc(trim, [.13 * side, 0, 0], .181, .011, true)
+    for (let i = 0; i < 5; i++) {
+      box(cream, [.139 * side, 0, 0], [.016, .39, .041], 0, i * Math.PI / 5)
+    }
+    disc(steel, [.15 * side, 0, 0], .073, .021, true)
+    disc(gold, [.162 * side, 0, 0], .042, .01, true)
+  }
+  return finish()
+}
+
+function body() {
+  const { box, disc, panel, finish } = assembly()
+  box(rubber, [0, .44, 0], [1.29, .45, 3.73], .07)
+  box(paint, [0, .814, 0], [1.74, .216, 3.92], .092)
+  box(paint, [0, .508, 0], [1.71, .537, 1.65], .055)
+  for (const end of [-1, 1]) {
+    box(paint, [0, .54, end * 1.79], [1.684, .5, .338], .045)
+    box(trim, [0, .44, end * 1.919], [1.76, .269, .21], .066)
+    box(highlight, [0, .302, end * 1.917], [1.735, .106, .201], .036)
+    box(rubber, [0, .452, end * 2.021], [.95, .15, .023])
+  }
+
+  // Tapered cabin, separate panes and pillars.
+  box(highlight, [0, 1.432, .47], [1.394, .102, 1.762], .048)
+  for (const [bottom, top, direction] of [[-1.12, -.38, -1], [1.817, 1.3, 1]]) {
+    panel(trim, [-.826, .88, bottom], [.826, .88, bottom], [.672, 1.43, top], [-.672, 1.43, top])
+    const edge = (fraction: number) => THREE.MathUtils.lerp(bottom, top, fraction) + direction * .009
+    panel(glass, [-.75, .935, edge(.1)], [.75, .935, edge(.1)],
+      [.622, 1.375, edge(.9)], [-.622, 1.375, edge(.9)])
+  }
+  for (const s of [-1, 1]) {
+    const side = (y: number, z: number, offset = 0): Point => [s * (.82 - (y - .9) * .28 + offset), y, z]
+    panel(trim, side(.88, -1.12), side(1.43, -.38), side(1.43, 1.3), side(.88, 1.817))
+    panel(glass, side(.95, -.958, .008), side(1.37, -.357, .008), side(1.37, .426, .008), side(.95, .426, .008))
+    panel(glass, side(.95, .507, .008), side(1.37, .507, .008), side(1.37, 1.256, .008), side(.95, 1.632, .008))
+    box(trim, [s * .848, .997, -.741], [.202, .065, .088])
+    box(paint, [s * .929, 1.021, -.739], [.174, .124, .169], .047)
+    box(steel, [s * .929, 1.021, -.654], [.139, .079, .013])
+    box(trim, [s * .872, .814, .281], [.025, .042, .185])
+    box(trim, [s * .861, .29, 0], [.067, .105, 1.66])
+    box(cream, [s * .862, .465, 0], [.019, .168, 1.64])
+    panel(gold, [s * .878, .382, .06], [s * .878, .382, .39],
+      [s * .878, .881, .924], [s * .878, .881, .594])
+
+    // Flared wheel arches follow the tyre, leaving the underside open.
+    for (const z of [-1.22, 1.22]) {
+      for (let i = -4; i <= 4; i++) {
+        const a = i * Math.PI / 9
+        box(paint, [s * .78, radius + .438 * Math.cos(a), z + .438 * Math.sin(a)],
+          [.265, .104, .174], .016, a)
+        box(trim, [s * .9, radius + .403 * Math.cos(a), z + .403 * Math.sin(a)],
+          [.042, .048, .154], 0, a)
+      }
+    }
+    box(rubber, [s * .749, .266, 1.597], [.283, .346, .035])
+    box(cream, [s * .46, .926, -1.367], [.118, .012, 1.007])
+    box(cream, [s * .46, 1.486, .47], [.118, .013, 1.686])
+    box(trim, [s * .58, .724, -1.958], [.461, .203, .055], .026)
+    box(cream, [s * .521, .73, -1.988], [.284, .144, .033], .016)
+    box(gold, [s * .732, .73, -1.988], [.097, .144, .032], .013)
+    disc(trim, [s * .235, .594, -2.03], .144, .126)
+    disc(0xffda7c, [s * .235, .594, -2.098], .113, .018)
+    box(trim, [s * .589, .722, 1.953], [.455, .21, .061], .025)
+    box(0xe63c26, [s * .539, .734, 1.986], [.294, .139, .031], .013)
+    box(gold, [s * .743, .734, 1.986], [.088, .139, .031])
+    box(trim, [s * .546, 1.053, 1.834], [.065, .383, .117], .016, .19)
+    box(paint, [s * .792, 1.249, 1.847], [.041, .154, .342], .017, -.12)
+  }
+  box(highlight, [0, 1.246, 1.847], [1.584, .078, .315], .027, -.12)
+  box(trim, [0, .719, -1.959], [.706, .224, .055])
+  for (const y of [.68, .74, .8]) box(steel, [0, y, -1.99], [.637, .012, .014])
+  box(cream, [0, .696, 1.969], [.418, .128, .02])
+  box(paint, [0, 1.506, -.026], [.503, .084, .338], .035)
+  box(trim, [0, 1.517, -.194], [.412, .04, .013])
+  return finish()
+}
+
+// Local forward is -Z. Steering is yaw in radians, positive to the driver's left.
+export function createRallyCar() {
+  const group = new THREE.Group()
+  group.name = 'Rally hatch'
+  group.add(body())
+  const tyre = wheel()
+  const wheels = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => {
+    const pivot = new THREE.Group()
+    pivot.position.set(x, radius, z)
+    const axle = tyre.clone()
+    pivot.add(axle)
+    group.add(pivot)
+    return { pivot, axle }
+  }))
+  return {
+    group, wheels,
+    setSteering(radians: number) {
+      for (const { pivot } of wheels) if (pivot.position.z < 0) pivot.rotation.y = radians
+    },
+    roll(metres: number) {
+      for (const { axle } of wheels) axle.rotation.x -= metres / radius
+    },
+  }
+}

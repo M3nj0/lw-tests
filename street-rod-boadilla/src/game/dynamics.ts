@@ -1,0 +1,226 @@
+import type { Elevation } from '../editor/corridor-profile.ts'
+import type { TrackPoint } from '../track.ts'
+import type { DriveInput, Gear } from './course.ts'
+import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
+
+const radius = .34
+const ratios = { [-1]: 6, 0: 0, 1: 3.78, 2: 2.52, 3: 1.81, 4: 1.36, 5: 1.02 }
+const finalDrive = 4.1
+const torque = [[900, 145], [1800, 250], [3000, 380], [4200, 445], [5600, 440],
+  [6500, 425], [7200, 400], [7600, 370], [7800, 350]]
+const steering = [[0, 32], [30, 25], [60, 14]]
+const radians = Math.PI / 180
+const topSpeed = 220 / 3.6
+
+function clamp(value: number, min = 0, max = 1) {
+  return Math.max(min, Math.min(max, value))
+}
+
+function curve(points: number[][], x: number) {
+  for (let i = 1; i < points.length; i++) {
+    const [end, b] = points[i]
+    if (x > end) continue
+    const [start, a] = points[i - 1]
+    return a + (b - a) * clamp((x - start) / (end - start))
+  }
+  return points[points.length - 1][1]
+}
+
+export function createMotion(point: TrackPoint, heading: number, ground: Elevation) {
+  return {
+    ...createSuspension(point, heading, ground),
+    point, heading, steering: 0, speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
+    rearSlide: 0, skid: 0, gear: 0 as Gear, rpm: 900, throttle: 0, clutch: 0, shiftTime: 0,
+    shudder: 0, firingPhase: 0,
+    engagementPending: false, limiterCut: false, limiterExposure: 0, damage: 0, engineFailed: false,
+  }
+}
+
+export type Motion = ReturnType<typeof createMotion>
+
+export function lockedRpm(forwardMps: number, gear: Gear) {
+  return Math.abs(forwardMps) * ratios[gear] * finalDrive * 60 / (2 * Math.PI * radius)
+}
+
+export function canShift(car: Motion, gear: Gear) {
+  // Match the direction of travel even when the previous gear was neutral.
+  return gear === 0 || car.speed < .5 || (gear < 0) === (car.forwardSpeed < 0)
+}
+
+export function requestShift(car: Motion, gear: Gear) {
+  if (gear === car.gear || !canShift(car, gear)) return
+  car.gear = gear
+  car.shiftTime = gear === 0 ? 0 : .16
+  car.engagementPending = gear !== 0
+}
+
+function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boolean, dt: number) {
+  const pedal = input.throttle && !input.brake
+  car.shiftTime = input.clutch && car.gear !== 0 ? .16 : Math.max(0, car.shiftTime - dt)
+  car.shudder = 0
+  if (car.engineFailed) {
+    car.rpm = Math.max(0, car.rpm - dt * 9500)
+    return 0
+  }
+  const bite = clamp(1 - car.shiftTime / .1)
+  const disengaged = car.gear === 0 || input.clutch
+  const roadCoupled = loaded && !disengaged && bite > 0
+  const shaft = lockedRpm(forward, car.gear)
+  const forced = roadCoupled && shaft > 8000
+  if (car.engagementPending && roadCoupled) {
+    car.engagementPending = false
+    if (forced) {
+      car.damage += clamp((shaft - 8000) / 2500)
+      car.rpm = shaft
+      for (const wheel of car.wheels) wheel.slip = -.23
+    }
+  }
+  if (forced) car.damage += .2 * dt
+  if (pedal && (car.limiterCut || (car.limiterExposure > 0 && car.rpm >= 7300))) {
+    car.limiterExposure += dt
+    if (car.limiterExposure > 1.25) car.damage += .12 * dt
+  } else car.limiterExposure = Math.max(0, car.limiterExposure - dt * 2)
+
+  if (car.damage >= 1) {
+    car.damage = 1
+    car.engineFailed = true
+    car.throttle = car.clutch = 0
+    car.limiterCut = false
+    return 0
+  }
+
+  car.throttle = pedal ? (disengaged || !loaded ? 1 : bite) : 0
+  car.clutch = 0
+  const ratio = ratios[car.gear]
+  let torqueFactor = 1
+  if (disengaged || !loaded) {
+    // A jump removes road torque, but the crank still spins the transmission
+    // and wheels. Reflect wheel inertia through the square of the gear ratio.
+    car.clutch = disengaged ? 0 : bite
+    const inertia = disengaged ? 1 : 1 + bite * (2 + 3 / ratio ** 2)
+    const freeRev = car.throttle && !car.limiterCut ? 9000 : -5000
+    car.rpm = Math.max(900, car.rpm + freeRev * dt / inertia)
+  } else if (roadCoupled) {
+    // The rear handbrake can lock both back wheels while the engine is pulling.
+    const slip = (car.wheels[0].slip + car.wheels[1].slip) / 2
+    const wheelRpm = shaft * (1 + slip)
+    // The automatic launch clutch can slip more in the short ratios. In a
+    // tall gear the engine bogs close to idle until road speed catches up.
+    const leverage = clamp((ratio - ratios[5]) / (ratios[1] - ratios[5]))
+    const launch = 900 + 1900 * leverage * car.throttle
+    car.clutch = bite * clamp(wheelRpm / launch + car.throttle * .4)
+    const load = car.throttle * clamp((ratios[2] - ratio) / (ratios[2] - ratios[5]))
+      * clamp((2200 - wheelRpm) / 1100)
+    // Alternate strong and weak combustion cycles. Use the same oscillation
+    // for the crank, wheel torque, sound and body, independent of render FPS.
+    car.firingPhase = (car.firingPhase + dt * car.rpm / 240) % 1
+    car.shudder = load * Math.sin(2 * Math.PI * car.firingPhase)
+    torqueFactor = 1 - .6 * load + 1.25 * car.shudder
+    const target = Math.max(launch - 150 * load, wheelRpm) + 230 * car.shudder
+    const response = wheelRpm < launch || bite < 1 ? .055 : .012
+    car.rpm += (target - car.rpm) * (1 - Math.exp(-dt / response))
+  } else car.rpm = Math.max(900, car.rpm - dt * 3500)
+
+  if (car.rpm >= 7700) car.limiterCut = true
+  else if (car.rpm < 7550) car.limiterCut = false
+  if (!roadCoupled) return 0
+  if (forced) return -5
+  if (car.limiterCut || !pedal) return -(.4 + 1.6 * car.rpm / 7700) * car.clutch
+  const health = 1 - .6 * Math.max(0, car.damage - .5)
+  // Meter torque in the short reverse gear so keyboard taps permit parking.
+  const throttleLimit = car.gear === -1 ? .3 : 1
+  const output = curve(torque, car.rpm) * torqueFactor * throttleLimit * health * car.clutch
+  return output * ratio * finalDrive * .9 / (mass * radius)
+}
+
+export function stepMotion(car: Motion, input: DriveInput, dt: number) {
+  const { speed, heading, sideslip } = car
+  // Integrate speed along the current path. A direction change has to pass
+  // through zero, even when the opposite gear engages at a crawl.
+  const sign = (speed > 0 ? car.forwardSpeed : car.gear) < 0 ? -1 : 1
+  const gearSign = car.gear < 0 ? -1 : 1
+  const forward = speed * Math.cos(sideslip), side = speed * Math.sin(sideslip)
+  const load = car.wheels.reduce((sum, w) => sum + w.load, 0)
+  const torqueDemand = powertrain(car, input, forward, load > 0, dt)
+  const drive = sign === gearSign ? torqueDemand : -Math.abs(torqueDemand)
+  const support = clamp(load / (mass * gravity))
+  const grip = support * car.grip
+  // Limit keyboard lock by both the rack and a 22 m/s² lateral acceleration
+  // budget. The bicycle radius then grows with speed even at full throttle.
+  const lock = Math.min(radians * curve(steering, speed * 3.6), Math.atan2(2 * halfBase * 22, speed ** 2))
+  car.steering += (-input.steer * lock - car.steering) * (1 - Math.exp(-dt / (input.steer ? .075 : .055)))
+  const steer = clamp(-car.steering / lock, -1, 1)
+  const sliding = input.handbrake && car.wheels.some(w => w.ahead < 0 && w.load > 0)
+  car.rearSlide += ((sliding ? 1 : 0) - car.rearSlide) * (1 - Math.exp(-dt / (sliding ? .085 : .16)))
+  // Reserve grip for steering instead of letting full power saturate the tyres.
+  const effort = drive > 0 ? Math.min(11.6, drive) * (1 - .72 * steer ** 2) : drive
+
+  let longitudinal = 0
+  const skidScale = clamp((speed - 2) / 4)
+  for (const wheel of car.wheels) {
+    if (!wheel.load) {
+      const unloaded = car.gear === 0 || input.clutch ? sign * forward : gearSign * car.rpm / lockedRpm(1, car.gear)
+      wheel.spin -= unloaded * dt / radius
+      wheel.slip = wheel.skid = 0
+      continue
+    }
+    const front = wheel.ahead > 0
+    const locked = !front && input.handbrake
+    const traction = 1.55 * gravity * grip * wheel.load / load
+    const demand = locked ? -traction : (input.brake ? -14 : effort) * wheel.load / load
+    const push = clamp(demand, -traction, traction)
+    const angle = (front ? -car.steering : 0) - Math.atan2(side + sign * car.yawRate * wheel.ahead, Math.max(4, forward))
+    longitudinal += push
+    const excess = locked ? -1 : input.brake ? -.15 * clamp(-demand / traction) ** 4
+      : .12 * clamp((drive - 11.6) / 3) * clamp((14 - speed) / 6) * (1 - steer ** 2)
+    wheel.slip += (excess - wheel.slip) * (1 - Math.exp(-dt / .065))
+    wheel.spin -= sign * forward * (1 + wheel.slip) * dt / radius
+    const scrub = clamp((Math.abs(wheel.slip) - .08) / .17)
+    const squeal = clamp((Math.abs(angle) / radians - 5) / 13)
+    wheel.skid = Math.max(scrub, squeal) * skidScale
+  }
+  // When the rear steps out the nose leads the path. On release the tyres
+  // pull the path back towards the nose, with little rotation in reverse.
+  const rollingSlip = input.brake ? 15 : 4
+  const slipAngle = rollingSlip + (28 - rollingSlip) * car.rearSlide
+  const targetSlip = -sign * steer * clamp((speed - 3) / 10) * radians * slipAngle
+  const correction = clamp((sideslip - targetSlip) / .16, -1.6, 1.6)
+  const steerRate = sign * speed * Math.tan(steer * lock) / (2 * halfBase) * (1 + .15 * car.rearSlide)
+  const catchUp = correction * sideslip > 0 ? .8 * correction : 0
+  const maxRate = 30 / Math.max(1, speed)
+  const pathRate = clamp(steerRate - catchUp, -maxRate, maxRate)
+  const bendRate = pathRate * grip
+  car.yawRate += (pathRate + correction - car.yawRate) * grip * (1 - Math.exp(-dt / .055))
+  const lateral = sign * speed * bendRate
+  const drag = .47 * speed * speed / mass
+  const [fl, fr, rl, rr] = car.wheels
+  const grade = (fl.height + fr.height - rl.height - rr.height) / (4 * halfBase)
+  const slope = gravity * grade / Math.hypot(1, grade)
+  let acceleration = longitudinal - drag - support * (.015 * gravity + sign * slope) - .55 * Math.abs(lateral * sideslip)
+  if (load && speed > 216 / 3.6) {
+    acceleration = Math.min(acceleration, Math.max(-3, (topSpeed - speed) * 2.8))
+  }
+  if (drive <= 0 && speed < .1) acceleration = Math.min(0, acceleration)
+  car.speed = Math.max(0, speed + acceleration * dt)
+
+  const yaw = car.yawRate * dt
+  const direction = heading + sideslip
+  car.heading += yaw
+  car.sideslip += bendRate * dt - yaw
+  const next = car.heading + car.sideslip
+  car.vx = sign * car.speed * Math.cos(next)
+  car.vz = sign * car.speed * Math.sin(next)
+  car.forwardSpeed = sign * car.speed * Math.cos(car.sideslip)
+  const x = (Math.cos(direction) * sign * speed + car.vx) * dt / 2
+  const z = (Math.sin(direction) * sign * speed + car.vz) * dt / 2
+  const travel = Math.hypot(x, z)
+  car.point = [car.point[0] + x, car.point[1] + z]
+  // Keep the arcade cornering boost out of the body's roll torque.
+  stepSuspension(car, car.point, car.heading, travel, sign * (car.speed - speed) / dt, clamp(lateral, -14, 14), dt)
+  car.skid = 0
+  for (const wheel of car.wheels) {
+    if (!wheel.contact || !wheel.load || wheel.recovering) wheel.skid = 0
+    car.skid = Math.max(car.skid, wheel.skid)
+  }
+  return travel
+}

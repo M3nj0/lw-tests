@@ -1,0 +1,23 @@
+# Tests
+
+Run all tests with `npm test`. The [documentation suite](docs.test.mjs) checks relative file links and the README tree. The [editor navigation suite](editor-navigation.test.mjs) checks flight, acceleration, jumping, diagonal movement and input reset.
+
+Run the navigation suite in isolation with `node --test tests/editor-navigation.test.mjs`.
+
+The [map asset suite](editor-map-assets.test.mjs) checks export coverage and landmark geometry.
+
+The [editor location suite](editor-location.test.mjs) checks chunk coordinates, compass headings, street lookup across tile edges and water locations.
+
+The [minimap suite](editor-minimap.test.mjs) checks the fixed zoom, centering and marker rotation.
+
+The [street selection suite](editor-streets.test.mjs) checks picking and extending selections across tiles, shared junctions and street name changes. It also checks that the shortest connection uses road length and that an unconnected crossing stays separate. The [save suite](editor-selection-store.test.mjs) checks named records and concurrent saves. The [address search suite](editor-address-search.test.mjs) checks street names, abbreviations and typed addresses.
+
+The [track suite](track.test.mjs) checks direction recovery from street picks, start and finish, checkpoints, arrow height on sloping roads and editor cleanup. It also checks directed branches and confirms that the first track preserves the saved selection.
+
+The [corridor suite](editor-corridor.test.mjs) checks the Nacedero bridge elevation, road and lane continuity, paint containment and terrain conformity, island lamp positions, flag motion, kerb openings, tile atlas selection, removal of conflicting furniture and the replacement batches against the bundled building meshes.
+
+The [rally car suite](rally-car.test.mjs) checks signed travel, front steering, parking orientation and tyre contact on the map.
+
+The [game course suite](game-course.test.mjs) checks timing at the crossings, engine response, input cancellation and wheel contact. The [driving suite](game-driving.test.mjs) checks free steering, instrument angles, lever pickup and gear selection along the gate. The [dynamics suite](game-dynamics.test.mjs) checks reverse, the direction lock, neutral, clutch engagement, low-RPM engine load, acceleration, the fifth-gear limit, engine damage, braking, handbrake slides and suspension. The [runtime suite](game-runtime.test.mjs) checks intro fast-forward, driving time, the chase camera, interpolated vehicle poses and audio response. The [race music suite](game-race-music.test.mjs) checks preparation, playback on track selection, pause and reset.
+
+The [tyre suite](game-tyres.test.mjs) checks the skid audio response, contact and slip, surface-conforming tyre marks, fade, reset and reuse of the bounded geometry.

@@ -1,0 +1,151 @@
+import * as THREE from 'three'
+import { createRallyCar } from '../rally-car.ts'
+import type { TrackPoint } from '../track.ts'
+import { angleBetween } from './chase.ts'
+import type { Drive } from './course.ts'
+
+type Ground = (x: number, z: number) => number
+
+export function capturePose(drive: Drive) {
+  const { point, bodyY, pitch, roll, heading, steering, wheels } = drive
+  return {
+    x: point[0], z: point[1], bodyY, pitch, roll, heading, steering, shudder: drive.shudder,
+    wheels: wheels.map(({ offset, spin }) => ({ offset, spin })),
+  }
+}
+
+export function placeCar(car: ReturnType<typeof createRallyCar>, tyreRadius: number, ground: Ground, point: TrackPoint, forward: TrackPoint) {
+  const [x, z] = point
+  const [dx, dz] = forward
+  const back = new THREE.Vector3(-dx, 0, -dz)
+  const right = new THREE.Vector3(-dz, 0, dx)
+  back.y = (ground(x + back.x * 1.22, z + back.z * 1.22) - ground(x - back.x * 1.22, z - back.z * 1.22)) / 2.44
+  right.y = (ground(x + right.x * .754, z + right.z * .754) - ground(x - right.x * .754, z - right.z * .754)) / 1.508
+  const { group, wheels } = car
+  group.position.set(x, ground(x, z), z)
+  group.up.crossVectors(back, right).normalize()
+  group.lookAt(back.add(group.position))
+  group.updateMatrixWorld(true)
+  const mount = new THREE.Vector3()
+  for (const { pivot } of wheels) {
+    mount.copy(pivot.position).setY(0).applyMatrix4(group.matrixWorld)
+    pivot.position.y = tyreRadius + (ground(mount.x, mount.z) - mount.y) / group.up.y
+  }
+}
+
+export function createDrivingCar(ground: Ground, shadowGround: Ground) {
+  const car = createRallyCar()
+  const tyreRadius = car.wheels[0].pivot.position.y
+  const geometry = new THREE.PlaneGeometry(2.35, 4.55, 6, 8).rotateX(-Math.PI / 2)
+  const positions = geometry.attributes.position
+  const colors = new THREE.BufferAttribute(new Float32Array(positions.count * 4), 4)
+  for (let i = 0; i < positions.count; i++) {
+    const edge = Math.max(Math.abs(positions.getX(i)) / 1.175, Math.abs(positions.getZ(i)) / 2.275)
+    colors.setXYZW(i, 0, 0, 0, Math.min(.51, (1 - edge) * 1.6))
+  }
+  geometry.setAttribute('color', colors)
+  const shadow = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
+  car.group.add(shadow)
+  const shadowPoint = new THREE.Vector3()
+  let departureSpin = 0
+
+  function updateShadow() {
+    const { x, y, z } = car.group.position
+    const surface = shadowGround(x, z)
+    shadow.visible = Number.isFinite(surface)
+    if (!shadow.visible) return
+    shadow.material.opacity = 1 / (1 + Math.max(0, y - surface) * 1.8)
+    for (let i = 0; i < positions.count; i++) {
+      shadowPoint.set(positions.getX(i), 0, positions.getZ(i)).applyMatrix4(car.group.matrixWorld)
+      const sample = shadowGround(shadowPoint.x, shadowPoint.z)
+      const height = Number.isFinite(sample) ? sample : surface
+      positions.setY(i, (height - shadowPoint.y + .012) / Math.max(.25, car.group.up.y))
+    }
+    positions.needsUpdate = true
+    geometry.computeBoundingSphere()
+  }
+
+  return {
+    group: car.group,
+    takeOver(parked: THREE.Group) {
+      car.group.position.copy(parked.position)
+      car.group.quaternion.copy(parked.quaternion)
+      car.group.up.copy(parked.up)
+      const parkedWheels = parked.children.filter(child => child instanceof THREE.Group)
+      car.wheels.forEach(({ pivot, axle }, i) => {
+        pivot.position.y = parkedWheels[i].position.y
+        axle.rotation.x = 0
+      })
+      car.setSteering(0)
+      car.group.updateMatrixWorld(true)
+      updateShadow()
+    },
+    move(point: TrackPoint, forward: TrackPoint, travel: number, steering: number) {
+      placeCar(car, tyreRadius, ground, point, forward)
+      car.setSteering(steering)
+      car.roll(travel)
+      departureSpin = car.wheels[0].axle.rotation.x
+      updateShadow()
+    },
+    render(previous: ReturnType<typeof capturePose>, drive: Drive, fraction: number, reducedMotion = false) {
+      const blend = (from: number, to: number) => THREE.MathUtils.lerp(from, to, fraction)
+      const heading = previous.heading + angleBetween(previous.heading, drive.heading) * fraction
+      const { group, wheels } = car
+      group.position.set(blend(previous.x, drive.point[0]), blend(previous.bodyY, drive.bodyY), blend(previous.z, drive.point[1]))
+      // The hatch faces local -Z. Positive pitch raises its nose, positive roll its right side.
+      const rock = reducedMotion ? 0 : .012 * blend(previous.shudder ?? 0, drive.shudder ?? 0)
+      group.rotation.set(blend(previous.pitch, drive.pitch) + rock, -Math.PI / 2 - heading, blend(previous.roll, drive.roll), 'YXZ')
+      group.up.set(0, 1, 0).applyQuaternion(group.quaternion)
+      car.setSteering(blend(previous.steering, drive.steering))
+      wheels.forEach(({ pivot, axle }, i) => {
+        const from = previous.wheels[i], to = drive.wheels[i]
+        // The extra engine vibration moves only the sprung body.
+        pivot.position.y = tyreRadius + blend(from.offset, to.offset) + rock * pivot.position.z
+        axle.rotation.x = departureSpin + blend(from.spin, to.spin)
+      })
+      group.updateMatrixWorld(true)
+      updateShadow()
+      return heading
+    },
+    dispose() {
+      car.group.removeFromParent()
+      const geometries = new Set<THREE.BufferGeometry>()
+      const materials = new Set<THREE.Material>()
+      car.group.traverse(object => {
+        if (!(object instanceof THREE.Mesh)) return
+        geometries.add(object.geometry)
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material)
+      })
+      for (const shape of geometries) shape.dispose()
+      for (const material of materials) material.dispose()
+    },
+  }
+}
+
+export function pullOut(from: THREE.Group, to: { point: TrackPoint; forward: TrackPoint }) {
+  const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(from.quaternion)
+  const start = new THREE.Vector2(from.position.x, from.position.z)
+  const target = new THREE.Vector2(...to.point)
+  const curve = new THREE.CubicBezierCurve(
+    start,
+    start.clone().add(new THREE.Vector2(nose.x, nose.z).normalize().multiplyScalar(3.2)),
+    target.clone().addScaledVector(new THREE.Vector2(...to.forward), -2.25),
+    target,
+  )
+  const total = curve.getLength()
+  return {
+    sample(progress: number) {
+      const fraction = progress ** 2 * (3 - 2 * progress)
+      const point = curve.getPointAt(fraction)
+      const tangent = curve.getTangentAt(fraction)
+      const ahead = curve.getTangentAt(Math.min(1, fraction + .13))
+      const turn = Math.atan2(tangent.x * ahead.y - tangent.y * ahead.x, tangent.dot(ahead))
+      return {
+        point: [point.x, point.y] as TrackPoint,
+        forward: [tangent.x, tangent.y] as TrackPoint,
+        distance: total * fraction,
+        steering: THREE.MathUtils.clamp(-turn * 1.65, -.59, .59) * Math.sin(Math.PI * progress),
+      }
+    },
+  }
+}

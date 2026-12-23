@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as THREE from 'three'
+import { drivingClock, tickSeconds } from '../src/game/clock.ts'
+import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
+import { chaseCamera, introOrbit } from '../src/game/chase.ts'
+import { createDrivingCar, capturePose } from '../src/game/vehicle.ts'
+import { audioLevels, drivingSound } from '../src/game/sound.ts'
+
+const gas = { throttle: true, brake: false, steer: 0 }
+
+test('fast-forward completes the remaining intro orbit in one second without restarting it', () => {
+  const intro = introOrbit()
+  intro.advance(2)
+  const angle = intro.angle
+  assert.equal(intro.fastForward(), 1)
+  assert.equal(intro.angle, angle)
+  intro.advance(.5)
+  assert.ok(intro.angle > angle && intro.angle < Math.PI * 2)
+  assert.equal(intro.fastForward(), .5)
+  intro.advance(.49)
+  assert.equal(intro.finished, false)
+  intro.advance(.02)
+  assert.equal(intro.finished, true)
+  assert.equal(intro.angle, Math.PI * 2)
+})
+
+test('the intro keeps its usual duration unless a click can finish it sooner', () => {
+  const intro = introOrbit()
+  intro.advance(5.5)
+  assert.equal(intro.finished, false)
+  assert.ok(Math.abs(intro.fastForward() - .3) < 1e-8)
+  intro.advance(.29)
+  assert.equal(intro.finished, false)
+  intro.advance(.02)
+  assert.equal(intro.finished, true)
+})
+
+test('the intro can finish at its click deadline while rendering is behind', () => {
+  const intro = introOrbit()
+  intro.fastForward()
+  intro.finish()
+  assert.equal(intro.finished, true)
+  assert.equal(intro.angle, Math.PI * 2)
+})
+
+test('slow renders retain debt, interleaved timer pumps never double count or backdate commands', () => {
+  function replay(hz) {
+    const clock = drivingClock()
+    let ticks = 0, gasTicks = 0
+    const shifts = []
+    function tick(input, gear) {
+      if (gear !== undefined) shifts.push([ticks, gear])
+      if (input.throttle) gasTicks++
+      ticks++
+    }
+    clock.start(0)
+    clock.queue(250, gas)
+    clock.queue(1300, 2)
+    clock.queue(1350, 0)
+    clock.queue(2550, { ...gas, throttle: false })
+    for (let frame = 1; frame <= 30 * hz; frame++) {
+      const time = frame * 1000 / hz
+      if (time > 1000 && time < 1350) continue
+      const now = time === 1000 || time === 1500 ? time : Math.min(30000, time + Math.sin(frame) * 2)
+      const before = ticks
+      clock.pump(now, tick)
+      assert.ok(ticks - before <= 12)
+      while (clock.behind) clock.pump(now, tick)
+      clock.pump(now, tick)
+    }
+    clock.pump(30000, tick)
+    return { ticks, gasTicks, shifts }
+  }
+  for (const hz of [4, 15, 30, 60, 120]) {
+    assert.deepEqual(replay(hz), { ticks: 3600, gasTicks: 276, shifts: [[156, 2], [162, 0]] })
+  }
+})
+
+test('a two-second stall discards elapsed time, held pedals and pending shifts', () => {
+  const clock = drivingClock()
+  clock.start(0, gas)
+  let ticks = 0
+  clock.pump(10, input => { assert.ok(input.throttle); ticks++ })
+  clock.queue(20, 2)
+  assert.equal(clock.pump(2010, () => ticks++), 'paused')
+  assert.equal(clock.behind, false)
+  clock.pump(2020, (input, gear) => {
+    assert.equal(input.throttle, false)
+    assert.equal(gear, undefined)
+    ticks++
+  })
+  assert.equal(ticks, 2)
+})
+
+test('real drive positions and crossing times replay identically through a 350 ms gap', () => {
+  const gate = x => ({ point: [x, 0], direction: [1, 0] })
+  const course = { start: gate(0), checkpoints: [gate(30), gate(100)], finish: gate(1200) }
+  function replay(hz) {
+    const drive = createDrive(course)
+    const clock = drivingClock()
+    clock.start(0, gas)
+    for (const [t, gear] of [[0, 1], [1500, 2], [2600, 3], [4300, 4], [7100, 5]]) clock.queue(t, gear)
+    const points = []
+    let ticks = 0
+    function tick(input, gear) {
+      if (gear !== undefined) requestShift(drive, gear)
+      stepDrive(course, drive, input, tickSeconds)
+      if (++ticks % 120 === 0) points.push(drive.point)
+    }
+    let now = 0
+    while (now < 30000) {
+      now = now === 1400 ? 1750 : Math.min(now < 1400 ? 1400 : 30000, now + 1000 / hz + Math.sin(now))
+      do {
+        assert.notEqual(clock.pump(now, tick), 'paused')
+      } while (clock.behind)
+    }
+    assert.equal(ticks, 3600)
+    assert.equal(drive.checkpoint, 2)
+    assert.ok(drive.finishedAt > drive.startedAt)
+    return { points, start: drive.startedAt, finish: drive.finishedAt, activeTime: drive.activeTime }
+  }
+  const expected = replay(120)
+  for (const hz of [4, 15, 30, 60]) assert.deepEqual(replay(hz), expected)
+})
+
+test('chase widens smoothly at speed, respects reduced motion and terrain clearance', () => {
+  const camera = new THREE.PerspectiveCamera(60)
+  const car = new THREE.Vector3()
+  const chase = chaseCamera(camera, () => 0)
+  chase.start(0)
+  for (const [speed, distance, height, fov] of [[0, 6.15, 2.6, 60], [100, 7.2, 2.85, 65], [220, 8.6, 3.1, 71]]) {
+    for (let i = 0; i < 180; i++) chase.follow(car, 0, speed / 3.6, 0, 1 / 60, false)
+    assert.ok(camera.position.distanceTo(new THREE.Vector3(-distance, height, 0)) < .15)
+    assert.ok(Math.abs(camera.fov - fov) < 1)
+  }
+  chase.follow(car, 0, 60, 0, .1, true)
+  assert.equal(camera.fov, 60)
+  const hill = chaseCamera(camera, x => x < -4 ? 5 : 0)
+  hill.start(0)
+  hill.follow(car, 0, 0, 0, .1, false)
+  assert.ok(camera.position.x >= -4 || camera.position.y >= 5.85)
+})
+
+test('reversing straight keeps the camera centered behind the hatch', () => {
+  const camera = new THREE.PerspectiveCamera(60)
+  const chase = chaseCamera(camera, () => 0)
+  chase.start(0)
+  chase.follow(new THREE.Vector3(), 0, -6, 0, .1, false)
+  assert.ok(Math.abs(camera.position.z) < .001 && camera.position.x < 0)
+})
+
+test('airborne transforms interpolate shortest heading, droop, wheel spin and shadow on the road', () => {
+  const car = createDrivingCar(() => 0, () => 0)
+  const drive = {
+    point: [0, 0], bodyY: 0, heading: Math.PI - .1, pitch: 0, roll: 0, steering: 0,
+    wheels: Array.from({ length: 4 }, () => ({ offset: 0, spin: 0 })),
+  }
+  const before = capturePose(drive)
+  drive.bodyY = 2
+  drive.heading = -Math.PI + .1
+  drive.wheels[0].offset = -.12
+  drive.wheels[0].spin = -1
+  const heading = car.render(before, drive, .5)
+  assert.ok(Math.abs(Math.cos(heading) + 1) < 1e-6)
+  assert.equal(car.group.position.y, 1)
+  const [left, right] = car.group.children.filter(child => child.isGroup)
+  assert.ok(Math.abs(right.position.y - left.position.y - .06) < 1e-6)
+  assert.equal(left.children[0].rotation.x, -.5)
+  const shadow = car.group.children.at(-1)
+  assert.ok(shadow.material.opacity < 1)
+  assert.ok(Math.abs(shadow.geometry.attributes.position.getY(0) + 1 - .012) < 1e-6)
+  car.dispose()
+})
+
+test('engine follows firing order, skid requires contact and combustion stops after failure', () => {
+  const drive = { rpm: 900, throttle: 1, skid: 1, airborne: false, engineFailed: false, limiterCut: false }
+  for (const [rpm, hz] of [[900, 30], [6000, 200], [7178, 239.27], [5310, 177]]) {
+    assert.ok(Math.abs(audioLevels({ ...drive, rpm }).frequency - hz) < .01)
+  }
+  assert.ok(audioLevels(drive).skid > 0)
+  assert.equal(audioLevels({ ...drive, airborne: true }).skid, 0)
+  assert.equal(audioLevels({ ...drive, limiterCut: true }).engine, 0)
+  assert.equal(audioLevels({ ...drive, engineFailed: true }).engine, 0)
+})
+
+test('lugging pulses the engine and rocks the body without shaking the camera or lifting wheels', () => {
+  const drive = createDrive({ start: { point: [4, 0], direction: [1, 0] } })
+  const car = createDrivingCar(() => 0, () => 0)
+  const front = car.group.children.find(child => child.isGroup)
+  const mountHeight = front.position.y
+  const volume = []
+  for (const shudder of [-1, 1]) {
+    drive.shudder = shudder
+    volume.push(audioLevels(drive).engine)
+    const pose = capturePose(drive)
+    car.render(pose, drive, 1)
+    assert.ok(car.group.rotation.x * shudder > .005)
+    assert.equal(car.group.position.y, 0)
+    assert.ok(Math.abs(front.getWorldPosition(new THREE.Vector3()).y - mountHeight) < .001)
+    car.render(pose, drive, 1, true)
+    assert.equal(car.group.rotation.x, 0)
+  }
+  assert.ok(volume[1] > volume[0] * 1.5)
+  car.dispose()
+})
+
+test('denied audio stays silent, retries only on trusted interaction and stops on teardown', () => {
+  const original = globalThis.AudioContext
+  let attempts = 0
+  globalThis.AudioContext = class {
+    constructor() {
+      attempts++
+      throw new Error('Audio unavailable')
+    }
+  }
+  const owner = new AbortController()
+  try {
+    const sound = drivingSound(owner.signal)
+    sound.play({}, false)
+    assert.equal(attempts, 0)
+    sound.play({}, true)
+    sound.update({})
+    sound.pause()
+    sound.play({}, false)
+    assert.equal(attempts, 1)
+    sound.play({}, true)
+    owner.abort()
+    sound.play({}, true)
+    assert.equal(attempts, 2)
+  } finally {
+    owner.abort()
+    if (original === undefined) delete globalThis.AudioContext
+    else globalThis.AudioContext = original
+  }
+})

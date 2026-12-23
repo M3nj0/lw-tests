@@ -1,0 +1,15 @@
+# Architecture
+
+Vite serves the root HTML page and loads the [browser entry point](../../src/main.ts). The entry point mounts the [creation viewport module](../../src/editor/README.md) into the app container. The module owns its canvas, map scene, camera and input lifecycle. The production build writes static files to `dist/`.
+
+The [asset index](../../public/README.md) describes the bundled map data and textures. The [creation viewport guide](../editor.md) lists the desktop controls.
+
+The creation viewport streams the rendered map exports as images, an elevation grid and compressed glTF tiles. The original viewer produced the static artwork in an offline export. The editor loads those files through its own map module.
+
+The [Nacedero corridor](../../public/README.md#nacedero-corridor) adds localized surfaces and street details over the streamed map. The editor samples its raised bridge surface for walking and street selection. The underlying terrain retains the stream channel.
+
+A [track](../../src/track.ts) has a start, a finish and directed legs in the map's metre grid. A junction can split into multiple legs or join them again. A branched definition stores its ordered checkpoints as junction IDs. A linear definition stores checkpoints as increasing distances from the start. The [track selector](../../src/editor/track-view.ts) loads definitions from the [track catalog](../../public/tracks/index.json) and projects arrows along each leg half a metre above the road.
+
+The [game entry](../../game/index.html) uses its own [Vite configuration](../../vite.game.config.ts) and builds to `dist-game/`. The [loading layer](../../src/game/main.ts) obtains verified [map packs](../../game/map-packs.mjs) from the browser cache or the web server. The game passes a local asset reader to the shared [map renderer](../../src/editor/map.ts). It can then decode nearby tiles while the packed data stays available locally. The [creation viewport](../../src/editor/README.md) keeps its original streamed data path and separate build.
+
+The [saved drives, replay and AI driving proposal](drive-replays.md) describes how human and programmatic drivers could share the same simulation and recording format.

@@ -1,0 +1,847 @@
+{
+  "version": 1,
+  "name": "limpiar-2",
+  "kind": "street",
+  "streetNames": [
+    "Calle de los Mártires",
+    "Carretera de Majadahonda"
+  ],
+  "sections": [
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 1,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          682.245,
+          -286.44500000000005
+        ],
+        [
+          666.57,
+          -312.41
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          666.57,
+          -312.41
+        ],
+        [
+          662.54,
+          -319.11
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          662.54,
+          -319.11
+        ],
+        [
+          657.39,
+          -328.76
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          657.39,
+          -328.76
+        ],
+        [
+          641.98,
+          -355.38
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          641.98,
+          -355.38
+        ],
+        [
+          633.37,
+          -369.43
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 5,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          633.37,
+          -369.43
+        ],
+        [
+          624.76,
+          -383.48
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          624.76,
+          -383.48
+        ],
+        [
+          619.2,
+          -391.74
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          619.2,
+          -391.74
+        ],
+        [
+          613.41,
+          -400
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          613.41,
+          -400
+        ],
+        [
+          612.65,
+          -401.09
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          612.65,
+          -401.09
+        ],
+        [
+          611.04,
+          -403.39
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          611.04,
+          -403.39
+        ],
+        [
+          604.79,
+          -412.31
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          604.79,
+          -412.31
+        ],
+        [
+          588.8,
+          -435.14
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          588.8,
+          -435.14
+        ],
+        [
+          580.9,
+          -445.07
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          580.9,
+          -445.07
+        ],
+        [
+          569.91,
+          -459.06
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          569.91,
+          -459.06
+        ],
+        [
+          557.17,
+          -472.74
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          557.17,
+          -472.74
+        ],
+        [
+          546.51,
+          -482.59
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 8,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          546.51,
+          -482.59
+        ],
+        [
+          535.27,
+          -491.11
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 9,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          535.27,
+          -491.11
+        ],
+        [
+          523.23,
+          -499.04
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 10,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          523.23,
+          -499.04
+        ],
+        [
+          496.77,
+          -514.42
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 11,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          496.77,
+          -514.42
+        ],
+        [
+          477.92999999999995,
+          -525.37
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 11,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          477.92999999999995,
+          -525.37
+        ],
+        [
+          459.09,
+          -536.32
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 12,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          459.09,
+          -536.32
+        ],
+        [
+          442.12,
+          -545.79
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 13,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          442.12,
+          -545.79
+        ],
+        [
+          420.12,
+          -558.57
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 14,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          420.12,
+          -558.57
+        ],
+        [
+          400,
+          -570.28
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          400,
+          -570.28
+        ],
+        [
+          386.02,
+          -578.41
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          386.02,
+          -578.41
+        ],
+        [
+          381.11,
+          -581.15
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          381.11,
+          -581.15
+        ],
+        [
+          356.12,
+          -595.335
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 2,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          356.12,
+          -595.335
+        ],
+        [
+          331.13,
+          -609.52
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          331.13,
+          -609.52
+        ],
+        [
+          316.37,
+          -617.9
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          316.37,
+          -617.9
+        ],
+        [
+          309.31,
+          -622.38
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          309.31,
+          -622.38
+        ],
+        [
+          292.84,
+          -634.8
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          292.84,
+          -634.8
+        ],
+        [
+          285.51,
+          -641.99
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          285.51,
+          -641.99
+        ],
+        [
+          279.4,
+          -648.82
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          279.4,
+          -648.82
+        ],
+        [
+          273.19,
+          -656.68
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          273.19,
+          -656.68
+        ],
+        [
+          268.39,
+          -664.65
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          268.39,
+          -664.65
+        ],
+        [
+          264.16,
+          -675.13
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          264.16,
+          -675.13
+        ],
+        [
+          263.27,
+          -678.04
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          263.27,
+          -678.04
+        ],
+        [
+          261.3,
+          -684.39
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 8,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          261.3,
+          -684.39
+        ],
+        [
+          258.73,
+          -694.17
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 9,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          258.73,
+          -694.17
+        ],
+        [
+          256.54,
+          -703.38
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 10,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          256.54,
+          -703.38
+        ],
+        [
+          255.48,
+          -711.73
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 11,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          255.48,
+          -711.73
+        ],
+        [
+          254.42,
+          -720.11
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 75,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 9.6,
+      "points": [
+        [
+          254.42,
+          -720.11
+        ],
+        [
+          255.1,
+          -730.54
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 75,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 9.6,
+      "points": [
+        [
+          255.1,
+          -730.54
+        ],
+        [
+          257.12,
+          -740.27
+        ]
+      ]
+    }
+  ]
+}

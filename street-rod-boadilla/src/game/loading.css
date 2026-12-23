@@ -1,0 +1,93 @@
+:root {
+  background: #0b292c;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+#game,
+.loading-screen {
+  position: fixed;
+  inset: 0;
+}
+
+.loading-screen {
+  z-index: 10;
+  background: #0b292c;
+  color: #fff1d2;
+  font: 1rem system-ui, sans-serif;
+}
+
+.loading-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+.loading-screen progress,
+.loading-error {
+  position: absolute;
+  left: 50%;
+  bottom: max(4%, calc(env(safe-area-inset-bottom) + 10px));
+  transform: translateX(-50%);
+}
+
+.loading-screen progress {
+  width: min(52vw, 620px);
+  height: 6px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: #142f31;
+  accent-color: #e3b649;
+  box-shadow: 0 0 0 1px #e3b64970;
+}
+
+.loading-screen progress::-webkit-progress-bar { background: #142f31; }
+.loading-screen progress::-webkit-progress-value { background: #e3b649; }
+.loading-screen progress::-moz-progress-bar { background: #e3b649; }
+
+.loading-screen progress:indeterminate {
+  background: #e3b649;
+  animation: loading-pulse 1.4s ease-in-out infinite alternate;
+}
+
+.loading-screen progress:indeterminate::-webkit-progress-bar {
+  background: #e3b649;
+}
+
+@keyframes loading-pulse {
+  from { opacity: .4; }
+  to { opacity: 1; }
+}
+
+.loading-error {
+  max-width: 90vw;
+  padding: .8rem 1rem;
+  border-radius: .35rem;
+  background: #0b292c;
+  text-align: center;
+}
+
+.loading-error p { margin: 0 0 .6rem; }
+
+.loading-error button {
+  padding: .35rem .85rem;
+  border: 1px solid #e3b649;
+  border-radius: .25rem;
+  background: #142f31;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.loading-error button:focus-visible { outline: 2px solid #fff1d2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-screen progress:indeterminate { animation: none; }
+}

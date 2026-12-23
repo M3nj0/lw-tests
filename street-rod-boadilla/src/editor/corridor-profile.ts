@@ -1,0 +1,70 @@
+import type { Point } from './roads.ts'
+
+export type Elevation = (x: number, z: number) => number
+export type RoadVertex = { point: Point; width: number; street?: string | null }
+export type BridgeSurvey = {
+  name: string
+  osmWay: number
+  start: Point
+  end: Point
+  width: number
+  elevation: [number, number]
+  approach: number
+  footbridge: [Point, Point]
+  footbridgeWidth: number
+  channel: Point[]
+}
+export type Frontage = {
+  tile: string
+  id: string
+  color: string
+  trim: string
+  style: 'residential' | 'stone' | 'church' | 'library' | 'shopfront'
+  details?: 'balconies' | 'solid-balconies' | 'glazed-bays' | 'convent' | 'public-building'
+}
+export type CorridorSurvey = {
+  sourceSelection: string
+  roads: RoadVertex[][]
+  bridge: BridgeSurvey
+  roundabout: { center: Point; ring: Point[] }
+  walls: { points: Point[]; height: number; width: number }[]
+  fronts: Frontage[]
+}
+
+export function bridgeCoordinates(bridge: BridgeSurvey) {
+  const [x, z] = bridge.start
+  const dx = bridge.end[0] - x
+  const dz = bridge.end[1] - z
+  const length = Math.hypot(dx, dz)
+  const alongX = dx / length
+  const alongZ = dz / length
+  return {
+    length,
+    project(xWorld: number, zWorld: number) {
+      const rx = xWorld - x
+      const rz = zWorld - z
+      return { distance: rx * alongX + rz * alongZ, offset: rz * alongX - rx * alongZ }
+    },
+    point(distance: number, offset = 0): Point {
+      return [x + alongX * distance - alongZ * offset, z + alongZ * distance + alongX * offset]
+    },
+    deck(distance: number) {
+      const ratio = Math.max(0, Math.min(1, distance / length))
+      return bridge.elevation[0] + (bridge.elevation[1] - bridge.elevation[0]) * ratio
+    },
+  }
+}
+
+export function correctedRoadElevation(ground: Elevation, bridge: BridgeSurvey): Elevation {
+  const { project, deck, length } = bridgeCoordinates(bridge)
+  return (x, z) => {
+    const terrain = ground(x, z)
+    const { distance, offset } = project(x, z)
+    if (Math.abs(offset) > bridge.width / 2 + .35) return terrain
+    const outside = Math.max(0, -distance, distance - length)
+    if (outside >= bridge.approach) return terrain
+    const t = 1 - outside / bridge.approach
+    const blend = t * t * (3 - 2 * t)
+    return terrain + Math.max(0, deck(distance) - terrain) * blend
+  }
+}

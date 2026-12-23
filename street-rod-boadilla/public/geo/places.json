@@ -1,0 +1,26 @@
+{
+  "areas": [
+    { "name": "Casco histórico", "x": 969, "z": -240 },
+    { "name": "Sector B", "x": -940, "z": -550 },
+    { "name": "Monte de Boadilla", "x": 2175, "z": -406 },
+    { "name": "Las Lomas", "x": -678, "z": -2786 },
+    { "name": "Ciudad Financiera", "x": 1410, "z": 1306 },
+    { "name": "Montepríncipe", "x": 3585, "z": -323 },
+    { "name": "Valenoso", "x": -2200, "z": -1040 },
+    { "name": "El Pastel", "x": -2970, "z": -1650 },
+    { "name": "Parque Boadilla", "x": -3100, "z": -3300 },
+    { "name": "Valdepastores", "x": 40, "z": -1800 },
+    { "name": "Bonanza", "x": -1580, "z": -4490 },
+    { "name": "Olivar de Mirabal", "x": -1550, "z": -2100 },
+    { "name": "Viñas Viejas", "x": -1300, "z": -1250 },
+    { "name": "Sector S", "x": -260, "z": 140 },
+    { "name": "Las Eras", "x": 370, "z": 120 },
+    { "name": "Romanillos", "x": -4500, "z": -3550 },
+    { "name": "Los Fresnos", "x": 1880, "z": -3450 },
+    { "name": "Valdecabañas", "x": 450, "z": -3990 },
+    { "name": "Playa del Sur", "x": 1216, "z": 3186, "radius": 420 }
+  ],
+  "landmarks": [
+    { "name": "Palacio del Infante Don Luis", "x": 876.85, "z": -333.21 }
+  ]
+}

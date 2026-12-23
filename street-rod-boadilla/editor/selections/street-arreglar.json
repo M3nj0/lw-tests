@@ -1,0 +1,620 @@
+{
+  "version": 1,
+  "name": "arreglar",
+  "kind": "street",
+  "streetNames": [
+    "Avenida de Adolfo Suárez",
+    "M-513",
+    "Carretera de Pozuelo a Boadilla"
+  ],
+  "sections": [
+    {
+      "tile": "1_-1",
+      "roadIndex": 35,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          741.2,
+          -249.98
+        ],
+        [
+          758.47,
+          -265.805
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 35,
+      "segmentIndex": 3,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          758.47,
+          -265.805
+        ],
+        [
+          775.74,
+          -281.63
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 35,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          775.74,
+          -281.63
+        ],
+        [
+          787.87,
+          -292.485
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 35,
+      "segmentIndex": 4,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          787.87,
+          -292.485
+        ],
+        [
+          800,
+          -303.34
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          800,
+          -303.34
+        ],
+        [
+          821.095,
+          -322.215
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          821.095,
+          -322.215
+        ],
+        [
+          842.19,
+          -341.09
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          842.19,
+          -341.09
+        ],
+        [
+          863.9666666666667,
+          -359.90666666666664
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 1,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          863.9666666666667,
+          -359.90666666666664
+        ],
+        [
+          885.7433333333333,
+          -378.72333333333336
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 1,
+      "partIndex": 2,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          885.7433333333333,
+          -378.72333333333336
+        ],
+        [
+          907.52,
+          -397.54
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 137,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          907.52,
+          -397.54
+        ],
+        [
+          910.46,
+          -400
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          910.46,
+          -400
+        ],
+        [
+          916.43,
+          -404.99
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          916.43,
+          -404.99
+        ],
+        [
+          934.41,
+          -421.22
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          934.41,
+          -421.22
+        ],
+        [
+          957.0966666666667,
+          -438.04
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 2,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          957.0966666666667,
+          -438.04
+        ],
+        [
+          979.7833333333333,
+          -454.86
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 2,
+      "partIndex": 2,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          979.7833333333333,
+          -454.86
+        ],
+        [
+          1002.47,
+          -471.68
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 21,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          1008.37,
+          -479.52
+        ],
+        [
+          1002.47,
+          -471.68
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 21,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          1011.16,
+          -489.84
+        ],
+        [
+          1008.37,
+          -479.52
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 21,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          1009.2,
+          -502.6
+        ],
+        [
+          1011.16,
+          -489.84
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 21,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          1004.45,
+          -515.36
+        ],
+        [
+          1009.2,
+          -502.6
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 44,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "M-513",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          999.59,
+          -520.77
+        ],
+        [
+          1004.45,
+          -515.36
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 44,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "M-513",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          996.01,
+          -527.1
+        ],
+        [
+          999.59,
+          -520.77
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 44,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "M-513",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          993.86,
+          -534.03
+        ],
+        [
+          996.01,
+          -527.1
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          986.46,
+          -543.53
+        ],
+        [
+          993.86,
+          -534.03
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          981.13,
+          -548.24
+        ],
+        [
+          986.46,
+          -543.53
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          975.51,
+          -551.94
+        ],
+        [
+          981.13,
+          -548.24
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          969.71,
+          -555.2
+        ],
+        [
+          975.51,
+          -551.94
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          949.44,
+          -564.11
+        ],
+        [
+          969.71,
+          -555.2
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 1,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          963.46,
+          -562.33
+        ],
+        [
+          949.44,
+          -564.11
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 1,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          976.61,
+          -560.18
+        ],
+        [
+          963.46,
+          -562.33
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 1,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          989.98,
+          -561.25
+        ],
+        [
+          976.61,
+          -560.18
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 1,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          1003.15,
+          -564.37
+        ],
+        [
+          989.98,
+          -561.25
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 38,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "M-513",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          1003.15,
+          -564.37
+        ],
+        [
+          998.07,
+          -557.87
+        ]
+      ]
+    }
+  ]
+}

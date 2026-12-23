@@ -1,0 +1,250 @@
+html, body, #app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: #d3b39f;
+}
+
+.editor-viewport {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.editor-error {
+  margin: 0;
+  padding: 1rem;
+  color: #2f251e;
+  font: 1rem system-ui, sans-serif;
+}
+
+.editor-tools {
+  position: absolute;
+  inset: .75rem auto auto .9rem;
+  max-width: min(25rem, 52vw);
+  color: #fff;
+  font: 600 .875rem/1.35 system-ui, sans-serif;
+  color-scheme: dark;
+  text-shadow: 0 1px 3px #241a12, 0 0 5px #241a12;
+}
+
+.editor-speed {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+
+.editor-speed output {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-speed input {
+  width: min(9rem, 65vw);
+  margin: 0;
+  accent-color: #e4ad75;
+}
+
+.editor-location {
+  margin-top: .35rem;
+}
+
+.editor-location p {
+  margin: .15rem 0 0;
+}
+
+.editor-selection-mode {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  width: fit-content;
+  margin-top: .35rem;
+}
+
+.editor-selection-mode input {
+  margin: 0;
+  accent-color: #e4ad75;
+}
+
+.editor-tracks {
+  margin-top: .55rem;
+}
+
+.editor-tracks label {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+.editor-tracks select {
+  max-width: 100%;
+  padding: .3rem .5rem;
+  border: 1px solid #756250;
+  border-radius: .25rem;
+  background: #29251f;
+  color: #fff;
+  font: inherit;
+}
+
+.editor-tracks p {
+  margin: .25rem 0 0;
+}
+
+.editor-minimap {
+  position: fixed;
+  inset: auto auto .75rem .9rem;
+  width: min(11rem, 38vmin);
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #123d51;
+  box-shadow: 0 0 0 1px rgb(22 26 24 / 60%);
+  pointer-events: none;
+}
+
+.editor-minimap img {
+  position: absolute;
+  display: block;
+}
+
+.editor-minimap-marker {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.1rem;
+  height: 1.1rem;
+  filter: drop-shadow(0 1px 2px #151310);
+}
+
+.editor-minimap-marker::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #ffe3a9;
+  clip-path: polygon(50% 4%, 96% 95%, 50% 73%, 4% 95%);
+}
+
+.editor-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff5e0;
+  box-shadow: 0 0 0 1px #201912;
+  pointer-events: none;
+}
+
+.editor-address-search {
+  position: fixed;
+  inset: .75rem .9rem auto auto;
+  width: min(16rem, 43vw);
+}
+
+.editor-search-field {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: 0 .55rem;
+  border-radius: .25rem;
+  background: #29251f;
+  box-shadow: 0 0 0 1px #756250;
+}
+
+.editor-search-icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: .55rem;
+  height: .55rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: #e4ad75;
+}
+
+.editor-search-icon::after {
+  content: '';
+  position: absolute;
+  right: -.29rem;
+  bottom: -.14rem;
+  width: .33rem;
+  height: 1.5px;
+  transform: rotate(45deg);
+  background: currentColor;
+}
+
+.editor-search-field input {
+  width: 100%;
+  padding: .38rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.editor-search-results {
+  margin-top: .3rem;
+  padding: .2rem;
+  background: #29251f;
+  border-radius: .25rem;
+}
+
+.editor-search-results button {
+  display: block;
+  width: 100%;
+  padding: .36rem .45rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.editor-search-results button:is(:hover, :focus-visible) {
+  background: #554331;
+}
+
+.editor-selection {
+  margin-top: .55rem;
+}
+
+.editor-selection-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.editor-selection :is(input, button) {
+  box-sizing: border-box;
+  padding: .32rem .5rem;
+  border: 1px solid #756250;
+  border-radius: .25rem;
+  background: #29251f;
+  color: #fff;
+  font: inherit;
+}
+
+.editor-selection input {
+  width: min(10rem, 100%);
+}
+
+.editor-selection button {
+  cursor: pointer;
+}
+
+.editor-selection button[type='submit'] {
+  background: #e4ad75;
+  color: #251a13;
+}
+
+.editor-selection p {
+  margin: .25rem 0 0;
+  overflow-wrap: anywhere;
+}

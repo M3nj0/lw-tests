@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0b292c">
+    <title>Street Rod Boadilla</title>
+    <link rel="license" href="./map-attribution.md">
+    <link rel="license" href="./THREE-LICENSE.txt">
+  </head>
+  <body>
+    <div id="game"></div>
+    <div class="loading-screen" id="loading-screen">
+      <img class="loading-image" src="./loading.png" alt="" fetchpriority="high">
+      <progress aria-label="Loading map"></progress>
+      <div class="loading-error" hidden>
+        <p role="alert">Could not load the game.</p>
+        <button type="button">Retry</button>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

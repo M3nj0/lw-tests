@@ -1,0 +1,9 @@
+# Source
+
+[main.ts](main.ts) is the browser entry point loaded by [index.html](../index.html). It mounts the [creation viewport](editor/README.md).
+
+The [game entry](../game/index.html) loads the [game bootstrap](game/main.ts), which downloads the map and mounts the [driving client](game/client.ts).
+
+The [driving model](game/dynamics.ts) handles the engine, five-speed gearbox and tyre forces. [Suspension](game/suspension.ts) samples the ground at each wheel. The [driving clock](game/clock.ts) advances fixed simulation steps. The [shifter](game/shift-indicator.ts), [instruments](game/instruments.ts), [chase camera](game/chase.ts), [tyre marks](game/skid-marks.ts) and [vehicle sound](game/sound.ts) present the simulated state. [Race music](game/race-music.ts) plays the supplied cover from track selection.
+
+[rally-car.ts](rally-car.ts) builds the rally hatch with its nose along local ?Z. Call `roll(metres)` with signed travel and `setSteering(radians)` with front wheel yaw (positive left). The caller positions the returned group.

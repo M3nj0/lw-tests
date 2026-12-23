@@ -1,0 +1,3017 @@
+{
+  "version": 1,
+  "name": "track-1-v1-draft",
+  "kind": "street",
+  "streetNames": [
+    "Avenida de España",
+    "Avenida de Adolfo Suárez",
+    "Calle de los Mártires",
+    "Carretera de Majadahonda",
+    "M-513",
+    "Carretera de Pozuelo a Boadilla"
+  ],
+  "sections": [
+    {
+      "tile": "2_0",
+      "roadIndex": 23,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          884.05,
+          60.95
+        ],
+        [
+          872.385,
+          48.5
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 23,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          872.385,
+          48.5
+        ],
+        [
+          860.72,
+          36.05
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 22,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          860.72,
+          36.05
+        ],
+        [
+          854.07,
+          28.95
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 24,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          854.07,
+          28.95
+        ],
+        [
+          850.45,
+          25.09
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 24,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          850.45,
+          25.09
+        ],
+        [
+          841.57,
+          15.62
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 24,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          841.57,
+          15.62
+        ],
+        [
+          835.05,
+          8.66
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 21,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          835.05,
+          8.66
+        ],
+        [
+          829.67,
+          2.92
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 31,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          829.67,
+          2.92
+        ],
+        [
+          826.93,
+          0
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 29,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          826.93,
+          0
+        ],
+        [
+          817.22,
+          -10.37
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 29,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          817.22,
+          -10.37
+        ],
+        [
+          811.52,
+          -16.65
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 17,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          811.52,
+          -16.65
+        ],
+        [
+          800,
+          -29.37
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 61,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          800,
+          -29.37
+        ],
+        [
+          784.5166666666667,
+          -46.46333333333334
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 61,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          784.5166666666667,
+          -46.46333333333334
+        ],
+        [
+          769.0333333333333,
+          -63.55666666666667
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 61,
+      "segmentIndex": 0,
+      "partIndex": 2,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          769.0333333333333,
+          -63.55666666666667
+        ],
+        [
+          753.55,
+          -80.65
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 61,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          753.55,
+          -80.65
+        ],
+        [
+          738.365,
+          -97.41
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 61,
+      "segmentIndex": 1,
+      "partIndex": 1,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          738.365,
+          -97.41
+        ],
+        [
+          723.18,
+          -114.17
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 61,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          723.18,
+          -114.17
+        ],
+        [
+          713.81,
+          -124.53
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 61,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          713.81,
+          -124.53
+        ],
+        [
+          699.32,
+          -140.53
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 61,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          699.32,
+          -140.53
+        ],
+        [
+          686.7,
+          -153.83
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 61,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          686.7,
+          -153.83
+        ],
+        [
+          680.03,
+          -162.53
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 164,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          680.03,
+          -162.53
+        ],
+        [
+          677.26,
+          -166.28
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 164,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          677.26,
+          -166.28
+        ],
+        [
+          676.06,
+          -170.46
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 64,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          676.06,
+          -170.46
+        ],
+        [
+          675.98,
+          -174.91
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 64,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          675.98,
+          -174.91
+        ],
+        [
+          677.09,
+          -179.59
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 165,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          677.09,
+          -179.59
+        ],
+        [
+          680.04,
+          -186.45
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 4,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          680.04,
+          -186.45
+        ],
+        [
+          689.3,
+          -199.675
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 4,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          689.3,
+          -199.675
+        ],
+        [
+          698.56,
+          -212.9
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 155,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          701.81,
+          -220
+        ],
+        [
+          698.56,
+          -212.9
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 155,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          704.62,
+          -227.8
+        ],
+        [
+          701.81,
+          -220
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 12,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          703.63,
+          -240.88
+        ],
+        [
+          704.94,
+          -238.14
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 11,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          703.14,
+          -243.87
+        ],
+        [
+          703.63,
+          -240.88
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 10,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          703.52,
+          -246.89
+        ],
+        [
+          703.14,
+          -243.87
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 9,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          704.75,
+          -249.67
+        ],
+        [
+          703.52,
+          -246.89
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          704.75,
+          -249.67
+        ],
+        [
+          697.92,
+          -260.48
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          697.92,
+          -260.48
+        ],
+        [
+          682.245,
+          -286.44500000000005
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 155,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          704.94,
+          -238.14
+        ],
+        [
+          704.62,
+          -227.8
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 156,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          698.56,
+          -212.9
+        ],
+        [
+          705.94,
+          -218.42
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 156,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          705.94,
+          -218.42
+        ],
+        [
+          720.39,
+          -235.64
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 216,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          720.39,
+          -235.64
+        ],
+        [
+          722.23,
+          -237.47
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 216,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          722.23,
+          -237.47
+        ],
+        [
+          723.57,
+          -239.67
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 216,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          723.57,
+          -239.67
+        ],
+        [
+          724.35,
+          -242.14
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 216,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          724.35,
+          -242.14
+        ],
+        [
+          724.5,
+          -244.73
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          724.5,
+          -244.73
+        ],
+        [
+          723.89,
+          -247.64
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          723.89,
+          -247.64
+        ],
+        [
+          722.5,
+          -250.28
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          722.5,
+          -250.28
+        ],
+        [
+          720.43,
+          -252.42
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          720.43,
+          -252.42
+        ],
+        [
+          717.86,
+          -253.91
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          717.86,
+          -253.91
+        ],
+        [
+          714.96,
+          -254.64
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          714.96,
+          -254.64
+        ],
+        [
+          711.98,
+          -254.53
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 73,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": null,
+      "highway": "footway",
+      "widthMeters": 1.8,
+      "points": [
+        [
+          731.07,
+          -259.72
+        ],
+        [
+          731.56,
+          -259.54
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          711.98,
+          -254.53
+        ],
+        [
+          709.14,
+          -253.62
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          709.14,
+          -253.62
+        ],
+        [
+          706.66,
+          -251.95
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 3,
+      "segmentIndex": 8,
+      "partIndex": 0,
+      "name": null,
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          706.66,
+          -251.95
+        ],
+        [
+          704.75,
+          -249.67
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 1,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          682.245,
+          -286.44500000000005
+        ],
+        [
+          666.57,
+          -312.41
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          666.57,
+          -312.41
+        ],
+        [
+          662.54,
+          -319.11
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          662.54,
+          -319.11
+        ],
+        [
+          657.39,
+          -328.76
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          657.39,
+          -328.76
+        ],
+        [
+          641.98,
+          -355.38
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          641.98,
+          -355.38
+        ],
+        [
+          633.37,
+          -369.43
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 5,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          633.37,
+          -369.43
+        ],
+        [
+          624.76,
+          -383.48
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          624.76,
+          -383.48
+        ],
+        [
+          619.2,
+          -391.74
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          619.2,
+          -391.74
+        ],
+        [
+          613.41,
+          -400
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          613.41,
+          -400
+        ],
+        [
+          612.65,
+          -401.09
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          612.65,
+          -401.09
+        ],
+        [
+          611.04,
+          -403.39
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          611.04,
+          -403.39
+        ],
+        [
+          604.79,
+          -412.31
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          604.79,
+          -412.31
+        ],
+        [
+          588.8,
+          -435.14
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          588.8,
+          -435.14
+        ],
+        [
+          580.9,
+          -445.07
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          580.9,
+          -445.07
+        ],
+        [
+          569.91,
+          -459.06
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          569.91,
+          -459.06
+        ],
+        [
+          557.17,
+          -472.74
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          557.17,
+          -472.74
+        ],
+        [
+          546.51,
+          -482.59
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 8,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          546.51,
+          -482.59
+        ],
+        [
+          535.27,
+          -491.11
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 9,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          535.27,
+          -491.11
+        ],
+        [
+          523.23,
+          -499.04
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 10,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          523.23,
+          -499.04
+        ],
+        [
+          496.77,
+          -514.42
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 11,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          496.77,
+          -514.42
+        ],
+        [
+          477.92999999999995,
+          -525.37
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 11,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          477.92999999999995,
+          -525.37
+        ],
+        [
+          459.09,
+          -536.32
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 12,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          459.09,
+          -536.32
+        ],
+        [
+          442.12,
+          -545.79
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 13,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          442.12,
+          -545.79
+        ],
+        [
+          420.12,
+          -558.57
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 0,
+      "segmentIndex": 14,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          420.12,
+          -558.57
+        ],
+        [
+          400,
+          -570.28
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          400,
+          -570.28
+        ],
+        [
+          386.02,
+          -578.41
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          386.02,
+          -578.41
+        ],
+        [
+          381.11,
+          -581.15
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          381.11,
+          -581.15
+        ],
+        [
+          356.12,
+          -595.335
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 2,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          356.12,
+          -595.335
+        ],
+        [
+          331.13,
+          -609.52
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          331.13,
+          -609.52
+        ],
+        [
+          316.37,
+          -617.9
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 9,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          316.37,
+          -617.9
+        ],
+        [
+          309.31,
+          -622.38
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          309.31,
+          -622.38
+        ],
+        [
+          292.84,
+          -634.8
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          292.84,
+          -634.8
+        ],
+        [
+          285.51,
+          -641.99
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          285.51,
+          -641.99
+        ],
+        [
+          279.4,
+          -648.82
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          279.4,
+          -648.82
+        ],
+        [
+          273.19,
+          -656.68
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          273.19,
+          -656.68
+        ],
+        [
+          268.39,
+          -664.65
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          268.39,
+          -664.65
+        ],
+        [
+          264.16,
+          -675.13
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          264.16,
+          -675.13
+        ],
+        [
+          263.27,
+          -678.04
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          263.27,
+          -678.04
+        ],
+        [
+          261.3,
+          -684.39
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 8,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          261.3,
+          -684.39
+        ],
+        [
+          258.73,
+          -694.17
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 9,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          258.73,
+          -694.17
+        ],
+        [
+          256.54,
+          -703.38
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 10,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          256.54,
+          -703.38
+        ],
+        [
+          255.48,
+          -711.73
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 10,
+      "segmentIndex": 11,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          255.48,
+          -711.73
+        ],
+        [
+          254.42,
+          -720.11
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 75,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 9.6,
+      "points": [
+        [
+          254.42,
+          -720.11
+        ],
+        [
+          255.1,
+          -730.54
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 75,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 9.6,
+      "points": [
+        [
+          255.1,
+          -730.54
+        ],
+        [
+          257.12,
+          -740.27
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 173,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "M-513",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          257.12,
+          -740.27
+        ],
+        [
+          262.02,
+          -744.97
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 4,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          262.02,
+          -744.97
+        ],
+        [
+          277.66,
+          -749.13
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 4,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          277.66,
+          -749.13
+        ],
+        [
+          292.13,
+          -750.85
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 4,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          292.13,
+          -750.85
+        ],
+        [
+          313.09,
+          -749.44
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 81,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          342.32,
+          -742.705
+        ],
+        [
+          313.09,
+          -749.44
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 81,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          371.55,
+          -735.97
+        ],
+        [
+          342.32,
+          -742.705
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 43,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          400,
+          -727.48
+        ],
+        [
+          371.55,
+          -735.97
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 13,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          403.43,
+          -726.46
+        ],
+        [
+          400,
+          -727.48
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 12,
+      "partIndex": 1,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          421.70500000000004,
+          -720.1400000000001
+        ],
+        [
+          403.43,
+          -726.46
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 12,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          439.98,
+          -713.82
+        ],
+        [
+          421.70500000000004,
+          -720.1400000000001
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 11,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          459.96,
+          -705.65
+        ],
+        [
+          439.98,
+          -713.82
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 10,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          487.89,
+          -694.33
+        ],
+        [
+          459.96,
+          -705.65
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 9,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          516.74,
+          -680.7
+        ],
+        [
+          487.89,
+          -694.33
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 8,
+      "partIndex": 3,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          538.8125,
+          -670.3000000000001
+        ],
+        [
+          516.74,
+          -680.7
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 8,
+      "partIndex": 2,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          560.885,
+          -659.9000000000001
+        ],
+        [
+          538.8125,
+          -670.3000000000001
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 8,
+      "partIndex": 1,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          582.9575,
+          -649.5
+        ],
+        [
+          560.885,
+          -659.9000000000001
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 8,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          605.03,
+          -639.1
+        ],
+        [
+          582.9575,
+          -649.5
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 7,
+      "partIndex": 1,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          621.795,
+          -631.96
+        ],
+        [
+          605.03,
+          -639.1
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          638.56,
+          -624.82
+        ],
+        [
+          621.795,
+          -631.96
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          655.79,
+          -618.31
+        ],
+        [
+          638.56,
+          -624.82
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          670.57,
+          -613.35
+        ],
+        [
+          655.79,
+          -618.31
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          685.85,
+          -608.37
+        ],
+        [
+          670.57,
+          -613.35
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          702.08,
+          -604.24
+        ],
+        [
+          685.85,
+          -608.37
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          715.7,
+          -600.82
+        ],
+        [
+          702.08,
+          -604.24
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          735.35,
+          -596.61
+        ],
+        [
+          715.7,
+          -600.82
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          764.685,
+          -591.875
+        ],
+        [
+          735.35,
+          -596.61
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 12,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          794.02,
+          -587.14
+        ],
+        [
+          764.685,
+          -591.875
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 21,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          800,
+          -586.52
+        ],
+        [
+          794.02,
+          -587.14
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 29,
+      "segmentIndex": 1,
+      "partIndex": 1,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          822.4200000000001,
+          -584.2049999999999
+        ],
+        [
+          800,
+          -586.52
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 29,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          844.84,
+          -581.89
+        ],
+        [
+          822.4200000000001,
+          -584.2049999999999
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 29,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          867.9,
+          -579.19
+        ],
+        [
+          844.84,
+          -581.89
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 23,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          875.13,
+          -578.14
+        ],
+        [
+          867.9,
+          -579.19
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 16,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          903.86,
+          -574.27
+        ],
+        [
+          875.13,
+          -578.14
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 16,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          926.6500000000001,
+          -569.19
+        ],
+        [
+          903.86,
+          -574.27
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 16,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          949.44,
+          -564.11
+        ],
+        [
+          926.6500000000001,
+          -569.19
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          949.44,
+          -564.11
+        ],
+        [
+          969.71,
+          -555.2
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          969.71,
+          -555.2
+        ],
+        [
+          975.51,
+          -551.94
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          975.51,
+          -551.94
+        ],
+        [
+          981.13,
+          -548.24
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          981.13,
+          -548.24
+        ],
+        [
+          986.46,
+          -543.53
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 2,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Carretera de Pozuelo a Boadilla",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          986.46,
+          -543.53
+        ],
+        [
+          993.86,
+          -534.03
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 44,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "M-513",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          993.86,
+          -534.03
+        ],
+        [
+          996.01,
+          -527.1
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 44,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "M-513",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          996.01,
+          -527.1
+        ],
+        [
+          999.59,
+          -520.77
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 44,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "M-513",
+      "highway": "primary",
+      "widthMeters": 6.8,
+      "points": [
+        [
+          999.59,
+          -520.77
+        ],
+        [
+          1004.45,
+          -515.36
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 21,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          1004.45,
+          -515.36
+        ],
+        [
+          1009.2,
+          -502.6
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 21,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          1009.2,
+          -502.6
+        ],
+        [
+          1011.16,
+          -489.84
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 21,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          1011.16,
+          -489.84
+        ],
+        [
+          1008.37,
+          -479.52
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 21,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          1008.37,
+          -479.52
+        ],
+        [
+          1002.47,
+          -471.68
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 2,
+      "partIndex": 2,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          979.7833333333333,
+          -454.86
+        ],
+        [
+          1002.47,
+          -471.68
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 2,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          957.0966666666667,
+          -438.04
+        ],
+        [
+          979.7833333333333,
+          -454.86
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          934.41,
+          -421.22
+        ],
+        [
+          957.0966666666667,
+          -438.04
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          916.43,
+          -404.99
+        ],
+        [
+          934.41,
+          -421.22
+        ]
+      ]
+    },
+    {
+      "tile": "2_-2",
+      "roadIndex": 69,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          910.46,
+          -400
+        ],
+        [
+          916.43,
+          -404.99
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 137,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 4,
+      "points": [
+        [
+          907.52,
+          -397.54
+        ],
+        [
+          910.46,
+          -400
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 1,
+      "partIndex": 2,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          885.7433333333333,
+          -378.72333333333336
+        ],
+        [
+          907.52,
+          -397.54
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 1,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          863.9666666666667,
+          -359.90666666666664
+        ],
+        [
+          885.7433333333333,
+          -378.72333333333336
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          842.19,
+          -341.09
+        ],
+        [
+          863.9666666666667,
+          -359.90666666666664
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          821.095,
+          -322.215
+        ],
+        [
+          842.19,
+          -341.09
+        ]
+      ]
+    },
+    {
+      "tile": "2_-1",
+      "roadIndex": 1,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          800,
+          -303.34
+        ],
+        [
+          821.095,
+          -322.215
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 35,
+      "segmentIndex": 4,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          787.87,
+          -292.485
+        ],
+        [
+          800,
+          -303.34
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 35,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          775.74,
+          -281.63
+        ],
+        [
+          787.87,
+          -292.485
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 35,
+      "segmentIndex": 3,
+      "partIndex": 1,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          758.47,
+          -265.805
+        ],
+        [
+          775.74,
+          -281.63
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 35,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Avenida de Adolfo Suárez",
+      "highway": "living_street",
+      "widthMeters": 6,
+      "points": [
+        [
+          741.2,
+          -249.98
+        ],
+        [
+          758.47,
+          -265.805
+        ]
+      ]
+    }
+  ]
+}

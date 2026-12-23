@@ -1,0 +1,15 @@
+# Serve the game client
+
+Run `npm run game:dev` and open `http://localhost:5174/`. Start the creation viewport separately with `npm run dev`, normally on `http://localhost:5173/`. The [driving guide](game.md) covers the menu and controls.
+
+## Build and preview
+
+Run `npm run game:build` to write the standalone web client to `dist-game/`. Run `npm run game:preview` to serve that build locally on `http://localhost:4174/`. The creation viewport uses `npm run build`, `dist/` and `npm run preview`. [Vite static deployment guide](https://vite.dev/guide/static-deploy)
+
+Deploy `dist-game/` to a static web server over HTTPS. Serve the HTML and `map-manifest.json` with revalidation, and give the content-addressed `map/*.bin` files a long immutable cache lifetime. Publish new packs before publishing the new manifest. [HTTP caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)
+
+## Map download and reuse
+
+The first launch downloads the complete rendered driving map, trees and track definitions. The loader shows verified map bytes against the total size using the supplied cover art. Once the files are local, the renderer prepares the first scene and opens on the parked rally car. It decodes nearby tiles from those local files as the camera moves.
+
+On later visits to the same origin, the client validates the current manifest and reads retained packs from the browser's Cache Storage. A map update can reuse unchanged packs. Deleted or evicted packs download again as needed. Cache Storage requires a secure context, such as HTTPS or localhost. The loader can still hold the map in session memory when persistent browser storage is unavailable. [Cache Storage](https://developer.mozilla.org/en-US/docs/Web/API/CacheStorage) · [Storage limits and eviction](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria)

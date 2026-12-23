@@ -1,0 +1,294 @@
+import * as THREE from 'three'
+import type { Elevation } from './corridor-profile.ts'
+import { clearsCorridorFurniture, corridorSurfaceAt, type CorridorSurfaces } from './corridor-surfaces.ts'
+import type { Point } from './roads.ts'
+
+const lampColors = new Map([[0x40474a, 0], [0x31383a, 0], [0x343d3a, .33], [0xffeed3, .47]])
+const curbstoneColor = 0xbfb9aa
+export type FixtureAnimation = (seconds: number) => void
+
+export function removeOverlappingRoadFurniture(model: THREE.Group, surfaces: CorridorSurfaces | undefined, roundabout: Point, continuations: CorridorSurfaces[] = []) {
+  const matrix = new THREE.Matrix4()
+  const color = new THREE.Color()
+  model.traverse(object => {
+    if (!(object instanceof THREE.InstancedMesh) || !object.instanceColor) return
+    let remaining = 0
+    for (let index = 0; index < object.count; index++) {
+      object.getMatrixAt(index, matrix)
+      object.getColorAt(index, color)
+      const tint = color.getHex()
+      // Only the Nacedero block uses this garden in 2_0. Its new gate faces the parking bays.
+      if ((tint === 0xb69b87 || tint === 0x495931) &&
+        matrix.elements[12] > 800 && matrix.elements[12] < 895 &&
+        matrix.elements[14] > 54 && matrix.elements[14] < 154) continue
+      const lampOffset = lampColors.get(tint)
+      const m = matrix.elements
+      const alongX = Math.hypot(m[0], m[2])
+      const x = m[12] + (lampOffset ?? 0) * m[0] / (alongX || 1)
+      const z = m[14] + (lampOffset ?? 0) * m[2] / (alongX || 1)
+      if (continuations.some(corridor => clearsCorridorFurniture(corridor, x, z))) continue
+      if (lampOffset !== undefined || tint === curbstoneColor) {
+        const nacedero = surfaces && corridorSurfaceAt(surfaces, x, z)
+        const surface = continuations.reduce((finish, corridor) => corridorSurfaceAt(corridor, x, z) || finish, nacedero)
+        if (lampOffset !== undefined && (surface === 'asphalt' || nacedero === 'island' ||
+          Math.hypot(x - roundabout[0], z - roundabout[1]) < 22 && surface === 'paving')) continue
+        if (tint === curbstoneColor && surface) continue
+      }
+      if (remaining !== index) {
+        object.setMatrixAt(remaining, matrix)
+        object.setColorAt(remaining, color)
+      }
+      remaining++
+    }
+    if (remaining === object.count) return
+    object.count = remaining
+    object.instanceMatrix.needsUpdate = true
+    object.instanceColor.needsUpdate = true
+    object.computeBoundingSphere()
+  })
+}
+
+export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[]) {
+  const group = new THREE.Group()
+  const steel = new THREE.MeshLambertMaterial({ color: 0x87908d })
+  const attach = (mesh: THREE.Mesh, x: number, y: number, z: number) => {
+    mesh.position.set(x, y, z)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    group.add(mesh)
+    return mesh
+  }
+  const flag = surfaces.flagRoundabout
+  if (flag) {
+    const [x, z] = flag.pole
+    const y = ground(x, z)
+    const base = new THREE.MeshLambertMaterial({ color: 0xb7a58a })
+    attach(new THREE.Mesh(new THREE.BoxGeometry(1.75, .32, 1.75), base), x, y + .14, z)
+    attach(new THREE.Mesh(new THREE.CylinderGeometry(.076, .17, 18, 12), steel), x, y + 9.16, z)
+    const colors = [new THREE.Color(0xad2333), new THREE.Color(0xe9b933)]
+    const positions: number[] = []
+    const tints: number[] = []
+    const bands = [0, .74, 2.22, 2.96]
+    const clothWidth = 4.65
+    const hoist = .07
+    const edge = (u: number, v: number) => [
+      clothWidth * u + hoist,
+      17.88 - v - .71 * u + .22 * Math.sin(u * 7.7),
+      -.61 * u + Math.sin(u * 9.93) * u * .34 + .084 * Math.sin(v * 1.6) * u,
+    ]
+    for (let i = 0; i < bands.length - 1; i++) {
+      for (let j = 0; j < 20; j++) {
+        const a = edge(j / 20, bands[i])
+        const b = edge((j + 1) / 20, bands[i])
+        const c = edge((j + 1) / 20, bands[i + 1])
+        const d = edge(j / 20, bands[i + 1])
+        for (const point of [a, d, b, d, c, b]) {
+          positions.push(...point)
+          tints.push(...colors[i % 2].toArray())
+        }
+      }
+    }
+    const cloth = new THREE.BufferGeometry()
+    const vertices = new THREE.Float32BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage)
+    cloth.setAttribute('position', vertices)
+    cloth.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3))
+    cloth.computeVertexNormals()
+    cloth.computeBoundingSphere()
+    // Include the moving edge in the culling bounds.
+    cloth.boundingSphere!.radius += 1
+    const fabric = new THREE.Mesh(cloth, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+    fabric.name = 'Spanish flag cloth'
+    attach(fabric, x, y + .16, z)
+    animations?.push(seconds => {
+      const gust = .43 + .19 * Math.sin(seconds * 1.35)
+      for (let i = 0; i < positions.length; i += 3) {
+        const u = (positions[i] - hoist) / clothWidth
+        const phase = 10 * u - 5.2 * seconds + (17.88 - positions[i + 1]) * .3
+        const height = positions[i + 1] + .19 * u * Math.sin(.8 * phase + .3)
+        const depth = positions[i + 2] + u * (.55 + .45 * u) * (gust * Math.sin(phase) + .18 * Math.sin(2 * phase - 2 * u))
+        vertices.array[i + 1] = height
+        vertices.array[i + 2] = depth
+      }
+      vertices.needsUpdate = true
+      cloth.computeVertexNormals()
+    })
+  }
+
+  const designs = new Map<'crossing' | 'yield', THREE.MeshLambertMaterial>()
+  for (const { point: [x, z], facing: [dx, dz], kind } of surfaces.signs ?? []) {
+    if (corridorSurfaceAt(surfaces, x, z) === 'asphalt') continue
+    const y = ground(x, z)
+    let material = designs.get(kind)
+    if (!material) {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 96
+      const ctx = canvas.getContext('2d')!
+      const triangle = (a: [number, number], b: [number, number], c: [number, number], color: string) => {
+        ctx.fillStyle = color
+        ctx.beginPath()
+        ctx.moveTo(...a)
+        ctx.lineTo(...b)
+        ctx.lineTo(...c)
+        ctx.fill()
+      }
+      if (kind === 'yield') {
+        triangle([4, 12], [92, 12], [48, 89], '#a92c36')
+        triangle([18, 21], [78, 21], [48, 73], '#f4eee0')
+      } else {
+        ctx.fillStyle = '#e9e9df'
+        ctx.fillRect(1, 1, 94, 94)
+        ctx.fillStyle = '#224e81'
+        ctx.fillRect(5, 5, 86, 86)
+        triangle([11, 77], [85, 77], [48, 16], '#f4eee0')
+        ctx.fillStyle = ctx.strokeStyle = '#333b3d'
+        ctx.fillRect(27, 69, 42, 3)
+        ctx.beginPath()
+        ctx.arc(49, 39, 4, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.lineWidth = 3.8
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.moveTo(46, 48)
+        ctx.lineTo(41, 58)
+        ctx.lineTo(35, 67)
+        ctx.moveTo(41, 58)
+        ctx.lineTo(51, 65)
+        ctx.moveTo(38, 51)
+        ctx.lineTo(46, 48)
+        ctx.lineTo(55, 55)
+        ctx.stroke()
+      }
+      const texture = new THREE.CanvasTexture(canvas)
+      texture.colorSpace = THREE.SRGBColorSpace
+      material = new THREE.MeshLambertMaterial({ map: texture, alphaTest: .5, side: THREE.DoubleSide })
+      designs.set(kind, material)
+    }
+    attach(new THREE.Mesh(new THREE.CylinderGeometry(.027, .035, 2.27, 8), steel), x, y + 1.135, z)
+    const face = attach(new THREE.Mesh(new THREE.PlaneGeometry(.58, .58), material), x + .035 * dx, y + 2.32, z + .035 * dz)
+    face.rotation.y = Math.atan2(dx, dz)
+  }
+  if (surfaces.bollards?.length) {
+    const granite = new THREE.MeshLambertMaterial({ color: 0xbeb3a1 })
+    const shaft = new THREE.CylinderGeometry(.112, .152, .59, 8)
+    const bevel = new THREE.CylinderGeometry(.082, .112, .07, 8)
+    for (const [x, z] of surfaces.bollards) {
+      const y = ground(x, z)
+      attach(new THREE.Mesh(shaft, granite), x, y + .275, z)
+      attach(new THREE.Mesh(bevel, granite), x, y + .605, z)
+    }
+  }
+  if (surfaces.streetLights?.length) {
+    const iron = new THREE.MeshLambertMaterial({ color: 0x4a4b41 })
+    const glass = new THREE.MeshLambertMaterial({ color: 0xe7dcb7 })
+    const stem = new THREE.CylinderGeometry(.056, .098, 3.8, 8)
+    const foot = new THREE.CylinderGeometry(.11, .16, .43, 8)
+    const lantern = new THREE.CylinderGeometry(.19, .134, .35, 4)
+    const cover = new THREE.CylinderGeometry(.043, .193, .18, 4)
+    const collar = new THREE.CylinderGeometry(.157, .08, .11, 4)
+    for (const [x, z] of surfaces.streetLights) {
+      const y = ground(x, z)
+      attach(new THREE.Mesh(stem, iron), x, y + 1.89, z)
+      attach(new THREE.Mesh(foot, iron), x, y + .18, z)
+      attach(new THREE.Mesh(collar, iron), x, y + 3.745, z)
+      attach(new THREE.Mesh(lantern, glass), x, y + 3.961, z)
+      attach(new THREE.Mesh(cover, iron), x, y + 4.226, z)
+    }
+  }
+  return group
+}
+
+export function createRoundaboutFurniture(surfaces: CorridorSurfaces, ground: Elevation) {
+  const group = new THREE.Group()
+  group.name = 'Mártires island and lighting'
+  const island = surfaces.asphaltHoles?.[0]
+  const lights = surfaces.islandLights
+  if (!island || !lights?.length) return group
+
+  const center: Point = [0, 0]
+  for (const [x, z] of island) {
+    center[0] += x / island.length
+    center[1] += z / island.length
+  }
+  const stone = [0xcac1ae, 0x494945].map(color => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }))
+  const steel = new THREE.MeshLambertMaterial({ color: 0x909897 })
+  const glass = new THREE.MeshLambertMaterial({ color: 0xf2e5b7 })
+  const reflector = new THREE.MeshLambertMaterial({ color: 0xd58d35 })
+  const shrubColors = [0x495927, 0x4c6028, 0x3f582a, 0x547030].map(color => new THREE.MeshLambertMaterial({ color }))
+
+  function place(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) {
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = mesh.receiveShadow = true
+    group.add(mesh)
+    return mesh
+  }
+
+  const stud = new THREE.SphereGeometry(.055, 8, 5)
+  for (let i = 0; i < island.length; i++) {
+    const a = island[i]
+    const b = island[(i + 1) % island.length]
+    const aInner: Point = [THREE.MathUtils.lerp(a[0], center[0], .065), THREE.MathUtils.lerp(a[1], center[1], .065)]
+    const bInner: Point = [THREE.MathUtils.lerp(b[0], center[0], .065), THREE.MathUtils.lerp(b[1], center[1], .065)]
+    const geometry = new THREE.BufferGeometry()
+    const points = [a, b, bInner, aInner].flatMap(([x, z], index) => [x, ground(x, z) + (index < 2 ? .015 : .11), z])
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+    geometry.setIndex([0, 2, 1, 0, 3, 2])
+    geometry.computeVertexNormals()
+    place(geometry, stone[i % stone.length], 0, 0, 0)
+    if (i % 2 === 0) place(stud, reflector, a[0], ground(...a) + .038, a[1]).scale.y = .45
+  }
+
+  const pole = new THREE.CylinderGeometry(.065, .105, 6.3, 10)
+  const arms = new THREE.BoxGeometry(1.05, .09, .11)
+  const heads = new THREE.BoxGeometry(.37, .1, .23)
+  for (const [x, z] of lights) {
+    const y = ground(x, z)
+    const direction = new THREE.Vector2(x - center[0], z - center[1]).normalize()
+    const heading = Math.atan2(-direction.y, direction.x)
+    place(pole, steel, x, y + 3.15, z)
+    place(arms, steel, x + direction.x * .4, y + 6.2, z + direction.y * .4).rotation.y = heading
+    place(heads, glass, x + direction.x * .95, y + 6.15, z + direction.y * .95).rotation.y = heading
+  }
+
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 96
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#eceef2'
+  ctx.fillRect(0, 0, 96, 96)
+  ctx.translate(48, 48)
+  ctx.fillStyle = '#204f9d'
+  ctx.beginPath()
+  ctx.arc(0, 0, 44, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = ctx.fillStyle = '#f6f7f5'
+  ctx.lineWidth = 6
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath()
+    ctx.arc(0, 0, 26, -1.17, .17)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(32, 1)
+    ctx.lineTo(22, 0)
+    ctx.lineTo(24, 13)
+    ctx.closePath()
+    ctx.fill()
+    ctx.rotate(Math.PI * 2 / 3)
+  }
+  const signTexture = new THREE.CanvasTexture(canvas)
+  signTexture.colorSpace = THREE.SRGBColorSpace
+  const signMaterial = new THREE.MeshLambertMaterial({ map: signTexture })
+  const [signX, signZ] = lights.reduce((south, light) => light[1] > south[1] ? light : south)
+  const signY = ground(signX, signZ) + 2.25
+  const sign = place(new THREE.CircleGeometry(.29, 24), signMaterial, signX - .08, signY, signZ + .09)
+  sign.rotation.y = -.43
+
+  const planting = [[-.8, -.45, 4.5, 1.15], [.75, -.4, 3.7, 1.05], [.05, .8, 3.2, 1.0], [-1.4, .45, 2.45, .8]]
+  for (const [index, [dx, dz, height, radius]] of planting.entries()) {
+    const x = center[0] + dx
+    const z = center[1] + dz
+    const profile = [[0, 0], [.51, .06], [1, .23], [.9, .39], [.66, .64], [.3, .88], [0, 1]]
+    const geometry = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r * radius, h * height)), 13)
+    place(geometry, shrubColors[index], x, ground(x, z), z)
+  }
+  return group
+}

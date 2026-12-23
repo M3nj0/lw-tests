@@ -1,0 +1,663 @@
+{
+  "sourceSelection": "Easy Track 1 First part",
+  "roads": [
+    [
+      {
+        "point": [
+          1012.94,
+          183.88
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          991.03,
+          167.63
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          980.91,
+          159.73
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          965.14,
+          144.51
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          949.55,
+          128.21
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          935.97,
+          114.015
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          922.39,
+          99.82
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          906.59,
+          83.8
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          895.3199999999999,
+          72.375
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          884.05,
+          60.95
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          872.385,
+          48.5
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          860.72,
+          36.05
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          854.07,
+          28.95
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          850.45,
+          25.09
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          841.57,
+          15.62
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          835.05,
+          8.66
+        ],
+        "width": 6.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          829.67,
+          2.92
+        ],
+        "width": 6,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          826.93,
+          0
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          817.22,
+          -10.37
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          811.52,
+          -16.65
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          800,
+          -29.37
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          784.5166666666667,
+          -46.46333333333334
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          769.0333333333333,
+          -63.55666666666667
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          753.55,
+          -80.65
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          738.365,
+          -97.41
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          723.18,
+          -114.17
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          713.81,
+          -124.53
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          699.32,
+          -140.53
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          686.7,
+          -153.83
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          680.03,
+          -162.53
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          677.26,
+          -166.28
+        ],
+        "width": 5.5,
+        "street": "Avenida de España"
+      },
+      {
+        "point": [
+          676.06,
+          -170.46
+        ],
+        "width": 5.5,
+        "street": "Avenida de Adolfo Suárez"
+      },
+      {
+        "point": [
+          675.98,
+          -174.91
+        ],
+        "width": 5.5,
+        "street": "Avenida de Adolfo Suárez"
+      },
+      {
+        "point": [
+          677.09,
+          -179.59
+        ],
+        "width": 5.5,
+        "street": "Avenida de Adolfo Suárez"
+      },
+      {
+        "point": [
+          680.04,
+          -186.45
+        ],
+        "width": 5.5,
+        "street": "Avenida de Adolfo Suárez"
+      },
+      {
+        "point": [
+          689.3,
+          -199.675
+        ],
+        "width": 5.5,
+        "street": "Avenida de Adolfo Suárez"
+      },
+      {
+        "point": [
+          698.56,
+          -212.9
+        ],
+        "width": 5.5,
+        "street": "Avenida de Adolfo Suárez"
+      },
+      {
+        "point": [
+          701.81,
+          -220
+        ],
+        "width": 5.5,
+        "street": "Avenida de Adolfo Suárez"
+      },
+      {
+        "point": [
+          704.62,
+          -227.8
+        ],
+        "width": 5.5,
+        "street": "Avenida de Adolfo Suárez"
+      },
+      {
+        "point": [
+          704.94,
+          -238.14
+        ],
+        "width": 5.5,
+        "street": "Avenida de Adolfo Suárez"
+      }
+    ],
+    [
+      {
+        "point": [
+          704.75,
+          -249.67
+        ],
+        "width": 5.5,
+        "street": "Calle de los Mártires"
+      },
+      {
+        "point": [
+          697.92,
+          -260.48
+        ],
+        "width": 5.5,
+        "street": "Calle de los Mártires"
+      }
+    ]
+  ],
+  "bridge": {
+    "name": "Puente del Camino de Madrid sobre el Arroyo Nacedero",
+    "osmWay": 259997602,
+    "start": [
+      860.72,
+      36.05
+    ],
+    "end": [
+      854.07,
+      28.95
+    ],
+    "width": 7.1,
+    "elevation": [
+      100.45,
+      100.55
+    ],
+    "approach": 24,
+    "footbridge": [
+      [
+        857.29,
+        15.04
+      ],
+      [
+        877.02,
+        34.7
+      ]
+    ],
+    "footbridgeWidth": 2,
+    "channel": [
+      [
+        901.6,
+        -9.23
+      ],
+      [
+        893.95,
+        -8.69
+      ],
+      [
+        891.8,
+        -6.19
+      ],
+      [
+        888.79,
+        -0.52
+      ],
+      [
+        884.92,
+        8.62
+      ],
+      [
+        877.96,
+        16.88
+      ],
+      [
+        861.96,
+        29.59
+      ],
+      [
+        849.59,
+        42.04
+      ],
+      [
+        841.69,
+        48.67
+      ],
+      [
+        832.33,
+        54.19
+      ],
+      [
+        824.45,
+        59.44
+      ],
+      [
+        817.94,
+        63.52
+      ],
+      [
+        801.44,
+        75
+      ]
+    ]
+  },
+  "roundabout": {
+    "center": [
+      713.8,
+      -244.1
+    ],
+    "ring": [
+      [
+        704.94,
+        -238.14
+      ],
+      [
+        707.33,
+        -235.6
+      ],
+      [
+        710.41,
+        -233.96
+      ],
+      [
+        713.87,
+        -233.4
+      ],
+      [
+        717.31,
+        -233.99
+      ],
+      [
+        720.39,
+        -235.64
+      ],
+      [
+        722.23,
+        -237.47
+      ],
+      [
+        723.57,
+        -239.67
+      ],
+      [
+        724.35,
+        -242.14
+      ],
+      [
+        724.5,
+        -244.73
+      ],
+      [
+        723.89,
+        -247.64
+      ],
+      [
+        722.5,
+        -250.28
+      ],
+      [
+        720.43,
+        -252.42
+      ],
+      [
+        717.86,
+        -253.91
+      ],
+      [
+        714.96,
+        -254.64
+      ],
+      [
+        711.98,
+        -254.53
+      ],
+      [
+        709.14,
+        -253.62
+      ],
+      [
+        706.66,
+        -251.95
+      ],
+      [
+        704.75,
+        -249.67
+      ],
+      [
+        703.52,
+        -246.89
+      ],
+      [
+        703.14,
+        -243.87
+      ],
+      [
+        703.63,
+        -240.88
+      ],
+      [
+        704.94,
+        -238.14
+      ]
+    ]
+  },
+  "walls": [
+    {
+      "points": [
+        [
+          737.23,
+          -182.15
+        ],
+        [
+          733.89,
+          -186.04
+        ]
+      ],
+      "height": 1.3,
+      "width": 0.44
+    },
+    {
+      "points": [
+        [
+          730.2,
+          -190.16
+        ],
+        [
+          718.17,
+          -203.22
+        ],
+        [
+          717.05,
+          -204.35
+        ],
+        [
+          724.04,
+          -209.62
+        ],
+        [
+          739.06,
+          -223.2
+        ]
+      ],
+      "height": 1.3,
+      "width": 0.44
+    }
+  ],
+  "fronts": [
+    {
+      "tile": "2_0",
+      "id": "6030004VK2762N",
+      "color": "#b88e71",
+      "trim": "#ded4be",
+      "style": "residential"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5733701VK2753S",
+      "color": "#b68f7d",
+      "trim": "#c6b8a2",
+      "style": "church"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5834501VK2753S",
+      "color": "#d1c5ab",
+      "trim": "#e5ddd0",
+      "style": "stone"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5734204VK2753S",
+      "color": "#b99075",
+      "trim": "#d7c6b1",
+      "style": "residential"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5734205VK2753S",
+      "color": "#c1a08a",
+      "trim": "#e0cfb7",
+      "style": "residential"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5734206VK2753S",
+      "color": "#a97e61",
+      "trim": "#dcc7ac",
+      "style": "residential"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5734207VK2753S",
+      "color": "#b08b75",
+      "trim": "#e7d5bc",
+      "style": "residential"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5734216VK2753S",
+      "color": "#bd977d",
+      "trim": "#d8cab5",
+      "style": "residential"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5835604VK2753S",
+      "color": "#b48872",
+      "trim": "#dac9af",
+      "style": "residential"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5835603VK2753S",
+      "color": "#ab644c",
+      "trim": "#b6a48f",
+      "style": "library"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5835602VK2753S",
+      "color": "#b98d72",
+      "trim": "#d8c6b2",
+      "style": "residential"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5835004VK2753N",
+      "color": "#bb8d71",
+      "trim": "#dacdbb",
+      "style": "residential"
+    },
+    {
+      "tile": "1_-1",
+      "id": "5835005VK2753N",
+      "color": "#ca9772",
+      "trim": "#ddd4c2",
+      "style": "shopfront"
+    }
+  ]
+}
