@@ -226,7 +226,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const scars = createGroundScars(surface)
     map.scene.add(scars.group)
     active.addEventListener('abort', scars.dispose, { once: true })
-    const crashes = createCrashEffects({ models: standing, scars, car, refreshShadows: map.refreshShadows })
+    const crashes = createCrashEffects({ models: standing, scars, car, particles, debris, sound, camera: chase, refreshShadows: map.refreshShadows })
     active.addEventListener('abort', crashes.dispose, { once: true })
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()

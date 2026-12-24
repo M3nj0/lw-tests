@@ -1,0 +1,48 @@
+import * as THREE from 'three'
+
+const granite = 0xbeb3a1, fresh = 0xd8cfbe, paving = 0xb39c80, soil = 0x4a3626
+
+// Broken stone, larger than life so that it reads from the chase camera. The outside keeps its weathered
+// colour and the fresh break is lighter.
+function chunk(shape: THREE.BufferGeometry, skin: number, core: number, squash: (point: THREE.Vector3, i: number) => void) {
+  const part = shape.index ? shape.toNonIndexed() : shape
+  part.deleteAttribute('uv')
+  const { position } = part.attributes, point = new THREE.Vector3(), moved = new Map<string, THREE.Vector3>()
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i)
+    const key = point.toArray().map(value => value.toFixed(4)).join()
+    let at = moved.get(key)
+    if (!at) {
+      at = point.clone()
+      squash(at, moved.size)
+      moved.set(key, at)
+    }
+    position.setXYZ(i, at.x, at.y, at.z)
+  }
+  part.computeVertexNormals()
+  const colors = new Float32Array(position.count * 3), tint = new THREE.Color()
+  for (let i = 0; i < position.count; i++) tint.set(Math.floor(i / 9) % 3 ? skin : core).toArray(colors, i * 3)
+  part.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  if (part !== shape) shape.dispose()
+  return part
+}
+
+const builders = {
+  // A corner knocked off a bollard.
+  graniteChip: () => chunk(new THREE.DodecahedronGeometry(.1), granite, fresh, (p, i) => {
+    p.multiplyScalar(1 + .3 * Math.sin(i * 4.7))
+    p.y *= .6
+  }),
+  // A flat piece of a paving slab.
+  pavingShard: () => chunk(new THREE.CylinderGeometry(.19, .2, .06, 5), paving, fresh, (p, i) => {
+    p.x *= 1 + .35 * Math.sin(i * 2.9)
+    p.z *= .75 + .2 * Math.cos(i * 5.3)
+  }),
+  clod: () => chunk(new THREE.IcosahedronGeometry(.08), soil, soil, (p, i) => { p.multiplyScalar(1 + .25 * Math.sin(i * 3.1)) }),
+}
+
+export type StonePart = keyof typeof builders
+
+export function stonePartShapes() {
+  return (Object.keys(builders) as StonePart[]).map(name => [name, builders[name]()] as [StonePart, THREE.BufferGeometry])
+}

@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { enginePartShapes, type EnginePart } from './engine-parts.ts'
+import { stonePartShapes, type StonePart } from './stone-parts.ts'
 
 export type Chunk = {
   x: number; y: number; z: number
   vx: number; vy: number; vz: number
-  part: EnginePart
+  part: EnginePart | StonePart
   spin?: number                   // rad/s
   life?: number                   // seconds
 }
@@ -17,7 +18,9 @@ const missing = -50
 
 // Loose parts that fall, bounce and come to rest. The pool is fixed, and a full one reuses its oldest piece.
 export function createDebris(ground: (x: number, z: number) => number, capacity = 96) {
-  const shapes = enginePartShapes()
+  const stones = stonePartShapes()
+  const shapes: [Chunk['part'], THREE.BufferGeometry][] = [...enginePartShapes(), ...stones]
+  const silent = new Set<Chunk['part']>(stones.map(([name]) => name))
   const vertices = shapes.reduce((sum, [, geometry]) => sum + geometry.attributes.position.count, 0)
   // One batch draws every kind of part in one go.
   const mesh = new THREE.BatchedMesh(capacity, vertices, 0,
@@ -25,7 +28,7 @@ export function createDebris(ground: (x: number, z: number) => number, capacity 
   mesh.sortObjects = mesh.perObjectFrustumCulled = false
   const kinds = new Map(shapes.map(([name, geometry]) => {
     geometry.computeBoundingBox()
-    const kind = { id: mesh.addGeometry(geometry), rest: -geometry.boundingBox!.min.y }
+    const kind = { id: mesh.addGeometry(geometry), rest: -geometry.boundingBox!.min.y, silent: silent.has(name) }
     geometry.dispose()
     return [name, kind] as const
   }))
@@ -40,7 +43,7 @@ export function createDebris(ground: (x: number, z: number) => number, capacity 
   const matrix = new THREE.Matrix4(), place = new THREE.Vector3(), scale = new THREE.Vector3()
   const turn = new THREE.Quaternion(), tumble = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
   const about = new THREE.Vector3()
-  const asleep = new Uint8Array(capacity)
+  const asleep = new Uint8Array(capacity), quiet = new Uint8Array(capacity)
   let live = 0
 
   function sample(i: number) {
@@ -75,7 +78,8 @@ export function createDebris(ground: (x: number, z: number) => number, capacity 
       velocity[y] = .35 * speed
       velocity[z] *= .7
       spin[i] *= .6
-      onBounce?.(position[x], position[y], position[z], speed)
+      // Only metal strikes sparks from the road.
+      if (!quiet[i]) onBounce?.(position[x], position[y], position[z], speed)
     } else {
       const slide = Math.max(0, 1 - 4 * dt)
       velocity[x] *= slide
@@ -125,6 +129,7 @@ export function createDebris(ground: (x: number, z: number) => number, capacity 
       const kind = kinds.get(chunk.part)!
       mesh.setGeometryIdAt(slot, kind.id)
       rest[slot] = kind.rest
+      quiet[slot] = kind.silent ? 1 : 0
       yaw[slot] = Math.random() * 2 * Math.PI
       spin[slot] = chunk.spin ?? 10
       life[slot] = chunk.life ?? 8

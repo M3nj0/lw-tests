@@ -73,6 +73,21 @@ A rare flight has to land in view at any speed. Until 0.3 s before it lands, it 
 
 [crash-effects.ts](../../src/game/crash-effects.ts) watches the drive for new contacts and moves the models. It never writes the drive. [ground-scars.ts](../../src/game/ground-scars.ts) holds up to 40 pits and 40 cracks in two draw calls. `reset()` puts every model back in its place for the next drive. The shadow map of the world is drawn once, so a bollard casts no shadow in flight, and a new one is drawn where it stops.
 
+### Sound, camera and dust
+
+`impacts` in the same file has one row for each tier. The camera amounts below are those of a head-on blow. A blow on a flank pushes less, slides the picture sideways and rolls it. A scrape scales with its speed, down to 15%. Reduced motion turns the camera moves off, as in the rest of the game.
+
+| Tier | Sound | Shake | Push, roll | Puffs, chips, sparks |
+| --- | --- | --- | --- | --- |
+| `scrape` | A dull stone knock and a short grate. | 0.42 | none | 12, 2, 0 |
+| `hit` | A louder knock, a crack and a little sheet metal. | 0.72 | 0.5 m, none | 18, 5, 6 |
+| `crash` | The same, harder, with a heavy thud. | 1 | 1 m, 0.05 rad | 24, 9, 14 |
+| `wreck` | All of it over a low boom. | 1.25 | 1.4 m, 0.09 rad | 30, 15, 26 |
+
+The body hides a blow on the front from the chase camera. Most of that dust therefore squirts out to both sides and keeps 72% of the speed of the car, so it rolls past the flanks. A pit throws up dark soil, clods and paving shards, which pass the camera. Each landing thuds, shakes and raises dust by the force of the fall and its distance. The rare flights tilt the camera up and draw it back.
+
+The pieces are [stone parts](../../src/game/stone-parts.ts): granite chips, paving shards and clods. They share the [debris pool](../../src/game/debris.ts) with the engine parts and strike no sparks when they bounce. The grating lasts while the body rubs along a stone and stops when the drive stops ticking.
+
 ## What it does to the car
 
 The driving model keeps a speed, a heading, a turn rate and an angle of slip. The contact turns them into a velocity, applies an impulse at the contact point and turns them back.

@@ -34,7 +34,7 @@ Each exists from the start of the game. A failure creates no geometry, material 
 | Block | File | What it gives |
 | --- | --- | --- |
 | Particles | [particles.ts](../src/game/particles.ts) | One pool of 2,048 billboards in one draw call: smoke, sparks and glows. Bursts go through `particles`. Anything that keeps emitting goes through `stream`, which thins out above 1,100 live particles. |
-| Named parts | [engine-parts.ts](../src/game/engine-parts.ts) | Low-poly pistons, rods, a carburettor and more, about 1.5 times life size so that they read. Crash debris needs its own named shapes, built the same way. |
+| Named parts | [engine-parts.ts](../src/game/engine-parts.ts) | Low-poly pistons, rods, a carburettor and more, about 1.5 times life size so that they read. Crashes have their own [stone parts](../src/game/stone-parts.ts) in the same pool. |
 | Debris pool | [debris.ts](../src/game/debris.ts) | One batch of 96 loose parts that fall, bounce, rest and shrink away. |
 | Flying props | [props.ts](../src/game/props.ts) | Up to 4 pieces of the car itself in flight. `detach` hands a piece over, and a guided prop lands a set distance behind the car, in the picture. |
 | Fireballs | [fireball.ts](../src/game/fireball.ts) | 3 spheres torn by moving noise, from white-hot to soot. |

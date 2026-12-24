@@ -103,6 +103,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const scrub = gain(bed), squeal = gain(bed), impact = gain(bed)
   const crack = gain(bed), thump = gain(bed), grind = gain(bed)
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
+  const knock = gain(bed), thud = gain(bed), grate = gain(bed)
   const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
@@ -170,6 +171,25 @@ export function createVoices(ctx: BaseAudioContext) {
     partial.connect(clang)
     return partial
   })
+  // Stone against bodywork: low partials that die at once, over a dull burst of noise.
+  const stone = [172, 407, 731].map(frequency => {
+    const partial = ctx.createOscillator()
+    partial.type = 'triangle'
+    partial.frequency.value = frequency
+    partial.connect(knock)
+    return partial
+  })
+  noise.connect(filter('bandpass', 520, knock))
+  // A heavy stone falling on the ground.
+  const weight = ctx.createOscillator()
+  weight.frequency.value = 58
+  weight.connect(thud)
+  noise.connect(filter('lowpass', 130, thud))
+  // Bodywork scraping along stone.
+  noise.connect(filter('bandpass', 1050, grate))
+  const shriek = filter('bandpass', 2750, grate)
+  shriek.Q.value = 5
+  noise.connect(shriek)
   // The start signal: a clear note with its octave.
   const tones = [[1, 1], [2, .35]].map(([octave, level]) => {
     const tone = ctx.createOscillator(), share = ctx.createGain()
@@ -214,11 +234,11 @@ export function createVoices(ctx: BaseAudioContext) {
     again.connect(delay)
     delay.connect(wall)
   }
-  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...tones]
+  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...stone, weight, ...tones]
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, ...tones.map(tone => tone.frequency),
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, ...tones.map(tone => tone.frequency),
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
   let ringing: Required<BangLevels> & { at: number } = { at: -1, crack: 0, thump: 0, decay: 0, hold: 0 }
@@ -247,7 +267,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       ringing.at = -1
@@ -320,6 +340,22 @@ export function createVoices(ctx: BaseAudioContext) {
       const at = Math.max(time, last)
       clang.gain.setTargetAtTime(.25 * level, at, .001)
       clang.gain.setTargetAtTime(0, at + .005, .18)
+    },
+    knock(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      knock.gain.setTargetAtTime(.55 * level, at, .001)
+      knock.gain.setTargetAtTime(0, at + .006, .03 + .03 * level)
+    },
+    thud(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      thud.gain.setTargetAtTime(1.3 * level, at, .004)
+      thud.gain.setTargetAtTime(0, at + .03, .07 + .08 * level)
+    },
+    // With `seconds` it dies away by itself. Without, it holds its level.
+    grate(level: number, seconds = 0, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      grate.gain.setTargetAtTime(.34 * level, at, .008)
+      if (seconds) grate.gain.setTargetAtTime(0, at + .3 * seconds, .35 * seconds)
     },
     steam(level: number, time = ctx.currentTime) {
       hot.gain.setTargetAtTime(.1 * level, Math.max(time, last), .1)
@@ -414,6 +450,15 @@ export function drivingSound(signal: AbortSignal) {
     },
     clang(level: number) {
       if (playing && context?.state === 'running') voices?.clang(level)
+    },
+    knock(level: number) {
+      if (playing && context?.state === 'running') voices?.knock(level)
+    },
+    thud(level: number) {
+      if (playing && context?.state === 'running') voices?.thud(level)
+    },
+    grate(level: number, seconds?: number) {
+      if (playing && context?.state === 'running') voices?.grate(level, seconds)
     },
     steam(level: number) {
       if (playing && context?.state === 'running') voices?.steam(level)

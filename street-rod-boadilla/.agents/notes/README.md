@@ -94,3 +94,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Make the bollards solid](2026-12-24-solid-bollards.md)
 - [Lean the bollards over and tear them out](2026-12-24-torn-out-bollards.md)
 - [Scratch the car for good](2026-12-24-permanent-scratches.md)
+- [Give every blow its sound, camera and dust](2026-12-24-crash-sound-camera-dust.md)

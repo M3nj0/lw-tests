@@ -5,6 +5,7 @@ import { createDrive, stepDrive } from '../src/game/course.ts'
 import { Group, Mesh, MeshBasicMaterial, BoxGeometry, Vector3 } from 'three'
 import { createRallyCar } from '../src/rally-car.ts'
 import { createCrashEffects, scratchOf } from '../src/game/crash-effects.ts'
+import { createDebris } from '../src/game/debris.ts'
 import { createGroundScars } from '../src/game/ground-scars.ts'
 import { approach, stageImpact, stageSpeeds } from '../src/game/dev/crash-stage.ts'
 
@@ -13,6 +14,19 @@ const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], f
 const coast = { throttle: false, brake: false, steer: 0 }
 const gas = { ...coast, throttle: true }
 const radius = .15
+
+// Every device that a crash can use, with a note of each call.
+function stage() {
+  const calls = { knock: [], thud: [], grate: [], bang: [], clang: [], boom: [], puffs: [], chunks: [], beats: [] }
+  const note = name => (...args) => { calls[name].push(args) }
+  return {
+    calls,
+    devices: {
+      sound: Object.fromEntries(['knock', 'thud', 'grate', 'bang', 'clang', 'boom'].map(name => [name, note(name)])),
+      particles: { emit: note('puffs') }, debris: { throw: note('chunks') }, camera: { direct: note('beats') }, random: () => .5,
+    },
+  }
+}
 
 function field(...points) {
   const obstacles = createObstacles()
@@ -319,13 +333,14 @@ function shown(kmh, plan = 0, ticks = 1200) {
   let shadows = 0
   const scratches = []
   const scars = createGroundScars(() => 0)
-  const effects = createCrashEffects({ models: new Map([[1, model]]), scars, refreshShadows: () => shadows++,
+  const { calls, devices } = stage()
+  const effects = createCrashEffects({ ...devices, models: new Map([[1, model]]), scars, refreshShadows: () => shadows++,
     car: { scratch: mark => scratches.push(mark), polish: () => { scratches.length = 0 } } })
   run(car, ticks, coast, i => {
     effects.observe(car)
     if (i % 2) effects.render(car, 1 / 60, 1)
   })
-  return { car, at, model, scars, effects, scratches, shadows: () => shadows }
+  return { calls, car, at, model, scars, effects, scratches, shadows: () => shadows }
 }
 
 test('the model of a bollard leans, or flies and lies down where the simulation says, and goes home', () => {
@@ -419,7 +434,62 @@ test('a stone that slides along the flank draws a line as long as the contact', 
   obstacles.add({ kind: 'bollard', at: [-10, 2], to: [60, 2], radius: .13, base: 0, bottom: 0, top: .84 })
   const car = rolling(60, obstacles, 1, .2), scratches = []
   car.point = [0, 0]
-  const effects = createCrashEffects({ models: new Map(), scars: createGroundScars(() => 0), refreshShadows() {}, car: { scratch: mark => scratches.push(mark), polish() {} } })
+  const effects = createCrashEffects({ ...stage().devices, models: new Map(), scars: createGroundScars(() => 0), refreshShadows() {}, car: { scratch: mark => scratches.push(mark), polish() {} } })
   run(car, 120, coast, () => effects.observe(car))
   assert.ok(scratches.length >= car.contactCount)
+})
+
+test('every tier sounds, shakes the camera and raises dust, each more than the last', () => {
+  let last = 0
+  for (const tier of tiers) {
+    const { calls } = shown(stageSpeeds[tier], 0, 60)
+    assert.ok(calls.knock.length && calls.grate.length && calls.puffs.length, tier)
+    const [beat, scale] = calls.beats[0]
+    assert.ok(beat.shake * scale > last, tier)
+    last = beat.shake * scale
+    assert.equal(Boolean(beat.push && beat.roll), tier === 'crash' || tier === 'wreck')
+    assert.equal(calls.bang.length > 0, tier !== 'scrape')
+  }
+})
+
+test('what flies is stone and soil, and a landing thuds', () => {
+  const { calls, car } = shown(90)
+  assert.deepEqual([...new Set(calls.chunks.map(([{ part }]) => part))].sort(), ['clod', 'graniteChip', 'pavingShard'])
+  assert.ok(car.loose[0].bounces > 0)
+  assert.ok(calls.thud.length > 1, 'the blow and at least one landing')
+})
+
+test('only the two rare flights lift the eye', () => {
+  const looks = plan => shown(150, plan, 60).calls.beats.filter(([beat]) => beat.look).length
+  assert.deepEqual([4, 8, 16].map(looks), [0, 1, 1])
+})
+
+test('bodywork stops grating when the car leaves the stone, or when the drive stops ticking', () => {
+  const { calls, devices } = stage()
+  const { car } = staged('right', 32)
+  const effects = createCrashEffects({ ...devices, models: new Map(), scars: createGroundScars(() => 0), refreshShadows() {}, car: { scratch() {}, polish() {} } })
+  run(car, 120, coast, () => {
+    effects.observe(car)
+    if (car.contactCount) effects.render(car, 1 / 120, 1)
+  })
+  car.touchAge = 0
+  car.contacts.at(-1).sliding = 10
+  effects.observe(car)
+  effects.render(car, 1 / 60, 1)
+  assert.ok(calls.grate.at(-1)[0] > 0)
+  for (let i = 0; i < 4; i++) effects.render(car, 1 / 60, 1)
+  assert.equal(calls.grate.at(-1)[0], 0)
+})
+
+test('stone falls without striking sparks', () => {
+  const heard = part => {
+    const debris = createDebris(() => 0, 1)
+    let bounces = 0
+    debris.throw({ x: 0, y: 3, z: 0, vx: 0, vy: 0, vz: 0, part, spin: 4, life: 5 })
+    for (let i = 0; i < 120; i++) debris.update(1 / 60, () => { bounces++ })
+    debris.dispose?.()
+    return bounces
+  }
+  assert.ok(heard('piston') > 0)
+  assert.deepEqual(['graniteChip', 'pavingShard', 'clod'].map(heard), [0, 0, 0])
 })
