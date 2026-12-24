@@ -55,3 +55,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Drag the exhaust and set the engine on fire](2026-12-24-drag-and-fire.md)
 - [Settle the first design review of the engine failures](2026-12-24-failure-review.md)
 - [Blow the car into the air](2026-12-24-hollywood-blast.md)
+- [Record the HUD rule and the latest requests](2026-12-24-hud-rule.md)

@@ -10,7 +10,7 @@ Fable designs the work, writes the tickets and reviews. Opus develops and implem
 
 ## Milestone: crashes and explosions
 
-**Status:** the game has no collision detection yet, and the car drives through every object. This milestone is recorded ahead of the work. Crash work starts when the maintainer asks for it.
+**Status:** the game has no collision detection yet, and the car drives through every object. This milestone is recorded ahead of the work. Crash work starts when the maintainer asks for it. The first part of the milestone is under way: [engine failures](#first-part-engine-failures), the one kind of damage the car already had.
 
 The maintainer asked for the following.
 
@@ -19,6 +19,11 @@ The maintainer asked for the following.
 - The most spectacular ones must occur at a different frequency from the everyday ones, normally tied to spectacular situations.
 - Every crash or explosion always harms both sides: the one that hits and the one that is hit. A crash into a building must leave a mark on it at the very least.
 - Look for the scenes in Hollywood, because film-makers do this well.
+- Play with the camera on every impact. Shaking it, moving it in, rotating it or moving it in one direction is valid when it helps to dramatize the scene.
+- Do not waste performance, because that counts against the result. For now, do not let GPU cost hold the work back. Concentrate on what can be seen on screen.
+- The HUD is crucial and the maintainer looks after it himself. Unless it is a development tool, add no text and no element to the game screen.
+- What flies out of a car must be recognisable. Coloured polygons are not accepted: when an engine comes apart, pistons, connecting rods and the top of the engine fly (the carburettor, the air filter), modelled low-poly.
+- In every explosion the sound must be spectacular, and every explosion shakes the camera.
 
 ### The lamppost example
 
@@ -39,6 +44,36 @@ What happens to the car depends on where it hits the lamppost.
 
 The structure, the outcomes and the 1 in 10 come from the maintainer. The speeds are undecided.
 
+### First part: engine failures
+
+With no collisions yet, the maintainer started with what the game already had: the engine breaking from over-revving. Before this work the engine simply switched off.
+
+The maintainer asked for the following.
+
+- Two exhaust pipes on the car, with smoke and backfires when they fit what the engine is doing.
+- When the engine blows from over-revving, different plausible things happen, one or more at the same time, from a list of 16: 10 normal and 6 rare.
+- Six entries of that list are his:
+  - The bonnet opens, and parts, steam and oil fly through the air.
+  - The car locks up as if braking and leaves marks on the road, because a piston or the crankshaft seized. Pressing the clutch stops the braking.
+  - A Hollywood explosion in the engine lifts the car.
+  - Just a "puf", and balls of black smoke from the exhaust.
+  - The engine does not break completely. It misfires and runs on 3 or 2 cylinders, with a 50% and an 80% penalty on top speed and power.
+  - An explosion under the bonnet throws it into the air and pushes the wheels out to the sides.
+- What happens depends on how far the limits were passed.
+  - Engaging any gear at more than twice its maximum revs triggers an extreme failure, and the six most extreme outcomes come from there, all the more when the car is going fast. His first example, fifth to first at 220 km/h, is one case of this rule and not the rule itself.
+  - An engine that blows after being held over the limit for a while does something mild: a small explosion, fire from the exhaust, and nothing more.
+
+The designing agent derived the rest. The maintainer can overrule any of it.
+
+- The other ten entries of the list, and which entries are normal and which rare.
+- The numbers behind the rule. Twice the maximum revs is 15,400 RPM, twice the limiter's 7700. Above that line the road speed decides how many rare outcomes play: one or two, then three from 191 km/h in first gear, where 1 time in 8 all six play in sequence. Below the line no rare outcome ever plays.
+- Which outcomes count as explosions: thirteen of the 16. They share one layered boom in a strength that fits each, and each shakes the camera by at least 0.3 m, however mild the cause. The rare ones boom deeper and longer and shake further. The "puf" stays quiet, as he described it.
+- Which engine parts each outcome throws, and how many.
+- A camera move chosen for each of the 16 outcomes, switched off under the reduced-motion setting. A shake is never smaller than 0.18 m, because small ones were not noticed on screen.
+- Which outcomes can happen together, and that a limping engine can be abused until it fails a second time.
+
+The [engine failure architecture](architecture/engine-failures.md) lists the 16 outcomes, their conditions and weights, and what belongs to the simulation.
+
 ## Guidance for implementers
 
 The designing agent derived these points from the request. The maintainer can overrule any of them.
@@ -47,8 +82,12 @@ The designing agent derived these points from the request. The maintainer can ov
 - Pair the outcomes for both sides of each crash, so the car and the object it hits each show the consequences.
 - Vary at two levels: which outcome plays, and continuous parameters inside it such as the shake amplitude.
 - Give the showpiece outcomes their own weight and a qualifying situation, as the 1 in 10 does.
-- Treat a random choice that changes what happens to the car as part of the simulation. The [replay proposal](architecture/drive-replays.md), still awaiting review, asks for a versioned generator with recorded state. A saved drive could then replay the same crash.
-- Bound every effect with pooled objects and capped counts, and measure its cost in a named environment. Record film references and technique research in the [investigation journal](../.agents/investigations/README.md).
+- Treat a random choice that changes what happens to the car as part of the simulation. The [replay proposal](architecture/drive-replays.md), still awaiting review, asks for a versioned generator with recorded state. A saved drive could then replay the same crash. The engine failures already work this way.
+- Bound every effect with pooled objects and capped counts, and measure its cost in a named environment. The maintainer has since asked not to let GPU measurement hold the work back for now, so a count of draw calls and live objects is enough until he says otherwise. Record film references and technique research in the [investigation journal](../.agents/investigations/README.md).
+- Give every outcome a camera beat of its own, scaled by how violent the cause was, and keep it out of the simulation. Honor the reduced-motion setting.
+- Tell the player what happened through the scene: sound, smoke, parts, the car's behavior and the camera. Never through new HUD text or elements. A flash is drawn in the 3D scene.
+- Model debris as things with a name. The player should be able to say what just flew past.
+- Judge every effect from the chase camera, which sits behind and above the car. What happens on the bonnet is hidden by the roof unless it rises, leaves the car's outline or ends up on the road behind.
 
 ## Open decisions
 
