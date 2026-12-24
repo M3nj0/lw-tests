@@ -177,6 +177,15 @@ A corner of the car folds back further round a lamp than round a trunk (`glance`
 
 A young tree takes about 15% of the speed. A grown one holds at any speed, and a square blow [throws the tail up](#square-on) with the endings of a wreck. The leaves have the colour of their tree, and the harder the blow, the more of them fall and the longer it goes on. A fallen tree lies on its trunk and its crown and is in the way.
 
+### Posts from the air
+
+A car that flies or rolls meets a post at the height at which it passes, and leaves its paint or strips the bark there. It passes over whatever is lower.
+
+- In the top metre of a lamp it only takes the lantern, which flies on with it, and hardly loses speed. The pole stands. `over` lets the car clear the bare end.
+- A sign struck in its upper half folds.
+- Nothing hooks on to a car in the air or rides on it. `hook`, `carry` and `drop` become `tear`.
+- A trunk stops the car in whatever attitude it is, and it falls down beside it.
+
 ### Long things that fall
 
 A pole that comes out is a loose obstacle with a `rod`. [rods.ts](../../src/game/rods.ts) moves it as a stiff rod that tips in one upright plane, `lay`, by the angle `tip`, while the plane turns. Both ends strike the ground, bounce and drag, until it lies on them and slides to a stop. On the way it can come down on the car, which `comeAcross` records as a contact with the roof. Lying, it is an obstacle of its own kind, as thick as `falls` in the table says. A `ride` ties it to the car for a while.

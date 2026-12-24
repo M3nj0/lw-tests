@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { kinds, outcomeOf, type Contact, type Kind, type KindId, type Loose, type OutcomeId } from './collision.ts'
+import { toWorld, type Place } from './chassis.ts'
 import type { Drive } from './course.ts'
 import type { Beat } from './chase.ts'
 import type { Debris } from './debris.ts'
@@ -140,6 +141,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
   // Bare wood with a ragged edge above and below, on a third of the trunk.
   const strip = ragged(), broken = stub(), roots = rootBall(), pale = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), wooden = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })
   const spread = (reach: number) => (random() * 2 - 1) * reach
+  const place: Place = { x: 0, y: 0, z: 0 }
   let dragging = false, dragged = false
 
   function take(id: number, kind: KindId) {
@@ -324,6 +326,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
 
   // A thin pole that goes over the bonnet scratches it on its way, and the roof if it is long enough.
   function rake(contact: Contact, roof: boolean) {
+    if (contact.aloft) return
     const { right, closing, seed } = contact, depth = Math.min(.7, .3 + closing / 70), x = THREE.MathUtils.clamp(right, -.7, .7), sideways = .25 * (seed % 7 / 7 - .5)
     car.scratch(grazeAt(x, .95, -1.45, 0, 1, 0, sideways, 0, 1, .55, .06, depth, seed % 997))
     if (roof) car.scratch(grazeAt(x + .5 * sideways, 1.47, .3, 0, 1, 0, sideways, 0, 1, .75, .05, depth, seed % 991))
@@ -366,7 +369,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     shake(post, -faceX, -faceZ, closing)
     sound.iron?.(tier === 'tap' ? .15 : .35 + .65 * force)
     if (tier === 'tap') return
-    smear(post, contact, drive.obstacles.get(obstacle)?.radius ?? .13)
+    if (outcome !== 'drop' || !contact.aloft) smear(post, contact, drive.obstacles.get(obstacle)?.radius ?? .13)
     if (lamp) {
       // Harder blows kill it, and in between it never recovers.
       const worse = outcome === 'lean' ? force + .5 * (seed % 97) / 97 > .72 ? 'dead' : 'flickers' : outcome === 'hold' ? 'lit' : 'dead'
@@ -396,8 +399,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
       head.lamp = lamp
       post.lamp = undefined
       cast(post, true)
-      scars.mark('crack', x, z, Math.atan2(drive.vz, drive.vx), 1)
-      camera.direct({ look: 1.5, push: -1.2, hold: .9, attack: .2, release: .6 })
+      if (!contact.aloft) scars.mark('crack', x, z, Math.atan2(drive.vz, drive.vx), 1)
+      camera.direct({ look: contact.aloft ? .3 : 1.5, push: -1.2, hold: .9, attack: .2, release: .6 })
     }
   }
 
@@ -463,8 +466,9 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     camera.direct({ look: .6, push: -1, yaw: seed % 2 ? .14 : -.14, hold: outcome === 'carry' ? 1.6 : .8, attack: .15, release: .8 })
   }
 
-  function strike(drive: Drive, contact: Contact) {
-    const { kind, obstacle } = contact
+  function strike(drive: Drive, struck: Contact) {
+    const { kind, obstacle } = struck
+    let contact = struck
     if (isFallen(kind)) {
       // Something that came down on the car.
       const heavy = kind === 'fallenPole', post = posts.get(obstacle)
@@ -491,6 +495,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     }
     const post = take(obstacle, kind)
     if (!post) return
+    // A car in the air strikes it as high up as it flies.
+    if (struck.aloft) contact = { ...struck, up: Math.max(.2, toWorld(drive, struck.right, struck.up, -struck.ahead, place).y - post.position.y) }
     if (kind === 'sign') return strikeSign(drive, contact, outcomeOf(contact), post)
     if (kind === 'tree' || kind === 'youngTree') return strikeTree(drive, contact, outcomeOf(contact), post)
     if (kind === 'lamppost' || kind === 'tallLamp') return strikeLamp(drive, contact, outcomeOf(contact), post)

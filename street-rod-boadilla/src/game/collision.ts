@@ -832,7 +832,7 @@ export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 
         body.vy = 0
         body.rolling = true
         // Granite rolls badly.
-        const pace = Math.hypot(body.vx, body.vz), slower = Math.max(0, pace - (body.kind === 'masonry' ? 14 : 5) * dt)
+        const pace = Math.hypot(body.vx, body.vz), slower = Math.max(0, pace - (body.kind === 'looseBollard' ? 5 : 14) * dt)
         body.vx *= slower / (pace || 1)
         body.vz *= slower / (pace || 1)
         body.resting = slower < .12
@@ -1209,6 +1209,38 @@ function meets(car: Body, obstacle: Obstacle) {
   return false
 }
 
+// How far below its top a car in the air takes the lantern off a lamp.
+const lanternHigh = 1
+
+// What a car in the air cannot do, it does another way. Returns whether it only clips the lantern off a lamp.
+function settleAloft(contact: Contact, { kind, base, top }: Obstacle, y: number) {
+  const outcomes = kinds[kind].outcomes as readonly Outcome[], bitOf = (id: OutcomeId) => outcomes.find(outcome => outcome.id === id)?.bit, done = outcomeOf(contact)
+  // A pole does not hang on to a car that flies, no tree rides along, and no lantern waits for it.
+  if (done === 'hook' || done === 'carry') contact.outcome = bitOf('tear')!
+  // Struck near its plate, a sign folds.
+  if (kind === 'sign' && gave(outcomeOf(contact)) && y - base > .5 * top) contact.outcome = bitOf('fold')!
+  const head = bitOf('drop')
+  if (!head || contact.tier === 'tap') return false
+  if (y - base < top - lanternHigh) {
+    if (done === 'drop') contact.outcome = bitOf('tear')!
+    return false
+  }
+  contact.outcome = head
+  return true
+}
+
+// The lantern flies on with the car that took it.
+function clipHead(car: Body, { id, ax, az, base, top }: Obstacle, { closing, seed }: Contact) {
+  const chance = (slot: number) => detail(seed, 0, slot), x = ax, y = base + top - .3, z = az, half = .26, radius = .17
+  const body: Loose = {
+    id: -id, run: -id, kind: 'lantern', radius, bottom: 0, top: 2 * radius, base: y - radius, half, ax: x, az: z, bx: x, bz: z, x, y, z, px: x, py: y, pz: z,
+    vx: (1.05 + .2 * chance(1)) * car.vx + 3 * (chance(2) - .5), vy: 1.5 + .06 * closing, vz: (1.05 + .2 * chance(1)) * car.vz + 3 * (chance(3) - .5), spin: 7 + 5 * chance(4),
+    age: 0, ghost: .5, bounces: 0, thud: 0, knocks: 0, clout: 0, rolling: false, resting: false, flight: 0, aimAhead: 0, aimRight: 0, aimHeading: 0,
+  }
+  place(body)
+  car.loose.push(body)
+}
+
 // A blow against the car in the air, wherever it lands.
 function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
   const { flight } = car, { gap, x, y, z, nx: ox, ny: oy, nz: oz } = touch
@@ -1223,7 +1255,7 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
   const again = car.touching === obstacle.run && !moving && goesOn(car, tier, -nx, -nz)
   car.touching = obstacle.run
   car.touchAge = 0
-  let done: OutcomeId = 'hold', seed = 0
+  let done: OutcomeId = 'hold', seed = 0, clips = false
   if (again) {
     const contact = car.contacts[car.contacts.length - 1]
     contact.toAhead = ahead
@@ -1239,9 +1271,15 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
       slideAhead: aside.z / pace, slideRight: -aside.x / pace, slideUp: -aside.y / pace, normalAhead: -oz, normalRight: ox, normalUp: oy, aloft: true, tier,
       faceX: -nx, faceZ: -nz, x: flight.x + rx, z: flight.z + rz,
     })
+    clips = settleAloft(contact, obstacle, flight.y + ry)
     done = outcomeOf(contact)
     seed = contact.seed
-    if (gave(done)) {
+    if (clips) {
+      clipHead(car, obstacle, contact)
+      // The bare end of the pole is too thin to hold it.
+      car.over = obstacle.run
+    }
+    else if (gave(done)) {
       // It leaves the way the car goes. What is hit from above is swept along.
       const along = Math.hypot(nx, nz) > .3 ? Math.hypot(nx, nz) : 0, pace = Math.hypot(car.vx, car.vz) || 1
       const wayX = along ? nx / along : car.vx / pace, wayZ = along ? nz / along : car.vz / pace
@@ -1249,9 +1287,9 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
     } else if (done === 'drop') loseHead(car, obstacle, contact)
     else if (done === 'break' || done === 'limb') shed(car, obstacle, contact, done === 'limb')
   }
-  const gives = gave(done)
+  const gives = gave(done) || clips
   const bounce = closing > .6 && !gives ? bounceOf(kind, closing, sliding) : 0
-  const loose = gives ? hatchMass / (kind.torn ?? kind.mass) : moving ? hatchMass / kind.mass : 0
+  const loose = clips ? hatchMass / kinds.lantern.mass : gives ? hatchMass / (kind.torn ?? kind.mass) : moving ? hatchMass / kind.mass : 0
   const blow = (gives ? feltShare(closing) : 1) * (1 + bounce) * closing / (yieldAt(car, rx, ry, rz, nx, ny, nz) + loose)
   const rub = sliding > 0 ? Math.min((kind.friction ?? friction) * blow, sliding) / sliding : 0
   // The stone goes away under the car. It must not work like a ramp.

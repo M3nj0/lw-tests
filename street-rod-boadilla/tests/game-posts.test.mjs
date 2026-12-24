@@ -12,6 +12,7 @@ import { createDrive, stepDrive } from '../src/game/course.ts'
 import { facingPost, postKinds, stageImpact } from '../src/game/dev/crash-stage.ts'
 import { addPosts, alongLine } from '../src/game/posts.ts'
 import { centreline, tilesAlong } from '../src/game/walls.ts'
+import { takeOff } from '../src/game/chassis.ts'
 import { createCrashEffects } from '../src/game/crash-effects.ts'
 import { createTrack } from '../src/track.ts'
 
@@ -371,5 +372,48 @@ test('a tree loses leaves and bark, and its pieces are cleared away for the next
   for (const { model, effects, scene } of [strip, limb, snap, out]) {
     effects.reset()
     assert.ok(topOf(model).y > .99999 && scene.children.length === 1 && model.children.length === 5)
+  }
+})
+
+// Throw the car at a post through the air: `high` metres up, turned by `roll`.
+function throwAt(kind, kmh, { high = 0, roll = 0, right = 0, plan = 0, seconds = 6, wx = 0 } = {}) {
+  const obstacles = createObstacles(), [radius, height] = sizes[kind], speed = kmh / 3.6
+  const id = obstacles.add({ kind, at: [footprint.length + radius + .1 * speed, right], radius, base: 0, bottom: 0, top: height, crown: kind.endsWith('ree') ? .4 * height : undefined })
+  const car = Object.assign(createDrive(course, undefined, 3, obstacles), { point: [0, 0], heading: 0, speed, forwardSpeed: speed, vx: speed, gear: 4, crashPlan: plan, bodyY: high, roll, verticalSpeed: 1 })
+  takeOff(car)
+  car.flight.wx = wx
+  let after
+  for (let i = 0; i < seconds * 120; i++) {
+    stepDrive(course, car, coast, dt)
+    if (car.contactCount && after === undefined) after = Math.hypot(car.vx, car.vz) * 3.6
+    assert.ok(Number.isFinite(car.point[0] + car.bodyY + car.vx))
+  }
+  return { car, id, contact: car.contacts[0], after }
+}
+
+test('a car in the air meets a post at its real height', () => {
+  const clip = throwAt('lamppost', 100, { high: 3.2 })
+  assert.ok(clip.contact.aloft && drawnBy(clip) === 'drop' && clip.after > 90, `clips the lantern and flies on at ${clip.after} km/h`)
+  assert.equal(clip.car.gone.length, 0)
+  assert.ok(clip.car.loose[0].kind === 'lantern' && clip.car.loose[0].resting && clip.car.loose[0].x > 20)
+  assert.equal(throwAt('lamppost', 100, { high: 4.6, seconds: .4 }).car.contactCount, 0, 'and passes over it higher up')
+  assert.equal(throwAt('sign', 100, { high: 3, seconds: .4 }).car.contactCount, 0)
+  const low = throwAt('lamppost', 100, { high: .8, plan: bitOf('lamppost', 'tear'), seconds: .5 })
+  assert.deepEqual(low.car.gone, [low.id])
+})
+
+test('a car on its roof folds a sign, and no pole or tree rides on a car that flies', () => {
+  const fold = throwAt('sign', 90, { high: 2.9, roll: Math.PI })
+  assert.equal(drawnBy(fold), 'fold')
+  assert.ok(fold.car.leaning[0].angle > 1.4)
+  for (const [kind, id] of [['sign', 'hook'], ['youngTree', 'carry']]) assert.equal(drawnBy(throwAt(kind, 120, { high: .8, plan: bitOf(kind, id), seconds: .3 })), 'tear')
+})
+
+test('a car that rolls into a trunk wraps round it and falls down beside it', () => {
+  for (const [roll, wx] of [[1.2, 5], [Math.PI / 2, 0], [2.6, -6]]) for (const right of [-.5, -.3]) {
+    const { car, contact } = throwAt('tree', 110, { high: 1, roll, wx, right, seconds: 8 })
+    assert.ok(contact.aloft && contact.kind === 'tree')
+    assert.ok(Math.abs(car.point[0]) < 25 && car.bodyY < 2.2, `${car.point} at ${car.bodyY} m`)
+    assert.ok(Math.hypot(car.vx, car.vz) < 1, 'at rest')
   }
 })
