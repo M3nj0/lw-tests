@@ -51,6 +51,10 @@ At the contact the velocity splits into the part into the wall and the part alon
 
 The chase camera looks for walls between it and the car, and moves in front of them.
 
+[wall-effects.ts](../../src/game/wall-effects.ts) follows a contact for as long as it lasts. The front end of the flank draws a line on the wall with the paint of the car and gouged plaster, and the line goes on over the joints of a low wall. It ends when the car has been off the wall for 0.12 s. The part of the flank that has lain against the wall is scratched from end to end, and again, deeper, after 1, 6, 20 and 50 m. Sparks grow with the square of the speed along the wall, and dust and grinding with the speed, so a car that rubs at walking pace only murmurs. A tap leaves nothing.
+
+[wall-marks.ts](../../src/game/wall-marks.ts) holds all the lines in one mesh of 1,600 pieces of half a metre, 6 mm off the drawn face. A full mesh overwrites its oldest piece. The marks stay for the rest of the run.
+
 ## The contact record
 
 Every touch adds a `Contact` to `contacts` on the drive, up to the last 200. Contacts with the same obstacle within 0.3 s extend the same record, unless they hit at 20 km/h or more, or a tap turns into something harder.

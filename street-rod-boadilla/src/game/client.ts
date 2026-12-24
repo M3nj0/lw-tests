@@ -31,6 +31,8 @@ import { raceMusic } from './race-music.ts'
 import { shiftIndicator } from './shift-indicator.ts'
 import { createSkidMarks } from './skid-marks.ts'
 import { drivingSound } from './sound.ts'
+import type { Skin } from './wall-effects.ts'
+import { createWallMarks } from './wall-marks.ts'
 import { addBarriers, addBuildings, centreline, sourceFootprints, tilesAlong, type SourceBuilding } from './walls.ts'
 import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
 import { createSurfaceEffects } from './surface-effects.ts'
@@ -302,7 +304,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const shadows = createFallShadows(surface)
     map.scene.add(scars.group, shadows.mesh)
     for (const { dispose } of [scars, shadows]) active.addEventListener('abort', dispose, { once: true })
-    const crashes = createCrashEffects({ models: standing, scars, car, particles, debris, shadows, sound, camera: chase, refreshShadows: map.refreshShadows })
+    const wallMarks = createWallMarks(), skins = new Map<number, Skin>(faces)
+    map.scene.add(wallMarks.group)
+    const crashes = createCrashEffects({ models: standing, scars, car, particles, debris, shadows, sound, camera: chase, refreshShadows: map.refreshShadows, walls: skins, marks: wallMarks })
     active.addEventListener('abort', crashes.dispose, { once: true })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)

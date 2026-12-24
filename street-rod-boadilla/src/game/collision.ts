@@ -215,6 +215,7 @@ export type Contact = {
   // A touch that lasts, in the world: the way out of the obstacle, where on it the car rubs now, and how far it has rubbed along it.
   faceX: number; faceZ: number
   x: number; z: number
+  against: number                         // the piece of the wall that it touches now
   rubbed: number
   pressed: number                         // m/s that the obstacle has taken from the car over that way, and a measure of how hard it leans on it
   spanFrom: number; spanTo: number        // the part of the flank, in metres ahead, that has lain against it
@@ -594,7 +595,7 @@ function goesOn({ contacts, touchAge }: Body, tier: CrashTier, faceX: number, fa
 }
 
 // Note a new contact and draw what the obstacle does.
-function record(car: Body, obstacle: Obstacle, at: Omit<Contact, 'serial' | 'obstacle' | 'kind' | 'toAhead' | 'toRight' | 'band' | 'incidence' | 'outcome' | 'seed' | 'rubbed' | 'pressed' | 'spanFrom' | 'spanTo'>) {
+function record(car: Body, obstacle: Obstacle, at: Omit<Contact, 'serial' | 'obstacle' | 'kind' | 'toAhead' | 'toRight' | 'band' | 'incidence' | 'outcome' | 'seed' | 'against' | 'rubbed' | 'pressed' | 'spanFrom' | 'spanTo'>) {
   const { closing, sliding, bottom, top, ahead, right } = at
   const plan = (kinds[obstacle.kind].outcomes as readonly Outcome[]).find(({ bit }) => bit === car.crashPlan)
   // A bollard that already leans gives way sooner.
@@ -606,7 +607,7 @@ function record(car: Body, obstacle: Obstacle, at: Omit<Contact, 'serial' | 'obs
     ...at, serial: ++car.contactCount, obstacle: obstacle.id, kind: obstacle.kind, toAhead: ahead, toRight: right,
     band: at.zone === 'floor' ? 'under' : at.zone === 'roof' ? 'above' : heightBand(bottom, top),
     incidence: sliding / (Math.hypot(sliding, closing) || 1), outcome: (plan ?? drawn).bit, seed,
-    rubbed: 0, pressed: closing, spanFrom: ahead, spanTo: ahead,
+    against: obstacle.id, rubbed: 0, pressed: closing, spanFrom: ahead, spanTo: ahead,
   }
   car.contacts.push(contact)
   if (car.contacts.length > longestList) car.contacts.shift()
@@ -722,6 +723,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     contact.toAhead = ahead
     contact.toRight = right
     contact.sliding = sliding
+    contact.against = obstacle.id
     contact.x = car.point[0] + rx
     contact.z = car.point[1] + rz
     contact.rubbed += sliding * Math.min(since, .1)
@@ -1008,7 +1010,7 @@ function meetGround(car: Body, x: number, z: number, from: number, dt: number) {
   car.obstacles.near(x, z, margin, near)
   for (const body of car.loose) if (body.ghost <= 0 && Math.hypot(body.x - x, body.z - z) < margin + 1) near.push(body)
   if (!near.length) return
-  let heading = from, left = 1, touched = false
+  let heading = from, left = 1, touched = false, last: Obstacle | undefined
   toss.up = toss.pitch = toss.roll = 0
   toss.stunt = undefined
   // The world keeps the direction of travel while the heading changes under it.
@@ -1030,6 +1032,7 @@ function meetGround(car: Body, x: number, z: number, from: number, dt: number) {
       struck = obstacle
       Object.assign(best, seen)
     }
+    last = struck
     if (!struck) {
       x += dx
       z += dz
@@ -1053,6 +1056,21 @@ function meetGround(car: Body, x: number, z: number, from: number, dt: number) {
   }
   if (!touched) return
   face(heading)
+  // A flank pressed against a wall touches it at every turn of the car. Without this last slide it would use up the tick on the spot.
+  if (left > 1e-6 && last) {
+    const cos = Math.cos(heading), sin = Math.sin(heading)
+    const nx = best.normalAhead * cos - best.normalRight * sin, nz = best.normalAhead * sin + best.normalRight * cos, into = Math.max(0, dx * nx + dz * nz)
+    dx -= into * nx
+    dz -= into * nz
+    let free = 1
+    for (const obstacle of near) {
+      if (obstacle === last || struckOut(car, obstacle) || 'spin' in obstacle || beyond(obstacle, x, z, margin)) continue
+      const lift = obstacle.base - floorAt(car, 0, 0)
+      if (lift + obstacle.top >= footprint.bottom && lift + obstacle.bottom <= footprint.top) free = Math.min(free, sweep(x, z, heading, dx, dz, 0, obstacle, seen))
+    }
+    x += dx * free
+    z += dz * free
+  }
   car.point = [x, z]
   car.forwardSpeed = Math.sign(car.forwardSpeed) * car.speed * Math.cos(car.sideslip)
   if (!toss.up) return

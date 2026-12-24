@@ -91,7 +91,7 @@ test('the steeper the angle, the more speed the car loses and the steeper it lea
 })
 
 test('fifty metres along a wall are one contact, without a tremble', () => {
-  const car = untilHit(towards(6, 100)), lean = { ...gas, steer: 1 }
+  const car = untilHit(towards(6, 100)), lean = { ...gas, steer: .6 }, from = car.point[0]
   let rest = 0, turned = 0
   run(car, 120, lean)
   run(car, 240, lean, () => {
@@ -100,6 +100,7 @@ test('fifty metres along a wall are one contact, without a tremble', () => {
   })
   assert.equal(car.contactCount, 1)
   assert.ok(car.contacts[0].rubbed > 45, `rubbed ${car.contacts[0].rubbed}`)
+  assert.ok(car.point[0] - from > 45, `it stays on the move, ${car.point[0] - from} m`)
   assert.ok(rest < .03 && turned < 4, `${rest} m off the wall, turned ${turned}`)
   assert.ok(car.contacts[0].spanTo - car.contacts[0].spanFrom > 3.8, 'the whole flank lies against it')
 })

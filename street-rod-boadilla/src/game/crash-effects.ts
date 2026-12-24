@@ -12,6 +12,8 @@ import type { StonePart } from './stone-parts.ts'
 import type { BangLevels } from './sound.ts'
 import type { GroundScars } from './ground-scars.ts'
 import type { FallShadows } from './fall-shadows.ts'
+import { createWallEffects, isSolid, type Skin } from './wall-effects.ts'
+import { createWallMarks, type WallMarks } from './wall-marks.ts'
 
 const up = new THREE.Vector3(0, 1, 0)
 const streaksPerModel = 3
@@ -120,7 +122,7 @@ const flights: Partial<Record<OutcomeId, Beat>> = {
 }
 
 // Presentation only. It watches the drive for new contacts and shows what each did. It never writes the drive.
-export function createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera, refreshShadows, random = Math.random }: {
+export function createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera, refreshShadows, walls = new Map(), marks, random = Math.random }: {
   models: ReadonlyMap<number, THREE.Object3D>  // of the obstacles, by id
   scars: Pick<GroundScars, 'mark' | 'clear'>
   car: { scratch(mark: Scratch | Graze): unknown; polish(): void }
@@ -130,10 +132,13 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
   sound: CrashSound
   camera: { direct(beat: Beat, scale?: number): void }
   refreshShadows(): void
+  walls?: ReadonlyMap<number, Skin>        // how each wall is drawn, by the id of its obstacle
+  marks?: WallMarks
   random?: () => number
 }) {
   const moved = new Map<number, Moved>()
   const falls = createFlightEffects({ car, particles, debris, sound, camera, random })
+  const wallMarks = marks ?? createWallMarks(), rubbing = createWallEffects({ marks: wallMarks, skins: walls, car, particles, debris, sound, random })
   const axis = new THREE.Vector3(), own = new THREE.Vector3(), step = new THREE.Quaternion(), centre = new THREE.Vector3()
   const smear = smears(), carPaint = new THREE.MeshLambertMaterial({ color: 0x13899b, side: THREE.DoubleSide })
   const streaks: THREE.Mesh[] = []
@@ -182,7 +187,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     const { x, y, z } = toWorld(drive, right, up, -ahead, place), { x: outX, z: outZ } = toWay(drive, normalRight, normalUp, -normalAhead, way)
 
     // The gentlest touches only tick.
-    const force = tier === 'tap' ? Math.max(.12, Math.min(1, closing / 1.4)) : tier === 'scrape' ? Math.max(.5, Math.min(1, (closing + .5 * sliding) / 3)) : 1
+    const force = tier === 'tap' ? Math.max(.12, Math.min(1, closing / 1.4)) : tier === 'scrape' ? Math.max(.5, Math.min(1, (closing + (isSolid(contact) ? .06 : .5) * sliding) / 3)) : 1
 
     sound.knock(knock * force)
     if (thud) sound.thud(thud * force)
@@ -314,29 +319,36 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     else shadows.cast(centre.x + model.position.x, centre.y + model.position.y, centre.z + model.position.z, Math.atan2(own.z, own.x), body.radius + (half - body.radius) * Math.hypot(own.x, own.z), body.radius)
   }
 
+  // New contacts, and the line that a lasting one draws as it goes.
+  function watch(drive: Drive) {
+    if (drive.contactCount === seen) {
+      // A lasting contact draws its line as it goes.
+      const contact = drive.contacts[drive.contacts.length - 1]
+      if (!contact || contact.tier === 'tap' || contact.aloft || isSolid(contact) || Math.hypot(contact.toAhead - lineAhead, contact.toRight - lineRight) < .06) return
+      car.scratch(scratchOf(contact, lineAhead, lineRight, contact.toAhead, contact.toRight))
+      lineAhead = contact.toAhead
+      lineRight = contact.toRight
+      return
+    }
+    for (const contact of drive.contacts) if (contact.serial > seen) show(drive, contact)
+    seen = drive.contactCount
+  }
+
   return {
     observe(drive: Drive) {
       idle = 0
       falls.observe(drive)
-      if (drive.contactCount === seen) {
-        // A lasting contact draws its line as it goes.
-        const contact = drive.contacts[drive.contacts.length - 1]
-        if (!contact || contact.tier === 'tap' || contact.aloft || Math.hypot(contact.toAhead - lineAhead, contact.toRight - lineRight) < .06) return
-        car.scratch(scratchOf(contact, lineAhead, lineRight, contact.toAhead, contact.toRight))
-        lineAhead = contact.toAhead
-        lineRight = contact.toRight
-        return
-      }
-      for (const contact of drive.contacts) if (contact.serial > seen) show(drive, contact)
-      seen = drive.contactCount
+      watch(drive)
+      rubbing.observe(drive)
     },
     render(drive: Drive, seconds: number, fraction: number) {
       falls.render(seconds)
+      const held = rubbing.render(drive, seconds)
       // Bodywork that keeps rubbing along a stone keeps grating.
       idle += seconds
-      const rubbing = idle < .05 && drive.touchAge < .05 && drive.contacts.length ? Math.min(1, drive.contacts[drive.contacts.length - 1].sliding / 12) : 0
-      if (rubbing > .05 || grating) sound.grate(.8 * rubbing)
-      grating = rubbing > .05
+      const rubs = !held && idle < .05 && drive.touchAge < .05 && drive.contacts.length ? Math.min(1, drive.contacts[drive.contacts.length - 1].sliding / 12) : 0
+      if (!held && (rubs > .05 || grating)) sound.grate(.8 * rubs)
+      grating = rubs > .05
       if (!moved.size) return
       shadows.clear()
       for (const [, entry] of moved) {
@@ -367,6 +379,8 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     reset() {
       seen = 0
       falls.reset()
+      rubbing.reset()
+      wallMarks.clear()
       if (grating) sound.grate(0)
       grating = false
       for (const { model, position, quaternion } of moved.values()) {
@@ -383,6 +397,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     dispose() {
       smear.dispose()
       carPaint.dispose()
+      wallMarks.dispose()
     },
   }
 }
