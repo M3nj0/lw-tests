@@ -19,6 +19,7 @@ import { createDamageEffects } from './damage-effects.ts'
 import { createHarm, inflict } from './damage.ts'
 import { drawHarm, harmBit } from './damage-outcomes.ts'
 import { createDebris } from './debris.ts'
+import { createDriver } from './driver-show.ts'
 import { createExhaust } from './exhaust.ts'
 import { createFailureEffects } from './failure-effects.ts'
 import { createFireballs } from './fireball.ts'
@@ -277,6 +278,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     vehicle = car
     car.group.visible = false
     map.scene.add(car.group)
+    const driver = createDriver({ car })
+    active.addEventListener('abort', driver.dispose, { once: true })
     const starter = createStarter(course, surface)
     map.scene.add(starter.group)
     active.addEventListener('abort', starter.dispose, { once: true })
@@ -520,6 +523,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       crashes.reset()
       wounds.reset()
       finale.reset()
+      driver.reset()
       breakage.restore()
       underfoot.reset()
       director.reset()
@@ -584,6 +588,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       crashes.observe(drive)
       wounds.observe(drive)
       finale.observe(drive)
+      driver.observe(drive)
       underfoot.observe(drive)
       marks.update(drive)
       sound.update(drive)
@@ -684,11 +689,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
             stepWreck(drive, tickSeconds)
           }
           finale.observe(drive)
+          driver.observe(drive)
         }
         if (coasting) showCar(settling / tickSeconds)
         crashes.render(drive, seconds, settling / tickSeconds)
         wounds.render(drive, seconds)
         finale.render(drive, seconds)
+        driver.render(drive, seconds)
         underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
         followCar(coasting ? seconds : 0, shaking, real)
@@ -703,6 +710,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           crashes.reset()
           wounds.reset()
           finale.reset()
+          driver.reset()
           breakage.restore()
           underfoot.reset()
           director.reset()
@@ -737,6 +745,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         sound.update(engine)
         exhaust.observe(engine, visibleSeconds)
         car.move(now.point, now.forward, distance, now.steering)
+        driver.render({ ...engine, steering: now.steering, forwardSpeed: speed }, seconds)
         emitExhaust(now.forward[0] * speed, now.forward[1] * speed, seconds)
         travelled = now.distance
         cameraAngle = pulloutAngle + pulloutTurn * blend
@@ -761,6 +770,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         crashes.render(drive, seconds, simulation.fraction)
         wounds.render(drive, seconds)
         finale.render(drive, seconds)
+        driver.render(drive, seconds)
         underfoot.render(drive, seconds)
         followCar(seconds, shaking, real)
         driveHud()
@@ -1015,6 +1025,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         },
         angle: () => director.angle,
         slowTo(depth) { director.depth = depth },
+        hideDriver(on) { driver.hidden = on },
         rightCar,
         // Pull it back out of the wall it is stuck in.
         freeCar() {

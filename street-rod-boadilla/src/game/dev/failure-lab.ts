@@ -43,6 +43,7 @@ export type LabHost = {
   replay(angle: AngleId): boolean // play the last crash again and open with this angle. False when there was none
   angle(): AngleId | undefined // on the screen now
   slowTo(share: number): void // of the normal speed, at the impact
+  hideDriver(on: boolean): void
   openOptions(): void
   stats(): { particles: number; debris: number; calls: number }
 }
@@ -168,6 +169,7 @@ ${[70, 100].map(kmh => `
         <div class="srb-failure-lab-buttons">${angleIds.map(id => `
           <button type="button" data-lab="angle" data-angle="${id}">Last crash: ${id}</button>`).join('')}
         </div>
+        <label><input type="checkbox" data-hide-driver> Hide the driver</label>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
         <button type="button" data-lab="repair">Repair engine</button>
@@ -358,6 +360,8 @@ ${[70, 100].map(kmh => `
   lab.addEventListener('input', summarise, { signal })
   const colliders = lab.querySelector<HTMLInputElement>('input[data-colliders]')!
   colliders.addEventListener('change', () => host.showColliders(colliders.checked), { signal })
+  const unseen = lab.querySelector<HTMLInputElement>('input[data-hide-driver]')!
+  unseen.addEventListener('change', () => host.hideDriver(unseen.checked), { signal })
   const directed = lab.querySelector<HTMLInputElement>('input[data-director]')!, slow = lab.querySelector<HTMLInputElement>('input[data-slow]')!
   directed.addEventListener('change', () => host.direct(directed.checked), { signal })
   slow.addEventListener('input', () => host.slowTo(Number(slow.value)), { signal })

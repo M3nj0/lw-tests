@@ -44,7 +44,7 @@ const mirror = (s: -1 | 1): Row => ({
   turn: ({ a, b }, _, out) => out.set(b, 0, -s * a), throw: { up: 2.5, out: 2.5 * s, radius: .1, flat: { axis: [0, 1, 0], half: .06 } },
 })
 const door = (s: -1 | 1): Row => ({
-  pieces: [s < 0 ? 'doorLeft' : 'doorRight'],
+  pieces: s < 0 ? ['doorLeft', 'frameLeft', 'leftFront'] : ['doorRight', 'frameRight', 'rightFront'],
   // The wind shuts it, and a corner throws it open.
   pivot: () => [s * .85, .63, -.7], rest: ({ speed, push, lateral, open }) => [Math.max(0, .5 + .55 * open - .012 * speed - .05 * push - s * .08 * lateral), 0],
   stiff: 22, damp: 1.4, loose: 1, range: [0, 1.25], turn: ({ a }, _, out) => out.set(.03, s * a, -s * .04),
@@ -129,6 +129,9 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
     // The parts that fall off a wreck at rest drop beside it, and an explosion throws them.
     const fling = drive.wreck?.fling ?? 1
     const mesh = car.copyPiece(panel ?? pieces![0])
+    // A door takes the frame of its window along.
+    const frame = pieces?.find(name => name === 'frameLeft' || name === 'frameRight')
+    if (frame) mesh.add(car.copyPiece(frame))
     thrown.push(mesh)
     // A panel hangs from the car already, and a piece takes the pose that it had.
     if (panel) car.hide(panel, true)
@@ -192,7 +195,7 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
     props.clear()
     for (const mesh of thrown) {
       mesh.removeFromParent()
-      if (mesh.userData.own) mesh.geometry.dispose()
+      for (const one of [mesh, ...mesh.children as THREE.Mesh[]]) if (one.userData.own) one.geometry.dispose()
     }
     thrown.length = 0
   }

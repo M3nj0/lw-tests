@@ -6,6 +6,8 @@ export const pieces = [
   'body', 'headLeft', 'headRight', 'tailLeft', 'tailRight', 'spotLeft', 'spotRight',
   'windscreen', 'rearWindow', 'leftFront', 'leftRear', 'rightFront', 'rightRear',
   'frontBumper', 'grille', 'plate', 'tailgate', 'spoiler', 'doorLeft', 'doorRight', 'mirrorLeft', 'mirrorRight',
+  // The frame of the window over each door, what stands inside the cabin, and the wheel that the driver turns.
+  'frameLeft', 'frameRight', 'interior', 'steeringWheel',
 ] as const
 export type Piece = typeof pieces[number]
 export const pieceIndex = Object.fromEntries(pieces.map((name, i) => [name, i])) as Record<Piece, number>
@@ -25,6 +27,8 @@ uniform vec4 look[${pieces.length}];
 varying vec3 vTag;
 varying vec3 vSpot;
 float dice(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+// Glass is a tint. The samples of a pixel that it leaves out show what is behind it, so it needs no pass of its own.
+const float tinted = .42;
 // Spokes that run out from the blow, crooked and of different lengths, and rings between them.
 float cracks(vec2 p, float reach, float spokes) {
   float r = length(p), turn = (atan(p.y, p.x) + 3.14159265) / 6.2831853;
@@ -56,7 +60,8 @@ const fragmentLook = `
       // The glass turns milky as it breaks up.
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .52, .55), .35 * state.x);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .93, .93), line);
-    }
+      diffuseColor.a = min(1., tinted + .4 * state.x + line);
+    } else diffuseColor.a = tinted;
   } else if (piece > 0 && piece < ${firstPane}) {
     diffuseColor.rgb *= 1. - .9 * state.y;
     if (state.x > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.97, .93, .86), .85 * cracks((vSpot.xy - state.zw) * 1.6, .35, 7.));
@@ -67,6 +72,7 @@ const fragmentLook = `
 // The material of the shell, with the matrices and the looks of its pieces.
 export function pieceMaterial(material: THREE.MeshStandardMaterial) {
   const poses = pieces.map(() => new THREE.Matrix4()), looks = pieces.map(() => new THREE.Vector4())
+  material.alphaToCoverage = true
   material.onBeforeCompile = shader => {
     shader.uniforms.pose = { value: poses }
     shader.uniforms.look = { value: looks }
@@ -105,6 +111,7 @@ export type Cut = {
   faces(nx: number, nz: number, x: number): boolean  // whether a triangle with this normal and this middle belongs to it
   piece?: Piece                                       // what it becomes
   color?: number
+  open?: boolean                                      // it leaves a hole
 }
 
 // Cut a stretch of sheet out of the merged shell along straight lines, and give it a piece or a colour of its own.
@@ -135,22 +142,23 @@ export function carve(geometry: THREE.BufferGeometry, cuts: readonly Cut[]) {
       return ring.slice(2).map((corner, i) => [ring[0], ring[i + 1], corner])
     })
   }
-  for (const { x, y, z, faces, piece, color: tint } of cuts) {
+  for (const { x, y, z, faces, piece, color: tint, open } of cuts) {
     const limits = [x, y, z], middle = (corners: Corner[], axis: number) => corners.reduce((sum, corner) => sum + corner[at + axis], 0) / 3
     triangles = triangles.flatMap(corners => {
       if (corners[0][tag + 2] !== pieceIndex.body || !faces(corners[0][normal], corners[0][normal + 2], middle(corners, 0))) return [corners]
       if (limits.some(([from, to], axis) => corners.every(c => c[at + axis] <= from) || corners.every(c => c[at + axis] >= to))) return [corners]
       let bits = [corners]
       limits.forEach(([from, to], axis) => { bits = bits.flatMap(bit => split(bit, axis, from)).flatMap(bit => split(bit, axis, to)) })
-      return bits.map(bit => {
-        if (limits.some(([from, to], axis) => middle(bit, axis) < from || middle(bit, axis) > to)) return bit
+      return bits.flatMap(bit => {
+        if (limits.some(([from, to], axis) => middle(bit, axis) < from || middle(bit, axis) > to)) return [bit]
+        if (open) return []
         const paint = tint === undefined ? undefined : new THREE.Color(tint)
-        return bit.map(corner => {
+        return [bit.map(corner => {
           const next = corner.slice()
           if (piece) next[tag + 2] = pieceIndex[piece]
           if (paint) paint.toArray(next, color)
           return next
-        })
+        })]
       })
     })
   }

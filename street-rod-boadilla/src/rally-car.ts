@@ -60,9 +60,9 @@ export function assembly(tagged = false) {
     else if (axis === 'z') part.rotateX(Math.PI / 2)
     add(part, color).translate(...center)
   }
-  // Lies flat.
-  function ring(color: number, center: Point, r: number, thickness: number) {
-    add(new THREE.TorusGeometry(r, thickness, 5, 12).rotateX(Math.PI / 2), color).translate(...center)
+  // Lies flat unless it is tilted.
+  function ring(color: number, center: Point, r: number, thickness: number, tilt = 0) {
+    add(new THREE.TorusGeometry(r, thickness, 5, 12).rotateX(Math.PI / 2 + tilt), color).translate(...center)
   }
   function panel(color: number, a: Point, b: Point, c: Point, d: Point) {
     const shape = new THREE.BufferGeometry()
@@ -135,7 +135,10 @@ function rearBumperBar() {
 const door = { y: [.345, .925], z: [-.7, .46] } as const
 const end = (nose: boolean) => (_: number, nz: number) => nose ? nz < -.5 : nz > .5
 const level = (nx: number, nz: number) => Math.abs(nx) < .3 && Math.abs(nz) < .3
+// The seats of the car hang in a tub below the windows, so that one sees the driver down to his chest.
+const tub = { x: .63, y: [.245, .925], z: [-.86, 1.12] } as const
 const cuts: readonly Cut[] = [
+  { x: [-tub.x + .005, tub.x - .005], y: [tub.y[0] + .005, .93], z: [tub.z[0] + .005, tub.z[1] - .005], open: true, faces: () => true },
   { ...door, x: [.77, .9], piece: 'doorRight', faces: (nx, _, x) => nx > .3 || x > .85 },
   { ...door, x: [-.9, -.77], piece: 'doorLeft', faces: (nx, _, x) => nx < -.3 || x < -.85 },
   // The edges of the two boxes that the flank is made of.
@@ -147,8 +150,41 @@ const cuts: readonly Cut[] = [
   { x: [-.205, .205], y: [.635, .757], z: [1.9, 1.9595], color: cabin, faces: end(false) },
 ]
 
-function body() {
-  const { box, disc, panel, finish, as } = assembly(true)
+// Where the driver sits and what he holds, in the space of the car: his hips, and the middle, the radius and the tilt of the steering wheel.
+export const cockpit = { hips: [-.36, .425, .62], wheel: { at: [-.36, .945, .02], radius: .15, tilt: 65 * Math.PI / 180 } } as const
+
+// The inside of a car with see-through windows.
+function cabinet({ box, ring, panel, as }: ReturnType<typeof assembly>) {
+  const { x, y: [low, high], z: [front, back] } = tub, lining = 0x191b22
+  panel(cabin, [-x, low, front], [x, low, front], [x, low, back], [-x, low, back])
+  for (const s of [-x, x]) panel(cabin, [s, low, front], [s, low, back], [s, high, back], [s, high, front])
+  for (const z of [front, back]) panel(cabin, [-x, low, z], [x, low, z], [x, high, z], [-x, high, z])
+  // The sills beside the tub, the shelf behind it and the lining of the roof.
+  for (const s of [-1, 1]) panel(lining, [s * x, high, -1.05], [s * .8, high, -1.05], [s * .8, high, 1.78], [s * x, high, 1.78])
+  panel(lining, [-x, high, back], [x, high, back], [x, high, 1.78], [-x, high, 1.78])
+  panel(lining, [-x, high, -1.05], [x, high, -1.05], [x, high, front], [-x, high, front])
+  panel(lining, [-.66, 1.38, -.36], [.66, 1.38, -.36], [.66, 1.38, 1.3], [-.66, 1.38, 1.3])
+  as('interior', () => {
+    box(trim, [0, .905, -.72], [1.24, .13, .3])
+    box(cabin, [-.36, .985, -.66], [.34, .07, .16])
+    for (const s of [-1, 1]) {
+      box(0x3a3d49, [s * .36, .36, .56], [.44, .14, .46])
+      box(0x3a3d49, [s * .36, .6, .86], [.44, .56, .1], 0, .16)
+      box(0xb4501f, [s * .36, .6, .806], [.12, .5, .014], 0, .16)
+    }
+  })
+  const { at, radius, tilt } = cockpit.wheel, [wx, wy, wz] = at
+  as('steeringWheel', () => {
+    ring(0x24252c, [wx, wy, wz], radius, .016, tilt)
+    const along = (up: number, right: number): Point => [wx + right, wy + up * Math.sin(tilt), wz - up * Math.cos(tilt)]
+    for (const [up, right, wide, tall] of [[0, 0, 2 * radius, .026], [-.07, 0, .028, .14]]) box(steel, along(up, right), [wide, .012, tall], 0, tilt)
+    box(gold, along(0, 0), [.06, .02, .06], 0, tilt)
+  })
+}
+
+function body(hollow: boolean) {
+  const parts = assembly(true), { box, disc, panel, finish, as } = parts
+  if (hollow) cabinet(parts)
   box(rubber, [0, .44, 0], [1.29, .45, 3.73], .07)
   // The shell stays open above the engine, between the wing tops. The bonnet covers it.
   box(paint, [0, .814, .42], [1.74, .216, 3.08], .092)
@@ -163,32 +199,53 @@ function body() {
   // Tapered cabin, separate panes and pillars.
   box(highlight, [0, 1.432, .47], [1.394, .102, 1.762], .048)
   for (const [bottom, top, direction] of [[-1.12, -.38, -1], [1.817, 1.3, 1]]) {
-    const frame = () => panel(trim, [-.826, .88, bottom], [.826, .88, bottom], [.672, 1.43, top], [-.672, 1.43, top])
+    const edge = (fraction: number, out = .009) => THREE.MathUtils.lerp(bottom, top, fraction) + direction * out
+    const outer: Point[] = [[-.826, .88, bottom], [.826, .88, bottom], [.672, 1.43, top], [-.672, 1.43, top]]
+    const pane = (out?: number): Point[] => [[-.75, .935, edge(.1, out)], [.75, .935, edge(.1, out)], [.622, 1.375, edge(.9, out)], [-.622, 1.375, edge(.9, out)]]
+    const inner = pane(0)
+    const frame = () => {
+      if (hollow) outer.forEach((corner, i) => panel(trim, corner, outer[(i + 1) % 4], inner[(i + 1) % 4], inner[i]))
+      else panel(trim, outer[0], outer[1], outer[2], outer[3])
+    }
     if (direction < 0) frame()
     else {
       as('tailgate', frame)
       // The dark hole that it closes.
-      panel(cabin, [.8, .89, bottom - .02], [-.8, .89, bottom - .02], [-.66, 1.42, top - .02], [.66, 1.42, top - .02])
+      if (!hollow) panel(cabin, [.8, .89, bottom - .02], [-.8, .89, bottom - .02], [-.66, 1.42, top - .02], [.66, 1.42, top - .02])
     }
-    const edge = (fraction: number, out = .009) => THREE.MathUtils.lerp(bottom, top, fraction) + direction * out
-    // The dark cabin, which shows once the glass is gone.
-    panel(cabin, [-.75, .935, edge(.1, .004)], [.75, .935, edge(.1, .004)], [.622, 1.375, edge(.9, .004)], [-.622, 1.375, edge(.9, .004)])
-    as(direction < 0 ? 'windscreen' : 'rearWindow', () => panel(glass, [-.75, .935, edge(.1)], [.75, .935, edge(.1)],
-      [.622, 1.375, edge(.9)], [-.622, 1.375, edge(.9)]))
+    // A dark cabin behind the glass, unless there is a real one.
+    const [a, b, c, d] = pane(.004), [e, f, g, h] = pane()
+    if (!hollow) panel(cabin, a, b, c, d)
+    as(direction < 0 ? 'windscreen' : 'rearWindow', () => panel(glass, e, f, g, h))
   }
   for (const s of [-1, 1]) {
     const side = (y: number, z: number, offset = 0): Point => [s * (.82 - (y - .9) * .28 + offset), y, z]
-    panel(trim, side(.88, -1.12), side(1.43, -.38), side(1.43, 1.3), side(.88, 1.817))
+    const flank = s < 0 ? 'Left' : 'Right'
+    if (hollow) {
+      const strip = (...corners: [number, number][]) => {
+        const [a, b, c, d] = corners.map(([y, z]) => side(y, z))
+        panel(trim, a, b, c, d)
+      }
+      strip([.88, -1.12], [1.43, -.38], [1.37, -.357], [.95, -.958])
+      strip([1.43, -.38], [1.43, 1.3], [1.37, 1.256], [1.37, -.357])
+      strip([1.43, 1.3], [.88, 1.817], [.95, 1.632], [1.37, 1.256])
+      strip([.88, 1.817], [.88, .46], [.95, .46], [.95, 1.632])
+      strip([.88, .46], [1.37, .46], [1.37, .507], [.88, .507])
+      // This part swings with the door.
+      as(`frame${flank}`, () => {
+        strip([.88, .46], [.88, -1.12], [.95, -.958], [.95, .46])
+        strip([.95, .426], [1.37, .426], [1.37, .46], [.95, .46])
+      })
+    } else panel(trim, side(.88, -1.12), side(1.43, -.38), side(1.43, 1.3), side(.88, 1.817))
     const windows = [[[.95, -.958], [1.37, -.357], [1.37, .426], [.95, .426]], [[.95, .507], [1.37, .507], [1.37, 1.256], [.95, 1.632]]]
     windows.forEach((corners, i) => {
       const pane = (color: number, out: number) => {
         const [a, b, c, d] = corners.map(([y, z]) => side(y, z, out))
         panel(color, a, b, c, d)
       }
-      pane(cabin, .004)
+      if (!hollow) pane(cabin, .004)
       as(`${s < 0 ? 'left' : 'right'}${i ? 'Rear' : 'Front'}`, () => pane(glass, .008))
     })
-    const flank = s < 0 ? 'Left' : 'Right'
     as(`mirror${flank}`, () => {
       box(trim, [s * .848, .997, -.741], [.202, .065, .088])
       box(paint, [s * .929, 1.021, -.739], [.174, .124, .169], .047)
@@ -303,11 +360,11 @@ function engineBlock() {
 }
 
 // Local forward is -Z. Steering is yaw in radians, positive to the driver's left.
-// `fine` cuts the lower bodywork and the tops finely, so that it can show scratches.
+// `fine` cuts the lower bodywork and the tops finely, so that it can show scratches, and opens the cabin for a driver behind glass that one sees through.
 export function createRallyCar(fine = false) {
   const group = new THREE.Group()
   group.name = 'Rally hatch'
-  const shell = body(), pipes = exhausts(), muffler = silencer()
+  const shell = body(fine), pipes = exhausts(), muffler = silencer()
   pipes.add(muffler)
   const bonnet = bonnetPanel(), engine = engineBlock(), rearBumper = rearBumperBar()
   if (fine) for (const mesh of [shell, bonnet, rearBumper]) mesh.geometry = refine(mesh.geometry, mesh.position)

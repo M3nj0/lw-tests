@@ -48,4 +48,6 @@ The [combo suite](game-combos.test.mjs) checks which outcomes set off each combo
 
 The [character suite](characters.test.mjs) checks the skinned mesh, its poses on the ground, one-line changes of a character and the hanging jacket. The [starter suite](game-starter.test.mjs) checks where Pamela stands and that the jacket comes down as the clock starts.
 
+The [driver suite](game-driver.test.mjs) checks that the driver is one mesh, that his hands stay on the wheel, that he leans the right way against corners and blows, and that he never changes the drive.
+
 The [HUD suite](game-hud.test.mjs) pins the markup, instruments and style of the HUD, because only the maintainer changes it. Update a hash only for a change he asked for.

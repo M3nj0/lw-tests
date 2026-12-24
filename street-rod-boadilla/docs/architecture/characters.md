@@ -26,6 +26,23 @@ Characters use metres, face +Z and have their left along +X. In the bind pose th
 - To fade a character in, draw its depth first with a hidden copy of the mesh and then blend the colour over it, so that its far side and the inside of its clothes never show. Switch both off once it is solid.
 - Judge motion on a strip of frames from the front, from behind and from the driving camera, never on one still.
 
+## A character with a rig
+
+A figure that sits, flies, tumbles or crawls has no ground to stand on. [rig.ts](../../src/characters/rig.ts) moves such a figure from its hips. A pose is baked once to a buffer of numbers, `pose` goes to it or a part of the way, `turn` adds to one joint, and `write` hands the result to the bones. `reach` then bends an arm or a leg so that its wrist or ankle gets to a place in the world, and `clearance` says how far the body is above the ground. None of it allocates after it is built.
+
+[The driver](../../src/characters/driver.ts) is the example: an adult in a helmet, red overalls, gloves and boots, 2.1 m tall with his helmet on. He has 6,600 triangles in one draw call. His [poses](../../src/characters/driver-poses.ts) are apart from his looks. `setFace` takes his helmet off and shows his hair, his eyes and his moustache.
+
+## The driver at the wheel
+
+[driver-show.ts](../../src/game/driver-show.ts) seats him in the car. He belongs to the driven car alone: the parked one is empty until the player chooses a track. In the car he is drawn at 87 % of his size, because the car is small next to the people of this world.
+
+- His hands hold the steering wheel, which turns 2.7 times as far as the front wheels.
+- A spring leans him against every corner and every push, and his head goes further than his trunk. Gravity pulls him towards the lowest side of a car on its side or its roof.
+- A blow throws him towards what the car struck, and he swings 45 % further once a window has gone.
+- He sits as far back as in a rally car, so that one sees his helmet and his shoulders through the rear window from the chase camera.
+
+The cabin of the driven car is open. The glass is a tint in the shader of the [shell](../../src/car-parts.ts): it leaves out part of the samples of each pixel, so it shows what is behind it without a pass or a draw call of its own. Without multisampling it is opaque. The seats, the dashboard and the steering wheel are pieces of the shell.
+
 ## Colours
 
 The sunset sun is strong and nothing limits the exposure. Write colours darker and less orange than you want them on screen, then check them in the game. `tone` darkens or lightens a whole character.
