@@ -64,3 +64,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Let a forced over-rev blow a dying engine](2026-12-24-dying-engine-over-rev.md)
 - [Give a limping engine exactly half and a fifth of its power](2026-12-24-limp-power.md)
 - [Let simultaneous bangs and camera moves finish properly](2026-12-24-failure-review-2.md)
+- [Widen the neutral range on the shifter](2026-12-24-wider-neutral.md)
+- [Launch harder from high revs](2026-12-24-high-rpm-launch.md)
