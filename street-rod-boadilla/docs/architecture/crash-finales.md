@@ -80,6 +80,8 @@ The seed of the crash decides all of it as hashes, so a recorded drive ends the 
 
 [wreck-effects.ts](../../src/game/wreck-effects.ts) shows the endings and [hubcap.ts](../../src/game/hubcap.ts) moves the hubcap. To add one, append a row, give it a deed in [wreck.ts](../../src/game/wreck.ts) if it changes the car, and a show. Nothing here reads or draws from the catalogue of the [engine failures](engine-failures.md).
 
+What the driver does then is in a [catalogue of its own](driver-events.md).
+
 ## Fire and explosions
 
 A burning car never drives again, because every fire stops its engine for good. `explode` throws the car up with 4.7 to 5.8 m/s and away from what it struck, off its roof as well, and a car that is stuck in a wall jumps where it is. The bonnet, the doors, the tailgate and the exhaust always leave, the smaller parts in three of five cases, and one or two wheels go with them. Every window and lamp bursts, and the tyres that are left burn off their rims. The wreck then comes to rest a second time.

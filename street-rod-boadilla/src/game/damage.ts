@@ -173,6 +173,9 @@ function burstPane(harm: Harm, index: number, wait = 0) {
   }
 }
 
+// One window goes by itself.
+export const burstWindow = (harm: Harm, index: number) => burstPane(harm, index)
+
 // Whatever is screwed to a part leaves with it.
 const riders: Partial<Record<PartId, PartId>> = { tailgate: 'spoiler', doorLeft: 'mirrorLeft', doorRight: 'mirrorRight' }
 // The chance that a part comes off at once, by the rank of the tier. The rest hang for a while first.

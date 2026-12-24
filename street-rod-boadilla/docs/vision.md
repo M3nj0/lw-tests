@@ -52,7 +52,7 @@ What happens to the car depends on where it hits the lamppost.
 
 The structure, the outcomes and the 1 in 10 come from the maintainer.
 
-**Status:** the lamppost does all of it. It shakes and leans below 80 km/h and comes out above, a figure for the maintainer to judge. [Lamps](architecture/collisions.md#lamps) has the details. The car keeps the dent and the broken headlight, and now and then the lamp hangs on its wire. [Car damage](architecture/car-damage.md) has the details. The driver is still to come.
+**Status:** the lamppost does all of it. It shakes and leans below 80 km/h and comes out above, a figure for the maintainer to judge. [Lamps](architecture/collisions.md#lamps) has the details. The car keeps the dent and the broken headlight, and now and then the lamp hangs on its wire. [Car damage](architecture/car-damage.md) has the details. One time in eight a square blow that ends the race takes the driver out through the windscreen, and he sits up further down the road. [The driver](architecture/driver-events.md) has the details.
 
 ### First part: engine failures
 
@@ -127,5 +127,4 @@ The designing agent derived these points from the request. The maintainer can ov
 These are for the maintainer to settle. The [second part](#second-part-collisions) records the defaults for the impact speeds, the order of the objects and the effect of a crash on the run.
 
 - What explodes, and when.
-- What happens after the driver is thrown out.
 - Whether purely cosmetic variation must also replay identically. The combos and the small variations of an engine failure are chosen from its seed, so they already would. The direction of each spark and puff would not.

@@ -7,6 +7,16 @@ const both = (left: Turns, right: Turns = Object.fromEntries(Object.entries(left
 export const driverPoses = bakePoses(driver, {
   // At the wheel. The hands follow it.
   seat: { hips: [-14, 0, 0], spine: [4, 0, 0], chest: [6, 0, 0], neck: [6, 0, 0], head: [2, 0, 0], ...both({ thighL: [-76, 6, 6], shinL: [58, 0, 0], footL: [6, 0, 0], upperArmL: [-46, 0, 12], foreArmL: [-44, 0, 0] }) },
+  // In the air. The two are swung between.
+  dive: { spine: [-6, 0, 0], chest: [-10, 0, 0], neck: [-14, 0, 0], head: [-18, 0, 0], ...both({ upperArmL: [-160, 0, 14], foreArmL: [-14, 0, 0], thighL: [12, 0, 8], shinL: [26, 0, 0], footL: [40, 0, 0] }) },
+  flail: { spine: [-10, 0, 0], chest: [-8, 0, 0], head: [-14, 0, 0], ...both({ shoulderL: [0, 0, 10], upperArmL: [-50, 0, 95], foreArmL: [-35, 0, 0], thighL: [-20, 0, 24], shinL: [48, 0, 0], footL: [20, 0, 0] }) },
+  tuck: { spine: [24, 0, 0], chest: [26, 0, 0], neck: [18, 0, 0], head: [24, 0, 0], ...both({ upperArmL: [-62, 0, 14], foreArmL: [-98, 0, 0], thighL: [-116, 0, 8], shinL: [122, 0, 0], footL: [10, 0, 0] }) },
+  // On his seat with his legs ahead, still sliding, and then with his hands behind him.
+  slide: { hips: [-26, 0, 0], spine: [8, 0, 0], chest: [10, 0, 0], neck: [10, 0, 0], head: [8, 0, 0], ...both({ upperArmL: [-40, 0, 82], foreArmL: [-30, 0, 0], thighL: [-78, 0, 15], shinL: [18, 0, 0], footL: [-8, 0, 0] }) },
+  sit: { hips: [-14, 0, 0], spine: [12, 0, 0], chest: [14, 0, 0], neck: [6, 0, 0], head: [4, 0, 0], ...both({ upperArmL: [38, 0, 20], foreArmL: [-4, 0, 0], handL: [-60, 0, 0], thighL: [-84, 0, 17], shinL: [16, 0, 0], footL: [-6, 0, 0] }) },
+  // With his arms on his knees.
+  rest: { hips: [-8, 0, 0], spine: [16, 0, 0], chest: [18, 0, 0], neck: [2, 0, 0], head: [-4, 0, 0], ...both({ upperArmL: [-58, 0, 10], foreArmL: [-42, 0, 0], handL: [20, 0, 0], thighL: [-116, 0, 16], shinL: [84, 0, 0], footL: [6, 0, 0] }) },
+  squat: { hips: [14, 0, 0], spine: [18, 0, 0], chest: [12, 0, 0], head: [-24, 0, 0], ...both({ upperArmL: [-34, 0, 22], foreArmL: [-38, 0, 0], thighL: [-126, 0, 14], shinL: [132, 0, 0], footL: [-20, 0, 0] }) },
   stand: { spine: [2, 0, 0], chest: [1, 0, 0], ...both({ upperArmL: [2, 0, 12], foreArmL: [-16, 0, 0] }) },
 })
 

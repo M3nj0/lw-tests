@@ -14,7 +14,7 @@ The [game entry](../../game/index.html) uses its own [Vite configuration](../../
 
 The [engine failures](engine-failures.md) page describes the seeded draw of outcomes when the engine breaks and the line between simulation and presentation. The [effects playbook](../effects-playbook.md) records how that feature was developed and what a crash effect can reuse from it.
 
-The [crash finales](crash-finales.md) page describes the crashes that end the race of the car and how they are shown.
+The [crash finales](crash-finales.md) page describes the crashes that end the race of the car and how they are shown. [What the driver does](driver-events.md) follows him when he leaves it.
 
 The [collisions](collisions.md) page describes how the car hits the obstacles of the map, what each contact records and what it does to both sides.
 

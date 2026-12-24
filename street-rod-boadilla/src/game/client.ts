@@ -31,6 +31,7 @@ import { createFallShadows } from './fall-shadows.ts'
 import { createLimpingWheels } from './limping-wheels.ts'
 import { createLooseParts } from './loose-parts.ts'
 import { createRadiatorSteam } from './radiator-steam.ts'
+import { seatPilot } from './pilot.ts'
 import { createProps } from './props.ts'
 import { endingMask } from './failure.ts'
 import { createDrivingGround } from './ground.ts'
@@ -278,8 +279,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     vehicle = car
     car.group.visible = false
     map.scene.add(car.group)
-    const driver = createDriver({ car })
-    active.addEventListener('abort', driver.dispose, { once: true })
     const starter = createStarter(course, surface)
     map.scene.add(starter.group)
     active.addEventListener('abort', starter.dispose, { once: true })
@@ -334,6 +333,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const shadows = createFallShadows(surface)
     map.scene.add(scars.group, shadows.mesh)
     for (const { dispose } of [scars, shadows]) active.addEventListener('abort', dispose, { once: true })
+    const driver = createDriver({ car, scene: map.scene, ground: surface, particles, shadows, sound })
+    active.addEventListener('abort', driver.dispose, { once: true })
     const wallMarks = createWallMarks(), skins = new Map<number, Skin>(faces), breakage = createBreakage()
     // Take the drawn blocks of a low wall or a hedge out of the map, `reach` more on each side of a point.
     const breakOff = (id: number, x: number, z: number, reach: number) => {
@@ -659,7 +660,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, seconds, reducedMotion.matches, directed, aloft)
       star.centre.addVectors(car.group.position, middle)
       star.nose.set(0, 0, -1).applyQuaternion(car.group.quaternion)
-      director.film(camera, drive, star, chase.jolt, real, reducedMotion.matches)
+      director.film(camera, drive, star, chase.jolt, real, reducedMotion.matches, driver.cast)
     }
 
     function update(seconds: number, visibleSeconds: number) {
@@ -1026,6 +1027,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         angle: () => director.angle,
         slowTo(depth) { director.depth = depth },
         hideDriver(on) { driver.hidden = on },
+        seatDriver: () => seatPilot(drive),
         rightCar,
         // Pull it back out of the wall it is stuck in.
         freeCar() {

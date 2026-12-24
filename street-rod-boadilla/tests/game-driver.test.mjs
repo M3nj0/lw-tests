@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Mesh, Quaternion, Vector3 } from 'three'
+import { Group, Mesh, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { driver } from '../src/characters/driver.ts'
 import { driverPoses, driverTouches } from '../src/characters/driver-poses.ts'
 import { buildFigure } from '../src/characters/figure.ts'
@@ -8,7 +8,11 @@ import { createRig } from '../src/characters/rig.ts'
 import { createObstacles } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { createDriver } from '../src/game/driver-show.ts'
-import { createDrivingCar } from '../src/game/vehicle.ts'
+import { driverBit, driverEvents, drawDriverEvent } from '../src/game/driver-events.ts'
+import { createCrashDirector } from '../src/game/crash-director.ts'
+import { requestShift } from '../src/game/dynamics.ts'
+import { seatPilot } from '../src/game/pilot.ts'
+import { capturePose, createDrivingCar } from '../src/game/vehicle.ts'
 import { cockpit } from '../src/rally-car.ts'
 
 const dt = 1 / 120
@@ -49,9 +53,12 @@ test('the rig bends an arm and a leg to a place, knees ahead and elbows behind',
   }
 })
 
+const silent = new Proxy({}, { get: () => () => {} })
+
 // Drive on with the car and its driver on the screen, a frame every other tick.
 function shown(drive, seconds, { input = coast, each } = {}) {
-  const car = createDrivingCar(() => 0, () => 0), show = createDriver({ car })
+  const car = createDrivingCar(() => 0, () => 0), scene = new Group(), show = createDriver({ car, scene, ground: () => 0, particles: { emit() {} }, shadows: { cast() {} }, sound: silent })
+  scene.add(car.group)
   car.takeOver({ position: new Vector3(), quaternion: new Quaternion(), up: new Vector3(0, 1, 0), children: car.group.children })
   const spot = new Vector3()
   for (let i = 0; i < seconds * 60; i++) {
@@ -59,8 +66,7 @@ function shown(drive, seconds, { input = coast, each } = {}) {
       stepDrive(course, drive, input, dt)
       show.observe(drive)
     }
-    car.group.position.set(drive.point[0], drive.bodyY, drive.point[1])
-    car.group.rotation.set(0, -Math.PI / 2 - drive.heading, 0)
+    car.render(capturePose(drive), drive, 1, false)
     car.group.updateMatrixWorld(true)
     show.render(drive, 1 / 60)
     each?.({ i, car, show, head: car.group.worldToLocal(show.figure.bones.head.getWorldPosition(spot)) })
@@ -110,4 +116,114 @@ test('the driver on the screen never changes the drive', () => {
   for (let i = 0; i < 360; i++) stepDrive(course, plain, coast, dt)
   shown(watched, 3)
   assert.equal(picture(watched), picture(plain))
+})
+
+const trunkAt = x => ({ kind: 'tree', at: [x, 0], radius: .4, base: 0, bottom: 0, top: 9, crown: 2.4 })
+const planned = (drive, ...ids) => {
+  drive.pilot.plan = ids.reduce((mask, id) => mask | driverBit[id], 0)
+  return drive
+}
+const run = (drive, seconds, input = coast) => {
+  for (let i = 0; i < seconds * 120; i++) stepDrive(course, drive, input, dt)
+  return drive
+}
+
+test('the catalogue of the driver keeps its bits, and every event has something to follow', () => {
+  driverEvents.forEach(({ id, index, bit, after }, i) => {
+    assert.equal(index, i, id)
+    assert.equal(bit, 1 << i, id)
+    for (const name of after) assert.ok(driverEvents.some(one => one.id === name || one.group === name), `${id} after ${name}`)
+  })
+  const daze = driverEvents.find(({ id }) => id === 'daze'), next = new Set()
+  for (let seed = 1; seed < 60; seed++) next.add(drawDriverEvent(daze, 'wheels', seed, 1).id)
+  assert.deepEqual([...next].sort(), ['getUp', 'staySitting'])
+})
+
+test('a square blow against a trunk throws him out now and then, and always the same way', () => {
+  let thrown = 0, all = 0
+  for (let seed = 1; seed <= 120; seed++) {
+    const drive = run(moving(150, [trunkAt(5)], seed), .5)
+    if (drive.wreck.cause !== 'square') continue
+    all++
+    if (drive.pilot.aboard) continue
+    thrown++
+    assert.ok(drive.harm.panes[0].burst)
+    assert.equal(picture(run(moving(150, [trunkAt(5)], seed), .5)), picture(drive))
+  }
+  assert.ok(all > 80 && thrown / all > .03 && thrown / all < .2, `${thrown} of ${all}`)
+})
+
+test('in front of a house he stays in the car, and a mild blow never throws him', () => {
+  assert.ok(run(planned(moving(150, [wallAt(6)]), 'throwAhead'), 1).pilot.aboard)
+  assert.ok(run(planned(moving(35, [trunkAt(6)]), 'throwAhead'), 1).pilot.aboard)
+})
+
+test('a car without a driver answers nothing, and its steering comes back', () => {
+  const free = moving(90), full = { throttle: true, brake: false, steer: 1 }
+  run(free, .5, full)
+  assert.ok(Math.abs(free.steering) > .05)
+  free.pilot.aboard = false
+  const { speed, gear } = free
+  requestShift(free, 2)
+  run(free, 2, full)
+  assert.ok(Math.abs(free.steering) < .01 && free.speed < speed && free.speed > 5)
+  assert.equal(free.gear, gear)
+  // The same car without anybody touching a thing does the same.
+  const still = moving(90), held = moving(90)
+  still.pilot.aboard = held.pilot.aboard = false
+  assert.equal(picture(run(still, 2)), picture(run(held, 2, { throttle: true, brake: true, steer: -1 })))
+})
+
+test('thrown out he tumbles, never sinks into the ground, keeps clear of the car and sits up', () => {
+  const drive = planned(moving(150, [trunkAt(5)], 3), 'throwAhead', 'staySitting'), plain = planned(moving(150, [trunkAt(5)], 3), 'throwAhead', 'staySitting')
+  let highest = 0, turned = 0, least = Infinity, last
+  shown(drive, 9, { each({ show }) {
+    if (drive.pilot.aboard) return
+    const { body, cast } = show, { at } = body
+    highest = Math.max(highest, at.y)
+    turned = Math.max(turned, body.pitch)
+    if (drive.pilot.age > .2) least = Math.min(least, body.rig.clearance(() => 0, 0))
+    last = { x: at.x, y: at.y, z: at.z, pitch: body.pitch, cast }
+  } })
+  run(plain, 9)
+  assert.equal(picture(drive), picture(plain))
+  assert.ok(highest > 1.8 && turned > 6, `${highest} ${turned}`)
+  assert.ok(least > -.03, `${least}`)
+  assert.equal(driverEvents[drive.pilot.event].id, 'staySitting')
+  assert.ok(last.y < .5 && Math.abs(last.pitch - 4 * Math.PI) < .1, JSON.stringify(last))
+  assert.ok(last.x > 7 && Math.hypot(last.x - 5, last.z) > 1)
+})
+
+test('out of a rolling car he goes through a side window that has burst', () => {
+  const roll = moving(100, [], 2)
+  roll.flight.plan = 'roof'
+  roll.obstacles.add({ kind: 'bollard', at: [4, .55], radius: .11, base: 0, bottom: 0, top: 1 })
+  run(planned(roll, 'throwSide'), 4)
+  assert.equal(roll.pilot.aboard, false)
+  assert.ok(roll.pilot.begun & driverBit.throwSide)
+  assert.ok(roll.harm.panes[roll.pilot.side < 0 ? 2 : 4].burst)
+})
+
+test('the camera cuts to him, and he comes back when somebody puts him at the wheel', () => {
+  const drive = planned(moving(150, [trunkAt(5)], 3), 'throwAhead'), director = createCrashDirector(() => 0), camera = new PerspectiveCamera(60, 16 / 9), spot = new Vector3()
+  const jolt = { slide: 0, rise: 0, roll: 0, pan: 0, tilt: 0 }, star = { centre: new Vector3(), nose: new Vector3(1, 0, 0) }
+  let filmed = 0, seen = 0
+  shown(drive, 5, { each({ show, car, i }) {
+    star.centre.copy(car.group.position)
+    director.pace(drive, 1 / 60, false)
+    camera.position.set(car.group.position.x - 6, 3, 0)
+    camera.lookAt(car.group.position)
+    director.film(camera, drive, star, jolt, 1 / 60, false, show.cast)
+    if (director.angle === 'driver') {
+      filmed++
+      camera.updateMatrixWorld()
+      camera.updateProjectionMatrix()
+      spot.copy(show.body.at).project(camera)
+      if (Math.abs(spot.x) < .8 && Math.abs(spot.y) < .8) seen++
+    }
+    if (i === 290) seatPilot(drive)
+    if (i === 295) assert.equal(show.group.parent, car.group)
+  } })
+  assert.ok(filmed > 200 && seen === filmed, `${seen} of ${filmed}`)
+  assert.ok(drive.pilot.aboard)
 })

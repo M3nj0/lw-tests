@@ -5,6 +5,7 @@ import { angleBetween } from './chase.ts'
 import { angleIds, angles, clearView, isPost, type AngleId, type Point, type Setup, type Subject } from './crash-shots.ts'
 import { createObstacles } from './collision.ts'
 import type { Drive } from './course.ts'
+import type { Cast } from './driver-show.ts'
 import { detail } from './random.ts'
 import { felling } from './wreck.ts'
 
@@ -32,6 +33,10 @@ const hidden = .12, shaken = .55
 const widest = 74
 const away = 15.5, closest = 2.5 // metres
 
+// The camera that films the driver by himself: metres and degrees, the ways from him that it tries, from where he is going, and the seconds
+// for which something may hide him.
+const solo = { far: [5.6, 4.4, 7.4], high: 1.15, lens: 34, ways: [.42, .85, 1.35, 2, 2.7], hidden: .3 } as const
+
 export type Jolt = { slide: number; rise: number; roll: number; pan: number; tilt: number }
 // Where the car is on the screen: its middle and its nose, as a unit vector.
 export type Star = { centre: Vector3; nose: Vector3 }
@@ -51,6 +56,8 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
   const subject: Subject = { x: 0, y: 0, z: 0, noseX: 1, noseY: 0, noseZ: 0, speed: 0, struck: false, post: false, gave: false, hitX: 0, hitZ: 0, run: 0 }
   const scene = { obstacles: createObstacles(), gone: [] as readonly number[], ground }
   const tried: AngleId[] = [], crown = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0 }))
+  // The scene of the driver that is on the screen, how far it has got, and where the camera stands from him.
+  const star = { scenes: 0, wait: 0, on: false, age: 0, blind: 0, turn: 0, far: 0, high: 0 }
   let leafy = 0 // metres, the radius of the crown of a tree that comes down across the car, or 0
 
   function dip(hold: number, to: number) {
@@ -62,7 +69,8 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
   function reset() {
     for (const one of dips) one.age = Infinity
     crashes = shots = blasts = quake = age = since = blind = still = 0
-    rising = beat = due = false
+    rising = beat = due = star.on = false
+    star.scenes = 0
     shot = last = forced = undefined
     home = rate = 1
   }
@@ -190,6 +198,82 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
     if (Number.isFinite(floor)) out.y = Math.max(out.y, floor + .5)
   }
 
+  // Find a place from which the driver is in plain sight, with the car behind him if it can be.
+  function stageStar({ x, y, z, wayX, wayZ }: Cast, seed: number) {
+    const ahead = Math.atan2(wayZ, wayX), first = detail(seed, 66, star.scenes) < .5 ? -1 : 1
+    for (const off of solo.ways) for (const far of solo.far) for (const side of [first, -first]) {
+      const turn = ahead + side * off
+      trial.x = x + far * Math.cos(turn)
+      trial.z = z + far * Math.sin(turn)
+      trial.y = Math.max(ground(trial.x, trial.z) || -Infinity, y - 1) + solo.high
+      if (buried(trial) || !clearView(scene, trial, x, y + .3, z) || !clearView(scene, trial, x + 1.5 * wayX, y + .3, z + 1.5 * wayZ) || crosses(trial, x, z)) continue
+      Object.assign(star, { on: true, age: 0, blind: 0, turn, far })
+      return true
+    }
+    return false
+  }
+  // Whether the car stands between the camera and him, or around the camera.
+  function crosses(at: Point, x: number, z: number) {
+    const dx = x - at.x, dz = z - at.z, share = clamp(((subject.x - at.x) * dx + (subject.z - at.z) * dz) / (dx * dx + dz * dz))
+    return share < .75 && Math.hypot(at.x + share * dx - subject.x, at.z + share * dz - subject.z) < 1.9
+  }
+
+  // Follow him, at the pace of the game, from in front of him. Returns false when there is nothing more to see.
+  function filmStar(camera: PerspectiveCamera, cast: Cast | undefined, drive: Drive, jolt: Jolt, seconds: number) {
+    if (!cast || cast.scenes < star.scenes) star.scenes = cast?.scenes ?? 0
+    if (cast && cast.scenes !== star.scenes) {
+      // Without a clear view it tries again in a moment.
+      if ((star.wait -= seconds) <= 0 && stageStar(cast, drive.wreck.seed)) {
+        star.scenes = cast.scenes
+        focus.set(cast.x, cast.y, cast.z)
+      } else if (star.wait <= 0) star.wait = .12
+    } else star.wait = 0
+    if (!star.on) return false
+    if (!cast) {
+      star.on = false
+      return false
+    }
+    const { x, y, z } = cast
+    star.age += seconds
+    star.turn += .035 * seconds
+    focus.lerp(look.set(x, y, z), star.age ? 1 - Math.exp(-seconds * 16) : 1)
+    const place = () => {
+      trial.x = focus.x + star.far * Math.cos(star.turn)
+      trial.z = focus.z + star.far * Math.sin(star.turn)
+      const floor = ground(trial.x, trial.z)
+      const height = (Number.isFinite(floor) ? Math.max(floor, focus.y - 1.6) : focus.y - 1) + solo.high
+      trial.y = star.age ? eye.y + (height - eye.y) * (1 - Math.exp(-seconds * 5)) : height
+      if (Number.isFinite(floor)) trial.y = Math.max(trial.y, floor + .4)
+    }
+    place()
+    star.blind = clearView(scene, trial, x, y + .3, z) && !crosses(trial, x, z) ? 0 : star.blind + seconds
+    if (star.blind > solo.hidden) {
+      if (!stageStar(cast, drive.wreck.seed)) {
+        star.on = false
+        return false
+      }
+      place()
+    }
+    Object.assign(eye, trial)
+    camera.position.set(eye.x, eye.y, eye.z)
+    camera.lookAt(focus.x, focus.y + .12, focus.z)
+    camera.updateMatrixWorld()
+    // Wide enough for the car behind him, as long as it is near.
+    const near = clamp(2.2 - Math.hypot(subject.x - x, subject.z - z) / 5)
+    const need = Math.max(reach(camera, x, y + 1.15, z), reach(camera, x, y - 1.05, z), near * reach(camera, subject.x, subject.y + .5, subject.z))
+    const open = clamp(2 * MathUtils.RAD2DEG * Math.atan(1.12 * need), solo.lens, 58)
+    lens = star.age ? MathUtils.damp(lens, open, open > lens ? 9 : 2.5, seconds) : open
+    zoom(camera, lens)
+    const k = quake > 0 ? 1 : .3
+    right.setFromMatrixColumn(camera.matrixWorld, 0)
+    camera.position.addScaledVector(right, k * jolt.slide)
+    camera.position.y += k * Math.max(-.2, jolt.rise)
+    camera.rotateY(k * jolt.pan)
+    camera.rotateX(k * jolt.tilt)
+    camera.rotateZ(k * jolt.roll)
+    return true
+  }
+
   // Degrees that the lens needs to hold a point of the scene, from the axes of the camera.
   function reach(camera: PerspectiveCamera, x: number, y: number, z: number) {
     look.set(x, y, z).applyMatrix4(camera.matrixWorldInverse)
@@ -200,7 +284,7 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
     reset,
     get rate() { return rate },
     // The angle on the screen, or nothing while the chase camera has it.
-    get angle() { return shot?.angle },
+    get angle() { return star.on ? 'driver' : shot?.angle },
     get returning() { return home > 0 && home < 1 },
     set enabled(on: boolean) { enabled = on },
     // The share of its speed at which the action runs while it is slowest.
@@ -266,14 +350,15 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
       return rate
     },
     // Take the camera from the chase, which has just placed it, and give it back. `jolt` is the shake of the chase camera.
-    film(camera: PerspectiveCamera, drive: Drive, { centre, nose }: Star, jolt: Jolt, seconds: number, reduced: boolean) {
+    film(camera: PerspectiveCamera, drive: Drive, { centre, nose }: Star, jolt: Jolt, seconds: number, reduced: boolean, cast?: Cast) {
       const { wreck } = drive
       if (!enabled || reduced) {
         shot = undefined
+        star.on = false
         home = 1
         return
       }
-      if (!due && !shot && home === 1) return
+      if (!due && !shot && home === 1 && !cast && !star.on) return
       Object.assign(subject, { x: centre.x, y: centre.y, z: centre.z, noseX: nose.x, noseY: nose.y, noseZ: nose.z, speed: drive.speed })
       scene.obstacles = drive.obstacles
       scene.gone = drive.gone
@@ -285,6 +370,17 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
         leaf.y = down.base + up * Math.cos(felling.rests)
         leaf.z = down.az + along * Math.sin(wreck.fellWay)
       })
+      // The driver has the picture as long as he does something in it.
+      const filmed = star.on
+      if (filmStar(camera, cast, drive, jolt, seconds)) {
+        quake = Math.max(0, quake - seconds)
+        shot = undefined
+        beat = due = false
+        home = 0
+        return
+      }
+      if (filmed) leave(camera.position)
+      if (!due && !shot && home === 1) return
       if (due) {
         const against = wreck.obstacle ? drive.obstacles.get(wreck.obstacle) : undefined
         Object.assign(subject, { struck: against !== undefined, post: against !== undefined && isPost(against.kind), gave: drive.gone.includes(wreck.obstacle), hitX: wreck.x, hitZ: wreck.z, run: against?.run ?? 0 })
