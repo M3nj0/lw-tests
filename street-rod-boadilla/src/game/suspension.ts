@@ -108,7 +108,9 @@ function restrain(car: Suspension, dt: number) {
 
 const lift: Lift = { height: 0, x: 0, z: 0 }
 // The share of the load on a climbing wheel that the edge of the kerb turns against the car.
-const steep = .6
+const steep = .5
+// How fast a wheel on a kerb can work the damper, in m/s. The tyre swallows what comes faster, so the body hardly feels it.
+const cushion = .8
 
 // How the ground gives way under a wheel.
 function soften(terrain: TerrainMap, wheel: Wheel, x: number, z: number, travel: number) {
@@ -148,7 +150,7 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
   for (const wheel of car.wheels) {
     const { ahead, right, height } = wheel
     let next = heightAt(car.ground, point, dx, dz, ahead, right)
-    let climbing = false
+    let climbing = false, over = false
     if (car.terrain) {
       const x = point[0] + ahead * dx - right * dz, z = point[1] + ahead * dz + right * dx
       // A wheel that was put somewhere else has not rolled there.
@@ -159,12 +161,9 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
         const pace = Math.abs((x - fromX) * lift.x + (z - fromZ) * lift.z) / dt
         car.kerbSpeed = Math.max(met ? car.kerbSpeed : 0, pace)
         met = true
-        // A fast wheel is over the kerb before the spring answers. What it takes then goes straight into the body.
-        const shock = Math.min(1, Math.max(0, pace - 8) / 25)
-        car.verticalSpeed += .25 * shock
-        car.pitchRate += .4 * shock * Math.sign(ahead)
-        car.rollRate += .4 * shock * Math.sign(right)
       }
+      // The tick in which the wheel leaves the kerb belongs to it too.
+      over = lift.height > 0 || wheel.kerb > 0
       wheel.kerb = lift.height
       wheel.x = x
       wheel.z = z
@@ -194,11 +193,12 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     impact = Math.max(impact, rate)
     const stop = Math.max(0, predicted - .06)
     const spring = staticLoad + 40000 * predicted + 1500000 * stop * stop
-    const load = Math.max(0, spring + damper * Math.min(7, rate)) * fraction
-    wheel.load = Math.min(load, staticLoad * 15)
+    const loadAt = (pace: number) => Math.min(staticLoad * 15, Math.max(0, spring + damper * pace) * fraction)
+    wheel.load = loadAt(over ? Math.max(-cushion, Math.min(cushion, rate)) : Math.min(7, rate))
     force += wheel.load
     if (climbing) {
-      const push = steep * wheel.load, rx = wheel.x - point[0], rz = wheel.z - point[1]
+      // The edge meets the whole wheel, however little of it reaches the body.
+      const push = steep * loadAt(Math.min(7, rate)), rx = wheel.x - point[0], rz = wheel.z - point[1]
       car.kerbX += push * lift.x
       car.kerbZ += push * lift.z
       car.kerbTurn += push * (rx * lift.z - rz * lift.x)

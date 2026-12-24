@@ -104,7 +104,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const crack = gain(bed), thump = gain(bed), grind = gain(bed)
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
   const knock = gain(bed), thud = gain(bed), grate = gain(bed)
-  const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), joint = gain(bed)
+  const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), joint = gain(bed), kerb = gain(bed)
   const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
@@ -206,6 +206,9 @@ export function createVoices(ctx: BaseAudioContext) {
   // The edge of a slab under a tyre.
   noise.connect(filter('bandpass', 880, joint))
   noise.connect(filter('lowpass', 240, joint))
+  // Rubber over the edge of a kerb: a low, muffled tap with no note in it.
+  noise.connect(filter('lowpass', 110, kerb))
+  noise.connect(filter('lowpass', 230, kerb))
   // The start signal: a clear note with its octave.
   const tones = [[1, 1], [2, .35]].map(([octave, level]) => {
     const tone = ctx.createOscillator(), share = ctx.createGain()
@@ -260,7 +263,7 @@ export function createVoices(ctx: BaseAudioContext) {
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, cobbles.gain, crunch.gain, turf.gain, joint.gain, ...tones.map(tone => tone.frequency),
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, cobbles.gain, crunch.gain, turf.gain, joint.gain, kerb.gain, ...tones.map(tone => tone.frequency),
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
   let ringing: Required<BangLevels> & { at: number } = { at: -1, crack: 0, thump: 0, decay: 0, hold: 0 }
@@ -289,7 +292,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, cobbles, crunch, turf, joint, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, cobbles, crunch, turf, joint, kerb, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       ringing.at = -1
@@ -391,6 +394,12 @@ export function createVoices(ctx: BaseAudioContext) {
       const at = Math.max(time, last)
       joint.gain.setTargetAtTime(level, at, .001)
       joint.gain.setTargetAtTime(0, at + .004, .012)
+    },
+    // A tyre running over a kerb. Short and quiet, because it is no impact.
+    kerb(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      kerb.gain.setTargetAtTime(.35 + .5 * level, at, .001)
+      kerb.gain.setTargetAtTime(0, at + .006, .011)
     },
     steam(level: number, time = ctx.currentTime) {
       hot.gain.setTargetAtTime(.1 * level, Math.max(time, last), .1)
@@ -500,6 +509,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     joint(level: number) {
       if (playing && context?.state === 'running') voices?.joint(level)
+    },
+    kerb(level: number) {
+      if (playing && context?.state === 'running') voices?.kerb(level)
     },
     steam(level: number) {
       if (playing && context?.state === 'running') voices?.steam(level)

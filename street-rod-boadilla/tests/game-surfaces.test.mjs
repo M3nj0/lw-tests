@@ -8,6 +8,8 @@ import { besideSurface, facingKerb } from '../src/game/dev/surface-stage.ts'
 import { createDebris } from '../src/game/debris.ts'
 import { kerbSize } from '../src/editor/corridor-profile.ts'
 import { createStreetDetails } from '../src/editor/corridor-mesh.ts'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { chaseCamera } from '../src/game/chase.ts'
 import { createParticles } from '../src/game/particles.ts'
 import { createSurfaceEffects } from '../src/game/surface-effects.ts'
 import { createTerrainMap, surfaceNumber, surfaces } from '../src/game/surfaces.ts'
@@ -145,11 +147,11 @@ test('the lab finds a stretch of each surface next to the track', () => {
 
 // Drive on one surface with everything that it shows and sounds like.
 function shown(ground, kmh, seconds = 1, input = coast) {
-  const car = rolling(kmh, ground), calls = { roll: [], joint: [], tremble: [], parts: [], thud: [], beats: [] }
+  const car = rolling(kmh, ground), calls = { roll: [], joint: [], tremble: [], parts: [], kerb: [], beats: [] }
   const particles = createParticles(), debris = createDebris(() => 0)
   const effects = createSurfaceEffects({
     particles, debris: { throw: chunk => { calls.parts.push(chunk.part); debris.throw(chunk) }, stats: debris.stats },
-    sound: { roll: (...levels) => calls.roll.push(levels), joint: level => calls.joint.push(level), thud: level => calls.thud.push(level), knock() {} },
+    sound: { roll: (...levels) => calls.roll.push(levels), joint: level => calls.joint.push(level), kerb: level => calls.kerb.push(level) },
     camera: { tremble: level => calls.tremble.push(level), direct: beat => calls.beats.push(beat) },
   })
   let most = 0
@@ -236,20 +238,23 @@ test('a kerb lifts a wheel by its height in a curve, and no speed skips it', () 
   }
 })
 
-test('mounting a kerb kicks the body, once for each axle, and costs a little speed', () => {
+test('a kerb rocks the body a little, once for each axle, never throws it up, and costs a little speed', () => {
   for (const kmh of [25, 50, 100, 180]) {
     const car = rolling(kmh, kerbAhead(90)), flat = rolling(kmh, only('none'))
-    let low = 0, high = 0, before = car.speed
+    let low = 0, high = 0, top = 0, before = car.speed
     for (let i = 0; i < 240; i++) {
       run(car, dt)
       run(flat, dt)
       low = Math.min(low, car.pitch)
       high = Math.max(high, car.pitch)
+      top = Math.max(top, car.bodyY)
+      assert.ok(!car.airborne, `${kmh} km/h leaves the ground`)
       assert.ok(car.speed <= before + 1e-9, 'a kerb never pushes the car on')
       before = car.speed
     }
     assert.equal(car.kerbCount, 2, `${kmh} km/h`)
-    assert.ok(high * 57 > 1.5 && low * 57 < -1 && high - low < .3, `${kmh} km/h: ${low * 57} to ${high * 57}`)
+    assert.ok((high - low) * 57 > .4 && (high - low) * 57 < 5, `${kmh} km/h: ${low * 57} to ${high * 57}`)
+    assert.ok(top > .01 && top < .06, `${kmh} km/h lifts the body by ${top} m`)
     assert.ok(car.speed > .6 * flat.speed)
     assert.ok(Math.abs(car.pitch) < .01, 'and it settles')
   }
@@ -280,14 +285,58 @@ test('a car that stands at a kerb climbs it under power, and one that crawls aga
   assert.ok(slow.speed < .05 && slow.point[0] < 1 && slow.forwardSpeed >= 0)
 })
 
-test('a kerb leaves no contact, no mark and no engine damage, and thumps harder with speed', () => {
+test('a kerb leaves no contact, no mark and no engine damage, and taps louder with speed', () => {
   const [slow, fast] = [20, 90].map(kmh => shown(kerbAhead(90), kmh, 2))
   for (const { car, calls } of [slow, fast]) {
     assert.deepEqual([car.contactCount, car.damage, car.failures], [0, 0, 0])
-    assert.equal(calls.thud.length, 2)
-    assert.equal(calls.beats.length, 2)
+    assert.equal(calls.kerb.length, 2)
+    assert.ok(calls.beats.length)
+    // The picture tilts by less than half a degree and never shakes.
+    for (const { shake, roll } of calls.beats) assert.ok(!shake && Math.abs(roll) > .003 && Math.abs(roll) < .0088)
   }
-  assert.ok(fast.calls.thud[0] > slow.calls.thud[0] && fast.calls.beats[0].shake > slow.calls.beats[0].shake)
+  assert.ok(fast.calls.kerb[0] > slow.calls.kerb[0] && Math.abs(fast.calls.beats[0].roll) > Math.abs(slow.calls.beats[0].roll))
+})
+
+test('the picture stays tilted while a wheel is on a kerb and goes back to level when it is off', () => {
+  const view = new PerspectiveCamera(), chase = chaseCamera(view, () => 0), car = rolling(20, { surfaceAt: () => 0,
+    liftAt(fromX, fromZ, x, z, out) { out.height = z > 0 && x > 3 && x < 12 ? .1 : 0; out.x = -1; out.z = 0 } })
+  chase.start(0)
+  const effects = createSurfaceEffects({
+    particles: createParticles(), debris: createDebris(() => 0), sound: { roll() {}, joint() {}, kerb() {} }, camera: chase,
+  })
+  const tilt = () => Math.asin(new Vector3(1, 0, 0).applyQuaternion(view.quaternion).y)
+  let on = 0, off = 0
+  for (let i = 0; i < 480; i++) {
+    run(car, dt)
+    effects.observe(car, dt)
+    chase.follow(new Vector3(car.point[0], 0, 0), 0, car.speed, 0, dt, false)
+    if (!car.wheels.some(({ kerb }) => kerb > 0)) { if (on) off++; if (off === 60) break }
+    else if (++on > 30) assert.ok(tilt() > .003, `${tilt()} on the kerb`)
+  }
+  assert.ok(on > 60)
+  assert.equal(off, 60)
+  assert.ok(Math.abs(tilt()) < 1e-6, `${tilt()} half a second after it`)
+})
+
+test('the tilt of a kerb never cuts the camera move of a crash short', () => {
+  const rolls = kerb => {
+    const view = new PerspectiveCamera(), chase = chaseCamera(view, () => 0)
+    chase.start(0)
+    chase.direct({ roll: .05, attack: .04, hold: .2, release: .6 })
+    return Array.from({ length: 60 }, () => {
+      if (kerb) chase.direct({ roll: -.005, attack: .04, hold: .05, release: .08, faint: true })
+      chase.follow(new Vector3(), 0, 0, 0, 1 / 60, false)
+      return Math.asin(new Vector3(1, 0, 0).applyQuaternion(view.quaternion).y)
+    })
+  }
+  assert.deepEqual(rolls(true), rolls(false))
+})
+
+test('the picture tilts up on the side that climbs the kerb first', () => {
+  const [right, left] = [15, -15].map(angle => shown(kerbAhead(angle), 60, 1).calls.beats[0].roll)
+  assert.ok(right * left < 0, `${right}, ${left}`)
+  const { car, calls } = shown({ surfaceAt: () => 0, liftAt(fromX, fromZ, x, z, out) { out.height = z > 0 && x > 8 ? .1 : 0; out.x = -1; out.z = 0 } }, 60, 1)
+  assert.ok(car.kerbCount && calls.beats[0].roll > 0, 'the right side goes up')
 })
 
 test('the map hands over every kerb that it draws', () => {

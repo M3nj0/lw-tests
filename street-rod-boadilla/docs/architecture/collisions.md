@@ -118,7 +118,7 @@ The driving model keeps a speed, a heading, a turn rate and an angle of slip. Th
 | 150 km/h | 7.5° | 7.6°, 4.3° |
 | 220 km/h | 7.9° | 7.9°, 4.7° |
 
-These are peaks on level ground. On the map the slope adds to them. A car that is knocked sideways over a kerb at 60 km/h leans further and leaves the ground.
+These are peaks on level ground. On the map the slope adds to them. A car that is knocked sideways over a kerb at 60 km/h leans about as far as on level ground and stays on it.
 
 ## Marks on the car
 

@@ -38,6 +38,7 @@ export type Beat = {
   attack?: number    // seconds to ease in
   hold?: number      // seconds from the beat until the release starts, above 0
   release?: number   // seconds to ease out
+  faint?: boolean    // gives way to any larger move, even one that is easing out
 }
 
 const limits = {
@@ -69,6 +70,7 @@ function cameraDirector() {
         const target = MathUtils.clamp(amount * scale, limits[name][0], limits[name][1])
         const channel = channels[name]
         if (channel.hold > 0 && Math.abs(target) < Math.abs(channel.target)) continue
+        if (beat.faint && Math.abs(channel.value) > Math.abs(target)) continue
         Object.assign(channel, { target, hold, attack, release })
       }
     },

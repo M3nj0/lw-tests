@@ -45,8 +45,7 @@ function grassTracks() {
 export type SurfaceSound = {
   roll(stone: number, gravel: number, grass: number): void  // lasting levels, 0 to 1
   joint(level: number): void
-  thud(level: number): void
-  knock(level: number): void
+  kerb(level: number): void
 }
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
@@ -65,7 +64,7 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
   for (const ribbon of Object.values(tracks)) group.add(ribbon.mesh)
   // What each wheel still has to throw: fine stuff and lumps.
   const fine = [0, 0, 0, 0], lumps = [0, 0, 0, 0]
-  let rolled = 0, sounding = false, mounted = 0
+  let rolled = 0, sounding = false, mounted = 0, tilt = 0
   const spread = (reach: number) => (random() * 2 - 1) * reach
 
   function lay(drive: Drive, i: number, cos: number, sin: number) {
@@ -131,13 +130,15 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
     })
   }
 
-  // An axle, or one wheel, meets a kerb. Harder and sharper the faster it comes at it.
-  function thump({ kerbSpeed, speed }: Drive) {
-    const force = clamp(.1 + kerbSpeed / 18 + speed / 90)
+  // An axle, or one wheel, runs over a kerb. The track crosses kerbs, so this must never look or sound like a crash:
+  // a dull tap, and a picture that tilts by less than half a degree, up on the side that climbs.
+  function mount({ kerbSpeed, speed, wheels }: Drive) {
+    const force = clamp(.1 + kerbSpeed / 40 + speed / 90)
+    tilt = 0
     if (speed < .5) return
-    sound.thud(.55 * force)
-    sound.knock(.7 * force ** 2)
-    camera.direct({ shake: .2 + .4 * force, rise: .12 * force, attack: .03, hold: .05, release: .18 })
+    sound.kerb(force)
+    const side = Math.sign(wheels.reduce((sum, { right, kerb }) => sum + right * kerb, 0)) || 1
+    tilt = side * (.003 + .004 * force)
   }
 
   return {
@@ -148,8 +149,11 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
       rolled += drive.speed * seconds
       if (drive.kerbCount !== mounted) {
         mounted = drive.kerbCount
-        thump(drive)
+        mount(drive)
       }
+      // The tilt lasts while a wheel is on the kerb. Off it, the picture goes back to level.
+      if (tilt && drive.wheels.some(({ kerb }) => kerb > 0)) camera.direct({ roll: tilt, attack: .04, hold: .05, release: .08, faint: true })
+      else tilt = 0
       for (let i = 0; i < 4; i++) {
         lay(drive, i, cos, sin)
         const { ahead, right, surface, contact } = drive.wheels[i]
@@ -179,7 +183,7 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
       for (const ribbon of Object.values(tracks)) ribbon.clear()
       fine.fill(0)
       lumps.fill(0)
-      rolled = mounted = 0
+      rolled = mounted = tilt = 0
       if (sounding) sound.roll(0, 0, 0)
       sounding = false
       camera.tremble(0)

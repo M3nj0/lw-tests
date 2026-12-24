@@ -38,11 +38,11 @@ The kerbs of the map are 21 cm wide and rise 10.5 cm above the ground on both si
 
 A tyre of 34 cm climbs the edge in a curve that starts 25 cm before it, and rolls down on the other side. A wheel that would pass a whole kerb within a tick is still lifted.
 
-- The spring and the damper take the step, so the body pitches, or rolls when only one side climbs. A kerb met square at 50 km/h pitches the car by 4°, and one at 180 km/h by 6° and throws it into the air for a moment. Above 8 m/s part of the step goes straight into the body, because the wheel is over the kerb before the spring answers.
-- 60% of the load on a climbing wheel pushes back against the car. A kerb met square costs 3 to 4 km/h. The push stops a car that crawls, and never pushes the car on or back.
+- The wheels climb and the body stays calm, because the racing line crosses kerbs. While a wheel is on a kerb, its damper works at no more than 0.8 m/s and the tyre swallows the rest. A kerb met square pitches the car by about 2° at 25 km/h, 1° at 50 km/h and half a degree at 100 km/h or more. The body rises by 3 to 5 cm and the car stays on the ground.
+- 50% of the load that the full damper would give on a climbing wheel pushes back against the car. A kerb met square costs 3 to 4 km/h up to 100 km/h, and less above. The push stops a car that crawls, and never pushes the car on or back.
 - That push acts at the wheel, so a kerb met at a shallow angle turns the car. The turn is 3.6 times what the lever gives, or the tyres would hide it, and the tyres lose up to half of their hold for a tenth of a second.
 
-`kerbCount` and `kerbSpeed` on the drive tell the presentation when a wheel met a kerb and how fast. The [surface effects](../../src/game/surface-effects.ts) answer with a thump and a small tick of the camera, harder and sharper with speed. A kerb leaves no damage and no mark.
+`kerbCount` and `kerbSpeed` on the drive tell the presentation when a wheel met a kerb and how fast. The [surface effects](../../src/game/surface-effects.ts) answer with a low, muffled tap of about 35 ms and tilt the picture by 0.2 to 0.4°, up on the side that climbs. The tilt lasts while a wheel is on the kerb and goes back to zero when the car comes off it. It gives way to the camera move of a crash. Both grow a little with speed. A kerb never shakes the camera and never sounds like a collision. A kerb leaves no damage and no mark.
 
 ## What is shown
 
