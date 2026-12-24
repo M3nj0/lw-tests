@@ -154,7 +154,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       } else showModes(true)
     }, { signal: active })
     for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
-      tab.addEventListener('click', () => showOptions(tab.dataset.section), { signal: active })
+      tab.addEventListener('click', () => showOptions(tab.dataset.section, optionsReturnToLab), { signal: active })
     }
     for (const slider of options.querySelectorAll<HTMLInputElement>('[data-volume]')) {
       slider.addEventListener('input', () => {

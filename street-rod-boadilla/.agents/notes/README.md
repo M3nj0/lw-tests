@@ -73,3 +73,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Return options to their opening menu](2026-12-24-options-return.md)
 - [Keep track selection outside hidden options](2026-12-24-options-track-markup.md)
 - [Adjust gearbox mouse sensitivity](2026-12-24-gearbox-sensitivity.md)
+- [Keep lab options open over the current drive](2026-12-24-lab-options-return.md)
