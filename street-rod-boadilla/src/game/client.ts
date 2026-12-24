@@ -5,8 +5,8 @@ import { bollardSize } from '../editor/corridor-furniture.ts'
 import { loadMap } from '../editor/map.ts'
 import { createTrack, type TrackPoint } from '../track.ts'
 import { drivingControls } from './controls.ts'
-import { angleBetween, chaseCamera, introOrbit } from './chase.ts'
-import { createFlight } from './chassis.ts'
+import { angleBetween, chaseCamera, introOrbit, type Aloft } from './chase.ts'
+import { centre as centreHeight, createFlight } from './chassis.ts'
 import { createObstacles, stepLoose } from './collision.ts'
 import { createCrashEffects } from './crash-effects.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
@@ -489,6 +489,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       else if (drive.speed > 2) lastHeading = Math.atan2(drive.vz, drive.vx)
     }
 
+    // From the road under the tyres to the centre of the car, less its height when it stands.
+    const middle = new THREE.Vector3(), aloft: Aloft = { flying: false, x: 0, y: 0, z: 0, altitude: 0 }
+    function followCar(seconds: number, directed = seconds) {
+      middle.set(0, centreHeight, 0).applyQuaternion(car.group.quaternion)
+      Object.assign(aloft, { flying: drive.flight.flying, x: middle.x, y: middle.y - centreHeight, z: middle.z, altitude: drive.flight.altitude })
+      chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, seconds, reducedMotion.matches, directed, aloft)
+    }
+
     function update(seconds: number, visibleSeconds: number) {
       if (phase === 'pullout' || phase === 'driving' || phase === 'finish') particles.advance(seconds)
       if (phase === 'finish') {
@@ -507,7 +515,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         crashes.render(drive, seconds, settling / tickSeconds)
         underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
-        chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, coasting ? seconds : 0, reducedMotion.matches, seconds)
+        followCar(coasting ? seconds : 0, seconds)
       }
       if (phase === 'returning') {
         fadeTime += visibleSeconds
@@ -571,7 +579,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         effects.render(drive, seconds, reducedMotion.matches)
         crashes.render(drive, seconds, simulation.fraction)
         underfoot.render(drive, seconds)
-        chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, seconds, reducedMotion.matches)
+        followCar(seconds)
         driveHud()
         if (drive.finishedAt !== undefined) {
           controls.clear()

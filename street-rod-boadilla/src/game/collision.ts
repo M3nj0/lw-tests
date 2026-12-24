@@ -588,7 +588,9 @@ function drawStunt({ closing, right, normalAhead, seed }: Contact): Stunt | unde
   const chance = detail(seed, 0, 21), kmh = closing * 3.6
   if (Math.abs(normalAhead) < .7) return kmh > 80 + 40 * chance ? 'barrel' : undefined
   if (Math.abs(right) < .55) return kmh > 160 && chance < .14 ? 'flip' : undefined
-  return kmh > 140 && chance < .22 ? 'corkscrew' : undefined
+  if (kmh > 140 && chance < .22) return 'corkscrew'
+  // The rarest one rolls once and drives on.
+  return kmh > 110 && chance > .93 ? 'hero' : undefined
 }
 
 function throwUp(car: Body, contact: Contact, lift: number) {

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { energyOf, stepFlight, stunts, takeOff, toWorld } from '../src/game/chassis.ts'
 import { createObstacles, kinds } from '../src/game/collision.ts'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { chaseCamera } from '../src/game/chase.ts'
 import { createCrashEffects } from '../src/game/crash-effects.ts'
 import { coastOut, createDrive, stepDrive } from '../src/game/course.ts'
 import { stageImpact, stageRow, stuntStages } from '../src/game/dev/crash-stage.ts'
@@ -244,9 +246,14 @@ test('each forced stunt does what its name says', () => {
   for (const id of stunts) for (let seed = 1; seed <= 12; seed++) {
     const { zone, kmh } = stuntStages[id], car = rolling(kmh, [stageImpact(zone, kmh, radius)], seed)
     car.flight.plan = id
-    let rolled = 0, over = 0, was = 1, first
+    let rolled = 0, over = 0, was = 1, first, rocked = 0, turns = 0, side = 0
     run(car, 14, () => {
       const { flight } = car, up = upright(car)
+      if (flight.teeter > 0) {
+        rocked += dt
+        if (side * car.rollRate < 0) turns++
+        side = Math.sign(car.rollRate)
+      }
       if (flight.flying && !flight.asleep) rolled += car.rollRate * dt
       if (Math.abs(up) > .3 && Math.sign(up) !== was) {
         was = Math.sign(up)
@@ -259,6 +266,8 @@ test('each forced stunt does what its name says', () => {
     if (id === 'flip') assert.ok(over >= 1 && over <= 6, name)
     if (id === 'side') assert.ok(car.flight.asleep && Math.abs(upright(car)) < .5, name)
     if (id === 'roof') assert.ok(car.flight.asleep && upright(car) < -.9, name)
+    if (id === 'hero') assert.ok(!car.flight.flying && over === 2 && Math.abs(Math.abs(rolled) - 2 * Math.PI) < .3 && car.flight.launches === 1, name)
+    if (id === 'teeter') assert.ok(rocked > 2 && turns >= 3 && Math.abs(upright(car)) > .9, `${name}, ${rocked}, ${turns}`)
     assert.equal(car.flight.plan, undefined)
   }
 })
@@ -302,7 +311,7 @@ function painted(car, seconds) {
   const clean = meshes.map(({ geometry }) => geometry.attributes.color.array.slice())
   const effects = createCrashEffects({
     models: new Map(), scars: { mark: nothing, clear: nothing }, particles: { emit: nothing }, debris: { throw: nothing }, shadows: { cast: nothing, clear: nothing },
-    sound: { knock: nothing, thud: nothing, grate: nothing, bang: nothing, clang: nothing, boom: nothing }, camera: { direct: nothing }, refreshShadows: nothing,
+    sound: { knock: nothing, thud: nothing, grate: nothing, bang: nothing, clang: nothing, boom: nothing, screech: nothing }, camera: { direct: nothing }, refreshShadows: nothing,
     car: { scratch: mark => 'wayX' in mark ? model.graze(mark) : model.scratch(mark), polish: model.polish },
   })
   const marks = { roof: 0, left: 0, right: 0, under: 0 }
@@ -341,4 +350,83 @@ test('a slide on one side scratches that side', () => {
     const other = name === 'left' ? 'right' : 'left'
     assert.ok(marks[name] > 300 && marks[name] > 3 * marks[other], `${name}: ${JSON.stringify(marks)}`)
   }
+})
+
+test('the hero drives on at speed', () => {
+  const { zone, kmh } = stuntStages.hero, car = rolling(kmh, [stageImpact(zone, kmh, radius)], 5)
+  car.flight.plan = 'hero'
+  car.gear = 4
+  run(car, 4, undefined, { throttle: true, brake: false, steer: 0 })
+  assert.ok(!car.flight.flying && car.speed * 3.6 > .8 * kmh && car.wheels.every(({ load }) => load > 0))
+})
+
+// Watch a drive with the effects and note what they ask for.
+function watched(car, seconds) {
+  const calls = { knock: [], thud: [], grate: [], bang: [], clang: [], boom: [], screech: [] }, beats = [], nothing = () => {}
+  let sparks = 0, puffs = 0
+  const effects = createCrashEffects({
+    models: new Map(), scars: { mark: nothing, clear: nothing }, particles: { emit: ({ shape }) => shape ? sparks++ : puffs++ }, debris: { throw: nothing }, shadows: { cast: nothing, clear: nothing },
+    sound: Object.fromEntries(Object.entries(calls).map(([name, list]) => [name, level => list.push(level)])), camera: { direct: (beat, scale = 1) => beats.push(beat.shake * scale) }, refreshShadows: nothing,
+    car: { scratch: nothing, polish: nothing }, random: () => .5,
+  })
+  run(car, seconds, i => {
+    effects.observe(car)
+    if (i % 2) effects.render(car, 1 / 60, 1)
+  })
+  return { calls, beats, effects, sparks, puffs }
+}
+
+test('a landing on the wheels thumps and shakes more the higher it falls, and nothing screeches', () => {
+  let shake = 0, thud = 0
+  for (const height of [.4, 1.2, 3]) {
+    const { calls, beats, puffs, sparks } = watched(aloft({ height, kmh: 80 }), 2)
+    assert.ok(beats[0] > shake && calls.thud[0] > thud && puffs > 0, `${height}`)
+    ;[shake] = beats
+    ;[thud] = calls.thud
+    assert.equal(calls.screech.length + sparks, 0)
+  }
+})
+
+test('a slide on the roof screeches and throws sparks until it stops', () => {
+  const { calls, sparks, effects } = watched(aloft({ height: 2.6, kmh: 90, roll: Math.PI }), 10)
+  assert.ok(Math.max(...calls.screech) > .7 && calls.clang.length > 0 && sparks > 100)
+  assert.equal(calls.screech.at(-1), 0)
+  // Soft ground takes no sparks.
+  const field = aloft({ height: 1.7, kmh: 90, roll: Math.PI })
+  field.terrain = { liftAt(_a, _b, _c, _d, out) { out.height = 0 }, surfaceAt: () => surfaceNumber.grass }
+  const grass = watched(field, 10)
+  assert.equal(grass.sparks, 0)
+  assert.ok(Math.max(...grass.calls.screech) < .3)
+  // A reset in the middle of a slide goes quiet.
+  const cut = watched(aloft({ height: 1.7, kmh: 90, roll: Math.PI }), 1.2)
+  assert.ok(cut.calls.screech.at(-1) > 0)
+  cut.effects.reset()
+  assert.equal(cut.calls.screech.at(-1), 0)
+  effects.reset()
+})
+
+test('the chase camera backs off from a flying car, keeps it in the picture and never rolls with it', () => {
+  const camera = new PerspectiveCamera(60, 16 / 9, .1, 500), chase = chaseCamera(camera, () => 0)
+  const position = new Vector3(), aloftNow = { flying: false, x: 0, y: 0, z: 0, altitude: 0 }
+  chase.start(0)
+  const follow = seconds => { for (let i = 0; i < seconds * 60; i++) chase.follow(position, 0, 30, 0, 1 / 60, false, 1 / 60, aloftNow) }
+  follow(3)
+  const back = -camera.position.x, height = camera.position.y
+  const view = () => new Vector3(position.x + aloftNow.x, position.y + aloftNow.y + .55, position.z + aloftNow.z).project(camera)
+  for (let i = 0; i < 90; i++) {
+    // Four metres up and once round about its length.
+    const roll = i / 90 * 2 * Math.PI, y = 4 * Math.sin(Math.PI * i / 90)
+    Object.assign(aloftNow, { flying: true, x: 0, y: .55 * Math.cos(roll) - .55, z: .55 * Math.sin(roll), altitude: y })
+    position.set(0, y - aloftNow.y, -aloftNow.z)
+    follow(1 / 60)
+    camera.updateMatrixWorld()
+    const { x, y: up } = view()
+    assert.ok(Math.abs(x) < .3 && Math.abs(up) < .85, `${i}: ${x}, ${up}`)
+    assert.ok(Math.abs(new Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y) < 1e-6, 'the horizon stays level')
+    if (i === 45) assert.ok(-camera.position.x > back + 1.5 && camera.position.y > height + 2)
+  }
+  Object.assign(aloftNow, { flying: false, x: 0, y: 0, z: 0, altitude: 0 })
+  position.set(0, 0, 0)
+  follow(6)
+  assert.ok(Math.abs(-camera.position.x - back) < .02 && Math.abs(camera.position.y - height) < .02)
 })

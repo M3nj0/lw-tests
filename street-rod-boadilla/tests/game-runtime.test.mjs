@@ -528,6 +528,7 @@ test('denied audio stays silent, retries only on trusted interaction and stops o
     sound.knock(1)
     sound.thud(1)
     sound.grate(1)
+    sound.screech(1)
     sound.beep('go')
     sound.pause()
     sound.play({}, false)

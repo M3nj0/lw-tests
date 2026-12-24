@@ -112,9 +112,14 @@ function cameraDirector() {
 
 const plain = { push: 0, rise: 0, slide: 0, yaw: 0, roll: 0, look: 0, fov: 0, pan: 0, tilt: 0 }
 
+// A car off its wheels, for the camera: from the road under its tyres to the point it turns about, and how high it is.
+export type Aloft = { flying: boolean; x: number; y: number; z: number; altitude: number }
+
 export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: number) => number) {
   let heading = 0, speed = 0
   let baseY: number | undefined
+  // How far the camera has gone over to a car in the air, 0 to 1, and how high it follows it.
+  let air = 0, high = 0
   const director = cameraDirector()
 
   function lens(fov: number) {
@@ -128,6 +133,7 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       heading = angle
       speed = 0
       baseY = undefined
+      air = high = 0
       director.clear()
       lens(60)
     },
@@ -135,40 +141,46 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
     // A fine, lasting vibration from the ground, 0 to 1. It holds until the next call.
     tremble: director.tremble,
     // `directed` lets a move run out over a chase that stands still.
-    follow(position: Vector3, yaw: number, vx: number, vz: number, seconds: number, reduced: boolean, directed = seconds) {
+    follow(position: Vector3, yaw: number, vx: number, vz: number, seconds: number, reduced: boolean, directed = seconds, aloft?: Aloft) {
       const mps = Math.hypot(vx, vz)
+      // Off its wheels it follows the middle of the car, so that a roll does not swing the picture, and it backs off to show the flight.
+      // Back on the road it takes its time to come in and to line up again.
+      air = MathUtils.damp(air, aloft?.flying ? 1 : 0, aloft?.flying ? 5 : 1.6, seconds)
+      high = MathUtils.damp(high, aloft?.flying ? Math.min(6, aloft.altitude) : 0, aloft?.flying ? 4 : 1.8, seconds)
+      if (air < .001) air = 0
+      const px = position.x + air * (aloft?.x ?? 0), py = position.y + air * (aloft?.y ?? 0), pz = position.z + air * (aloft?.z ?? 0)
       const forward = vx * Math.cos(yaw) + vz * Math.sin(yaw)
       const slip = forward > 1 ? angleBetween(yaw, Math.atan2(vz, vx)) : 0
       // In a slide far beyond the handbrake's, keep looking down the road, so the car shows its flank.
       const hold = MathUtils.smoothstep(Math.abs(slip), .75, 1)
       const aim = yaw + MathUtils.lerp(MathUtils.clamp(slip * .35, -Math.PI / 15, Math.PI / 15), slip, hold)
-      heading += angleBetween(heading, aim) * (1 - Math.exp(-seconds / .12))
+      heading += angleBetween(heading, aim) * (1 - Math.exp(-seconds / (.12 + .38 * air)))
       speed = MathUtils.damp(speed, Math.min(220, mps * 3.6), 3.4, seconds)
-      const low = Math.min(1, speed / 100), high = Math.max(0, (speed - 100) / 120)
+      const low = Math.min(1, speed / 100), fast = Math.max(0, (speed - 100) / 120)
       director.advance(directed)
       const move = reduced ? plain : director.pose
-      const distance = Math.max(3.5, 6.15 + 1.05 * low + 1.4 * high - move.push)
-      const height = 2.6 + 2.4 * MathUtils.smoothstep(speed, 0, 220)
-      const ahead = 2.9 + 2.3 * low + 2.8 * high
-      lens(reduced ? 60 : 60 + 5 * low + 6 * high + move.fov)
+      const distance = Math.max(3.5, 6.15 + 1.05 * low + 1.4 * fast + 1.3 * air + .55 * high - move.push)
+      const height = 2.6 + 2.4 * MathUtils.smoothstep(speed, 0, 220) + .1 * air + .3 * high
+      const ahead = (2.9 + 2.3 * low + 2.8 * fast) * (1 - .45 * air)
+      lens(reduced ? 60 : 60 + 5 * low + 6 * fast + move.fov)
 
-      baseY = MathUtils.damp(baseY ?? position.y, position.y, 11, seconds)
+      baseY = MathUtils.damp(baseY ?? py, py, 11, seconds)
       const dx = Math.cos(heading), dz = Math.sin(heading)
       const backX = Math.cos(heading + move.yaw), backZ = Math.sin(heading + move.yaw)
       const y = baseY + height + move.rise
       let radius = distance
       for (let r = 2.5; r < distance; r += .75) {
-        const floor = ground(position.x - backX * r, position.z - backZ * r)
+        const floor = ground(px - backX * r, pz - backZ * r)
         if (floor + .85 > baseY + 1 + (height - 1) * r / distance) {
           radius = Math.max(2.5, r - .75)
           break
         }
       }
-      const x = position.x - backX * radius - backZ * move.slide
-      const z = position.z - backZ * radius + backX * move.slide
+      const x = px - backX * radius - backZ * move.slide
+      const z = pz - backZ * radius + backX * move.slide
       const floor = ground(x, z)
       camera.position.set(x, Number.isFinite(floor) ? Math.max(floor + .85, y) : y, z)
-      camera.lookAt(position.x + dx * ahead, baseY + .87 + move.look, position.z + dz * ahead)
+      camera.lookAt(px + dx * ahead, baseY + .87 + move.look, pz + dz * ahead)
       if (move.pan) camera.rotateY(move.pan)
       if (move.tilt) camera.rotateX(move.tilt)
       if (move.roll) camera.rotateZ(move.roll)

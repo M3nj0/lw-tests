@@ -17,12 +17,12 @@ const radius = .15
 
 // Every device that a crash can use, with a note of each call.
 function stage() {
-  const calls = { knock: [], thud: [], grate: [], bang: [], clang: [], boom: [], puffs: [], chunks: [], spots: [], beats: [] }
+  const calls = { knock: [], thud: [], grate: [], bang: [], clang: [], boom: [], screech: [], puffs: [], chunks: [], spots: [], beats: [] }
   const note = name => (...args) => { calls[name].push(args) }
   return {
     calls,
     devices: {
-      sound: Object.fromEntries(['knock', 'thud', 'grate', 'bang', 'clang', 'boom'].map(name => [name, note(name)])),
+      sound: Object.fromEntries(['knock', 'thud', 'grate', 'bang', 'clang', 'boom', 'screech'].map(name => [name, note(name)])),
       particles: { emit: note('puffs') }, debris: { throw: note('chunks') }, shadows: { cast: note('spots'), clear() {} }, camera: { direct: note('beats') }, random: () => .5,
     },
   }

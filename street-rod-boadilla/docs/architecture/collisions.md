@@ -164,11 +164,19 @@ A rollover needs a cause, and the sideways speed decides how far it goes.
 
 `perform` starts one of the `stunts`: a barrel roll of one to four turns, end over end, or a corkscrew. The speed limits the turns. The spin builds up over 0.3 s, `guide` keeps a roll going until its turns are done, and the car then comes down on its wheels, its roof or a side. A square blow above 160 km/h throws the car end over end in 14% of cases, and one on a corner above 140 km/h turns it like a corkscrew in 22%. The hash of the seed draws these, so the same drive always ends the same way. Rest on its side and rest on its roof exist for the lab, and `flight.plan` forces any of them once.
 
+Two results are rare. The `hero` rolls once in the air, turns its nose into its way, lands on its wheels and drives on. It takes a blow under a corner above 110 km/h, in 7% of cases, or a slide into a kerb between 12 m/s and the speed of a barrel roll, in 10%. A car that comes to a stop on its side balances there in 35% of cases: `balance` rocks it for 2.2 s, a little further each time, and it falls back on its wheels or over on its roof.
+
 The [failures of the engine](engine-failures.md) never see any of this, and a car on its roof keeps its healthy engine.
 
 ### Hitting things from the air
 
 `fly` moves the box in steps of 10 cm at most, so nothing slips through at any speed. It finds the point on the box or on a wheel that is nearest to the obstacle, whatever way the car lies. A bollard is 0.64 m high and the body starts 0.18 m above the tyres, so a car whose tyres clear 0.5 m passes over it, unless a hanging wheel or a tail that hangs low catches it. The contact goes into the same list as any other, with `aloft`. Its zone and its height come from the point on the car: a hit from below is on the `floor`, and one on a car upside down on the `roof`.
+
+### Seeing and hearing it
+
+[flight-effects.ts](../../src/game/flight-effects.ts) watches the box. A landing on the wheels thumps, shakes the camera and squirts dust from all four tyres, all scaled with the speed of the fall. A slam of bodywork adds a crack, a clang and sparks. As long as bodywork slides, it sheds sparks and `screech` holds a long tearing sound, louder with the speed. On grass and gravel there are clods instead of sparks, and the screech is a mutter.
+
+The chase camera follows the centre of the car in the air instead of the point under its tyres, so a roll does not swing the picture. It looks along the way of the car, backs off by 1.3 m and by another 0.55 m for each metre of altitude, and rises 0.3 m for each. After the landing it comes back in over a second or so. The horizon stays level, but for the shake.
 
 A car that crosses the finish in the air keeps flying, and `coastOut` brakes it to a stop once it is down. Its time does not change.
 
@@ -193,4 +201,4 @@ The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangle
 
 ## Crash lab
 
-The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 60 and 100, five force a named stunt, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
+The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 60 and 100, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.

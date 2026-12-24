@@ -27,6 +27,7 @@ export function stageImpact(zone: Side, kmh: number, radius: number) {
 export const stuntStages: Record<Stunt, { zone: Side; kmh: number }> = {
   barrel: { zone: 'front-right', kmh: 130 }, flip: { zone: 'front', kmh: 140 }, corkscrew: { zone: 'front-left', kmh: 140 },
   side: { zone: 'front-right', kmh: 110 }, roof: { zone: 'front', kmh: 130 },
+  hero: { zone: 'front-right', kmh: 130 }, teeter: { zone: 'front-left', kmh: 90 },
 }
 
 // Six bollards in a row down the middle of the way, as far apart as those at the palace.
