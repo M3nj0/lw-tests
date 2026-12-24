@@ -4,10 +4,12 @@ import { detail } from './random.ts'
 
 // lensCracked: a crack across a lens. lensBroken: a dark lamp and shards. lampHanging: the unit comes out and hangs on its wire, still lit.
 // endCracked, endBurst: the windscreen or the rear window. sideCracked, sideBurst: the windows of the flank that was hit.
+// wingJam: the wing presses on the tyre. bentWheel: the arm too, so the car crabs. bentSteering: straight on is no longer straight. lostWheel: the corner drags on its brake disc.
 // The parts take a step each time: from fixed to loose, and from loose to gone.
 export type HarmId = 'lensCracked' | 'lensBroken' | 'lampHanging' | 'endCracked' | 'endBurst' | 'sideCracked' | 'sideBurst'
+  | 'wingJam' | 'flatTyre' | 'bentWheel' | 'bentSteering' | 'lostWheel'
   | 'frontBumper' | 'rearBumper' | 'bonnet' | 'tailgate' | 'door' | 'mirror' | 'spoiler' | 'grille' | 'plate' | 'exhaust'
-export type HarmGroup = 'lamps' | 'glass' | 'parts'
+export type HarmGroup = 'lamps' | 'glass' | 'parts' | 'wheels'
 
 export type HarmOutcome = {
   id: HarmId
@@ -24,6 +26,7 @@ export type HarmOutcome = {
 const ends = { front: 1, rear: 1, 'front-left': 1, 'front-right': 1, 'rear-left': 1, 'rear-right': 1 }
 const panesOfEnds = { front: 1, rear: 1, roof: .8, 'front-left': .5, 'front-right': .5, 'rear-left': .5, 'rear-right': .5 }
 const flanks = { left: 1, right: 1, 'front-left': .35, 'front-right': .35, 'rear-left': .5, 'rear-right': .5 }
+const corners = { 'front-left': 1, 'front-right': 1, 'rear-left': 1, 'rear-right': 1 }
 const facing: readonly HeightBand[] = ['bumper', 'body']
 
 const row = (index: number, id: HarmId, group: HarmGroup, zones: HarmOutcome['zones'], weights: HarmOutcome['weights'], more: Partial<HarmOutcome> = {}): HarmOutcome =>
@@ -47,6 +50,11 @@ export const harmOutcomes: readonly HarmOutcome[] = [
   row(14, 'grille', 'parts', { front: 1, 'front-left': .3, 'front-right': .3 }, [0, 1.5, 2, 2]),
   row(15, 'plate', 'parts', { rear: 1, 'rear-left': .3, 'rear-right': .3 }, [0, 2, 2, 2]),
   row(16, 'exhaust', 'parts', { rear: .8, 'rear-left': .6, 'rear-right': .6, floor: .7 }, [0, 1, 2, 2]),
+  row(17, 'wingJam', 'wheels', { ...corners, left: .4, right: .4 }, [0, 1, 2.2, 1.6], { bands: facing }),
+  row(18, 'flatTyre', 'wheels', { ...corners, left: .8, right: .8, floor: .5 }, [0, .5, 1.6, 1.6]),
+  row(19, 'bentWheel', 'wheels', { ...corners, left: .8, right: .8, floor: .4 }, [0, .4, 1.8, 2]),
+  row(20, 'bentSteering', 'wheels', { 'front-left': 1, 'front-right': 1, front: .6 }, [0, .3, 1.4, 1.2]),
+  row(21, 'lostWheel', 'wheels', { ...corners, left: .35, right: .35 }, [0, 0, 0, 1.6], { rare: true }),
 ]
 export const harmBit = Object.fromEntries(harmOutcomes.map(({ id, bit }) => [id, bit])) as Record<HarmId, number>
 export const harmsIn = (mask: number) => harmOutcomes.filter(({ bit }) => mask & bit)
@@ -56,6 +64,7 @@ const draws: Record<HarmGroup, { picks: readonly number[]; nothing: readonly num
   lamps: { picks: [1, 1, 1, 1], nothing: [1, 1.2, .3, .1] },
   glass: { picks: [0, 1, 1, 2], nothing: [1, 3, 2, .4] },
   parts: { picks: [0, 1, 2, 3], nothing: [1, 5, 2, 1] },
+  wheels: { picks: [0, 1, 1, 2], nothing: [1, 12, 5, 2.5] },
 }
 export const harmGroups = Object.keys(draws) as HarmGroup[]
 

@@ -353,8 +353,9 @@ function move(car: Motion, input: DriveInput, dt: number) {
   // budget. The bicycle radius then grows with speed even at full throttle.
   const lock = Math.min(radians * curve(steering, speed * 3.6), Math.atan2(2 * halfBase * cornering, speed ** 2))
   car.steering += (-input.steer * lock - car.steering) * (1 - Math.exp(-dt / (input.steer ? .075 : .055)))
-  // Folded or locked front wheels barely steer.
-  const steer = clamp(-car.steering / lock, -1, 1) * (splayed ? .3 : car.seized ? .35 : 1)
+  const { harm } = car
+  // A bent steering is off by the same share of the lock, whatever the driver does. Folded or locked front wheels barely steer.
+  const steer = clamp(-car.steering / lock + (harm.lame ? harm.bias + harm.toe : 0), -1, 1) * (splayed ? .3 : car.seized ? .35 : 1)
   const sliding = input.handbrake && car.wheels.some(w => w.ahead < 0 && w.load > 0)
   // A thrown rod sprays oil on the rear tyres. The tail steps out under steering until it wears off.
   const oiled = (car.failures & bit.rodThrow) !== 0 && car.failureAge < 2.5 + 1.5 * failureParam(car.failureSeed, 7, 0)
@@ -362,13 +363,14 @@ function move(car: Motion, input: DriveInput, dt: number) {
   const slide = sliding || forcedSlip ? 1 : oiled ? .55 : 0
   car.rearSlide += (slide - car.rearSlide) * (1 - Math.exp(-dt / (slide ? .085 : .16)))
   // Reserve grip for steering instead of letting full power saturate the tyres.
-  const effort = drive > 0 ? Math.min(11.6, drive) * (1 - .72 * steer ** 2) : drive
+  const effort = drive > 0 ? Math.min(11.6, drive) * harm.push * (1 - .72 * steer ** 2) : drive
 
   let longitudinal = 0
   // What the surfaces under the wheels change, as the mean over the loaded wheels. On asphalt none of it changes a number.
   let hold = 1, answer = 1, tailOut = 0, resistance = 1, tug = 0
   const skidScale = clamp((speed - 2) / 4)
-  for (const wheel of car.wheels) {
+  for (let i = 0; i < 4; i++) {
+    const wheel = car.wheels[i], limb = harm.limbs[i]
     if (!wheel.load) {
       wheel.spin -= idle(car, input, sign * forward) * dt / radius
       wheel.slip = wheel.skid = 0
@@ -377,7 +379,7 @@ function move(car: Motion, input: DriveInput, dt: number) {
     const front = wheel.ahead > 0, under = surfaces[wheel.surface], share = wheel.load / load
     const locked = front ? car.seized : input.handbrake
     const folded = front && splayed
-    const full = 1.55 * gravity * grip * wheel.load / load * (folded ? .45 : 1), traction = full * under.grip
+    const full = 1.55 * gravity * grip * wheel.load / load * (folded ? .45 : 1), traction = full * under.grip * limb.hold
     const demand = locked ? -traction : (input.brake ? -14 : effort) * wheel.load / load
     const push = clamp(demand, -traction, traction)
     const angle = (front ? -car.steering : 0) - Math.atan2(side + sign * car.yawRate * wheel.ahead, Math.max(4, forward))
@@ -390,6 +392,13 @@ function move(car: Motion, input: DriveInput, dt: number) {
       // The side with less hold holds the car back.
       const lost = pull.push * Math.abs(clamp(demand, -full, full) - push) + pull.drag * (under.drag - 1) * .015 * gravity * share * support
       tug += Math.sign(wheel.right) * lost
+    }
+    if (limb.hold < 1) {
+      // Less grip on that side, and something that rubs or drags. Both pull the car towards it.
+      const drag = limb.drag * (1 + speed / 25) * support * clamp(speed)
+      hold -= share * (1 - limb.hold)
+      longitudinal -= drag
+      tug += Math.sign(wheel.right) * drag
     }
     const excess = locked ? -1 : folded ? -.6 : input.brake ? -.15 * clamp(-demand / traction) ** 4
       : .3 * clamp((drive - 11.6) / 3) * clamp((14 - speed) / 6) * (1 - steer ** 2)
@@ -406,7 +415,7 @@ function move(car: Motion, input: DriveInput, dt: number) {
   // pull the path back towards the nose, with little rotation in reverse.
   const rollingSlip = input.brake ? 15 : 4
   const slipAngle = rollingSlip + (28 - rollingSlip) * car.rearSlide + tailOut * (1 - car.rearSlide)
-  const targetSlip = forcedSlip || -sign * steer * clamp((speed - 3) / 10) * radians * slipAngle
+  const targetSlip = forcedSlip || -sign * steer * clamp((speed - 3) / 10) * radians * slipAngle + (harm.lame ? harm.crab * clamp((speed - 3) / 10) : 0)
   const correction = clamp((sideslip - targetSlip) / .16, -1.6, 1.6)
   const steerRate = sign * speed * Math.tan(steer * lock) / (2 * halfBase) * (1 + .15 * car.rearSlide)
   const catchUp = correction * sideslip > 0 ? .8 * correction : 0

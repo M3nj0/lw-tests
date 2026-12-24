@@ -103,6 +103,18 @@ function wheel() {
   return finish()
 }
 
+// The vertices of the tyre and its tread come first.
+const tyreEnd = 288 + 32 * 36
+
+// What is left at a corner that has lost its wheel.
+function brake() {
+  const { box, disc, finish } = assembly()
+  disc(0x8b8e97, [0, 0, 0], .15, .024, 'x')
+  disc(trim, [0, 0, 0], .07, .07, 'x')
+  box(0xb8322a, [0, .07, .09], [.075, .11, .07])
+  return finish()
+}
+
 function bumper(box: ReturnType<typeof assembly>['box'], end: -1 | 1) {
   box(trim, [0, .44, end * 1.919], [1.76, .269, .21], .066)
   box(highlight, [0, .302, end * 1.917], [1.735, .106, .201], .036)
@@ -312,7 +324,26 @@ export function createRallyCar(fine = false) {
     return { pivot, axle }
   }))
   const panels = [shell, bonnet, rearBumper], rests = panels.map(restOf), colours = paintwork(panels, rests), { dent, crush, beat } = bodywork(panels, rests, colours.shade)
+  const rim = new THREE.BufferGeometry(), stump = fine ? brake() : undefined
+  for (const [name, attribute] of Object.entries(tyre.geometry.attributes)) rim.setAttribute(name, attribute)
+  rim.setDrawRange(tyreEnd, Infinity)
+  const stumps = wheels.map(() => undefined as THREE.Mesh | undefined)
   return {
+    // Show a wheel whole, with a flat tyre, without its tyre or not at all.
+    setWheel(index: number, state: 'whole' | 'flat' | 'rim' | 'lost') {
+      const { pivot, axle } = wheels[index], lost = state === 'lost'
+      axle.geometry = state === 'rim' ? rim : tyre.geometry
+      axle.visible = !lost
+      // The tyre bulges out where it is squashed.
+      pivot.scale.set(state === 'flat' ? 1.22 : 1, state === 'flat' ? .8 : 1, 1)
+      if (lost && !stumps[index]) {
+        // The spring gives in further than the disc needs to touch the road.
+        const mesh = stumps[index] = stump!.clone()
+        mesh.position.y = .075
+        pivot.add(mesh)
+      }
+      if (stumps[index]) stumps[index]!.visible = lost
+    },
     group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, ...colours, dent, crush, beat, skin, ranges,
     // Radians from shut. The engine only shows while something uncovers it.
     setBonnet(angle: number) {

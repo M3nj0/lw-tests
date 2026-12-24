@@ -7,6 +7,8 @@ export type Flight = {
   radius: number                                                // height of its centre when it touches the road tumbling
   // The axis of the mesh that points up when it lies still, and half its thickness along it. Its own Y, if left out.
   flat?: { axis: readonly [number, number, number]; half: number }
+  // Seconds for which it stays up and rolls on once it is down, like a wheel. Its axle is its own X.
+  rolls?: number
   // Lands a set distance behind the car, in view of the camera, whatever the speed of the car does meanwhile.
   guide?: { back: number; side: number; carrier(): Carrier }
 }
@@ -65,10 +67,20 @@ export function createProps(ground: (x: number, z: number) => number, limit = 4)
     if (at.y > prop.floor + prop.radius) return
     at.y = prop.floor + prop.radius
     if (velocity.y >= 0) return
+    if (prop.rolls && prop.age < prop.rolls && prop.landed) {
+      const bounce = -velocity.y > 1.5
+      if (bounce) onBounce?.(at.x, prop.floor + .05, at.z, -velocity.y, false)
+      velocity.y *= bounce ? -.35 : 0
+      velocity.x *= 1 - .3 * dt
+      velocity.z *= 1 - .3 * dt
+      prop.spin = [-Math.hypot(velocity.x, velocity.z) / prop.radius, 0, 0]
+      return
+    }
     const speed = -velocity.y
     prop.from = undefined
     prop.landed = true
-    velocity.set(velocity.x * .7, .3 * speed, velocity.z * .7)
+    const kept = prop.rolls ? .92 : .7
+    velocity.set(velocity.x * kept, .3 * speed, velocity.z * kept)
     prop.spin = [spin[0] * .6, spin[1] * .6, spin[2] * .6]
     if (speed > 1.2) onBounce?.(at.x, prop.floor + .05, at.z, speed, true)
     else prop.resting = true

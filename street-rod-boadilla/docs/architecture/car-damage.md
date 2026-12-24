@@ -47,6 +47,11 @@ The box that the crash engine sweeps does not change shape.
 | `grille` | Front | 0, 1.5, 2, 2 |
 | `plate` | Rear | 0, 2, 2, 2 |
 | `exhaust` | Rear and underside | 0, 1, 2, 2 |
+| `wingJam` | A corner, or a flank | 0, 1, 2.2, 1.6 |
+| `flatTyre` | A corner, a flank or the underside | 0, 0.5, 1.6, 1.6 |
+| `bentWheel` | A corner, a flank or the underside | 0, 0.4, 1.8, 2 |
+| `bentSteering` | The front and its corners | 0, 0.3, 1.4, 1.2 |
+| `lostWheel`, rare | A corner, seldom a flank | 0, 0, 0, 1.6 |
 
 The zones scale the weights: a front corner counts 1.2 for the bumper and 0.7 for the bonnet, for example. A scrape cracks a lens at most, and a thing lower than 90 cm needs a crash to reach the glass.
 
@@ -62,9 +67,26 @@ A part is fixed, loose or gone, and each outcome takes it one step further. A hi
 
 [loose-parts.ts](../../src/game/loose-parts.ts) shows them. A loose bumper or exhaust drags on the road with sparks and a rasp, the bonnet and the tailgate flap in the wind, a door swings out in corners, and the rest dangle and rattle. Each part has a row with its hinge, its springs and how it leaves. A part that goes tumbles over the road and lies there for the rest of the run.
 
-`carve` in [car-parts.ts](../../src/car-parts.ts) cuts the doors out of the flanks of the merged shell along straight lines, so the car looks the same until one opens. What lies behind a door, a bumper, the grille and the plate is dark. The matrix of a piece that has gone shrinks it to nothing, and a copy of its triangles, dents and scratches included, flies away as a mesh of its own. So a loose part costs no draw call, and each one on the road costs one, twelve at most. The bonnet, the rear bumper and the exhaust were meshes of their own already. While an [engine failure](engine-failures.md) runs, it moves those three, and one that a blow has taken off is not there for it.
+`carve` in [car-parts.ts](../../src/car-parts.ts) cuts the doors out of the flanks of the merged shell along straight lines, so the car looks the same until one opens. What lies behind a door, a bumper, the grille and the plate is dark. The matrix of a piece that has gone shrinks it to nothing, and a copy of its triangles, dents and scratches included, flies away as a mesh of its own. So a loose part costs no draw call, and each one on the road costs one, twelve at most, besides lost wheels. The bonnet, the rear bumper and the exhaust were meshes of their own already. While an [engine failure](engine-failures.md) runs, it moves those three, and one that a blow has taken off is not there for it.
 
 The cuts and the dark insides cost about 2,800 triangles. The driven car has 59,000 in all.
+
+## Wheels and steering
+
+From a hit on, a blow can also change how the car drives. After a hit at a front corner that happens one time in seven, and after most crashes. `limbs` holds what is wrong with each wheel, and the [ground model](../../src/game/dynamics.ts) takes four numbers from it: the grip of the wheel, a drag, the share of the pull of the engine that still arrives, and how far the corner sinks. The drag doubles at 90 km/h. It pulls the car to its side, and the driver can always hold it with the steering.
+
+| Trouble | Grip | Drag | Pull | Sinks | What else |
+| --- | --- | --- | --- | --- | --- |
+| Wing on the tyre | 95% | 1.8 m/s² | 85% | | Smoke and a howl for 4 to 9 s on the move. Then the tyre is free, or in 4 cases of 10 it is cut. |
+| Flat tyre | 55% | 1 m/s² | 80% | 7 cm | Goes to pieces after 120 to 300 m. |
+| Bare rim | 30% | 1.4 m/s² | 60% | 12.5 cm | Sparks. |
+| Bent wheel | 80% | 0.5 m/s² | 95% | | Leans 14 to 21° and wobbles. The car goes 2.6° askew, and a front one also steers 5% of the lock. |
+| Bent steering | | | | | Off by 8 to 16% of the lock, 20% at most. |
+| Lost wheel | 12% | 2.2 m/s² | 40% | 27 cm | The corner drags on its brake disc in a fan of sparks. |
+
+Two seconds of coasting from 100 km/h take the car 6 m to the side with a jammed wing, 4 m with a flat and 6 m without a front wheel. On three wheels it still reaches some 70 km/h.
+
+A whole wheel has a grip of 1 and zeros for the rest, so an undamaged car, or one with only marks, drives exactly as before. After a hero landing the wheels are always whole, because the point of it is to drive on. [limping-wheels.ts](../../src/game/limping-wheels.ts) shows the smoke, the sparks, the bits of tyre and the wheel that rolls away.
 
 ## Lab
 

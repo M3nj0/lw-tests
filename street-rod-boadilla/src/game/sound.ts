@@ -67,7 +67,7 @@ export function boomLevels(strength: number) {
 export const beepNotes = { ready: { pitch: 523.25, seconds: .35 }, go: { pitch: 1046.5, seconds: .95 } }
 
 // How loud each lasting voice of a damaged car is at its full level.
-const lastingLevels = { rasp: .3 }
+const lastingLevels = { rasp: .3, howl: 1.3, rim: .5 }
 export type LastingVoice = keyof typeof lastingLevels
 
 // All sources run continuously. This also lets an OfflineAudioContext render the
@@ -110,8 +110,8 @@ export function createVoices(ctx: BaseAudioContext) {
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
   const knock = gain(bed), thud = gain(bed), grate = gain(bed), screech = gain(bed)
   const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), kerb = gain(bed), leaves = gain(bed), tube = gain(bed), iron = gain(bed), glass = gain(bed), tinkle = gain(bed), wood = gain(bed)
-  // What lasts as long as the car is in that state. rasp: a loose part on the road.
-  const lasting = { rasp: gain(bed) }
+  // What lasts as long as the car is in that state. rasp: a loose part on the road. howl: a wing on a tyre. rim: a wheel without its tyre.
+  const lasting = { rasp: gain(bed), howl: gain(bed), rim: gain(bed) }
   const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
@@ -169,6 +169,21 @@ export function createVoices(ctx: BaseAudioContext) {
   edge.Q.value = 5
   noise.connect(body)
   noise.connect(edge)
+  // Rubber on sheet metal moans low, and its pitch wanders.
+  for (const [frequency, q] of [[330, 14], [505, 18]]) {
+    const moan = filter('bandpass', frequency, lasting.howl)
+    moan.Q.value = q
+    noise.connect(moan)
+    const drift = ctx.createGain()
+    drift.gain.value = .16
+    flutter.connect(drift)
+    drift.connect(moan.frequency)
+  }
+  for (const [frequency, q] of [[240, 3], [1250, 7], [2900, 9]]) {
+    const ring = filter('bandpass', frequency, lasting.rim)
+    ring.Q.value = q
+    noise.connect(ring)
+  }
   // The level of the flames wanders with slow noise, so they flutter.
   const flames = ctx.createGain(), flicker = ctx.createGain()
   flames.connect(fire)

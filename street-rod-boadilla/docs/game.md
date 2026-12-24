@@ -104,6 +104,8 @@ Lamps crack, go dark or hang from their wire. Windows crack from where the blow 
 
 Bumpers, bonnet, tailgate, doors, mirrors, spoiler, grille, plate and exhaust can come loose. They drag, flap and swing for a while, and then fall off and stay on the road.
 
+A solid blow can hurt a wheel too. The wing can press on the tyre, which smokes and howls until it rubs itself free or bursts. A flat tyre goes to pieces and leaves the rim, a bent wheel wobbles, and a bent steering pulls to one side. The worst crashes can tear a wheel off. The car still drives after any of them, only worse, and you can hold it with the steering.
+
 The camera pulls back and rises as the car builds speed, and sinks back to its place behind the hatch as you slow down. When the engine fails, the camera reacts too: it leans in, jumps back or tilts, and it moves further for a more violent failure. Every explosion goes off with a deep, rolling boom and a hard shake. It stays calm when your system asks for reduced motion. The suspension follows the terrain and the car can leave the ground over a crest. With a gear engaged, transmission and wheel inertia slow the rise in RPM in the air. The engine note follows throttle and RPM. The tyres scrub and leave fading rubber traces when they slip against the ground. The car follows your steering, including beyond the road edge.
 
 Both modes measure the time from the moment the jacket comes down to the forward pass across the finish crossing. Nothing holds the car before that. Pass any marked checkpoints in order. After the run, choose **Menu** to return to the parked hatch.

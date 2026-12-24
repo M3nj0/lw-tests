@@ -209,6 +209,40 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     copy.userData.own = true
     return copy
   }
+  // A wheel that has come off, on its own.
+  function copyWheel(index: number) {
+    const copy = new THREE.Mesh(car.wheels[index].axle.geometry, car.wheels[index].axle.material)
+    car.wheels[index].axle.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale)
+    copy.scale.setScalar(1)
+    return copy
+  }
+  // Bent wheels lean, and wobble as they turn.
+  function limp({ harm: { limbs }, wheels, speed }: Drive) {
+    car.wheels.forEach(({ pivot }, i) => {
+      const { bent, lost } = limbs[i], front = pivot.position.z < 0
+      const wobble = bent ? .06 * Math.sin(wheels[i].spin) * Math.min(1, speed / 3) : 0
+      // Leaning to the right is a negative turn about the axis that points back.
+      pivot.rotation.z = (front ? pivot.rotation.z : 0) - (lost ? 0 : bent + wobble)
+      pivot.rotation.y = (front ? pivot.rotation.y : 0) - (lost ? 0 : .45 * bent - wobble)
+    })
+  }
+  // A wheel that is bent, flat or gone shakes the body as it turns. -1 to 1, more or less.
+  function shakeOf({ harm: { limbs }, wheels, speed, flight }: Drive) {
+    if (flight.flying) return 0
+    let shake = 0
+    limbs.forEach(({ bent, flat, rim, lost }, i) => {
+      const { spin } = wheels[i]
+      if (lost || rim) shake += .5 * Math.sin(1.7 * spin)
+      else if (bent || flat) shake += .6 * Math.sin(spin)
+    })
+    return shake * Math.min(1, speed / 20)
+  }
+  function mendWheels() {
+    car.wheels.forEach(({ pivot }, i) => {
+      car.setWheel(i, 'whole')
+      pivot.rotation.set(0, 0, 0)
+    })
+  }
   const swung = new THREE.Matrix4(), whole = new THREE.Vector3()
   function hang(panel: Panel, pose: THREE.Matrix4 | undefined) {
     const part = car.parts[panel], { position, rotation } = homes.find(home => home.part === part)!
@@ -245,7 +279,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   return {
-    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, polish: car.polish, skin: car.skin!, pieceOf: (name: Piece) => pieceIndex[name], copyPiece, hang, hide, dent: car.dent, crush, beat, restore, carryEngine, setBonnet: car.setBonnet,
+    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, polish: car.polish, skin: car.skin!, pieceOf: (name: Piece) => pieceIndex[name], copyPiece, copyWheel, setWheel: car.setWheel, mendWheels, hang, hide, dent: car.dent, crush, beat, restore, carryEngine, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)
@@ -272,13 +306,14 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
       const heading = previous.heading + angleBetween(previous.heading, drive.heading) * fraction
       const { group, wheels } = car
       group.position.set(blend(previous.x, drive.point[0]), blend(previous.bodyY, drive.bodyY), blend(previous.z, drive.point[1]))
-      const rock = reducedMotion ? 0 : .012 * blend(previous.shudder ?? 0, drive.shudder ?? 0)
+      const rock = reducedMotion ? 0 : .012 * blend(previous.shudder ?? 0, drive.shudder ?? 0) + (drive.harm?.lame ? .008 * shakeOf(drive) : 0)
       const aloft = previous.flying || drive.flight?.flying
       if (aloft) group.quaternion.slerpQuaternions(previous.turn, turnOf(drive, now), fraction)
       else group.rotation.set(blend(previous.pitch, drive.pitch) + rock, -Math.PI / 2 - heading, blend(previous.roll, drive.roll), 'YXZ')
       group.up.set(0, 1, 0).applyQuaternion(group.quaternion)
       car.setSteering(blend(previous.steering, drive.steering))
       splay(blend(previous.frontDrop ?? 0, drive.frontDrop ?? 0) / foldedDrop)
+      if (drive.harm?.lame) limp(drive)
       wheels.forEach(({ pivot, axle }, i) => {
         const from = previous.wheels[i], to = drive.wheels[i]
         // The extra engine vibration moves only the sprung body.

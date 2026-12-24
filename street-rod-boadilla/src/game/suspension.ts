@@ -25,6 +25,7 @@ export type Wheel = {
   sink: number                            // metres that the ground may give way here. It changes over the distance rolled, without a step
   x: number; z: number                    // where it stood after the last tick
   kerb: number                            // metres that a kerb lifts it
+  drop: number                            // metres that a broken wheel lets its corner sink
 }
 
 function heightAt(ground: Elevation, [x, z]: TrackPoint, dx: number, dz: number, ahead: number, right: number) {
@@ -43,7 +44,7 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
     return {
       ahead, right, height: valid(height) ? height : valid(center) ? center : 0,
       offset: 0, contact: true, load: staticLoad, spin: 0, slip: 0, skid: 0, recovering: !valid(height),
-      surface: terrain ? terrain.surfaceAt(point[0] + ahead * dx - right * dz, point[1] + ahead * dz + right * dx) : 0, sink: 0, x: NaN, z: NaN, kerb: 0,
+      surface: terrain ? terrain.surfaceAt(point[0] + ahead * dx - right * dz, point[1] + ahead * dz + right * dx) : 0, sink: 0, x: NaN, z: NaN, kerb: 0, drop: 0,
     }
   }))
   const [fl, fr, rl, rr] = wheels.map(wheel => wheel.height)
@@ -184,7 +185,7 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     }
 
     const relative = car.verticalSpeed + car.pitchRate * ahead + car.rollRate * right
-    const compression = wheel.height - (ahead > 0 ? car.frontDrop : 0) - car.bodyY - slope * ahead - bank * right
+    const compression = wheel.height - (ahead > 0 ? car.frontDrop : 0) - wheel.drop - car.bodyY - slope * ahead - bank * right
     const rate = (wheel.height - height) / dt - relative
     const predicted = compression - relative * dt
     wheel.offset = Math.max(-droop, Math.min(bump, predicted))

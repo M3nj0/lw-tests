@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createObstacles, crashTier, footprint, gapBetween, heightBand, kinds, stepLoose, tapSlide, tapSpeed, tiers, zoneAt, zones } from '../src/game/collision.ts'
+import { harmBit } from '../src/game/damage-outcomes.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { Group, Mesh, MeshBasicMaterial, BoxGeometry, Vector3 } from 'three'
 import { createRallyCar } from '../src/rally-car.ts'
@@ -529,6 +530,8 @@ function rooted(check) {
 function rocking(zone, kmh) {
   const { car } = staged(zone, kmh), pitch = [], roll = []
   let lifted = 0
+  // This is about the springs. A broken wheel would leave the car leaning.
+  car.harm.plan = harmBit.lensCracked
   run(car, 420, coast, () => {
     // The car may catch up with the stone and run into it again.
     if (!car.contactCount || car.contacts.some(({ kind }) => kind === 'looseBollard')) return

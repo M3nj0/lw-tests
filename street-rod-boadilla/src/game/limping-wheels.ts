@@ -1,0 +1,159 @@
+// Shows what is wrong with the wheels: the smoke of a wing on a tyre, a flat that goes to pieces, sparks from a bare rim or a brake disc,
+// and the wheel that rolls away. Presentation only. The simulation decides all of it.
+import * as THREE from 'three'
+import type { Drive } from './course.ts'
+import type { Limb } from './damage.ts'
+import type { Debris } from './debris.ts'
+import type { Particles } from './particles.ts'
+import { createProps } from './props.ts'
+
+export type WheelState = 'whole' | 'flat' | 'rim' | 'lost'
+export type LimpingCar = {
+  group: THREE.Object3D
+  anchor(point: readonly [number, number, number], target: THREE.Vector3): THREE.Vector3
+  setWheel(index: number, state: WheelState): void
+  copyWheel(index: number): THREE.Mesh
+  mendWheels(): void
+}
+export type WheelSound = {
+  clang(level: number): void
+  knock(level: number): void
+  thud(level: number): void
+  pop(strength: number): void
+  hold(voice: 'howl' | 'rim', level: number): void
+}
+
+const stateOf = ({ lost, rim, flat }: Limb): WheelState => lost ? 'lost' : rim ? 'rim' : flat ? 'flat' : 'whole'
+const places = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => ({ x, z })))
+
+export function createLimpingWheels({ car, scene, ground, particles, debris, sound, random = Math.random }: {
+  car: LimpingCar
+  scene: THREE.Object3D
+  ground(x: number, z: number): number
+  particles: Pick<Particles, 'emit'>
+  debris: Pick<Debris, 'throw'>
+  sound: WheelSound
+  random?: () => number
+}) {
+  const props = createProps(ground), thrown: THREE.Mesh[] = [], spot = new THREE.Vector3(), way = new THREE.Vector3()
+  const shown: WheelState[] = places.map(() => 'whole'), beats = places.map(() => 0)
+  const levels = { howl: 0, rim: 0 }
+  let smoke = 0, sparks = 0, shreds = 0, touched = false
+  const spread = (reach: number) => (random() * 2 - 1) * reach
+
+  function hold(voice: 'howl' | 'rim', level: number) {
+    if (level || levels[voice]) sound.hold(voice, level)
+    levels[voice] = level
+  }
+
+  function strips(drive: Drive, index: number, count: number) {
+    const { x, z } = places[index], at = car.anchor([x, .2, z], spot)
+    for (let i = 0; i < count; i++) {
+      debris.throw({ x: at.x + spread(.15), y: at.y + .1 * random(), z: at.z + spread(.15), vx: .5 * drive.vx + spread(2), vy: 1.5 + 3 * random(), vz: .5 * drive.vz + spread(2), part: 'treadStrip', spin: 16, life: 20 })
+    }
+  }
+
+  function change(drive: Drive, index: number, state: WheelState) {
+    const { x, z } = places[index], at = car.anchor([x, .25, z], spot)
+    if (state === 'flat') {
+      sound.pop(1.4)
+      for (let i = 0; i < 12; i++) particles.emit({ x: at.x, y: at.y, z: at.z, vx: .7 * drive.vx + spread(3), vy: .4 + random(), vz: .7 * drive.vz + spread(3), r: .7, g: .68, b: .64, alpha: .5, size: .2, grow: .9, life: .5 + .5 * random(), drag: 3 })
+    } else if (state === 'rim') {
+      strips(drive, index, 9)
+      sound.thud(.6)
+      sound.clang(.5)
+    } else if (state === 'lost') {
+      const mesh = car.copyWheel(index), side = Math.sign(x)
+      thrown.push(mesh)
+      scene.add(mesh)
+      way.set(side, 0, 0).transformDirection(car.group.matrixWorld)
+      const out = 2.2 + 1.6 * random(), keep = .96
+      props.launch(mesh, scene, { vx: keep * drive.vx + out * way.x, vy: 3 + 2 * random(), vz: keep * drive.vz + out * way.z, spin: [-drive.forwardSpeed / .34, 0, 0], radius: .34, rolls: 3 + 2 * random(), flat: { axis: [1, 0, 0], half: .14 } })
+      sound.clang(1)
+      sound.thud(1)
+    }
+    car.setWheel(index, state)
+  }
+
+  function clearThrown() {
+    props.clear()
+    for (const mesh of thrown) mesh.removeFromParent()
+    thrown.length = 0
+  }
+
+  // Sparks from metal on the road, thrown back and up by the speed.
+  function grind(drive: Drive, index: number, fan: number, rate: number, seconds: number) {
+    const { x, z } = places[index], at = car.anchor([x, .03, z + .1], spot), { speed } = drive
+    sparks += seconds * rate * Math.min(1, speed / 14)
+    for (; sparks >= 1; sparks--) {
+      const hot = random(), back = .15 + .5 * random()
+      particles.emit({
+        x: at.x + spread(.08), y: at.y, z: at.z + spread(.08), vx: back * drive.vx + spread(fan), vy: .5 + fan * 1.5 * random() ** 2, vz: back * drive.vz + spread(fan),
+        shape: 1, glow: 1, r: 1, g: .5 + .4 * hot, b: .12 + .35 * hot, alpha: 1, size: .05, grow: .015, life: .3 + .6 * random(), lift: -8, drag: .5,
+      })
+    }
+  }
+
+  return {
+    dispose: clearThrown,
+    reset() {
+      if (!touched) return
+      touched = false
+      clearThrown()
+      shown.fill('whole')
+      car.mendWheels()
+      hold('howl', 0)
+      hold('rim', 0)
+      smoke = sparks = shreds = 0
+    },
+    // Once per tick.
+    observe(drive: Drive) {
+      if (!drive.harm.lame) return
+      touched = true
+      for (let i = 0; i < 4; i++) {
+        const state = stateOf(drive.harm.limbs[i])
+        if (state === shown[i]) continue
+        shown[i] = state
+        change(drive, i, state)
+      }
+    },
+    render(drive: Drive, seconds: number) {
+      if (seconds <= 0 || !touched) return
+      if (thrown.length) props.update(seconds, (_x, _y, _z, speed) => sound.thud(Math.min(.8, .14 * speed)))
+      const { harm: { limbs }, speed } = drive, rolling = !drive.airborne && !drive.flight.flying && speed > 1
+      let howl = 0, rim = 0
+      for (let i = 0; i < 4 && rolling; i++) {
+        const { jam, flat, rim: bare, lost } = limbs[i], { x, z } = places[i], pace = Math.min(1, speed / 16)
+        if (lost || bare) {
+          rim = Math.max(rim, (lost ? 1 : .6) * (.2 + .8 * pace))
+          grind(drive, i, lost ? 3 : 1.4, lost ? 420 : 110, seconds)
+          continue
+        }
+        if (jam) {
+          howl = Math.max(howl, .25 + .75 * pace)
+          smoke += seconds * (12 + 34 * pace)
+          const at = car.anchor([1.08 * x, .7, z + .12], spot)
+          for (; smoke >= 1; smoke--) {
+            const grey = .34 + .16 * random()
+            particles.emit({
+              x: at.x + spread(.1), y: at.y + spread(.05), z: at.z + spread(.16), vx: .55 * drive.vx + spread(.5), vy: .7 + .8 * random(), vz: .55 * drive.vz + spread(.5),
+              r: grey, g: grey, b: 1.12 * grey, alpha: .6, size: .24, grow: 1.5 + .8 * random(), life: 1 + .8 * random(), drag: 1.8, lift: .7, spin: spread(1),
+            })
+          }
+          if (random() < seconds * 3) strips(drive, i, 1)
+        }
+        if (!flat) continue
+        // The slack tyre slaps the road once a turn, and leaves bits of itself.
+        beats[i] += seconds * speed / 2.1
+        if (beats[i] >= 1) {
+          beats[i] %= 1
+          if (speed < 24 || random() < .5) sound.thud(.12 + .1 * pace)
+        }
+        shreds += seconds * 2.5 * pace
+        for (; shreds >= 1; shreds--) strips(drive, i, 1)
+      }
+      hold('howl', howl)
+      hold('rim', rim)
+    },
+  }
+}

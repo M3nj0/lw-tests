@@ -25,6 +25,7 @@ import { createGlassPebbles } from './glass-pebbles.ts'
 import { createGroundDecals } from './ground-decals.ts'
 import { createGroundScars } from './ground-scars.ts'
 import { createFallShadows } from './fall-shadows.ts'
+import { createLimpingWheels } from './limping-wheels.ts'
 import { createLooseParts } from './loose-parts.ts'
 import { createProps } from './props.ts'
 import { endingMask } from './failure.ts'
@@ -343,7 +344,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     active.addEventListener('abort', pebbles.dispose, { once: true })
     const loose = createLooseParts({ car, scene: map.scene, ground: surface, particles, sound })
     active.addEventListener('abort', loose.dispose, { once: true })
-    const wounds = createDamageEffects({ car, particles, debris, pebbles, loose, sound })
+    const limping = createLimpingWheels({ car, scene: map.scene, ground: surface, particles, debris, sound })
+    active.addEventListener('abort', limping.dispose, { once: true })
+    const wounds = createDamageEffects({ car, particles, debris, pebbles, loose, wheels: limping, sound })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })
@@ -911,6 +914,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         repairBody() {
           drive.harm = createHarm()
           drive.harm.contacts = drive.contactCount
+          for (const wheel of drive.wheels) wheel.drop = 0
           drive.harm.slams = drive.flight.slams
           wounds.reset()
           car.polish()

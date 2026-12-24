@@ -8,6 +8,7 @@ import { drawHarm, harmBit, harmsIn } from '../src/game/damage-outcomes.ts'
 import { pieceIndex } from '../src/car-parts.ts'
 import { createDamageEffects } from '../src/game/damage-effects.ts'
 import { stageImpact, stageSpeeds } from '../src/game/dev/crash-stage.ts'
+import { createLimpingWheels } from '../src/game/limping-wheels.ts'
 import { createLooseParts } from '../src/game/loose-parts.ts'
 import { createDrivingCar } from '../src/game/vehicle.ts'
 
@@ -89,7 +90,7 @@ test('the same drive takes the same damage', () => {
 function devices() {
   const calls = {}, note = name => (...args) => { (calls[name] ??= []).push(args) }
   const kit = names => Object.fromEntries(names.map(name => [name, note(name)]))
-  return { calls, particles: kit(['emit']), debris: { throw: note('chunks') }, pebbles: { throw: note('pebbles'), update() {}, clear: note('swept') }, loose: { observe() {}, render() {}, reset() {} }, sound: kit(['glass', 'shatter', 'tick']), random: () => .5 }
+  return { calls, particles: kit(['emit']), debris: { throw: note('chunks') }, pebbles: { throw: note('pebbles'), update() {}, clear: note('swept') }, loose: { observe() {}, render() {}, reset() {} }, wheels: { observe() {}, render() {}, reset() {} }, sound: kit(['glass', 'shatter', 'tick']), random: () => .5 }
 }
 
 const bodies = car => ['Bonnet', 'RearBumper'].map(name => car.group.getObjectByName(name)).concat(car.group.children[0])
@@ -276,5 +277,106 @@ test('the pieces that can leave are cut out without changing the car', () => {
   door.geometry.computeBoundingBox()
   const { min, max } = door.geometry.boundingBox
   assert.ok(min.x > .6 && max.x < .95 && min.y > .3 && max.y < .95 && max.z - min.z > 1.1 && max.z - min.z < 1.25)
+  car.dispose()
+})
+
+const front = blow({ ahead: 1.9, right: .8, tier: 'crash' })
+// Roll on straight for some seconds with some harm done to the car.
+function rolling(mask, seconds, { kmh = 100, input = coast, at = front, each } = {}) {
+  const v = kmh / 3.6, car = Object.assign(parked(), { speed: v, forwardSpeed: v, vx: v })
+  if (mask) inflict(car, mask, at)
+  each?.(car)
+  for (let i = 0; i < seconds / dt; i++) stepDrive(course, car, input, dt)
+  return car
+}
+
+test('a whole car drives exactly as if there were no damage at all', () => {
+  const plain = rolling(0, 4, { input: { throttle: true, brake: false, steer: .4 } })
+  const marked = rolling(harmBit.lensBroken | harmBit.sideBurst | harmBit.door, 4, { input: { throttle: true, brake: false, steer: .4 } })
+  for (const key of ['point', 'heading', 'speed', 'sideslip', 'bodyY', 'pitch', 'roll', 'rpm']) assert.deepEqual(marked[key], plain[key], key)
+  assert.ok(!marked.harm.lame && marked.harm.limbs.every(({ hold, drag, drop }) => hold === 1 && !drag && !drop))
+})
+
+test('each trouble of a wheel slows the car and pulls it to that side, and the driver can hold it', () => {
+  const plain = rolling(0, 2)
+  for (const id of ['wingJam', 'flatTyre', 'bentWheel', 'lostWheel']) for (const ahead of [1.9, -1.9]) {
+    const right = rolling(harmBit[id], 2, { at: { ...front, ahead } }), left = rolling(harmBit[id], 2, { at: { ...front, ahead, right: -.8 } })
+    assert.ok(right.speed < plain.speed - 1.5, `${id}: ${right.speed}`)
+    if (id !== 'bentWheel') assert.ok(right.heading > .05 && right.heading < .5 && Math.abs(right.heading + left.heading) < .01, `${id}: ${right.heading}`)
+    const held = rolling(harmBit[id], 2, { at: { ...front, ahead }, input: { ...coast, steer: -1 } })
+    assert.ok(held.heading < -.1, `${id}: ${held.heading}`)
+  }
+  const steered = rolling(harmBit.bentSteering, 2)
+  assert.ok(steered.heading > .05 && steered.speed > plain.speed - 1)
+})
+
+test('a car without a wheel still moves, badly, and its corner hangs low', () => {
+  const car = rolling(harmBit.lostWheel, 5, { kmh: 0, at: { ...front, ahead: -1.9 }, input: { throttle: true, brake: false, steer: 0 }, each: car => { car.gear = 1 } })
+  assert.ok(car.speed * 3.6 > 15 && car.speed * 3.6 < 110, `${car.speed * 3.6}`)
+  const [fl, , , rr] = rolling(harmBit.lostWheel, 2, { at: { ...front, ahead: -1.9 } }).wheels
+  assert.ok(rr.drop > .2 && fl.drop === 0)
+  assert.ok(rolling(harmBit.lostWheel, 2).roll < -.04)
+})
+
+test('a jammed tyre rubs itself free or bursts, and a flat one goes to pieces', () => {
+  const ends = new Set()
+  for (let seed = 1; seed <= 12; seed++) {
+    const car = rolling(harmBit.wingJam, 0, { at: { ...front, seed } }), limb = car.harm.limbs[1]
+    assert.ok(limb.jam >= 4 && limb.jam <= 9)
+    for (let i = 0; i < 120 * 10; i++) {
+      car.speed = 10
+      suffer(car, dt)
+    }
+    assert.equal(limb.jam, 0)
+    ends.add(limb.flat)
+    for (let i = 0; i < 120 * 30; i++) suffer(car, dt)
+    assert.equal(limb.rim, limb.flat)
+    assert.equal(car.harm.lame, limb.flat)
+  }
+  assert.equal(ends.size, 2)
+})
+
+test('wheels break from a hit on, seldom before a crash, and only a wreck takes one off', () => {
+  const share = tier => {
+    let lame = 0, lost = 0
+    for (let seed = 1; seed <= 600; seed++) {
+      const mask = drawHarm({ zone: 'front-right', band: 'bumper', top: 3, tier, seed: seed * 7919 }, ['wheels'])
+      if (mask) lame++
+      if (mask & harmBit.lostWheel) lost++
+    }
+    return [lame / 600, lost]
+  }
+  const [scrape, hit, crash, wreck] = ['scrape', 'hit', 'crash', 'wreck'].map(share)
+  assert.equal(scrape[0], 0)
+  assert.ok(hit[0] > .05 && hit[0] < .25 && crash[0] > .5 && wreck[0] > .8, [hit, crash, wreck].join(' '))
+  assert.ok(!hit[1] && !crash[1] && wreck[1] > 30)
+})
+
+test('the wheels show it: smoke, a bare rim, a wheel that rolls away, and whole again after a repair', () => {
+  const car = createDrivingCar(() => 0, () => 0), scene = new Scene(), kit = devices()
+  scene.add(car.group)
+  const sound = { clang() {}, knock() {}, thud() {}, pop() {}, hold: (voice, level) => (kit.calls.hold ??= []).push([voice, level]) }
+  const wheels = createLimpingWheels({ car, scene, ground: () => 0, particles: kit.particles, debris: kit.debris, sound }), drive = rolling(0, 0)
+  const show = frames => {
+    for (let i = 0; i < frames; i++) {
+      wheels.observe(drive)
+      wheels.render(drive, 1 / 60)
+    }
+  }
+  show(5)
+  assert.deepEqual(kit.calls, {})
+  inflict(drive, harmBit.wingJam, front)
+  show(30)
+  assert.ok(kit.calls.emit.length > 10 && kit.calls.hold.at(-1)[0] === 'howl')
+  inflict(drive, harmBit.lostWheel, front)
+  show(1)
+  assert.equal(scene.children.length, 2)
+  show(120)
+  assert.deepEqual(kit.calls.hold.at(-1), ['rim', 1])
+  const axles = car.group.children.filter(child => child.type === 'Group').map(({ children: [axle] }) => axle)
+  assert.deepEqual(axles.map(({ visible }) => visible), [true, false, true, true])
+  wheels.reset()
+  assert.ok(axles.every(({ visible }) => visible) && scene.children.length === 1)
+  assert.deepEqual(kit.calls.hold.at(-1), ['rim', 0])
   car.dispose()
 })

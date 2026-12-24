@@ -2,7 +2,7 @@
 // has moved the car, reads no clock and no Math.random, and knows nothing about three.js. The presentation reads it and never writes it.
 import type { Vehicle } from './chassis.ts'
 import { gave, kinds, outcomeOf, zoneAt, type Contact, type CrashTier, type CrashState, type Kind } from './collision.ts'
-import { drawHarm, harmOutcomes, type HarmId } from './damage-outcomes.ts'
+import { drawHarm, harmGroups, harmOutcomes, type HarmId } from './damage-outcomes.ts'
 import { detail } from './random.ts'
 
 // Bodywork pushed in, in the space of the model: x to the right, y up from the road and the nose along -z.
@@ -35,6 +35,20 @@ export type Part = {
   hold: number                            // seconds at speed until it lets go
 }
 
+// What a blow did to one wheel, and what the ground model makes of it. Whole, it changes no number.
+export type Limb = {
+  jam: number                             // seconds on the move until the tyre has worn itself free of the wing, 0 when nothing touches it
+  cuts: boolean                           // the wing goes through the tyre in the end
+  flat: boolean
+  rim: boolean                            // the tyre has gone to shreds
+  left: number                            // metres that a flat tyre still lasts
+  bent: number                            // radians that it leans, positive to the right
+  lost: boolean
+  hold: number                            // its share of the grip
+  drag: number                            // m/s² that it takes from a slow car. At 90 km/h it is twice as much
+  drop: number                            // metres that its corner sinks
+}
+
 export type Harm = {
   outcomes: number                        // bits of every outcome so far
   plan: number                            // bits to force on the next blow, for the lab and the tests
@@ -43,6 +57,12 @@ export type Harm = {
   pending: boolean                        // some pane has a fuse
   parts: Record<PartId, Part>
   hanging: number                         // how many parts are loose
+  limbs: Limb[]                           // front left, front right, rear left, rear right
+  lame: boolean                           // something of the wheels or the steering is wrong
+  toe: number                             // the same, from the wheels that are bent
+  bias: number                            // share of the lock by which the steering is off, positive to the right
+  push: number                            // share of the pull of the engine that still reaches the road
+  crab: number                            // radians by which the car goes askew
   dents: Dent[]                           // the last ones, oldest first
   dentCount: number                       // of the whole run
   noseCrush: number; tailCrush: number    // metres by which each end is shorter
@@ -54,6 +74,7 @@ export function createHarm(): Harm {
   return {
     outcomes: 0, plan: 0, lamps: lamps.map(() => 'whole'), panes: panes.map(() => ({ crack: 0, burst: false, fuse: 0, ahead: 0, right: 0, up: 0 })), pending: false,
     parts: Object.fromEntries(parts.map(id => [id, { state: 'fixed', side: 1, hold: 0 }])) as Record<PartId, Part>, hanging: 0,
+    limbs: [0, 1, 2, 3].map(() => ({ jam: 0, cuts: false, flat: false, rim: false, left: 0, bent: 0, lost: false, hold: 1, drag: 0, drop: 0 })), lame: false, toe: 0, bias: 0, push: 1, crab: 0,
     dents: [], dentCount: 0, noseCrush: 0, tailCrush: 0, roofLeft: 0, roofRight: 0, contacts: 0, slams: 0,
   }
 }
@@ -176,6 +197,68 @@ function drop(harm: Harm, id: PartId) {
   if (id === 'doorRight') burstPane(harm, 4)
 }
 
+// What each trouble of a wheel costs. The drags add up, and the lowest corner counts.
+const troubles = {
+  jam: { hold: .95, drag: 1.8, drop: 0, push: .85 }, bent: { hold: .8, drag: .5, drop: 0, push: .95 }, flat: { hold: .55, drag: 1, drop: .07, push: .8 },
+  rim: { hold: .3, drag: 1.4, drop: .125, push: .6 }, lost: { hold: .12, drag: 2.2, drop: .27, push: .4 },
+}
+const steerOff = { wheel: .05, crab: .045, most: .2 }
+
+function weigh(harm: Harm) {
+  harm.crab = 0
+  harm.push = 1
+  let toe = 0
+  harm.limbs.forEach((limb, i) => {
+    Object.assign(limb, { hold: 1, drag: 0, drop: 0 })
+    const add = ({ hold, drag, drop, push }: typeof troubles[keyof typeof troubles]) => {
+      harm.push = Math.min(harm.push, push)
+      limb.hold *= hold
+      limb.drag += drag
+      limb.drop = Math.max(limb.drop, drop)
+    }
+    if (limb.lost) return add(troubles.lost)
+    if (limb.jam) add(troubles.jam)
+    if (limb.bent) {
+      add(troubles.bent)
+      if (i < 2) toe += Math.sign(limb.bent) * steerOff.wheel
+      harm.crab += (i < 2 ? 1 : -1) * Math.sign(limb.bent) * steerOff.crab
+    }
+    if (limb.rim) add(troubles.rim)
+    else if (limb.flat) add(troubles.flat)
+  })
+  harm.toe = toe
+  harm.lame = harm.bias !== 0 || harm.limbs.some(({ hold }) => hold < 1)
+}
+
+// The wheel nearest to a blow.
+const wheelOf = ({ ahead, right }: Blow) => (ahead > 0 ? 0 : 2) + (right > 0 ? 1 : 0)
+
+function puncture(harm: Harm, wheel: number, lasts: number) {
+  const limb = harm.limbs[wheel]
+  if (limb.flat || limb.lost) return
+  limb.flat = true
+  limb.left = lasts
+  limb.jam = 0
+}
+
+// The troubles that take their time: a tyre that rubs itself free, and a flat one that goes to pieces.
+function limp(car: Damaged, dt: number) {
+  const { harm, speed } = car
+  let changed = false
+  for (let i = 0; i < 4; i++) {
+    const limb = harm.limbs[i], wheel = car.wheels[i]
+    wheel.drop += Math.max(-1.5 * dt, Math.min(1.5 * dt, limb.drop - wheel.drop))
+    if (limb.lost || !wheel.contact || car.flight.flying) continue
+    if (limb.jam && speed > 2 && (limb.jam -= dt) <= 0) {
+      limb.jam = 0
+      if (limb.cuts) puncture(harm, i, 160)
+      changed = true
+    }
+    if (limb.flat && !limb.rim && (limb.left -= speed * dt) <= 0) limb.rim = changed = true
+  }
+  if (changed) weigh(harm)
+}
+
 const loosens = (id: PartId) => ({ harm }: Damaged, blow: Blow, chance: (slot: number) => number) => loosen(harm, id, blow, chance)
 const onSide = (left: PartId, right: PartId) => ({ harm }: Damaged, blow: Blow, chance: (slot: number) => number) => loosen(harm, blow.right < 0 ? left : right, blow, chance)
 
@@ -206,6 +289,27 @@ const deeds: Record<HarmId, (car: Damaged, blow: Blow, chance: (slot: number) =>
   grille: loosens('grille'),
   plate: loosens('plate'),
   exhaust: loosens('exhaust'),
+  wingJam({ harm }, blow, chance) {
+    const wheel = wheelOf(blow), limb = harm.limbs[wheel], side = wheel % 2 ? 1 : -1
+    if (limb.lost || limb.rim || limb.jam) return
+    limb.jam = 4 + 5 * chance(0)
+    limb.cuts = chance(1) < .4
+    // The top of the wing goes in and down, onto the tyre.
+    press(harm, { x: side * .9, y: .78, z: wheel < 2 ? -1.22 : 1.22, inX: -side * .8, inY: -.6, inZ: 0, depth: .2, wide: .42, tall: .3, seed: blow.seed })
+  },
+  flatTyre: ({ harm }, blow, chance) => puncture(harm, wheelOf(blow), 120 + 180 * chance(0)),
+  bentWheel({ harm }, blow, chance) {
+    const wheel = wheelOf(blow), side = wheel % 2 ? 1 : -1
+    // The arm gives in, and the wheel leans in or out at the top.
+    if (!harm.limbs[wheel].lost) harm.limbs[wheel].bent = side * (chance(0) < .65 ? 1 : -1) * (.24 + .12 * chance(1))
+  },
+  bentSteering({ harm }, { right }, chance) {
+    const side = Math.abs(right) < .2 ? chance(0) < .5 ? -1 : 1 : Math.sign(right)
+    harm.bias = clamp(harm.bias + side * (.08 + .08 * chance(1)), -steerOff.most, steerOff.most)
+  },
+  lostWheel({ harm }, blow) {
+    harm.limbs[wheelOf(blow)].lost = true
+  },
 }
 
 // The window of the struck flank nearest to a blow. Each flank has a front one with an even index and a rear one after it.
@@ -224,17 +328,24 @@ function breakLamp({ lamps }: Harm, { ahead, right, tier }: Blow, state: LampSta
   if (tier === 'wreck' && Math.abs(right) < .6 || tier === 'crash' && Math.abs(right) < .2) change(end + 1 - side, 'broken')
 }
 
+const wheelBits = harmOutcomes.reduce((bits, { group, bit }) => group === 'wheels' ? bits | bit : bits, 0)
+
 // Do the outcomes of a mask to the car, in the order of the catalogue.
 export function inflict(car: Damaged, mask: number, blow: Blow) {
   for (const { id, bit, index } of harmOutcomes) if (mask & bit) deeds[id](car, blow, slot => detail(blow.seed, 20 + index, slot))
   car.harm.outcomes |= mask
+  if (mask & wheelBits) weigh(car.harm)
 }
+
+const sheltered = harmGroups.filter(group => group !== 'wheels')
 
 function takeContact(car: Damaged, contact: Contact) {
   const { harm } = car, bite = biteOf(contact), tier = tierOf(bite)
   dentFrom(harm, contact, bite)
   const { zone, band, top, seed, ahead, right, up } = contact
-  inflict(car, harm.plan || drawHarm({ zone, band, top, tier, seed }), { ahead, right, up, tier, seed })
+  // A hero landing is one because the car drives on, so the wheels come through it.
+  const spared = car.flight.flying && car.flight.stunt === 'hero'
+  inflict(car, harm.plan || drawHarm({ zone, band, top, tier, seed }, spared ? sheltered : harmGroups), { ahead, right, up, tier, seed })
   harm.plan = 0
 }
 
@@ -252,7 +363,7 @@ function takeFall(car: Damaged) {
     else crackPane(harm, paneOf(blow), .4 + .4 * chance(2), blow)
     // The edge of the roof carries the windscreen and the rear window too.
     if (slamY > 1.2 && chance(3) < .5 * both) burstPane(harm, slamZ < 0 ? 0 : 1, .08 + .1 * chance(4))
-  } else inflict(car, drawHarm({ zone: zoneAt(-slamZ, slamX), band: 'bumper', top: slamY, tier: blow.tier, seed }, ['lamps']), blow)
+  } else inflict(car, drawHarm({ zone: zoneAt(-slamZ, slamX), band: 'bumper', top: slamY, tier: blow.tier, seed }, ['lamps', 'wheels']), blow)
 }
 
 // Take in the blows of this tick, and let what they set off run its time.
@@ -270,6 +381,7 @@ export function suffer(car: Damaged, dt: number) {
       }
     }
   }
+  if (harm.lame) limp(car, dt)
   // What hangs shakes itself off while the car moves, sooner the faster it goes.
   if (harm.hanging && car.speed > 3) {
     const wear = dt * clamp(car.speed / 14, .3, 2)
