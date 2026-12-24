@@ -85,3 +85,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Vary every failure with small touches](2026-12-24-small-touches.md)
 - [Play the combos more often](2026-12-24-combo-chances.md)
 - [Fold the failure lab into sections](2026-12-24-lab-sections.md)
+- [Add temporary options to the driving lab](2026-12-24-lab-options.md)
+- [Tune suspension travel and damping](2026-12-24-suspension-travel.md)

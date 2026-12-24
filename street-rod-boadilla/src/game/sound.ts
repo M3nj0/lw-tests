@@ -93,6 +93,7 @@ export function createVoices(ctx: BaseAudioContext) {
   output.gain.value = .58
   master.connect(output)
   const volume = gain(master)
+  let outputLevel = 1
   // Everything but the explosions. It ducks under each one, as ears do.
   const bed = gain(volume)
   bed.gain.value = 1
@@ -239,7 +240,7 @@ export function createVoices(ctx: BaseAudioContext) {
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       ringing.at = -1
-      volume.gain.setTargetAtTime(1, last, .018)
+      volume.gain.setTargetAtTime(outputLevel, last, .018)
     },
     update(frame: SoundFrame, time = ctx.currentTime) {
       // Separate ticks pumped in the same audio quantum while bounding latency
@@ -337,6 +338,10 @@ export function createVoices(ctx: BaseAudioContext) {
     fade() {
       volume.gain.setTargetAtTime(0, ctx.currentTime, .009)
     },
+    setVolume(level: number) {
+      outputLevel = Math.max(0, Math.min(1, level))
+      volume.gain.setTargetAtTime(outputLevel, ctx.currentTime, .015)
+    },
     dispose() {
       for (const source of sources) {
         source.stop()
@@ -353,6 +358,7 @@ export function drivingSound(signal: AbortSignal) {
   let voices: ReturnType<typeof createVoices> | undefined
   let suspendTimer = 0
   let playing = false
+  let volume = 1
 
   function dispose() {
     clearTimeout(suspendTimer)
@@ -371,6 +377,7 @@ export function drivingSound(signal: AbortSignal) {
         try {
           context = new AudioContext()
           voices = createVoices(context)
+          voices.setVolume(volume)
         } catch {
           dispose()
           return
@@ -387,6 +394,10 @@ export function drivingSound(signal: AbortSignal) {
     },
     update(frame: SoundFrame) {
       if (playing && context?.state === 'running') voices?.update(frame)
+    },
+    setVolume(level: number) {
+      volume = Math.max(0, Math.min(1, level))
+      voices?.setVolume(volume)
     },
     bang(levels: BangLevels) {
       if (playing && context?.state === 'running') voices?.bang(levels)

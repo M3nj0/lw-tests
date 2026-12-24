@@ -4,6 +4,7 @@ export function raceMusic(url: string, signal: AbortSignal) {
   let audio: HTMLAudioElement | undefined
   let source: MediaElementAudioSourceNode | undefined
   let gain: GainNode | undefined
+  let volume = 1
 
   function prepare() {
     if (signal.aborted) return
@@ -54,8 +55,12 @@ export function raceMusic(url: string, signal: AbortSignal) {
           return
         }
       }
-      gain.gain.value = musicLevel
+      gain.gain.value = musicLevel * volume
       if (track.paused) void track.play().catch(() => {})
+    },
+    setVolume(level: number) {
+      volume = Math.max(0, Math.min(1, level))
+      if (gain && audio && !audio.paused) gain.gain.value = musicLevel * volume
     },
     pause,
     stop,

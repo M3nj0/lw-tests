@@ -12,6 +12,7 @@ export type LabHost = {
   place(kmh: number, gear: Gear): void
   repair(): void
   boom(strength: number): void
+  openOptions(): void
   stats(): { particles: number; debris: number; calls: number }
 }
 
@@ -49,7 +50,8 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
           <button type="button" data-lab="boom" data-strength="${strength}">${strength}</button>`).join('')}
         </div>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
-        <button type="button" data-lab="repair">Repair engine</button>`)}
+        <button type="button" data-lab="repair">Repair engine</button>
+        <button type="button" data-lab="options">Options</button>`)}
       <p class="srb-failure-lab-readout"></p>
     </div>`
   root.append(lab)
@@ -154,8 +156,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
   lab.addEventListener('click', event => {
     const button = (event.target as Element).closest('button')
     if (button === toggle) open()
+    else if (button?.dataset.lab === 'options') host.openOptions()
     else if (button) act(button)
-    if (event.target !== slider) backToGame()
+    if (event.target !== slider && button?.dataset.lab !== 'options') backToGame()
   }, { signal })
   // Keep the game from reading the panel as driving input. Key releases still
   // pass, so a pedal held while clicking here cannot stick.
