@@ -22,6 +22,7 @@ export type Course = ReturnType<typeof createCourse>
 export type Drive = Motion & {
   activeTime: number
   checkpoint: number
+  signalAt?: number // when someone gives the start. Without it, the clock starts at the start crossing
   startedAt?: number
   finishedAt?: number
 }
@@ -64,7 +65,10 @@ export function stepDrive(course: Course, drive: Drive, input: DriveInput, secon
   drive.activeTime += seconds
 
   let latestCrossing = 0
-  if (drive.startedAt === undefined) {
+  if (drive.startedAt === undefined && drive.signalAt !== undefined) {
+    // The margin absorbs the rounding of hundreds of added ticks.
+    if (time >= drive.signalAt - 1e-6) drive.startedAt = drive.signalAt
+  } else if (drive.startedAt === undefined) {
     const start = crossing(course.start, from, to)
     if (start === undefined) return travel
     drive.startedAt = time + start * seconds
@@ -77,6 +81,7 @@ export function stepDrive(course: Course, drive: Drive, input: DriveInput, secon
     latestCrossing = checkpoint
     drive.checkpoint++
   }
+  if (drive.startedAt === undefined) return travel
   const finish = crossing(course.finish, from, to)
   if (finish === undefined || finish < latestCrossing) return travel
 

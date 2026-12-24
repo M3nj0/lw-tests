@@ -180,3 +180,28 @@ test('wheel contacts follow the ground and reset when the car leaves a slope', (
   assert.deepEqual(car.wheels.map(({ pivot }) => pivot.rotation.y), [.25, .25, 0, 0])
   assert.ok(car.wheels.every(({ axle }) => axle.rotation.x < 0))
 })
+
+test('a start signal starts the clock on time, whether the car waits or goes early', () => {
+  for (const input of [{ throttle: false, brake: false, steer: 0 }, throttle]) {
+    const drive = createDrive(course)
+    drive.signalAt = 3
+    requestShift(drive, 1)
+    for (let i = 0; i < 360; ++i) stepDrive(course, drive, input, dt)
+    assert.equal(drive.startedAt, undefined)
+    assert.equal(visibleClock('race', drive), undefined)
+    assert.equal(drive.speed > 1, input.throttle, 'the signal never holds the car')
+    stepDrive(course, drive, input, dt)
+    assert.equal(drive.startedAt, 3)
+    assert.equal(visibleClock('race', drive), drive.activeTime - 3)
+  }
+})
+
+test('a checkpoint crossed before the start signal still counts', () => {
+  const near = { ...course, checkpoints: [{ ...course.start, point: course.start.point.map((v, i) => v + 2 * course.start.direction[i]) }] }
+  const drive = createDrive(near)
+  drive.signalAt = 30
+  requestShift(drive, 1)
+  for (let i = 0; i < 1200; ++i) stepDrive(near, drive, throttle, dt)
+  assert.equal(drive.checkpoint, 1)
+  assert.equal(drive.startedAt, undefined)
+})
