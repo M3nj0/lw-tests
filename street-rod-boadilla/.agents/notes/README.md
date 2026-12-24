@@ -88,3 +88,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Record how the engine failures were built](2026-12-24-effects-playbook.md)
 - [Fix what the combo review found](2026-12-24-combo-review-fixes.md)
 - [Start the clock when the jacket comes down](2026-12-24-start-signal.md)
+- [Pamela, the first character](2026-12-24-pamela.md)
+- [Pamela gives the start](2026-12-24-pamela-start.md)

@@ -8,6 +8,12 @@ The project is a before-and-after showcase of what Fable can do on video game wo
 
 Fable designs the work, writes the tickets and reviews. Opus develops and implements. This keeps Fable's context for the finer details. See the [division of roles](../DEVELOPMENT.md#design-implementation-and-review).
 
+## People and the story
+
+The game has a story and is being built from the inside out, so it needs people and characters. The maintainer asked for the first one, Pamela, to be the model for all the others: low-poly, but the best it can be. She is an adult in her twenties, blonde with a ponytail and light-blue eyes, dressed in the style of the 1980s with a short skirt and a cropped top. She has marked curves and is attractive, but never sexualised. She is an original character and not the imitation of a real person.
+
+She gives the start with her own jacket as the flag, and the clock starts when she brings it down. The [characters page](architecture/characters.md) explains how she is made.
+
 ## Milestone: crashes and explosions
 
 **Status:** the game has no collision detection yet, and the car drives through every object. This milestone is recorded ahead of the work. Crash work starts when the maintainer asks for it. The first part of the milestone is done: [engine failures](#first-part-engine-failures), the one kind of damage the car already had.

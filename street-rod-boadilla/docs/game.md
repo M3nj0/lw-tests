@@ -2,7 +2,7 @@
 
 Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. The camera circles the parked hatch before the menu opens at the top. Click the driving view during the intro to finish the remaining camera movement within one second. The [game serving guide](game-serving.md) covers the separate game build and map cache.
 
-Choose **Calentar** to practice or **Competir** to race. Select **track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. The route crosses the Nacedero bridge, follows one of the two branches at Mártires and finishes by the Palace.
+Choose **Calentar** to practice or **Competir** to race. Select **track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down, and the clock starts at that moment. The route crosses the Nacedero bridge, follows one of the two branches at Mártires and finishes by the Palace.
 
 | Input | Action |
 | --- | --- |
@@ -74,4 +74,4 @@ After a failure, steer and brake while the car coasts, or return to the menu and
 
 The camera pulls back as the car builds speed. When the engine fails, the camera reacts too: it leans in, jumps back or tilts, and it moves further for a more violent failure. Every explosion goes off with a deep, rolling boom and a hard shake. It stays calm when your system asks for reduced motion. The suspension follows the terrain and the car can leave the ground over a crest. With a gear engaged, transmission and wheel inertia slow the rise in RPM in the air. The engine note follows throttle and RPM. The tyres scrub and leave fading rubber traces when they slip against the ground. The car follows your steering, including beyond the road edge.
 
-Both modes measure elapsed time between forward passes across the start and finish crossings. Pass any marked checkpoints in order. After the run, choose **Menu** to return to the parked hatch.
+Both modes measure the time from the moment the jacket comes down to the forward pass across the finish crossing. Nothing holds the car before that. Pass any marked checkpoints in order. After the run, choose **Menu** to return to the parked hatch.

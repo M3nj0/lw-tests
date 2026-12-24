@@ -25,6 +25,7 @@ import { raceMusic } from './race-music.ts'
 import { shiftIndicator } from './shift-indicator.ts'
 import { createSkidMarks } from './skid-marks.ts'
 import { drivingSound } from './sound.ts'
+import { createStarter, signalSeconds, type Act } from './starter.ts'
 import { capturePose, createDrivingCar, pullOut } from './vehicle.ts'
 
 const pulloutSeconds = 2.5
@@ -36,7 +37,7 @@ const chaseHeight = 2.6
 const driveCueSeconds = 7
 const raceMusicUrl = new URL('./magical-sound-shower-cover.mp3', import.meta.url).href
 
-type Phase = 'orbit' | 'menu' | 'track' | 'pullout' | 'driving' | 'finish' | 'returning'
+type Phase = 'orbit' | 'menu' | 'track' | 'pullout' | 'driving' | 'finish' | 'returning' | 'photo'
 type Catalogue = { active: string; tracks: { id: string; name: string }[] }
 
 function formatTime(seconds: number) {
@@ -181,6 +182,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     vehicle = car
     car.group.visible = false
     map.scene.add(car.group)
+    const starter = createStarter(course, surface)
+    map.scene.add(starter.group)
+    active.addEventListener('abort', starter.dispose, { once: true })
     const marks = createSkidMarks()
     map.scene.add(marks.mesh)
     active.addEventListener('abort', marks.dispose, { once: true })
@@ -330,6 +334,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (phase !== 'track') return
       controls.clear()
       drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0])
+      drive.signalAt = signalSeconds
       exhaust.reset()
       effects.reset()
       selectedGear = drive.gear
@@ -430,6 +435,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         sun.color.clone().multiplyScalar(sun.intensity), sky.color.clone().multiplyScalar(sky.intensity))
     }
 
+    function updateStarter(seconds: number) {
+      let act: Act = { name: 'wait' }
+      if (phase === 'pullout') act = { name: 'greet', progress: Math.min(1, pulloutTime / pulloutSeconds) }
+      else if (phase === 'driving') act = { name: 'start', time: drive.activeTime + simulation.fraction * tickSeconds }
+      starter.update(act, seconds, car.group.visible ? car.group.position : camera.position, camera.position)
+    }
+
     function update(seconds: number, visibleSeconds: number) {
       if (phase === 'pullout' || phase === 'driving' || phase === 'finish') particles.advance(seconds)
       if (phase === 'finish') {
@@ -446,6 +458,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           effects.reset()
           car.group.visible = false
           parked.visible = true
+          starter.reset()
           orbitTime = 0
           chase.start(0)
           orbit()
@@ -530,6 +543,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (visibleSeconds > 0) {
         trackCadence(visibleSeconds)
         update(Math.min(.5, visibleSeconds), visibleSeconds)
+        if (phase !== 'photo' && !paused) updateStarter(Math.min(.1, visibleSeconds))
       }
       draw()
     }
@@ -572,6 +586,15 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
 
     orbit()
+    if (import.meta.env.DEV) {
+      const query = new URLSearchParams(location.search)
+      if (query.has('photo')) {
+        const { photographCharacter } = await import('./dev/character-photo.ts')
+        active.throwIfAborted()
+        photographCharacter(query, starter, camera)
+        phase = 'photo'
+      }
+    }
     map.update(camera.position.x, camera.position.y, camera.position.z)
     // The first map update aims the sun.
     lightParticles()

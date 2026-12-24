@@ -28,4 +28,6 @@ The [failure suite](game-failure.test.mjs) checks the severity of each cause, th
 
 The [combo suite](game-combos.test.mjs) checks which outcomes set off each combo and how often, that combos never change the draw or the drive, and what each one shows and when. It also checks the small touches that vary every failure.
 
+The [character suite](characters.test.mjs) checks the skinned mesh, its poses on the ground, one-line changes of a character and the hanging jacket. The [starter suite](game-starter.test.mjs) checks where Pamela stands and that the jacket comes down as the clock starts.
+
 The [HUD suite](game-hud.test.mjs) pins the markup, instruments and style of the HUD, because only the maintainer changes it. Update a hash only for a change he asked for.

@@ -14,4 +14,6 @@ The [game entry](../../game/index.html) uses its own [Vite configuration](../../
 
 The [engine failures](engine-failures.md) page describes the seeded draw of outcomes when the engine breaks and the line between simulation and presentation. The [effects playbook](../effects-playbook.md) records how that feature was developed and what a crash effect can reuse from it.
 
+The [characters](characters.md) page explains how the people in the game are built and how Pamela gives the start.
+
 The [saved drives, replay and AI driving proposal](drive-replays.md) describes how human and programmatic drivers could share the same simulation and recording format.
