@@ -721,6 +721,49 @@ export function landed(car: Vehicle) {
   return true
 }
 
+// A car that stood on one end falls over the way it leans, and it never rests on an edge.
+// The crumpled metal under it takes much of its spin, so the fall gets a hand.
+function fallOver(car: Vehicle, dt: number, pace: number) {
+  const { flight } = car, end = Math.abs(m[5]), lean = Math.hypot(m[2], m[8])
+  let ax = 0, ay = 0, az = 0, push = 0, least = 0
+  // What is left of its turn would set it upright again.
+  if (end > .5) flight.wy *= Math.exp(-5 * dt)
+  if (end > .1 && lean <= .02) {
+    // In perfect balance it goes over on its roof side.
+    ax = m[0]
+    az = m[6]
+    push = 5
+    least = .7
+  } else if (end > .1) {
+    // Across the way that the high end leans.
+    const down = Math.sign(m[5]) / lean
+    ax = down * m[8]
+    az = -down * m[2]
+    push = end > .5 ? 5 : 2.6 * lean
+    least = end > .5 ? .7 : 0
+  }
+  const falling = flight.wx * ax + flight.wz * az
+  // It rises first, and this waits for the top.
+  if (push && falling > (least ? -.3 : 0) && falling < 2.4) {
+    const more = Math.max(least - falling, push * dt)
+    flight.wx += more * ax
+    flight.wz += more * az
+  }
+  // Down on an edge, it rolls on to its wheels or its roof. Flat on its side it may stay.
+  if (end > .5 || pace > 1 || Math.abs(m[4]) < .2 || Math.abs(m[4]) > .93) return
+  const side = -Math.sign(m[4] * m[3])
+  ax = side * m[2]
+  ay = side * m[5]
+  az = side * m[8]
+  const rolling = flight.wx * ax + flight.wy * ay + flight.wz * az
+  if (rolling < 1.8) {
+    const more = Math.max(.6 - rolling, 5 * dt)
+    flight.wx += more * ax
+    flight.wy += more * ay
+    flight.wz += more * az
+  }
+}
+
 // One tick of the car off its wheels. `steps` cuts its way into pieces, and `meet` looks for obstacles after each.
 export function stepFlight(car: Vehicle, dt: number, steps = 1, meet?: (car: Vehicle) => void) {
   const { flight } = car
@@ -804,13 +847,8 @@ export function stepFlight(car: Vehicle, dt: number, steps = 1, meet?: (car: Veh
   report(car)
   // Settle.
   const pace = Math.hypot(car.vx, car.verticalSpeed, car.vz), rate = Math.hypot(flight.wx, flight.wy, flight.wz)
-  // Balanced on its nose it falls back on its wheels before it sleeps.
-  // The crumpled end under it takes much of its spin, so the fall gets a hand.
-  if (flight.rears && flight.touching && !flight.left && Math.abs(m[5]) > .1) {
-    const back = Math.sign(m[5])
-    if (Math.abs(m[5]) > .5 && rate < .3 && pace < .5) setRates(car, .5 * back, car.rollRate, car.yawRate)
-    else if (car.pitchRate * back > 0) setRates(car, car.pitchRate + 2.6 * Math.cos(car.pitch) * back * dt, car.rollRate, car.yawRate)
-  }
+  // A twist that never stood steep enough to begin is off.
+  if (flight.rears && flight.touching && (!flight.left || flight.left > 3 && flight.age > 1)) fallOver(car, dt, pace)
   flight.still = flight.touching && pace < .25 && rate < .25 ? flight.still + dt : 0
   if (flight.still > .35) {
     flight.asleep = true

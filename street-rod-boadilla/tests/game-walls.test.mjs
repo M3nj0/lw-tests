@@ -308,3 +308,21 @@ test('the drawn blocks of a barrier are found by place, taken out once and put b
   assert.deepEqual([...at], before)
   assert.equal(breakage.size, 0)
 })
+
+test('a car that stood on its nose at a kerb falls over soon and never rests on an edge', () => {
+  let stood = 0
+  for (const kerb of [2, 3, 4.3]) for (const seed of [6, 9, 10, 15, 17]) {
+    const car = towards(90, 175, { seed })
+    car.ground = (x, z) => .04 * x + (-z < kerb ? .15 : -z < kerb + .2 ? .15 * (1 - (-z - kerb) / .2) : 0)
+    let up = 0, longest = 0
+    run(car, 720, coast, () => {
+      up = car.flight.flying && Math.abs(Math.sin(car.pitch)) > .8 ? up + 1 : 0
+      longest = Math.max(longest, up)
+    })
+    if (longest > 30) stood++
+    assert.ok(longest * dt < 2.3, `seed ${seed}, kerb ${kerb}: ${(longest * dt).toFixed(1)} s on its nose`)
+    const tilt = Math.acos(Math.cos(car.pitch) * Math.cos(car.roll)) * degrees
+    assert.ok(tilt < 15 || tilt > 80 && tilt < 110 || tilt > 150, `seed ${seed}, kerb ${kerb}: rests at ${tilt.toFixed(0)}°`)
+  }
+  assert.ok(stood > 5)
+})

@@ -97,6 +97,8 @@ From 55 km/h a wall that stops the car throws its other end up. `topple` sets ho
 | 60 to 120 km/h | The tail rises 11 to 25° and drops, and the car ends a metre or two from the wall. |
 | from 120 km/h | Of ten wrecks, about three throw the tail up to 25 to 50°, two and a half spin away, two and a half stand on the nose at 50 to 75° and fall back on the wheels, and two turn half round up there and fall on the roof. |
 
+`fallOver` brings a car down that stood on one end. It falls the way it leans, within about two seconds even with a kerb below it, and it comes to rest on its wheels, its roof or its side, never on an edge.
+
 In reverse the nose goes up the same way, without the rare endings. While an end is up, the chase camera moves round to show the flank.
 
 A car that is stuck has `pinned` above 0. The driving model then only runs the engine, the steering and the springs. The driven wheels spin and take it nowhere, and the revs stay below the limiter, so being stuck never breaks the engine. A restart frees it, and so does **Free the car** in the lab.
