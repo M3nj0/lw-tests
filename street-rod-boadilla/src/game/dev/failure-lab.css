@@ -1,0 +1,38 @@
+.srb-failure-lab {
+  position: absolute;
+  top: .75rem;
+  left: .75rem;
+  z-index: 5;
+  width: 15rem;
+  font: 500 .78rem/1.35 system-ui, sans-serif;
+}
+
+.srb-game .srb-failure-lab button {
+  padding: .35rem .6rem;
+  font-size: .78rem;
+}
+
+.srb-failure-lab-panel {
+  display: grid;
+  gap: .35rem;
+  max-height: calc(100vh - 4.5rem);
+  margin-top: .4rem;
+  padding: .6rem;
+  overflow-y: auto;
+  box-sizing: border-box;
+  border-radius: .35rem;
+  background: var(--game-surface);
+}
+
+.srb-failure-lab-outcomes {
+  display: grid;
+  margin: 0;
+  padding: .3rem .5rem;
+  border: 1px solid #e8c59040;
+}
+
+.srb-failure-lab-outcomes em { color: var(--game-accent); }
+.srb-failure-lab-severity input { width: 100%; margin: 0; }
+.srb-failure-lab-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; }
+.srb-game .srb-failure-lab-presets button { padding: .3rem .2rem; font-size: .7rem; }
+.srb-failure-lab-readout { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }

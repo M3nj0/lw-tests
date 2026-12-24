@@ -1,0 +1,130 @@
+import './failure-lab.css'
+import type { Drive, Gear } from '../course.ts'
+import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
+
+export type LabHost = {
+  drive(): Drive
+  driving(): boolean
+  blow(mask: number, severity: number): void
+  arm(mask: number): void
+  place(kmh: number, gear: Gear): void
+  repair(): void
+}
+
+const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['220 into 1st', 1]] as const
+
+// Development only. The client loads it behind import.meta.env.DEV.
+export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: LabHost) {
+  const lab = document.createElement('aside')
+  lab.className = 'srb-failure-lab'
+  lab.innerHTML = `
+    <button type="button" class="srb-failure-lab-toggle" aria-expanded="false" title="F2">Lab</button>
+    <div class="srb-failure-lab-panel" hidden>
+      <fieldset class="srb-failure-lab-outcomes"><legend>Outcomes</legend>${catalogue.map(({ id, bit, rare }) => `
+        <label><input type="checkbox" value="${bit}"> ${id}${rare ? ' <em>rare</em>' : ''}</label>`).join('')}
+      </fieldset>
+      <label class="srb-failure-lab-severity">Severity <output></output>
+        <input type="range" min="0" max="1" step="0.01" value="0.45"></label>
+      <button type="button" data-lab="blow">Blow selected</button>
+      <button type="button" data-lab="random">Blow random at severity</button>
+      <button type="button" data-lab="arm">Arm selected for next failure</button>
+      <div class="srb-failure-lab-presets">${presets.map(([name, severity]) => `
+        <button type="button" data-lab="preset" data-severity="${severity}">${name}</button>`).join('')}
+      </div>
+      <button type="button" data-lab="place">Place at 220 in 5th</button>
+      <button type="button" data-lab="repair">Repair engine</button>
+      <p class="srb-failure-lab-readout"></p>
+    </div>`
+  root.append(lab)
+  const toggle = lab.querySelector<HTMLButtonElement>('.srb-failure-lab-toggle')!
+  const panel = lab.querySelector<HTMLDivElement>('.srb-failure-lab-panel')!
+  const slider = lab.querySelector<HTMLInputElement>('input[type=range]')!
+  const output = lab.querySelector('output')!
+  const readout = lab.querySelector('.srb-failure-lab-readout')!
+  let notice = ''
+
+  function setSeverity(value: number) {
+    slider.value = String(value)
+    output.textContent = `${value.toFixed(2)} · ${failureTier(value)}`
+  }
+
+  function selected() {
+    let mask = 0
+    for (const box of lab.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) if (box.checked) mask |= Number(box.value)
+    return mask
+  }
+
+  function refresh() {
+    const drive = host.drive()
+    const names = outcomesIn(drive.failures).map(({ id }) => id).join(', ')
+    const event = names && `\n${drive.failureSeverity.toFixed(2)} · ${failureTier(drive.failureSeverity)} · ${names}`
+    const armed = drive.failurePlan && `\nArmed: ${outcomesIn(drive.failurePlan).map(({ id }) => id).join(', ')}`
+    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${notice && `\n${notice}`}`
+  }
+
+  function act(button: HTMLButtonElement) {
+    if (!host.driving()) return
+    const severity = Number(slider.value), mask = selected()
+    notice = ''
+    switch (button.dataset.lab) {
+      case 'blow':
+      case 'arm':
+        if (!mask) notice = 'Select an outcome first.'
+        else {
+          if (outcomesIn(mask).some(({ excludes }) => excludes & mask)) notice = 'This selection breaks an exclusion.'
+          if (button.dataset.lab === 'blow') host.blow(mask, severity)
+          else host.arm(mask)
+        }
+        break
+      case 'random':
+        host.blow(drawFailure(host.drive(), severity), severity)
+        break
+      case 'preset': {
+        const preset = Number(button.dataset.severity)
+        setSeverity(preset)
+        host.blow(drawFailure(host.drive(), preset), preset)
+        break
+      }
+      case 'place':
+        host.place(220, 5)
+        break
+      case 'repair':
+        host.repair()
+    }
+    refresh()
+  }
+
+  function open(shown = panel.hidden) {
+    panel.hidden = !shown
+    toggle.setAttribute('aria-expanded', String(shown))
+    if (shown) refresh()
+  }
+
+  function backToGame() {
+    root.querySelector('canvas')?.focus({ preventScroll: true })
+  }
+
+  setSeverity(Number(slider.value))
+  slider.addEventListener('input', () => setSeverity(Number(slider.value)), { signal })
+  slider.addEventListener('change', backToGame, { signal })
+  lab.addEventListener('click', event => {
+    const button = (event.target as Element).closest('button')
+    if (button === toggle) open()
+    else if (button) act(button)
+    if (event.target !== slider) backToGame()
+  }, { signal })
+  // Keep the game from reading the panel as driving input. Key releases still
+  // pass, so a pedal held while clicking here cannot stick.
+  for (const type of ['pointerdown', 'keydown']) lab.addEventListener(type, event => event.stopPropagation(), { signal })
+  lab.addEventListener('mousedown', event => { if (event.target !== slider) event.preventDefault() }, { signal })
+  window.addEventListener('keydown', event => {
+    if (event.code !== 'F2' || event.repeat) return
+    event.preventDefault()
+    open()
+  }, { signal, capture: true })
+  const timer = setInterval(() => { if (!panel.hidden) refresh() }, 250)
+  signal.addEventListener('abort', () => {
+    clearInterval(timer)
+    lab.remove()
+  }, { once: true })
+}

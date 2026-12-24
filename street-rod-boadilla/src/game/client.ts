@@ -6,9 +6,10 @@ import { createTrack, type TrackPoint } from '../track.ts'
 import { drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit } from './chase.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
-import { canShift, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
+import { blowEngine, canShift, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
   type DriveInput, type Gear, type Mode } from './course.ts'
 import { createExhaust } from './exhaust.ts'
+import { createFailureEffects } from './failure-effects.ts'
 import { createDrivingGround } from './ground.ts'
 import { drivingInstruments } from './instruments.ts'
 import type { MapAssets } from './map-assets.ts'
@@ -180,6 +181,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     map.scene.add(particles.mesh)
     active.addEventListener('abort', particles.dispose, { once: true })
     const exhaust = createExhaust(particles, { pop: strength => sound.pop(strength) })
+    const effects = createFailureEffects({ particles, sound, car })
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()
 
@@ -304,8 +306,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     trackButton.addEventListener('click', event => {
       if (phase !== 'track') return
       controls.clear()
-      drive = createDrive(course, surface)
+      drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0])
       exhaust.reset()
+      effects.reset()
       selectedGear = drive.gear
       lastPose = capturePose(drive)
       const staging = sampleCar(drive)
@@ -360,6 +363,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       stepDrive(course, drive, input, tickSeconds)
       exhaust.observe(drive, tickSeconds)
+      effects.observe(drive)
       marks.update(drive)
       sound.update(drive)
     }
@@ -405,12 +409,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function update(seconds: number, visibleSeconds: number) {
       if (phase === 'pullout' || phase === 'driving' || phase === 'finish') particles.advance(seconds)
+      if (phase === 'finish') effects.render(drive, seconds, reducedMotion.matches)
       if (phase === 'returning') {
         fadeTime += visibleSeconds
         if (fadeTime >= returnSeconds) {
           marks.clear()
           particles.clear()
           exhaust.reset()
+          effects.reset()
           car.group.visible = false
           parked.visible = true
           orbitTime = 0
@@ -460,6 +466,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         if (paused) return
         const heading = car.render(lastPose, drive, drive.finishedAt === undefined ? simulation.fraction : 1, reducedMotion.matches)
         emitExhaust(drive.vx, drive.vz, seconds)
+        effects.render(drive, seconds, reducedMotion.matches)
         chase.follow(car.group.position, heading, drive.vx, drive.vz, seconds, reducedMotion.matches)
         driveHud()
         if (drive.finishedAt !== undefined) {
@@ -498,6 +505,37 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         update(Math.min(.5, visibleSeconds), visibleSeconds)
       }
       draw()
+    }
+
+    if (import.meta.env.DEV) {
+      const repair = () => {
+        Object.assign(drive, {
+          engineFailed: false, damage: 0, limiterExposure: 0, rpm: 900,
+          failures: 0, failureAge: 0, failureSeverity: 0, cylinders: 4,
+        })
+        car.restore()
+        effects.reset()
+      }
+      const { mountFailureLab } = await import('./dev/failure-lab.ts')
+      active.throwIfAborted()
+      mountFailureLab(root, active, {
+        drive: () => drive,
+        driving,
+        blow(mask, severity) {
+          // Mend a dead engine first, so the same outcome can play again.
+          if (drive.engineFailed) repair()
+          blowEngine(drive, mask, severity)
+        },
+        arm(mask) { drive.failurePlan = mask },
+        place(kmh, gear) {
+          drive.speed = drive.forwardSpeed = kmh / 3.6
+          drive.gear = selectedGear = gear
+          drive.rpm = lockedRpm(drive.speed, gear)
+          drive.shiftTime = 0
+          drive.engagementPending = false
+        },
+        repair,
+      })
     }
 
     orbit()

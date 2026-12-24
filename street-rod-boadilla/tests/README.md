@@ -23,3 +23,5 @@ The [game course suite](game-course.test.mjs) checks timing at the crossings, en
 The [tyre suite](game-tyres.test.mjs) checks the skid audio response, contact and slip, surface-conforming tyre marks, fade, reset and reuse of the bounded geometry.
 
 The [effects suite](game-effects.test.mjs) checks the particle pool, exhaust smoke, every backfire trigger, the flash limit and the particle budget of one frame.
+
+The [failure suite](game-failure.test.mjs) checks the severity of each cause, the pinned generator, the draw rules over thousands of seeds, repeatable failures and the show of each outcome.

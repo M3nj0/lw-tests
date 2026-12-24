@@ -39,6 +39,19 @@ export function exhaustLevels({ rpm, throttle, engineFailed, damage = 0, shudder
   return levels
 }
 
+export function emitSparks(particles: Pick<Particles, 'emit'>, random: () => number, { x, y, z }: Vec, backward: Vec,
+  vx: number, vz: number, count: number) {
+  for (let i = 0; i < count; i++) {
+    const push = 4 + 7 * random(), side = (random() * 2 - 1) * 2
+    particles.emit({
+      x, y, z,
+      vx: vx + backward.x * push - backward.z * side, vy: backward.y * push + .5 + 2 * random(),
+      vz: vz + backward.z * push + backward.x * side,
+      shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: 1, size: .025, grow: .025, life: .3 + .4 * random(), drag: .6, lift: -9.8,
+    })
+  }
+}
+
 // Presentation only. It reads the drive once per tick and draws once per frame.
 export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(strength: number): void }, random: () => number = Math.random) {
   const queue: Pop[] = []
@@ -86,7 +99,7 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
     particle.age = 0
   }
 
-  function look(shape: 0 | 1 | 2, glow: number, r: number, g: number, b: number, alpha: number) {
+  function look(shape: 0 | 2, glow: number, r: number, g: number, b: number, alpha: number) {
     particle.shape = shape
     particle.glow = glow
     particle.r = r
@@ -130,14 +143,7 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
     place(outlet, vx + backward.x * 4, backward.y * 4, vz + backward.z * 4)
     look(0, 1, 1, .9, .6, 1)
     send(.1, .18, .06)
-    const sparks = s >= .6 ? Math.floor(6 * s * random()) : 0
-    for (let i = 0; i < sparks; i++) {
-      const push = 4 + 7 * random(), side = spread(2)
-      place(outlet, vx + backward.x * push - backward.z * side, backward.y * push + .5 + 2 * random(),
-        vz + backward.z * push + backward.x * side)
-      look(1, 1, 1, .7, .3, 1)
-      send(.025, .025, .3 + .4 * random(), .6, -9.8)
-    }
+    if (s >= .6) emitSparks(particles, random, outlet, backward, vx, vz, Math.floor(6 * s * random()))
     for (let i = 0; i < 2; i++) {
       place(outlet, .2 * vx + backward.x * 2, backward.y * 2, .2 * vz + backward.z * 2)
       look(0, 0, .03, .03, .03, .5)

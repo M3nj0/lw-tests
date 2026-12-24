@@ -1,0 +1,111 @@
+# Engine failures
+
+When engine `damage` reaches 1, the simulation measures how violent the cause was and draws one or more outcomes from a seeded catalogue. [failure.ts](../../src/game/failure.ts) holds the catalogue, the severity and the draw. [dynamics.ts](../../src/game/dynamics.ts) applies them on the 120 Hz tick. [failure-effects.ts](../../src/game/failure-effects.ts) plays one show per outcome.
+
+`puff` and `backfireBlast` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
+
+## Simulation and presentation
+
+The choice of outcomes and every effect that changes where the car goes belong to the simulation. Its random numbers come only from generator `srb-failure-1`. Changing the generator, a weight, an exclusion or the draw order changes what a recorded drive does and needs a new generator ID.
+
+Particles, sound and car parts read the drive and never write to it. They use `Math.random`, so they may differ between two replays of the same drive.
+
+## State
+
+All new state is flat numbers on `Motion`, so the existing shallow copies in tests keep working and a future recording can digest it field by field.
+
+| Field | Meaning |
+| --- | --- |
+| `seed` | Unsigned 32-bit seed given at `createDrive`. The client draws it from `crypto.getRandomValues`. The default is 1. |
+| `rng` | State of generator `srb-failure-1` (mulberry32). It advances only when an outcome is drawn. |
+| `failures` | Bit mask of the outcomes that have happened in this drive. Bit `i` is catalogue index `i`. |
+| `failureSeverity` | Severity of the last failure event, 0 to 1. |
+| `failureSeed` | Generator output captured at the last event. Every continuous parameter of an outcome is a pure hash of it. |
+| `failureAge` | Seconds since the last event. Timed physical effects are pure functions of the mask, the seed and this age. |
+| `failurePlan` | Mask to use for the next failure instead of drawing. 0 means draw. Only tests and the development panel write it. |
+| `cylinders` | 4, 3 or 2. |
+
+`engineFailed` keeps its meaning: the engine is dead. An engine that limps or is still dying has `engineFailed` false. A drive whose `engineFailed` is set by hand with `failures` 0, as one existing test does, behaves exactly as today.
+
+This follows the replay proposal in [drive replays](drive-replays.md): the randomness has its own versioned generator and its state is recorded with the drive.
+
+## Severity
+
+`failureSeverity(cause, shaftRpm, speed)` returns `s` in 0..1. The cause is `forced` when the tick that took `damage` to 1 added damage from a forced over-rev (the hit at clutch bite, or holding a gear above 8000 RPM). Otherwise it is `limiter`.
+
+```text
+limiter:  s = 0.10 + 0.10 * clamp(kmh / 200)
+forced:   s = clamp(0.15 + 0.55 * over + 0.30 * fast)
+          over = clamp((shaftRpm - 8000) / 12000)      fast = clamp((kmh - 60) / 160)
+```
+
+| Situation | Shaft RPM | `s` | Tier |
+| --- | --- | --- | --- |
+| Limiter abuse at a standstill | 7700 | 0.10 | mild |
+| Limiter abuse at 200 km/h | 7700 | 0.20 | mild |
+| A slightly forced shift finishes an already damaged engine, 70 km/h into first | 8464 | 0.19 | mild |
+| 140 km/h into second | 11,285 | 0.45 | serious |
+| 120 km/h into first | 14,509 | 0.56 | serious |
+| 220 km/h into third | 12,737 | 0.67 | serious |
+| 150 km/h into first | 18,137 | 0.78 | extreme |
+| 220 km/h into second | 17,734 | 0.90 | extreme |
+| 200 km/h into first | 24,180 | 0.96 | apex |
+| **220 km/h, fifth into first** | 26,600 | **1.00** | apex |
+
+Tiers: **mild** `s < 0.35`, **serious** `0.35 ≤ s < 0.70`, **extreme** `s ≥ 0.70`, and **apex** is the top of extreme, `s ≥ 0.95`.
+
+## Draw
+
+`pick(column)` is a weighted choice over the catalogue in index order, using the weights of one tier column, skipping entries with weight 0, entries already in the mask and entries incompatible with the mask. If nothing is eligible it returns nothing. Every random number comes from `rng`.
+
+| Tier | Draw |
+| --- | --- |
+| Mild | One normal primary from the mild column. With probability 0.25, one more normal from the mild column. **Never a rare one.** |
+| Serious | One normal primary from the serious column. With probability 0.6 a second normal, and with probability 0.2 a third. Then, with probability `0.25 * (s - 0.35) / 0.35`, one rare from the serious column. |
+| Extreme | Rare ones first: one, plus a second with probability `(s - 0.70) / 0.25`. At the apex: three, or with probability 1 in 8 **all six** ("the works"). Then one normal from the extreme column, plus a second with probability 0.5. |
+
+So fifth into first at 220 km/h always draws its headliners from the six rare outcomes: three of them at once, and one time in eight all six. A long stay on the limiter can only give one or two of the mild normal outcomes.
+
+Intensity is the second level of variation. Inside each outcome, counts, sizes and durations scale with `s` and with hashed parameters `p0, p1, …` in 0..1 from `failureSeed`.
+
+## Catalogue
+
+Weights are per tier column: mild / serious / extreme. "Add-on" means never drawn as the primary. "Ends" says whether the engine is dead afterwards.
+
+| # | Id | Kind | Weights | Ends | One line |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `puff` | normal | 30 / 6 / 0 | yes | A soft "puf", three balls of black smoke from the pipes, silence. |
+| 1 | `limp` | normal | 25 / 10 / 0 | no | Drops to 3 cylinders (−50% power and top speed) or 2 (−80%), misfiring and smoking. |
+| 2 | `backfireBlast` | normal | 25 / 12 / 6 | yes | One loud bang, metre-long flames from both pipes, then dead. |
+| 3 | `smokeScreen` | normal | 12 / 12 / 0 | after 6–10 s | Head gasket: a wall of white smoke from the pipes while the power fades away. |
+| 4 | `geyser` | normal | 5 / 12 / 4 | after 1.5 s | Radiator bursts: a steam geyser 4 m high over the car. |
+| 5 | `bonnetPop` | normal | 0 / 20 / 10 | yes | The bonnet springs open; parts, steam and oil fly up and rain on the road behind. |
+| 6 | `seize` | normal | 5 / 18 / 8 | yes | The engine locks solid: the driven wheels lock and lay rubber until the clutch frees them. |
+| 7 | `rodThrow` | normal | 0 / 14 / 8 | yes | A rod exits through the sump: shrapnel under the car, an oil slick on the road, the tail goes light. |
+| 8 | `exhaustDrop` | normal, add-on | 10 / 14 / 12 | no | The exhaust drops and drags, showering sparks behind the car. |
+| 9 | `engineFire` | normal | 0 / 10 / 12 | yes | Flames from the bonnet seams and wheel arches, a black smoke trail. |
+| 10 | `hollywood` | rare | – / 4 / 12 | yes | A fireball under the engine throws the car into the air. |
+| 11 | `bonnetBlast` | rare | – / 8 / 12 | yes | An explosion launches the bonnet skyward and splays the front wheels out sideways. |
+| 12 | `engineEject` | rare | – / 3 / 8 | yes | The engine itself leaves through the bonnet, burning, and lands on the road. |
+| 13 | `fireTrails` | rare | – / 6 / 10 | yes | Fuel ignites on the road: two burning tyre tracks behind the car. |
+| 14 | `broadside` | rare | – / 10 / 10 | yes | The drivetrain locks and snaps the car sideways in a cloud of tyre smoke. |
+| 15 | `tankBlast` | rare | – / 3 / 8 | yes | Fire runs back to the fuel tank: a second explosion at the rear kicks the tail up and blows the bumper at the camera. |
+
+**Combinations.** Any two outcomes can happen together except these pairs:
+
+| Outcome | Never together with |
+| --- | --- |
+| `limp` | everything except `exhaustDrop`. It only makes sense while the engine survives. |
+| `puff` | `backfireBlast`, `smokeScreen`, `bonnetPop`, `rodThrow`, `engineFire` and all six rare ones. It is the quiet one. It can join `seize`, `geyser` and `exhaustDrop`. |
+| `bonnetPop` | `bonnetBlast`, `engineEject`, `hollywood`. Those three throw the bonnet off. |
+| `seize` | `broadside`, which already includes the lock. |
+
+When one event mixes delayed and immediate endings, the engine dies at once and the delayed outcome keeps only its visuals.
+
+**Second failures.** `limp` leaves the engine running with `damage` reset to 0.6 (3 cylinders) or 0.8 (2 cylinders). More abuse brings a second event. A 3-cylinder engine can drop to 2. A 2-cylinder engine cannot draw `limp` again, so its next failure ends it.
+
+## Failure lab
+
+`npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, arms them for the next real failure, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
+
+A failure forced from the lab is not part of the recorded input. The production build leaves the lab out.

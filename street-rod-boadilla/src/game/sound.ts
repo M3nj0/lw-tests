@@ -21,7 +21,9 @@ export function tyreLevels(skid: number, speed: number) {
   }
 }
 
-export function popLevels(strength: number) {
+export type BangLevels = { crack: number; thump: number; decay: number; hold?: number }
+
+export function popLevels(strength: number): BangLevels {
   return { crack: .5 * strength, thump: .35 * strength, decay: .028 + .03 * strength }
 }
 
@@ -95,6 +97,16 @@ export function createVoices(ctx: BaseAudioContext) {
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain]
   let landings = 0, last = 0
+
+  function bang(levels: BangLevels, time = ctx.currentTime) {
+    const { decay, hold = 0 } = levels
+    const at = Math.max(time, last)
+    crack.gain.setTargetAtTime(levels.crack, at, .001)
+    crack.gain.setTargetAtTime(0, at + .004 + hold, decay)
+    thump.gain.setTargetAtTime(levels.thump, at, .002)
+    thump.gain.setTargetAtTime(0, at + .012 + hold, .05 + decay)
+  }
+
   return {
     start(count: number, rpm = 900) {
       last = ctx.currentTime
@@ -128,14 +140,8 @@ export function createVoices(ctx: BaseAudioContext) {
       }
       landings = frame.landingCount
     },
-    pop(strength: number, time = ctx.currentTime) {
-      const at = Math.max(time, last)
-      const levels = popLevels(strength)
-      crack.gain.setTargetAtTime(levels.crack, at, .001)
-      crack.gain.setTargetAtTime(0, at + .004, levels.decay)
-      thump.gain.setTargetAtTime(levels.thump, at, .002)
-      thump.gain.setTargetAtTime(0, at + .012, .05)
-    },
+    bang,
+    pop(strength: number, time?: number) { bang(popLevels(strength), time) },
     fade() {
       volume.gain.setTargetAtTime(0, ctx.currentTime, .009)
     },
@@ -189,6 +195,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     update(frame: SoundFrame) {
       if (playing && context?.state === 'running') voices?.update(frame)
+    },
+    bang(levels: BangLevels) {
+      if (playing && context?.state === 'running') voices?.bang(levels)
     },
     pop(strength: number) {
       if (playing && context?.state === 'running') voices?.pop(strength)

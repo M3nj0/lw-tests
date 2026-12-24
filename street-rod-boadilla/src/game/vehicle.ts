@@ -65,9 +65,19 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     geometry.computeBoundingSphere()
   }
 
+  function setExhaustHeat(level: number) {
+    car.parts.exhausts.material.emissive.setRGB(1, .22, .04).multiplyScalar(1.6 * level)
+  }
+
+  // Undo everything a failed engine did to the car.
+  function restore() {
+    setExhaustHeat(0)
+  }
+
   return {
-    group: car.group,
+    group: car.group, setExhaustHeat, restore,
     takeOver(parked: THREE.Group) {
+      restore()
       car.group.position.copy(parked.position)
       car.group.quaternion.copy(parked.quaternion)
       car.group.up.copy(parked.up)
@@ -106,6 +116,9 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
       group.updateMatrixWorld(true)
       updateShadow()
       return heading
+    },
+    anchor(point: readonly [number, number, number], target: THREE.Vector3) {
+      return car.group.localToWorld(target.fromArray(point))
     },
     // World position of a tailpipe outlet and the unit vector pointing out of it.
     tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3) {

@@ -1,6 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
+import { drawFailure, failureSeverity, nextRandom, outcomesIn } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 
 const radius = .34
@@ -26,13 +27,15 @@ function curve(points: number[][], x: number) {
   return points[points.length - 1][1]
 }
 
-export function createMotion(point: TrackPoint, heading: number, ground: Elevation) {
+export function createMotion(point: TrackPoint, heading: number, ground: Elevation, seed = 1) {
   return {
     ...createSuspension(point, heading, ground),
     point, heading, steering: 0, speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
     rearSlide: 0, skid: 0, gear: 0 as Gear, rpm: 900, throttle: 0, clutch: 0, shiftTime: 0,
     shudder: 0, firingPhase: 0,
     engagementPending: false, limiterCut: false, limiterExposure: 0, damage: 0, engineFailed: false,
+    seed: seed >>> 0, rng: seed >>> 0,
+    failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, cylinders: 4,
   }
 }
 
@@ -52,6 +55,19 @@ export function requestShift(car: Motion, gear: Gear) {
   car.gear = gear
   car.shiftTime = gear === 0 ? 0 : .16
   car.engagementPending = gear !== 0
+}
+
+export function blowEngine(car: Motion, mask: number, severity: number) {
+  car.failurePlan = 0
+  car.failures |= mask
+  car.failureSeverity = severity
+  car.failureSeed = (nextRandom(car) * 4294967296) >>> 0
+  car.failureAge = 0
+  car.damage = 1
+  car.engineFailed = outcomesIn(mask).some(outcome => outcome.ends === 'now')
+  if (!car.engineFailed) return
+  car.throttle = car.clutch = 0
+  car.limiterCut = false
 }
 
 function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boolean, dt: number) {
@@ -82,11 +98,9 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
   } else car.limiterExposure = Math.max(0, car.limiterExposure - dt * 2)
 
   if (car.damage >= 1) {
-    car.damage = 1
-    car.engineFailed = true
-    car.throttle = car.clutch = 0
-    car.limiterCut = false
-    return 0
+    const severity = forced ? failureSeverity('forced', shaft, car.speed) : failureSeverity('limiter', car.rpm, car.speed)
+    blowEngine(car, car.failurePlan || drawFailure(car, severity), severity)
+    if (car.engineFailed) return 0
   }
 
   car.throttle = pedal ? (disengaged || !loaded ? 1 : bite) : 0
@@ -135,6 +149,7 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
 
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const { speed, heading, sideslip } = car
+  if (car.failures) car.failureAge += dt
   // Integrate speed along the current path. A direction change has to pass
   // through zero, even when the opposite gear engages at a crawl.
   const sign = (speed > 0 ? car.forwardSpeed : car.gear) < 0 ? -1 : 1

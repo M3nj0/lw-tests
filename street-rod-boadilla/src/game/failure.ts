@@ -1,0 +1,119 @@
+// Part of the simulation. Changing the generator, a weight, an exclusion or the
+// draw order changes what a recorded drive does and needs a new id.
+export const generator = 'srb-failure-1'
+
+export type Tier = 'mild' | 'serious' | 'extreme'
+export type FailureCause = 'limiter' | 'forced'
+
+// Bit positions. They are fixed for good.
+const ids = ['puff', 'limp', 'backfireBlast', 'smokeScreen', 'geyser', 'bonnetPop', 'seize', 'rodThrow',
+  'exhaustDrop', 'engineFire', 'hollywood', 'bonnetBlast', 'engineEject', 'fireTrails', 'broadside', 'tankBlast'] as const
+export type OutcomeId = typeof ids[number]
+
+export type Outcome = {
+  id: OutcomeId
+  index: number
+  bit: number
+  rare: boolean
+  addOn: boolean                                                 // never drawn as the primary
+  weights: readonly [mild: number, serious: number, extreme: number]
+  ends: 'now' | 'later' | 'never'                                // when the engine dies
+  excludes: number                                               // mask of outcomes it cannot join
+}
+
+const mild = 0, serious = 1, extreme = 2
+
+export const bit = Object.fromEntries(ids.map((id, i) => [id, 1 << i])) as Record<OutcomeId, number>
+
+const rares: OutcomeId[] = ['hollywood', 'bonnetBlast', 'engineEject', 'fireTrails', 'broadside', 'tankBlast']
+const exclusions: [OutcomeId, OutcomeId[]][] = [
+  ['limp', ids.filter(id => id !== 'limp' && id !== 'exhaustDrop')],
+  ['puff', ['backfireBlast', 'smokeScreen', 'bonnetPop', 'rodThrow', 'engineFire', ...rares]],
+  ['bonnetPop', ['bonnetBlast', 'engineEject', 'hollywood']],
+  ['seize', ['broadside']],
+]
+
+function excluded(id: OutcomeId) {
+  let mask = 0
+  for (const [one, others] of exclusions) {
+    if (one === id) for (const other of others) mask |= bit[other]
+    else if (others.includes(id)) mask |= bit[one]
+  }
+  return mask
+}
+
+function outcome(id: OutcomeId, weights: Outcome['weights'], ends: Outcome['ends'], addOn = false): Outcome {
+  return { id, index: ids.indexOf(id), bit: bit[id], rare: rares.includes(id), addOn, weights, ends, excludes: excluded(id) }
+}
+
+// The outcomes that exist so far, in index order.
+export const catalogue: readonly Outcome[] = [
+  outcome('puff', [30, 6, 0], 'now'),
+  outcome('backfireBlast', [25, 12, 6], 'now'),
+]
+
+function clamp(value: number) {
+  return Math.max(0, Math.min(1, value))
+}
+
+function scramble(t: number) {
+  t = Math.imul(t ^ t >>> 15, t | 1)
+  t ^= t + Math.imul(t ^ t >>> 7, t | 61)
+  return ((t ^ t >>> 14) >>> 0) / 4294967296
+}
+
+export function nextRandom(state: { rng: number }) {
+  state.rng = (state.rng + 0x6D2B79F5) >>> 0
+  return scramble(state.rng)
+}
+
+// A fixed value in 0..1 for one detail of one outcome of one failure.
+export function failureParam(seed: number, index: number, slot: number) {
+  return scramble((seed + Math.imul(index + 1, 0x9E3779B9) + Math.imul(slot + 1, 0x85EBCA6B)) >>> 0)
+}
+
+export function failureSeverity(cause: FailureCause, shaftRpm: number, speed: number) {
+  const kmh = speed * 3.6
+  if (cause === 'limiter') return .1 + .1 * clamp(kmh / 200)
+  return clamp(.15 + .55 * clamp((shaftRpm - 8000) / 12000) + .3 * clamp((kmh - 60) / 160))
+}
+
+export function failureTier(severity: number): Tier {
+  return severity < .35 ? 'mild' : severity < .7 ? 'serious' : 'extreme'
+}
+
+export function outcomesIn(mask: number) {
+  return catalogue.filter(entry => mask & entry.bit)
+}
+
+export function drawFailure(state: { rng: number; cylinders: number }, severity: number) {
+  let mask = 0
+
+  function pick(column: number, allowAddOn: boolean, rare: boolean) {
+    const entries = catalogue.filter(entry => entry.rare === rare && entry.weights[column] > 0
+      && !(mask & (entry.bit | entry.excludes)) && (allowAddOn || !entry.addOn)
+      && (entry.id !== 'limp' || state.cylinders > 2))
+    if (!entries.length) return
+    let left = nextRandom(state) * entries.reduce((sum, entry) => sum + entry.weights[column], 0)
+    const chosen = entries.find(entry => (left -= entry.weights[column]) < 0) ?? entries[entries.length - 1]
+    mask |= chosen.bit
+  }
+
+  const tier = failureTier(severity)
+  if (tier === 'extreme') {
+    const r = nextRandom(state)
+    const count = severity >= .95 ? (r < 1 / 8 ? 6 : 3) : r < (severity - .7) / .25 ? 2 : 1
+    for (let i = 0; i < count; i++) pick(extreme, false, true)
+    pick(extreme, mask !== 0, false)
+    if (nextRandom(state) < .5) pick(extreme, true, false)
+  } else if (tier === 'serious') {
+    pick(serious, false, false)
+    if (nextRandom(state) < .6) pick(serious, true, false)
+    if (nextRandom(state) < .2) pick(serious, true, false)
+    if (nextRandom(state) < .25 * (severity - .35) / .35) pick(serious, false, true)
+  } else {
+    pick(mild, false, false)
+    if (nextRandom(state) < .25) pick(mild, true, false)
+  }
+  return mask || bit.puff
+}

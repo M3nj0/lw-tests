@@ -43,3 +43,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Remove the map credit from the game screen](2026-12-24-remove-map-credit-label.md)
 - [Record the vision and the crash milestone](2026-12-24-project-vision.md)
 - [Add twin exhausts with smoke and backfires](2026-12-24-twin-exhausts.md)
+- [Draw engine failures from a seeded catalogue](2026-12-24-failure-core.md)
