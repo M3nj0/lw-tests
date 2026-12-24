@@ -130,7 +130,7 @@ test('chase widens smoothly at speed, respects reduced motion and terrain cleara
   const car = new THREE.Vector3()
   const chase = chaseCamera(camera, () => 0)
   chase.start(0)
-  for (const [speed, distance, height, fov] of [[0, 6.15, 2.6, 60], [100, 7.2, 2.85, 65], [220, 8.6, 3.1, 71]]) {
+  for (const [speed, distance, height, fov] of [[0, 6.15, 2.6, 60], [100, 7.2, 3.29, 65], [220, 8.6, 4.2, 71]]) {
     for (let i = 0; i < 180; i++) chase.follow(car, 0, speed / 3.6, 0, 1 / 60, false)
     assert.ok(camera.position.distanceTo(new THREE.Vector3(-distance, height, 0)) < .15)
     assert.ok(Math.abs(camera.fov - fov) < 1)
@@ -141,6 +141,48 @@ test('chase widens smoothly at speed, respects reduced motion and terrain cleara
   hill.start(0)
   hill.follow(car, 0, 0, 0, .1, false)
   assert.ok(camera.position.x >= -4 || camera.position.y >= 5.85)
+})
+
+test('the chase camera rises progressively with speed and returns to its rest pose', () => {
+  const camera = new THREE.PerspectiveCamera(60), car = new THREE.Vector3()
+  const chase = chaseCamera(camera, () => 0)
+  const drive = (kmh, seconds, reduced = false, check) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      chase.follow(car, 0, kmh / 3.6, 0, 1 / 60, reduced)
+      check?.()
+    }
+  }
+  const elevation = () => Math.atan2(camera.position.y - .87, -camera.position.x) * 180 / Math.PI
+  chase.start(0)
+  const angles = []
+  for (const [speed, height] of [[0, 2.6], [50, 2.8104], [100, 3.2912], [150, 3.8171], [220, 4.2], [300, 4.2]]) {
+    drive(speed, 4)
+    assert.ok(Math.abs(camera.position.y - height) < 1e-3, `${speed} km/h: ${camera.position.y}`)
+    angles.push(elevation())
+  }
+  // The camera looks down on the car from a steeper angle as it rises. The pull back alone made it shallower.
+  assert.ok(angles[2] - angles[0] > 2.5 && angles[4] - angles[0] > 5 && angles[4] < 22, angles.join(' '))
+
+  chase.start(0)
+  let last = 2.6
+  for (let speed = 10; speed <= 220; speed += 10) {
+    drive(speed, 4)
+    const step = camera.position.y - last
+    assert.ok(step > 0 && step < .12, `${speed} km/h: ${step}`)
+    last = camera.position.y
+  }
+  // A dead stop from top speed: the camera only sinks, never faster than 5 m/s, and ends where it rests.
+  drive(0, 3, false, () => {
+    const fall = (last - camera.position.y) * 60
+    assert.ok(fall >= 0 && fall < 5, `${fall} m/s`)
+    last = camera.position.y
+  })
+  assert.ok(camera.position.distanceTo(new THREE.Vector3(-6.15, 2.6, 0)) < 1e-3)
+
+  // Reduced motion keeps the rise and the fixed lens.
+  drive(220, 4, true)
+  assert.ok(camera.position.distanceTo(new THREE.Vector3(-8.6, 4.2, 0)) < 1e-3)
+  assert.equal(camera.fov, 60)
 })
 
 test('bangs that start together keep the loudest of each part', () => {

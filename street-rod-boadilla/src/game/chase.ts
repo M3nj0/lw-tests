@@ -148,7 +148,7 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       director.advance(directed)
       const move = reduced ? plain : director.pose
       const distance = Math.max(3.5, 6.15 + 1.05 * low + 1.4 * high - move.push)
-      const height = 2.6 + .25 * low + .25 * high
+      const height = 2.6 + 1.6 * MathUtils.smoothstep(speed, 0, 220)
       const ahead = 2.9 + 2.3 * low + 2.8 * high
       lens(reduced ? 60 : 60 + 5 * low + 6 * high + move.fov)
 

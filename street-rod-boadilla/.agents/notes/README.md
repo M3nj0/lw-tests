@@ -101,3 +101,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Rock the body with every blow, and let a tap leave no mark](2026-12-24-body-reaction.md)
 - [Fix what the review of the first crashes found](2026-12-24-crash-review-fixes.md)
 - [Calm the kerbs](2026-12-24-calm-kerbs.md)
+- [Raise the chase camera with speed](2026-12-24-camera-speed-rise.md)
