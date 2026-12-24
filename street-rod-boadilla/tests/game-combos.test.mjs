@@ -143,6 +143,16 @@ test('smoke rings leave before the smoke screen and reach the camera', () => {
   assert.ok(Math.min(...white.filter(({ args: [p] }) => p.alpha !== .85).map(({ age }) => age)) > 1.85)
 })
 
+test('the pressure cooker rattles the bonnet, blows it open once and doubles the column', () => {
+  const { of } = play('pressureCooker', 5)
+  const angles = of('bonnet')
+  assert.ok(angles.filter(({ age }) => age < 1.45).every(({ args }) => args[0] >= 0 && args[0] < .2))
+  assert.ok(angles.at(-1).args[0] > 1.1)
+  assert.deepEqual(of('boom').map(({ age, args }) => [Math.round(age * 10) / 10, args[0]]), [[1.5, 1]])
+  assert.ok(Math.max(...of('particle').map(({ args: [p] }) => p.shape ? 0 : p.vy)) > 13)
+  assert.ok(play('pressureCooker', 1, { reduced: true }).of('bonnet').length === 0)
+})
+
 test('every combo ends clean after a reset and stays inside the pools', () => {
   for (const { id } of combos) {
     const { effects, of } = play(id, 3)

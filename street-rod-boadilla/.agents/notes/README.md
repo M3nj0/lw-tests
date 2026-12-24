@@ -74,3 +74,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Set the oil of a thrown rod on fire](2026-12-24-combo-oil-fire.md)
 - [Fire volleys through a broken exhaust](2026-12-24-combo-machine-gun.md)
 - [Blow smoke rings with a backfire](2026-12-24-combo-smoke-rings.md)
+- [Blow the bonnet open with steam](2026-12-24-combo-pressure-cooker.md)

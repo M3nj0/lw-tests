@@ -1,7 +1,7 @@
 import { anchors } from '../rally-car.ts'
 import { oilFlood, ringsEnd, type ComboId } from './combos.ts'
 import { emitSparks } from './exhaust.ts'
-import { exhale, explode, flameJet, launch, paint, reached, sparks, spot, type Show, type ShowContext } from './failure-shows.ts'
+import { exhale, explode, flameJet, geyserFlow, launch, paint, reached, shows, sparks, spot, type Show, type ShowContext } from './failure-shows.ts'
 
 // A line of fuel or oil behind the car. It lights where a front of flame passes over it.
 function fuelLine(track: number, half: number) {
@@ -194,8 +194,49 @@ const smokeRings: Show = {
   },
 }
 
+// Steam builds up under a bonnet that will not open, until it does.
+const cooked = 1.5
+const pressureCooker: Show = {
+  start(context) {
+    context.sound.whistle(.7)
+    context.beat({ push: 1.4, look: .5, attack: .6, hold: cooked, release: .2 })
+  },
+  frame(context, age, seconds) {
+    const { drive, sound, car, stream, reduced, random } = context
+    if (reached(cooked, age, seconds)) {
+      shows.bonnetPop!.start!(context)
+      sound.whistle(1)
+      context.shake(.3, .15)
+      context.beat({ push: -2.2, look: 2.4, fov: 4, attack: .12, hold: 2.4, release: 1.5 })
+    }
+    if (age >= cooked) {
+      const since = age - cooked
+      geyserFlow(context, since, seconds, 1.9)
+      return shows.bonnetPop!.frame!(context, since, seconds)
+    }
+    const along = age / cooked
+    sound.steam(along)
+    if (!reduced) car.setBonnet((.03 + .16 * along ** 2) * Math.abs(Math.sin(38 * age)))
+    // The catch rattles faster and faster.
+    const beats = (time: number) => Math.floor(4 * time + 5 * Math.max(0, time) ** 2)
+    if (beats(age) > beats(age - seconds)) sound.tick(.5 + .5 * along)
+    context.shake(.7 * along * seconds)
+    // Jets of steam from the seams, longer and longer.
+    for (let i = Math.floor((40 + 130 * along) * seconds + random()); i > 0; i--) {
+      const at = random() < .5 ? -1 : 1, past = random() * seconds
+      const { x, y, z } = car.anchor([at * .8, .85, -1.9 + .8 * random()], spot)
+      stream.emit({
+        x: x - drive.vx * past, y, z: z - drive.vz * past, age: past,
+        ...launch(drive, .93, at * (2 + 5 * along), 1.2 + 2 * along * random(), 0),
+        r: .95, g: .95, b: .95, alpha: .5, size: .15, grow: .9 + .6 * along, life: .5 + .4 * random(), drag: 1.5, lift: .5,
+      })
+    }
+    return true
+  },
+}
+
 export const comboShows: Record<ComboId, Show> = {
-  smokeRings,
+  smokeRings, pressureCooker,
   // These remember what they did, so every failure gets its own.
   get oilFire() { return oilFire() },
   get machineGun() { return machineGun() },

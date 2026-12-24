@@ -4,7 +4,7 @@ import { bit, failureParam } from './failure.ts'
 // outcomes are drawn. Its roll is a hash of the failure seed, not a number of the generator.
 
 // Bit positions. They are fixed for good.
-const ids = ['oilFire', 'machineGun', 'smokeRings'] as const
+const ids = ['oilFire', 'machineGun', 'smokeRings', 'pressureCooker'] as const
 export type ComboId = typeof ids[number]
 
 export type Combo = {
@@ -34,6 +34,7 @@ export const combos: readonly Combo[] = [
   combo('oilFire', .6, bit.rodThrow, { spark: fires }),
   combo('machineGun', .6, bit.limp | bit.exhaustDrop),
   combo('smokeRings', .6, bit.backfireBlast | bit.smokeScreen),
+  combo('pressureCooker', .6, bit.geyser | bit.bonnetPop, { replaces: bit.geyser | bit.bonnetPop }),
 ]
 
 export function combosIn(mask: number) {
