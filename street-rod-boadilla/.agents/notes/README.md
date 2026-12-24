@@ -130,3 +130,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Limp on hurt wheels](2026-12-24-limping-wheels.md)
 - [Burst the radiator](2026-12-24-burst-radiator.md)
 - [Slow motion on destructive crashes](2026-12-24-crash-slow-motion.md)
+- [Show a crash from several angles](2026-12-24-crash-angles.md)

@@ -19,13 +19,14 @@ export type Wreck = {
   seed: number                            // every detail of what follows is a hash of it
   obstacle: number                        // what it struck, 0 for nothing
   x: number; z: number                    // where
+  wayX: number; wayZ: number              // the way the car went, as a unit vector
   rest?: Rest                             // how the wreck lies, once it does
   rested: number                          // seconds since then
   contacts: number; launches: number; lost: number // blows, flights and lost wheels that were judged so far
 }
 
 export function createWreck(): Wreck {
-  return { crashes: 0, live: false, age: 0, force: 0, seed: 0, obstacle: 0, x: 0, z: 0, rested: 0, contacts: 0, launches: 0, lost: 0 }
+  return { crashes: 0, live: false, age: 0, force: 0, seed: 0, obstacle: 0, x: 0, z: 0, wayX: 1, wayZ: 0, rested: 0, contacts: 0, launches: 0, lost: 0 }
 }
 
 export type Wrecked = Damaged & { wreck: Wreck }
@@ -105,9 +106,13 @@ function begin(car: Wrecked, cause: Cause) {
   wreck.obstacle = struck?.obstacle ?? 0
   wreck.x = struck?.x ?? car.point[0]
   wreck.z = struck?.z ?? car.point[1]
+  // The blow has already turned the speed of the car. It went where the obstacle was.
+  const x = struck ? -struck.faceX : car.vx, z = struck ? -struck.faceZ : car.vz, pace = Math.hypot(x, z)
+  wreck.wayX = pace > .3 ? x / pace : Math.cos(car.heading)
+  wreck.wayZ = pace > .3 ? z / pace : Math.sin(car.heading)
 }
 
-// Seconds after which a car that stands on its wheels with a running engine drives on.
+// Seconds after which a car on its wheels drives on, or rolls on with a dead engine.
 const shaken = 1.2
 
 export function stepWreck(car: Wrecked, dt: number) {
@@ -123,7 +128,7 @@ export function stepWreck(car: Wrecked, dt: number) {
     wreck.rest = rest
     wreck.rested = 0
     wreck.live = false
-  } else if (wreck.live && wreck.age > shaken && !car.flight.flying && !car.pinned && !car.harm.dead) wreck.live = false
+  } else if (wreck.live && wreck.age > shaken && !car.flight.flying && !car.pinned) wreck.live = false
 }
 
 // A car that the lab has set up again. Nothing that has happened to it counts any more.

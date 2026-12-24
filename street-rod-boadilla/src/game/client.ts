@@ -365,8 +365,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let clutchHeld = false
     let previous: number | undefined
     const simulation = drivingClock()
-    // Slow motion on a crash that ends the race. The game takes fewer ticks for each real second.
-    const director = createCrashDirector()
+    // Slow motion and other angles on a crash that ends the race. The game takes fewer ticks for each real second.
+    const director = createCrashDirector(surface)
     function setPace(rate: number) {
       simulation.setRate(performance.now(), rate)
       sound.slow(rate)
@@ -628,15 +628,20 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     // From the road under the tyres to the centre of the car, less its height when it stands.
     const middle = new THREE.Vector3(), aloft: Aloft = { flying: false, x: 0, y: 0, z: 0, altitude: 0 }
-    function followCar(seconds: number, directed = seconds) {
+    const star = { centre: new THREE.Vector3(), nose: new THREE.Vector3() }
+    function followCar(seconds: number, directed: number, real: number) {
       middle.set(0, centreHeight, 0).applyQuaternion(car.group.quaternion)
       Object.assign(aloft, { flying: drive.flight.flying, x: middle.x, y: middle.y - centreHeight, z: middle.z, altitude: drive.flight.altitude })
       chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, seconds, reducedMotion.matches, directed, aloft)
+      star.centre.addVectors(car.group.position, middle)
+      star.nose.set(0, 0, -1).applyQuaternion(car.group.quaternion)
+      director.film(camera, drive, star, chase.jolt, real, reducedMotion.matches)
     }
 
     function update(seconds: number, visibleSeconds: number) {
       // Whatever happens on the road keeps the time of the game. The camera shakes on in slow motion, less briskly.
       let shaking = seconds
+      const real = seconds
       if (phase === 'driving' || phase === 'finish') {
         const rate = director.pace(drive, seconds, reducedMotion.matches)
         setPace(rate)
@@ -662,7 +667,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         wounds.render(drive, seconds)
         underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
-        followCar(coasting ? seconds : 0, shaking)
+        followCar(coasting ? seconds : 0, shaking, real)
       }
       if (phase === 'returning') {
         fadeTime += visibleSeconds
@@ -731,7 +736,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         crashes.render(drive, seconds, simulation.fraction)
         wounds.render(drive, seconds)
         underfoot.render(drive, seconds)
-        followCar(seconds, shaking)
+        followCar(seconds, shaking, real)
         driveHud()
         if (drive.finishedAt !== undefined) {
           controls.clear()
@@ -861,6 +866,28 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         return openWall(walls, terrain, road, clearSight, drive.point, 4, kind === 'hedge' ? 14 : 0)
       }
       clearLab = () => { for (const plant of planted.splice(0)) unplant(plant) }
+      const mendBody = () => {
+        drive.harm = createHarm()
+        drive.harm.contacts = drive.contactCount
+        for (const wheel of drive.wheels) wheel.drop = 0
+        drive.harm.slams = drive.flight.slams
+        renewWreck(drive)
+        wounds.reset()
+        car.polish()
+      }
+      // Set up a crash, and keep it for another take from the same spot with the same numbers.
+      let take: (() => void) | undefined
+      const staged = (play: () => void) => {
+        const { point, heading, crashRng } = drive, spot = { point, direction: [Math.cos(heading), Math.sin(heading)] as TrackPoint }
+        take = () => {
+          clearLab?.()
+          setDown(spot)
+          mendBody()
+          drive.crashRng = crashRng
+          play()
+        }
+        play()
+      }
       mountFailureLab(root, active, {
         drive: () => drive,
         driving,
@@ -889,16 +916,16 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           const spot = facingKerb(map.kerbs, terrain, angle, drive.point)
           if (spot) setDown(spot)
         },
-        vault(kmh) {
+        vault: kmh => staged(() => {
           settle(kmh / 3.6, 0, false, cruise(kmh / 3.6))
           for (const { ahead, right } of stageRow(kmh, bollardSize.radius)) plant(ahead, right)
-        },
-        stunt(id) {
+        }),
+        stunt: id => staged(() => {
           const { zone, kmh } = stuntStages[id], stage = stageImpact(zone, kmh, bollardSize.radius)
           settle(stage.speed, 0, false, cruise(stage.speed))
           drive.flight.plan = id
           plant(stage.ahead, stage.right)
-        },
+        }),
         // Slide sideways into a kerb.
         tripKerb(kmh) {
           const speed = kmh / 3.6, spot = facingKerb(map.kerbs, terrain, 70, drive.point, 3 + .12 * speed)
@@ -913,18 +940,18 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           const spot = facingPost(found, road, clearSight, drive.point)
           if (spot) setDown(spot)
         },
-        impact(zone, kmh, plan = 0, kind = 'bollard') {
+        impact: (zone, kmh, plan = 0, kind = 'bollard') => staged(() => {
           const stage = stageImpact(zone, kmh, radiusOf(kind))
           const forward = !stage.reverse && !stage.sideslip
           settle(stage.speed, stage.sideslip, stage.reverse, forward ? cruise(stage.speed) : 0)
           drive.crashPlan = plan
           plant(stage.ahead, stage.right, kind)
-        },
+        }),
         visitWall(kind) {
           const face = wallFor(kind)
           if (face) setDown(stageWall(face, kind === 'wall' ? 30 : 60, 60, .25, kind === 'wall' ? .8 : .15))
         },
-        hitWall(kind, angle, kmh, plan = 0) {
+        hitWall: (kind, angle, kmh, plan = 0) => staged(() => {
           const face = wallFor(kind)
           if (!face) return
           // The bridge has no room for a long run.
@@ -932,20 +959,19 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           const speed = kmh / 3.6
           settle(speed, 0, false, cruise(speed))
           Object.assign(drive, { vx: speed * Math.cos(drive.heading), vz: speed * Math.sin(drive.heading), crashPlan: plan })
-        },
+        }),
         harm(mask, zone) {
           inflict(drive, mask, { ...placeOf(zone), up: .55, tier: 'crash', seed: crypto.getRandomValues(new Uint32Array(1))[0] })
         },
-        repairBody() {
-          drive.harm = createHarm()
-          drive.harm.contacts = drive.contactCount
-          for (const wheel of drive.wheels) wheel.drop = 0
-          drive.harm.slams = drive.flight.slams
-          wounds.reset()
-          car.polish()
-        },
+        repairBody: mendBody,
         showColliders: colliders.show,
         direct(on) { director.enabled = on },
+        replay(angle) {
+          director.plan = angle
+          take?.()
+          return take !== undefined
+        },
+        angle: () => director.angle,
         slowTo(depth) { director.depth = depth },
         rightCar,
         // Pull it back out of the wall it is stuck in.

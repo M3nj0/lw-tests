@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { kinds } from '../src/game/collision.ts'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { chaseCamera } from '../src/game/chase.ts'
+import { centre as centreHeight, toWay, toWorld } from '../src/game/chassis.ts'
 import { drivingClock, tickSeconds } from '../src/game/clock.ts'
-import { createObstacles } from '../src/game/collision.ts'
+import { createObstacles, kinds, lineOfSight } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { createCrashDirector, slowest } from '../src/game/crash-director.ts'
+import { angleIds, clearView } from '../src/game/crash-shots.ts'
 import { stageImpact, stuntStages } from '../src/game/dev/crash-stage.ts'
 import { slowLevels } from '../src/game/sound.ts'
 
@@ -165,4 +168,112 @@ test('slow motion pulls the sound down and closes it, and normal speed leaves it
   const slow = slowLevels(.2)
   assert.ok(slow.cents < -900 && slow.cents > -1800 && slow.open < 1200)
   assert.ok(slowLevels(.6).open > 3000)
+})
+
+// Play a crash with a camera, a frame of 1/60 s at a time.
+function filmed(drive, seconds, { look, scale = 1, forced, reduced = false, on = true } = {}) {
+  const camera = new PerspectiveCamera(60, 16 / 9, .1, 500), ground = () => 0
+  const chase = chaseCamera(camera, ground, lineOfSight(drive.obstacles)), director = createCrashDirector(ground)
+  const centre = new Vector3(), nose = new Vector3(), foot = new Vector3(), place = { x: 0, y: 0, z: 0 }, plain = new PerspectiveCamera()
+  chase.start(drive.heading)
+  director.enabled = on
+  if (forced) director.plan = forced
+  let left = 0, heading = drive.heading
+  for (let frame = 0; frame < seconds * 60; frame++) {
+    const rate = director.pace(drive, 1 / 60, reduced)
+    for (left += rate * 2; left >= 1 - 1e-9; left--) stepDrive(course, drive, coast, tickSeconds)
+    const at = toWorld(drive, 0, centreHeight, 0, place)
+    centre.set(at.x, at.y, at.z)
+    const way = toWay(drive, 0, 0, -1, place)
+    nose.set(way.x, way.y, way.z)
+    if (!drive.flight.flying) heading = drive.heading
+    foot.set(drive.point[0], drive.bodyY, drive.point[1])
+    chase.follow(foot, heading, drive.vx, drive.vz, rate / 60, reduced, 1 / 60, { flying: drive.flight.flying, x: centre.x - foot.x, y: centre.y - foot.y - centreHeight, z: centre.z - foot.z, altitude: drive.flight.altitude })
+    plain.copy(camera)
+    director.film(camera, drive, { centre, nose }, chase.jolt, 1 / 60, reduced)
+    camera.updateMatrixWorld()
+    look?.({ frame, camera, director, centre, plain, rate })
+  }
+}
+const street = [
+  // A house on each side of the way, with trees and a low wall in front of one.
+  { ...wallAt(0), at: [-40, -7], to: [60, -7] }, { ...wallAt(0), at: [-40, 9], to: [60, 9] },
+  ...[4, 14, 24].map(x => ({ ...post('tree', x, 5.5), top: 7 })), { ...wallAt(0), kind: 'parapet', at: [-10, 7.5], to: [40, 7.5], top: .9 },
+]
+
+test('every angle sees the car, near walls and trees, and stands free', () => {
+  const used = new Set()
+  for (const [name, make] of [
+    ['wall', seed => car([wallAt(8), ...street], 160, { seed })], ['tree', seed => car([post('tree', 8), ...street], 150, { seed })],
+    ['lamppost', seed => car([post('lamppost', 8), ...street], 150, { seed })], ['trees', seed => car([post('tree', 8), post('tree', 3, 4), post('tree', 3, -4), post('tree', 13, 0)], 150, { seed })],
+    ...['barrel', 'roof', 'flip', 'side'].map(plan => [plan, seed => { const drive = stunt(plan, seed); for (const thing of street) drive.obstacles.add(thing); return drive }]),
+  ]) for (let seed = 1; seed <= 8; seed++) {
+    const drive = make(seed)
+    let hiddenFor = 0, longest = 0
+    filmed(drive, 7, { look({ camera, director, centre }) {
+      if (!director.angle) return
+      used.add(director.angle)
+      const { x, y, z } = camera.position, run = drive.obstacles.get(drive.wreck.obstacle)?.run ?? 0
+      hiddenFor = clearView({ obstacles: drive.obstacles, gone: drive.gone, ground: () => 0 }, camera.position, centre.x, centre.y + .2, centre.z, run) ? 0 : hiddenFor + 1
+      longest = Math.max(longest, hiddenFor)
+      // The middle of the car stays well inside the picture.
+      const shown = centre.clone().project(camera)
+      assert.ok(Math.abs(shown.x) < .8 && Math.abs(shown.y) < .8 && shown.z < 1, `${name} ${seed}: ${director.angle} ${shown.x} ${shown.y}`)
+      assert.ok(camera.position.distanceTo(centre) > 1.5, `${name} ${seed}: ${director.angle} too close`)
+      assert.ok(y > .2 && Number.isFinite(x + z))
+    } })
+    assert.ok(longest <= 10, `${name} ${seed}: hidden for ${longest} frames`)
+  }
+  assert.deepEqual([...used].sort(), [...angleIds].sort(), 'each angle has its use')
+})
+
+test('a wall, a trunk, the leaves of a tree and a hill close the view, and a low wall does not', () => {
+  const view = (thing, eye, ground = () => 0) => {
+    const obstacles = createObstacles()
+    if (thing) obstacles.add(thing)
+    return clearView({ obstacles, gone: [], ground }, eye, 0, .8, 0)
+  }
+  const eye = { x: -8, y: 1.2, z: 0 }
+  assert.equal(view(undefined, eye), true)
+  assert.equal(view(wallAt(-4), eye), false)
+  assert.equal(view(wallAt(4), eye), true)
+  assert.equal(view({ ...wallAt(-4), kind: 'parapet', top: .7 }, eye), true)
+  assert.equal(view({ ...wallAt(-4), kind: 'hedge', top: 1.4 }, eye), false)
+  assert.equal(view({ ...post('tree', -5, 0), radius: .25 }, eye), false)
+  assert.equal(view(post('tree', -5, 3), eye), true)
+  assert.equal(view({ ...post('tree', -8, 1.2), top: 8 }, { ...eye, y: 6 }), false, 'inside the leaves')
+  assert.equal(view(undefined, eye, x => x < -3 && x > -6 ? 3 : 0), false)
+  assert.equal(view(wallAt(-8.3), eye), false, 'the eye against the wall')
+})
+
+test('the camera goes back to the chase without a jump, and reduced motion never leaves it', () => {
+  for (const make of [() => car([wallAt(8)], 160, { seed: 3 }), () => stunt('roof', 3), () => car([post('tree', 8)], 150, { seed: 4 }), () => car([post('lamppost', 8)], 150, { seed: 4 })]) {
+    let shots = 0, was, before, home = 0
+    filmed(make(), 14, { look({ camera, director, plain }) {
+      if (director.angle && director.angle !== was) shots++
+      if (!director.angle && !director.returning && shots) {
+        home++
+        assert.ok(camera.position.distanceTo(plain.position) < 1e-9 && camera.fov === plain.fov && camera.quaternion.angleTo(plain.quaternion) < 1e-6)
+      }
+      if (before && (director.returning || home === 1)) assert.ok(camera.position.distanceTo(before) < 1.6, `${camera.position.distanceTo(before)}`)
+      was = director.angle
+      before = camera.position.clone()
+    } })
+    assert.ok(shots >= 1 && shots <= 6, `${shots} shots`)
+    assert.ok(home > 60, 'back at the chase')
+  }
+  for (const options of [{ reduced: true }, { on: false }]) filmed(car([wallAt(8)], 160), 3, { ...options, look({ camera, plain, director, rate }) {
+    assert.ok(!director.angle && rate === 1 && camera.position.equals(plain.position))
+  } })
+})
+
+test('the angles of a crash follow from its seed, and the lab can ask for one', () => {
+  const sequence = (seed, options) => {
+    const list = []
+    filmed(car([post('tree', 8)], 150, { seed }), 5, { ...options, look({ director }) { if (director.angle && director.angle !== list.at(-1)) list.push(director.angle) } })
+    return list.join()
+  }
+  assert.equal(sequence(5), sequence(5))
+  assert.ok(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(seed => sequence(seed))).size > 2)
+  for (const id of angleIds) assert.equal(sequence(2, { forced: id }).split(',')[0], id)
 })

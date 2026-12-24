@@ -144,6 +144,8 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
     direct(beat: Beat, scale = 1) { director.direct(beat, scale) },
     // A fine, lasting vibration from the ground, 0 to 1. It holds until the next call.
     tremble: director.tremble,
+    // The moves and the shake of this moment, for another camera that takes its place.
+    get jolt() { return director.pose },
     // `directed` lets a move run out over a chase that stands still.
     follow(position: Vector3, yaw: number, vx: number, vz: number, seconds: number, reduced: boolean, directed = seconds, aloft?: Aloft) {
       const mps = Math.hypot(vx, vz)

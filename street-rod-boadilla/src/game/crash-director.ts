@@ -1,6 +1,11 @@
 // Plays a crash that ends the race like a stunt in a film. It reads the drive and never writes it: the simulation takes the same ticks
 // with it and without it, only fewer of them for each real second.
+import { MathUtils, Quaternion, Vector3, type PerspectiveCamera } from 'three'
+import { angleBetween } from './chase.ts'
+import { angleIds, angles, clearView, isPost, type AngleId, type Point, type Setup, type Subject } from './crash-shots.ts'
+import { createObstacles } from './collision.ts'
 import type { Drive } from './course.ts'
+import { detail } from './random.ts'
 
 // A moment of slow motion, in real seconds: it eases in, holds and eases out.
 type Dip = { age: number; hold: number; depth: number }
@@ -13,9 +18,36 @@ export const slowest = .2
 const impact = { least: .5, most: 1.2, from: 28, to: 55 } // seconds, and m/s
 const apex = { depth: 1.6, hold: .35, after: .45, high: .7 } // times the slowest, seconds, seconds and metres
 
-export function createCrashDirector() {
+// Real seconds: no shot is shorter than `least`, a long one gives way at the next beat or after `most`, `linger` shows how the wreck lies,
+// `leave` a car that drives on, and the camera takes `back` to travel home.
+const cuts = { least: .95, most: 2.4, linger: 1.7, leave: .35, back: 1.15, shots: 3 }
+// A shot must look from another side than the last one, in radians.
+const turned = .5
+// How long something may hide the car, and how much of the shake of the chase camera reaches a shot.
+const hidden = .12, shaken = .55
+// Degrees. It widens to keep the car and what it hits in the picture.
+const widest = 74
+const away = 15.5, closest = 2.5 // metres
+
+export type Jolt = { slide: number; rise: number; roll: number; pan: number; tilt: number }
+// Where the car is on the screen: its middle and its nose, as a unit vector.
+export type Star = { centre: Vector3; nose: Vector3 }
+type Way = { angle: number; radius: number; height: number; high: number }
+
+export function createCrashDirector(ground: (x: number, z: number) => number = () => 0) {
   const dips: Dip[] = Array.from({ length: 4 }, () => ({ age: Infinity, hold: 0, depth: 1 }))
   let enabled = true, depth = slowest, crashes = 0, rising = false, rate = 1
+
+  // Something worth a cut has happened since the last one, and the first shot of a crash is due.
+  let beat = false, due = false
+  let shot: Setup | undefined, last: AngleId | undefined, shots = 0, age = 0, since = 0, blind = 0, lens = 60, still = 0, slams = 0, tall = 0, forced: AngleId | undefined, wanted: AngleId | undefined
+  // The way home, 0 to 1, or 1 when the camera is at the chase.
+  let home = 1
+  const eye: Point = { x: 0, y: 0, z: 0 }, trial: Point = { x: 0, y: 0, z: 0 }, focus = new Vector3(), aim = new Vector3(), look = new Vector3(), right = new Vector3(), view = new Quaternion()
+  const left: Way = { angle: 0, radius: 0, height: 0, high: 0 }
+  const subject: Subject = { x: 0, y: 0, z: 0, noseX: 1, noseY: 0, noseZ: 0, speed: 0, struck: false, post: false, gave: false, hitX: 0, hitZ: 0, run: 0 }
+  const scene = { obstacles: createObstacles(), gone: [] as readonly number[], ground }
+  const tried: AngleId[] = []
 
   function dip(hold: number, to: number) {
     // The one that has finished, or the one that is nearest to its end.
@@ -25,34 +57,166 @@ export function createCrashDirector() {
 
   function reset() {
     for (const one of dips) one.age = Infinity
-    crashes = 0
-    rising = false
-    rate = 1
+    crashes = shots = age = since = blind = still = 0
+    rising = beat = due = false
+    shot = last = forced = undefined
+    home = rate = 1
+  }
+
+  // The middle of the car and both of its ends.
+  function sees(at: Point) {
+    const { x, y, z, noseX, noseY, noseZ, run } = subject
+    return clearView(scene, at, x, y + .2, z, run) && clearView(scene, at, x + 1.5 * noseX, y + .2 + 1.5 * noseY, z + 1.5 * noseZ, run)
+      && clearView(scene, at, x - 1.5 * noseX, y + .2 - 1.5 * noseY, z - 1.5 * noseZ, run)
+  }
+
+  // Find a place for an angle from which the car is in plain sight now and, for the ones that move by themselves, a moment later.
+  function stage(angle: AngleId, { wreck, speed }: Drive, slot: number): Setup | undefined {
+    const first = detail(wreck.seed, 60 + slot, 1) < .5 ? -1 : 1, { eye: at, sides } = angles[angle]
+    const floor = ground(subject.x, subject.z), base = Math.max(Number.isFinite(floor) ? floor + .55 : -Infinity, Math.min(subject.y, floor + 1.4))
+    for (const far of sides) for (const side of [first, -first] as (-1 | 1)[]) {
+      const setup: Setup = { angle, side, far, x: subject.x, y: base, z: subject.z, wayX: wreck.wayX, wayZ: wreck.wayZ, turn: 0 }
+      setup.turn = angle === 'orbit' ? Math.atan2(eye.z - subject.z, eye.x - subject.x) + side * .9 : 4.5 + .34 * Math.min(26, speed)
+      let open = true
+      for (const later of angle === 'orbit' ? [0, 1, 2] : [0]) {
+        at(setup, subject, later, trial)
+        open &&= sees(trial)
+      }
+      if (!open) continue
+      at(setup, subject, 0, trial)
+      // A cut to almost the same picture looks like a fault.
+      if (shot && Math.abs(angleBetween(Math.atan2(eye.z - subject.z, eye.x - subject.x), Math.atan2(trial.z - subject.z, trial.x - subject.x))) < turned && Math.abs(trial.y - eye.y) < 3) continue
+      return setup
+    }
+  }
+
+  // Cut to another angle, drawn from those that fit and can see the car.
+  function cut(drive: Drive) {
+    const { cause = 'square', seed, live } = drive.wreck, slot = shots + 8 * since
+    tried.length = 0
+    let next: Setup | undefined
+    if (wanted) {
+      next = stage(wanted, drive, slot)
+      forced = next && wanted
+      wanted = undefined
+    }
+    while (!next && tried.length < angleIds.length) {
+      let sum = 0
+      const weigh = (id: AngleId) => {
+        if (tried.includes(id) || id === last) return 0
+        const { fits, later } = angles[id]
+        return shots ? later * (id === 'orbit' && live && !drive.flight.flying ? .3 : 1) : fits[cause] ?? 0
+      }
+      for (const id of angleIds) sum += weigh(id)
+      if (!sum) break
+      let pick = detail(seed, 40 + slot, tried.length) * sum
+      const id = angleIds.find(id => (pick -= weigh(id)) < 0) ?? angleIds[0]
+      tried.push(id)
+      next = stage(id, drive, slot)
+    }
+    beat = due = false
+    if (!next) return false
+    shot = next
+    last = next.angle
+    shots++
+    age = blind = 0
+    home = 0
+    focus.set(subject.x, subject.y, subject.z)
+    lens = 0
+    return true
+  }
+
+  // Let go of the car. The camera goes back round it on the side that is open, or over it.
+  function leave(chase: Vector3) {
+    shot = undefined
+    home = 1e-6
+    left.radius = Math.hypot(eye.x - subject.x, eye.z - subject.z)
+    left.height = eye.y - subject.y
+    const start = Math.atan2(eye.z - subject.z, eye.x - subject.x), turn = angleBetween(start, Math.atan2(chase.z - subject.z, chase.x - subject.x))
+    let best = Infinity
+    for (const [way, high] of [[turn, 0], [turn, 3], [turn - Math.sign(turn) * 2 * Math.PI, 0], [turn, 7]]) {
+      let shut = 0
+      left.angle = way
+      left.high = high
+      for (let i = 1; i < 6; i++) {
+        travel(i / 6, chase, trial)
+        if (!clearView(scene, trial, subject.x, subject.y + .4, subject.z, subject.run)) shut++
+      }
+      if (shut >= best) continue
+      best = shut
+      wayHome.angle = way
+      wayHome.high = high
+      if (!shut) break
+    }
+    Object.assign(left, wayHome)
+  }
+  const wayHome = { angle: 0, high: 0 }
+
+  // A point of the way home, round the car, that ends where the chase camera is by then.
+  function travel(share: number, chase: Vector3, out: Point) {
+    const end = Math.atan2(chase.z - subject.z, chase.x - subject.x), angle = end - (1 - share) * left.angle
+    const radius = MathUtils.lerp(left.radius, Math.hypot(chase.x - subject.x, chase.z - subject.z), share)
+    out.x = subject.x + radius * Math.cos(angle)
+    out.z = subject.z + radius * Math.sin(angle)
+    out.y = subject.y + MathUtils.lerp(left.height, chase.y - subject.y, share) + left.high * Math.sin(Math.PI * share)
+    const floor = ground(out.x, out.z)
+    if (Number.isFinite(floor)) out.y = Math.max(out.y, floor + .5)
+  }
+
+  // Degrees that the lens needs to hold a point of the scene, from the axes of the camera.
+  function reach(camera: PerspectiveCamera, x: number, y: number, z: number) {
+    look.set(x, y, z).applyMatrix4(camera.matrixWorldInverse)
+    return look.z > -.5 ? 0 : Math.max(Math.abs(look.y), Math.abs(look.x) / camera.aspect) / -look.z
   }
 
   return {
     reset,
     get rate() { return rate },
+    // The angle on the screen, or nothing while the chase camera has it.
+    get angle() { return shot?.angle },
+    get returning() { return home > 0 && home < 1 },
     set enabled(on: boolean) { enabled = on },
     // The share of its speed at which the action runs while it is slowest.
     set depth(value: number) { depth = value },
+    // Open the next crash with this angle, if it has a clear view.
+    set plan(angle: AngleId | undefined) { wanted = angle },
     // Look at the last ticks and return the speed of the game for the next frame, 1 for normal. `seconds` are real ones.
-    pace({ wreck, flight, verticalSpeed }: Drive, seconds: number, reduced: boolean) {
+    pace({ wreck, flight, verticalSpeed, pitch }: Drive, seconds: number, reduced: boolean) {
       if (wreck.crashes < crashes) reset()
       if (!enabled || reduced) {
         for (const one of dips) one.age = Infinity
         crashes = wreck.crashes
+        due = beat = false
         return rate = 1
       }
       if (wreck.crashes > crashes) {
         crashes = wreck.crashes
+        due = true
+        shots = since = still = 0
+        slams = flight.slams
+        tall = 0
         const hard = clamp((wreck.force - impact.from) / (impact.to - impact.from))
         // What starts without a blow has less to show at first.
         dip(wreck.cause === 'rolled' || wreck.cause === 'lostWheel' ? impact.least : impact.least + (impact.most - impact.least) * hard, depth)
       }
       const up = wreck.live && flight.flying && verticalSpeed > .5
-      if (rising && !up && wreck.live && wreck.age > apex.after && flight.altitude > apex.high) dip(apex.hold, apex.depth * depth)
+      if (rising && !up && wreck.live && wreck.age > apex.after && flight.altitude > apex.high) {
+        dip(apex.hold, apex.depth * depth)
+        beat = true
+      }
       rising = up
+      // A tail that goes up on a wall has its own top.
+      const steep = wreck.live && flight.rears > 0 && Math.abs(pitch) > .6 ? Math.abs(pitch) : 0
+      if (steep && tall && steep < tall - .01) {
+        dip(.6 * apex.hold, apex.depth * depth)
+        beat = true
+        tall = -1
+      } else if (tall >= 0) tall = Math.max(tall, steep)
+      // It comes down, and the next shot shows it.
+      if (flight.slams !== slams) {
+        beat ||= wreck.live && wreck.age > apex.after && flight.slam > 3
+        slams = flight.slams
+      }
       rate = 1
       for (const one of dips) {
         one.age += seconds
@@ -61,6 +225,98 @@ export function createCrashDirector() {
       }
       return rate
     },
+    // Take the camera from the chase, which has just placed it, and give it back. `jolt` is the shake of the chase camera.
+    film(camera: PerspectiveCamera, drive: Drive, { centre, nose }: Star, jolt: Jolt, seconds: number, reduced: boolean) {
+      const { wreck } = drive
+      if (!enabled || reduced) {
+        shot = undefined
+        home = 1
+        return
+      }
+      if (!due && !shot && home === 1) return
+      Object.assign(subject, { x: centre.x, y: centre.y, z: centre.z, noseX: nose.x, noseY: nose.y, noseZ: nose.z, speed: drive.speed })
+      scene.obstacles = drive.obstacles
+      scene.gone = drive.gone
+      if (due) {
+        const against = wreck.obstacle ? drive.obstacles.get(wreck.obstacle) : undefined
+        Object.assign(subject, { struck: against !== undefined, post: against !== undefined && isPost(against.kind), gave: drive.gone.includes(wreck.obstacle), hitX: wreck.x, hitZ: wreck.z, run: against?.run ?? 0 })
+        if (!shot) Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z })
+        cut(drive)
+      }
+      if (shot) {
+        age += seconds
+        still = wreck.live ? 0 : still + seconds
+        const over = wreck.rest ? cuts.linger : cuts.leave, cutting = shots < cuts.shots && !forced
+        if (still > over && age > cuts.least) leave(camera.position)
+        // It has gone past a camera that stays behind.
+        else if (age > .5 && Math.hypot(eye.x - centre.x, eye.z - centre.z) > away) {
+          if (!cut(drive)) leave(camera.position)
+        } else if (cutting && wreck.live && age > cuts.least && (beat || age > cuts.most)) cut(drive)
+        // The wreck lies still. One more look at it.
+        else if (cutting && wreck.rest && still < .2 && age > cuts.least && last !== 'orbit') cut(drive)
+      }
+      if (shot) {
+        angles[shot.angle].eye(shot, subject, age, trial)
+        const floor = ground(trial.x, trial.z)
+        if (Number.isFinite(floor)) trial.y = Math.max(trial.y, floor + .34)
+        // The car must not run over the camera.
+        blind = Math.hypot(trial.x - centre.x, trial.y - centre.y, trial.z - centre.z) < closest ? Infinity : sees(trial) ? 0 : blind + seconds
+        if (blind > hidden) {
+          // Something came between. Look from elsewhere, or go home.
+          Object.assign(eye, trial)
+          since++
+          if (!cut(drive)) leave(camera.position)
+          else angles[shot.angle].eye(shot, subject, 0, trial)
+        }
+      }
+      if (shot) {
+        const { x, y, z, hitX, hitZ } = subject
+        Object.assign(eye, trial)
+        // The eye follows the car with a little lag, and leans to what it hits while both are close.
+        const lag = 1 - Math.exp(-seconds * 24)
+        focus.lerp(look.set(x, y, z), age ? lag : 1)
+        const near = subject.struck && shots === 1 ? clamp(2 - Math.hypot(hitX - x, hitZ - z) / 5) : 0
+        aim.set(focus.x + .3 * near * (hitX - focus.x), focus.y + .1 + .25 * near, focus.z + .3 * near * (hitZ - focus.z))
+        camera.position.set(eye.x, eye.y, eye.z)
+        camera.lookAt(aim)
+        camera.updateMatrixWorld()
+        let need = Math.max(reach(camera, x + 2.2 * subject.noseX, y + .5 + 2.2 * subject.noseY, z + 2.2 * subject.noseZ), reach(camera, x - 2.2 * subject.noseX, y + .5 - 2.2 * subject.noseY, z - 2.2 * subject.noseZ), reach(camera, x, y - .8, z))
+        if (near > .3) need = Math.max(need, reach(camera, hitX, y + .6, hitZ))
+        const open = Math.min(widest, Math.max(angles[shot.angle].lens, 2 * MathUtils.RAD2DEG * Math.atan(1.18 * need)))
+        lens = lens ? MathUtils.damp(lens, open, open > lens ? 14 : 2.5, seconds) : open
+        zoom(camera, lens)
+        // The shake of the blow reaches this camera too.
+        const k = shaken * Math.min(1, camera.position.distanceTo(focus) / 6)
+        right.setFromMatrixColumn(camera.matrixWorld, 0)
+        camera.position.addScaledVector(right, k * jolt.slide)
+        camera.position.y += k * Math.max(-.2, jolt.rise)
+        camera.rotateY(k * jolt.pan)
+        camera.rotateX(k * jolt.tilt)
+        camera.rotateZ(k * jolt.roll)
+        return
+      }
+      if (home >= 1) return
+      home = Math.min(1, home + seconds / cuts.back)
+      if (home === 1) return
+      // The chase has its own pose for this frame. Come to it, turning the view and the lens at the same pace.
+      const share = smooth(home), wide = camera.fov
+      const back = right.copy(camera.position), ahead = look.set(0, 0, -1).applyQuaternion(camera.quaternion)
+      const distance = Math.max(2, back.distanceTo(centre))
+      aim.copy(back).addScaledVector(ahead, distance).lerp(centre, 1 - share)
+      travel(share, back, eye)
+      const kept = view.copy(camera.quaternion)
+      camera.position.set(eye.x, eye.y, eye.z)
+      camera.lookAt(aim)
+      // The last of the way takes over the exact view of the chase, with its tilt.
+      camera.quaternion.slerp(kept, share ** 3)
+      zoom(camera, MathUtils.lerp(lens, wide, share))
+    },
   }
 }
 export type CrashDirector = ReturnType<typeof createCrashDirector>
+
+function zoom(camera: PerspectiveCamera, fov: number) {
+  if (camera.fov === fov) return
+  camera.fov = fov
+  camera.updateProjectionMatrix()
+}

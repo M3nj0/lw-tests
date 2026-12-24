@@ -27,6 +27,27 @@ The simulation takes the same ticks of 1/120 s. The [clock](../../src/game/clock
 
 The sound follows. Every voice sinks by an octave and a low-pass filter closes over the mix, and both snap back at full speed. With reduced motion none of this happens.
 
+## Angles
+
+At the blow the camera leaves the chase and cuts to an angle that fits the cause. [crash-shots.ts](../../src/game/crash-shots.ts) has one row for each.
+
+| Angle | Where | Opens |
+| --- | --- | --- |
+| `tracking` | Beside the car at 6.6 m, on rails along its way. | Any crash |
+| `ahead` | Low, 5 to 13 m in front and to one side, looking back as the car comes. It stays where it is. | All but `embed` |
+| `object` | From what the car hits: along the face of the wall, or past the post into the windscreen. | `square`, `embed` |
+| `overhead` | 10.5 m up, a little behind. | Any crash |
+| `wheel` | A few centimetres over the road beside the front wheel. | `stunt`, `rolled`, `lostWheel`, `radiator` |
+| `orbit` | Slowly round the car at 6.3 m. | Never. It shows a long tumble and the wreck at rest. |
+
+The seed of the crash draws among them by weight. Each is tried on both sides and at three distances, and the first place with a clear view is taken. When none has one, the next angle is drawn, and without any the chase camera keeps the picture.
+
+`clearView` answers whether one sees a point from another. It tests lines to the middle and both ends of the car against the obstacle grid: walls and hedges by their height, trunks and poles by how much of the picture they would fill, the leaves of trees as cylinders, and five samples of the ground. The eye itself has to stand 45 cm from any wall, outside every tree and above the ground. What the car struck may stand in the picture. The test runs on every frame of a shot, and a car that is hidden for more than 0.12 s, or that comes closer than 2.5 m, brings a cut.
+
+A long crash gets up to three shots. The cuts fall on the beats: the top of the flight or of a rising tail, the landing, and the moment the car lies still. A shot lasts at least 0.95 s, and a camera that stays behind gives way once the car is 15.5 m off. The lens widens up to 74 degrees to hold the whole car and, on the first shot, what it hits. The shake of the chase camera reaches every angle at about half its size.
+
+1.7 s after the car lies still, or 0.35 s after it drives on, the camera travels back in 1.15 s. It goes round the car on the side that is open, or over it, and ends exactly in the pose of the chase camera, which has followed all along. Reduced motion keeps the chase camera throughout.
+
 ## Lab
 
-The **Crashes** section of the [lab](collisions.md#crash-lab) has a switch for the director and a slider for the speed at the impact. The readout names the cause of the last destructive crash and how the wreck rests.
+The **Crashes** section of the [lab](collisions.md#crash-lab) has a switch for the director and a slider for the speed at the impact. **Last crash** with the name of an angle plays the last crash again, from the same spot and with the same numbers, and opens with that angle. The readout names the cause of the last destructive crash and how the wreck rests.

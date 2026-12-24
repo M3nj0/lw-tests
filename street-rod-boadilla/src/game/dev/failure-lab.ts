@@ -7,6 +7,7 @@ import { postKinds, stageSpeeds, wallAngles, wallSpeeds, type PostKind } from '.
 import { surfaces, type SurfaceId } from '../surfaces.ts'
 import { lamps, panes, parts } from '../damage.ts'
 import { harmOutcomes } from '../damage-outcomes.ts'
+import { angleIds, type AngleId } from '../crash-shots.ts'
 import { slowest } from '../crash-director.ts'
 import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
@@ -37,6 +38,8 @@ export type LabHost = {
   freeCar(): void
   showColliders(on: boolean): void
   direct(on: boolean): void // whether a destructive crash gets its slow motion
+  replay(angle: AngleId): boolean // play the last crash again and open with this angle. False when there was none
+  angle(): AngleId | undefined // on the screen now
   slowTo(share: number): void // of the normal speed, at the impact
   openOptions(): void
   stats(): { particles: number; debris: number; calls: number }
@@ -153,6 +156,9 @@ ${[70, 100].map(kmh => `
         <button type="button" data-lab="body">Repair body</button>
         <label><input type="checkbox" data-director checked> Crash director</label>
         <label>Slow motion <input type="range" min="0.05" max="1" step="0.05" value="${slowest}" data-slow></label>
+        <div class="srb-failure-lab-buttons">${angleIds.map(id => `
+          <button type="button" data-lab="angle" data-angle="${id}">Last crash: ${id}</button>`).join('')}
+        </div>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
         <button type="button" data-lab="repair">Repair engine</button>
@@ -201,7 +207,7 @@ ${[70, 100].map(kmh => `
     const body = `\n${dentCount} dents · nose ${cm(noseCrush)} cm shorter, tail ${cm(tailCrush)} · roof ${cm(roofLeft)} | ${cm(roofRight)} cm lower${ailments(drive)}`
     const [fl, fr, rl, rr] = drive.wheels.map(({ surface }) => surfaces[surface].id)
     const { cause, crashes, rest, live } = drive.wreck
-    const wreck = crashes && cause ? `\nCrash ${crashes}: ${cause}${rest ? ` · rests on ${rest}` : live ? ' · goes on' : ' · drives on'}` : ''
+    const wreck = crashes && cause ? `\nCrash ${crashes}: ${cause}${rest ? ` · rests on ${rest}` : live ? ' · goes on' : ' · drives on'}${host.angle() ? ` · camera ${host.angle()}` : ''}` : ''
     const { particles, debris, calls } = host.stats()
     readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}${wreck}${body}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
   }
@@ -285,6 +291,9 @@ ${[70, 100].map(kmh => `
         break
       case 'stunt':
         host.stunt(button.dataset.stunt as Stunt)
+        break
+      case 'angle':
+        if (!host.replay(button.dataset.angle as AngleId)) notice = 'Set up a crash first.'
         break
       case 'free':
         host.freeCar()

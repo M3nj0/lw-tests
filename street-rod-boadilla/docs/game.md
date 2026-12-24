@@ -106,7 +106,7 @@ Bumpers, bonnet, tailgate, doors, mirrors, spoiler, grille, plate and exhaust ca
 
 A solid blow can hurt a wheel too. The wing can press on the tyre, which smokes and howls until it rubs itself free or bursts. A flat tyre goes to pieces and leaves the rim, a bent wheel wobbles, and a bent steering pulls to one side. The worst crashes can tear a wheel off. The car still drives after any of them, only worse, and you can hold it with the steering.
 
-A crash after which your car will not race on plays like a stunt in a film. The action drops into slow motion at the blow, the sound sinks with it, and both come back within two seconds. You keep the controls, and the clock counts the same moments. The slow motion stays off when your system asks for reduced motion.
+A crash after which your car will not race on plays like a stunt in a film. The action drops into slow motion at the blow, the sound sinks with it, and both come back within two seconds. The camera cuts to other angles: beside the car, low in front of it, from the wall or the tree, from above, at the wheels or slowly round the wreck. Then it travels back behind the car. You keep the controls, and the clock counts the same moments. All of it stays off when your system asks for reduced motion.
 
 A hard frontal crash can burst the radiator. Steam pours out, the engine dies a few seconds later and the car rolls to a stop. Press Escape to leave.
 
