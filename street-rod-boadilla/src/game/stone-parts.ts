@@ -39,6 +39,21 @@ const builders = {
     p.z *= .75 + .2 * Math.cos(i * 5.3)
   }),
   clod: () => chunk(new THREE.IcosahedronGeometry(.08), soil, soil, (p, i) => { p.multiplyScalar(1 + .25 * Math.sin(i * 3.1)) }),
+  turf: sod,
+}
+
+// A sod: grass on top and soil below.
+function sod() {
+  const part = chunk(new THREE.IcosahedronGeometry(.11, 1), soil, soil, (p, i) => {
+    p.multiplyScalar(1 + .22 * Math.sin(i * 2.7))
+    p.y = p.y > .02 ? .035 + .02 * Math.sin(i * 5.1) : p.y * .7
+  })
+  const { position, color } = part.attributes, green = [new THREE.Color(0x6f8a3c), new THREE.Color(0x566f2c)]
+  for (let i = 0; i < position.count; i += 3) {
+    if (Math.min(position.getY(i), position.getY(i + 1), position.getY(i + 2)) < .01) continue
+    for (let k = i; k < i + 3; k++) green[i / 3 & 1].toArray(color.array, k * 3)
+  }
+  return part
 }
 
 export type StonePart = keyof typeof builders

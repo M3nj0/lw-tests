@@ -5,11 +5,12 @@ const tracks = 6 // strips that can be laid at the same time
 // A fading strip laid on the driving surface, joined from cross-sections like the
 // tyre marks. `fragment` sets gl_FragColor from `tread` (side, strength times fade),
 // `road` (world x and z), `age` in seconds and the clock `now`.
-export function createGroundRibbon({ capacity, lifetime, fade, fragment, premultiplied = false }: {
-  capacity: number                // segments
+export function createGroundRibbon({ capacity, lifetime, fade, fragment, premultiplied = false, spacing = .12 }: {
+  capacity: number                // segments, at most 16383
   lifetime: number; fade: number  // seconds
   fragment: string
   premultiplied?: boolean         // the colour already includes the opacity, so it can also add light
+  spacing?: number                // metres between two cross-sections
 }) {
   const geometry = new THREE.BufferGeometry()
   const indices = new Uint16Array(capacity * 6)
@@ -67,7 +68,7 @@ export function createGroundRibbon({ capacity, lifetime, fade, fragment, premult
     lay(track: number, lx: number, ly: number, lz: number, rx: number, ry: number, rz: number, strength: number) {
       const pair = previous[track]
       const distance = Math.hypot(lx - pair[0], lz - pair[2])
-      if (joined[track] && distance < .12) return
+      if (joined[track] && distance < spacing) return
       const join = joined[track] && distance < 1
       const start = next * 24
       if (join) buffer.array.set(pair, start)

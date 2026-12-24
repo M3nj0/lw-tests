@@ -5,6 +5,9 @@ import { streetBands } from '../src/editor/corridor-catalog.ts'
 import { corridorSurfaceAt } from '../src/editor/corridor-surfaces.ts'
 import { createDrive, lockedRpm, stepDrive } from '../src/game/course.ts'
 import { besideSurface } from '../src/game/dev/surface-stage.ts'
+import { createDebris } from '../src/game/debris.ts'
+import { createParticles } from '../src/game/particles.ts'
+import { createSurfaceEffects } from '../src/game/surface-effects.ts'
 import { createTerrainMap, surfaceNumber, surfaces } from '../src/game/surfaces.ts'
 import { createTrack } from '../src/track.ts'
 
@@ -134,5 +137,79 @@ test('the lab finds a stretch of each surface next to the track', () => {
     for (let ahead = 0; ahead < 30; ahead += 2) for (const right of [-5.4, -3.6, 0, 3.6, 5.4]) near ||= terrain.surfaceAt(x + ahead * dx - right * dz, z + ahead * dz + right * dx) === surfaceNumber[id]
     assert.ok(near, id)
     if (id !== 'asphalt') assert.notEqual(terrain.surfaceAt(x, z), surfaceNumber[id], 'the car starts next to it')
+  }
+})
+
+// Drive on one surface with everything that it shows and sounds like.
+function shown(ground, kmh, seconds = 1, input = coast) {
+  const car = rolling(kmh, ground), calls = { roll: [], joint: [], tremble: [], parts: [] }
+  const particles = createParticles(), debris = createDebris(() => 0)
+  const effects = createSurfaceEffects({
+    particles, debris: { throw: chunk => { calls.parts.push(chunk.part); debris.throw(chunk) }, stats: debris.stats },
+    sound: { roll: (...levels) => calls.roll.push(levels), joint: level => calls.joint.push(level) },
+    camera: { tremble: level => calls.tremble.push(level) },
+  })
+  let most = 0
+  for (let i = 0; i < seconds / dt; i++) {
+    stepDrive(course, car, input, dt)
+    effects.observe(car, dt)
+    if (i % 2) continue
+    particles.advance(2 * dt)
+    debris.update(2 * dt)
+    effects.render(car, 2 * dt)
+    most = Math.max(most, particles.stats().live)
+  }
+  const [gravel, grass] = effects.group.children
+  return { car, calls, effects, most, emitted: particles.stats().emitted, tracks: { gravel: gravel.geometry.drawRange.count / 6, grass: grass.geometry.drawRange.count / 6 } }
+}
+
+test('asphalt and ground without data show and sound like nothing', () => {
+  for (const id of ['none', 'asphalt']) {
+    const { calls, emitted, tracks } = shown(only(id), 90)
+    assert.deepEqual([emitted, tracks, calls.roll, calls.joint, calls.parts], [0, { gravel: 0, grass: 0 }, [], [], []])
+    assert.ok(calls.tremble.every(level => level === 0))
+  }
+})
+
+test('each surface throws, sounds and keeps what belongs to it', () => {
+  const at = Object.fromEntries(['stone', 'paving', 'gravel', 'grass'].map(id => [id, shown(only(id), 70)]))
+  const heard = ({ calls }) => calls.roll.at(-1)?.map(level => level > 0)
+  assert.deepEqual([heard(at.stone), heard(at.gravel), heard(at.grass)], [[true, false, false], [false, true, false], [false, false, true]])
+  // Both axles cross a joint every 3 m.
+  const joints = at.paving.calls.joint.length, expected = 2 * at.paving.car.point[0] / 3
+  assert.ok(Math.abs(joints - expected) < 3, `${joints} joints`)
+  for (const id of ['stone', 'gravel', 'grass']) assert.equal(at[id].calls.joint.length, 0)
+  assert.ok(at.gravel.tracks.gravel > 100 && !at.gravel.tracks.grass)
+  assert.ok(at.grass.tracks.grass > 100 && !at.grass.tracks.gravel)
+  for (const id of ['stone', 'paving']) assert.ok(at[id].emitted > 0 && at[id].emitted < .2 * at.gravel.emitted, `${id} raises only a little dust`)
+  assert.ok(at.grass.calls.parts.length > 0 && at.grass.calls.parts.every(part => part === 'turf'))
+})
+
+test('a slide digs deeper, inside the particle budget', () => {
+  const slide = { ...coast, handbrake: true, steer: 1 }
+  for (const id of ['gravel', 'grass']) {
+    const [plain, dug] = [coast, slide].map(input => shown(only(id), 90, 1.2, input))
+    assert.ok(dug.calls.parts.length > plain.calls.parts.length, id)
+    assert.ok(dug.most < 700, `${dug.most} particles`)
+  }
+})
+
+test('tracks stay for the whole run, and a reset clears them and silences the ground', () => {
+  const { car, effects, calls } = shown(only('grass'), 60)
+  const [, grass] = effects.group.children, count = grass.geometry.drawRange.count
+  car.wheels.forEach(wheel => { wheel.surface = 1 })
+  car.activeTime += 1000
+  effects.observe(car, dt)
+  assert.equal(grass.geometry.drawRange.count, count)
+  effects.reset()
+  assert.equal(grass.geometry.drawRange.count, 0)
+  assert.deepEqual([calls.roll.at(-1), calls.tremble.at(-1)], [[0, 0, 0], 0])
+  effects.dispose()
+})
+
+test('what the wheels throw never changes the drive', () => {
+  for (const id of ['stone', 'gravel', 'grass']) {
+    const input = { ...gas, steer: 1 }, bare = run(rolling(70, only(id)), 1, input)
+    assert.deepEqual(motion(shown(only(id), 70, 1, input).car), motion(bare))
   }
 })

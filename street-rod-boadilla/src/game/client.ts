@@ -30,6 +30,7 @@ import { shiftIndicator } from './shift-indicator.ts'
 import { createSkidMarks } from './skid-marks.ts'
 import { drivingSound } from './sound.ts'
 import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
+import { createSurfaceEffects } from './surface-effects.ts'
 import { createTerrainMap } from './surfaces.ts'
 import { createSuspension } from './suspension.ts'
 import { capturePose, createDrivingCar, pullOut } from './vehicle.ts'
@@ -229,6 +230,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     active.addEventListener('abort', scars.dispose, { once: true })
     const crashes = createCrashEffects({ models: standing, scars, car, particles, debris, sound, camera: chase, refreshShadows: map.refreshShadows })
     active.addEventListener('abort', crashes.dispose, { once: true })
+    const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
+    map.scene.add(underfoot.group)
+    active.addEventListener('abort', underfoot.dispose, { once: true })
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()
 
@@ -363,6 +367,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       exhaust.reset()
       effects.reset()
       crashes.reset()
+      underfoot.reset()
       selectedGear = drive.gear
       lastPose = capturePose(drive)
       const staging = sampleCar(drive)
@@ -422,6 +427,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       exhaust.observe(drive, tickSeconds)
       effects.observe(drive)
       crashes.observe(drive)
+      underfoot.observe(drive, tickSeconds)
       marks.update(drive)
       sound.update(drive)
     }
@@ -480,6 +486,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         // The run is over, but a bollard in the air still has to come down.
         for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) stepLoose(drive, tickSeconds)
         crashes.render(drive, seconds, settling / tickSeconds)
+        underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
         chase.follow(car.group.position, lastHeading, 0, 0, 0, reducedMotion.matches, seconds)
       }
@@ -491,6 +498,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           exhaust.reset()
           effects.reset()
           crashes.reset()
+          underfoot.reset()
           car.group.visible = false
           parked.visible = true
           starter.reset()
@@ -543,6 +551,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         emitExhaust(drive.vx, drive.vz, seconds)
         effects.render(drive, seconds, reducedMotion.matches)
         crashes.render(drive, seconds, simulation.fraction)
+        underfoot.render(drive, seconds)
         chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, seconds, reducedMotion.matches)
         driveHud()
         if (drive.finishedAt !== undefined) {

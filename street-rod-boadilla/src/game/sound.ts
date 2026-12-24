@@ -104,6 +104,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const crack = gain(bed), thump = gain(bed), grind = gain(bed)
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
   const knock = gain(bed), thud = gain(bed), grate = gain(bed)
+  const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), joint = gain(bed)
   const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
@@ -190,6 +191,21 @@ export function createVoices(ctx: BaseAudioContext) {
   const shriek = filter('bandpass', 2750, grate)
   shriek.Q.value = 5
   noise.connect(shriek)
+  // Tyres on paving stones: a low drone whose level flutters with the stones.
+  const stones = ctx.createGain(), patter = ctx.createGain()
+  stones.gain.value = .5
+  stones.connect(cobbles)
+  noise.connect(filter('lowpass', 170, stones))
+  noise.connect(filter('bandpass', 310, stones))
+  patter.gain.value = 5
+  noise.connect(filter('lowpass', 34, patter))
+  patter.connect(stones.gain)
+  // Tyres pressing through grass and soil.
+  noise.connect(filter('lowpass', 290, turf))
+  noise.connect(filter('bandpass', 1900, turf))
+  // The edge of a slab under a tyre.
+  noise.connect(filter('bandpass', 880, joint))
+  noise.connect(filter('lowpass', 240, joint))
   // The start signal: a clear note with its octave.
   const tones = [[1, 1], [2, .35]].map(([octave, level]) => {
     const tone = ctx.createOscillator(), share = ctx.createGain()
@@ -222,6 +238,12 @@ export function createVoices(ctx: BaseAudioContext) {
   }
   crackle.loop = true
   crackle.connect(filter('lowpass', 5200, debris))
+  // Gravel is the same grains, denser, over a hiss.
+  const grit = ctx.createGain()
+  grit.gain.value = 1.5
+  grit.connect(crunch)
+  crackle.connect(filter('bandpass', 2400, grit))
+  noise.connect(filter('bandpass', 1300, crunch))
   for (const [seconds, side] of [[.17, -.8], [.29, .8]]) {
     const delay = ctx.createDelay(.5), again = ctx.createGain(), pan = ctx.createStereoPanner()
     delay.delayTime.value = seconds
@@ -238,7 +260,7 @@ export function createVoices(ctx: BaseAudioContext) {
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, ...tones.map(tone => tone.frequency),
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, cobbles.gain, crunch.gain, turf.gain, joint.gain, ...tones.map(tone => tone.frequency),
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
   let ringing: Required<BangLevels> & { at: number } = { at: -1, crack: 0, thump: 0, decay: 0, hold: 0 }
@@ -267,7 +289,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, cobbles, crunch, turf, joint, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       ringing.at = -1
@@ -356,6 +378,19 @@ export function createVoices(ctx: BaseAudioContext) {
       const at = Math.max(time, last)
       grate.gain.setTargetAtTime(.34 * level, at, .008)
       if (seconds) grate.gain.setTargetAtTime(0, at + .3 * seconds, .35 * seconds)
+    },
+    // How loud the tyres roll over paving stones, gravel and grass.
+    roll(stone: number, gravel: number, grass: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      cobbles.gain.setTargetAtTime(1.3 * stone, at, .05)
+      crunch.gain.setTargetAtTime(.55 * gravel, at, .04)
+      turf.gain.setTargetAtTime(.3 * grass, at, .05)
+    },
+    // One tyre crossing the joint between two slabs.
+    joint(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      joint.gain.setTargetAtTime(level, at, .001)
+      joint.gain.setTargetAtTime(0, at + .004, .012)
     },
     steam(level: number, time = ctx.currentTime) {
       hot.gain.setTargetAtTime(.1 * level, Math.max(time, last), .1)
@@ -459,6 +494,12 @@ export function drivingSound(signal: AbortSignal) {
     },
     grate(level: number, seconds?: number) {
       if (playing && context?.state === 'running') voices?.grate(level, seconds)
+    },
+    roll(stone: number, gravel: number, grass: number) {
+      if (playing && context?.state === 'running') voices?.roll(stone, gravel, grass)
+    },
+    joint(level: number) {
+      if (playing && context?.state === 'running') voices?.joint(level)
     },
     steam(level: number) {
       if (playing && context?.state === 'running') voices?.steam(level)

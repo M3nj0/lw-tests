@@ -49,14 +49,15 @@ const channelNames = Object.keys(limits) as ChannelName[]
 function cameraDirector() {
   const still = () => ({ value: 0, target: 0, hold: 0, attack: .08, release: .6 })
   const channels = Object.fromEntries(channelNames.map(name => [name, still()])) as Record<ChannelName, ReturnType<typeof still>>
-  let trauma = 0, shakeHold = 0, time = 0
+  let trauma = 0, shakeHold = 0, time = 0, hum = 0
   const wave = (x: number) => Math.sin(x) * .6 + Math.sin(2.3 * x + 1.7) * .4
 
   return {
     clear() {
       for (const name of channelNames) channels[name] = still()
-      trauma = shakeHold = time = 0
+      trauma = shakeHold = time = hum = 0
     },
+    tremble(level: number) { hum = level },
     // While a move holds, only an equal or stronger one replaces it.
     direct(beat: Beat, scale: number) {
       trauma = Math.min(1.3, trauma + (beat.shake ?? 0) * scale)
@@ -98,10 +99,10 @@ function cameraDirector() {
         look: channels.look.value,
         fov: channels.fov.value,
         slide: channels.slide.value + .5 * k * wave(26 * time),
-        rise: channels.rise.value + .4 * k * wave(34 * time + 5),
+        rise: channels.rise.value + .4 * k * wave(34 * time + 5) + .011 * hum * wave(97 * time),
         roll: channels.roll.value + .06 * k * wave(29 * time + 9),
         pan: .07 * k * wave(31 * time + 2),
-        tilt: .06 * k * wave(37 * time + 4),
+        tilt: .06 * k * wave(37 * time + 4) + .0016 * hum * wave(113 * time + 3),
       }
     },
   }
@@ -129,6 +130,8 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       lens(60)
     },
     direct(beat: Beat, scale = 1) { director.direct(beat, scale) },
+    // A fine, lasting vibration from the ground, 0 to 1. It holds until the next call.
+    tremble: director.tremble,
     // `directed` lets a move run out over a chase that stands still.
     follow(position: Vector3, yaw: number, vx: number, vz: number, seconds: number, reduced: boolean, directed = seconds) {
       const mps = Math.hypot(vx, vz)

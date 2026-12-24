@@ -32,6 +32,23 @@ Each wheel stores the row of its surface, and [dynamics.ts](../../src/game/dynam
 
 The tyres squeal and leave rubber only on firm ground.
 
+## What is shown
+
+[surface-effects.ts](../../src/game/surface-effects.ts) watches the wheels and never writes the drive. Asphalt and ground without data show nothing.
+
+| Surface | Thrown | Kept | Heard | Camera |
+| --- | --- | --- | --- | --- |
+| `stone` | A faint dust. | Nothing. | A low rumble that grows with speed. | A fine, fast vibration of 1 cm. |
+| `paving` | Pale dust. | Nothing. | A double tick, one for each axle, every 3 m. | 45% of that. |
+| `gravel` | Pale stones and plumes of dust behind each wheel, and chips in a slide. | Pale tracks. | A crunch. | 70%. |
+| `grass` | Blades, soil and brown dust, and whole sods where the tyres dig in. | Brown ruts. | A dull swish. | 40%. |
+
+The amounts grow with speed and more with the slip of each wheel. The dust keeps 30 to 70% of the speed of the car, so that it is in the picture before it passes the camera. The sods and chips come from the shared [debris pool](../../src/game/debris.ts), which keeps a third of its places free for crashes.
+
+The tracks are two [ground ribbons](../../src/game/ground-ribbon.ts) that do not fade. Each holds 16,000 pieces of 35 cm, which is 1.4 km with all four wheels off the road. After that the oldest ones go. `reset()` clears them for the next drive.
+
+Reduced motion turns the vibration off.
+
 ## Lab
 
 The **Crashes** section of the [lab](engine-failures.md#failure-lab) has a button for each surface. It places the car on the road next to a stretch of it, or 20 m before it when the road itself is made of it. The readout names the surface under each wheel.
