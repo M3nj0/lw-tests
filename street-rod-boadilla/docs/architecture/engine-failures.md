@@ -35,9 +35,12 @@ This follows the replay proposal in [drive replays](drive-replays.md): the rando
 
 ```text
 limiter:  s = 0.10 + 0.10 * clamp(kmh / 200)
-forced:   s = clamp(0.15 + 0.55 * over + 0.30 * fast)
-          over = clamp((shaftRpm - 8000) / 12000)      fast = clamp((kmh - 60) / 160)
+forced:   fast = clamp((kmh - 60) / 160)
+          above 15,400 RPM:  s = 0.70 + 0.15 * clamp((shaftRpm - 15400) / 9000) + 0.15 * fast
+          otherwise:         s = min(0.69, 0.15 + 0.55 * clamp((shaftRpm - 8000) / 12000) + 0.30 * fast)
 ```
+
+Any gear that forces the engine past twice its maximum revs gives an extreme failure. The maximum is 7700 RPM, so the limit is 15,400 RPM. That is about 127 km/h in first and 191 km/h in second. The higher gears cannot reach it at the car's top speed. The maintainer set this rule. Nothing below the limit is extreme.
 
 | Situation | Shaft RPM | `s` | Tier |
 | --- | --- | --- | --- |
@@ -47,9 +50,10 @@ forced:   s = clamp(0.15 + 0.55 * over + 0.30 * fast)
 | 140 km/h into second | 11,285 | 0.45 | serious |
 | 120 km/h into first | 14,509 | 0.56 | serious |
 | 220 km/h into third | 12,737 | 0.67 | serious |
-| 150 km/h into first | 18,137 | 0.78 | extreme |
-| 220 km/h into second | 17,734 | 0.90 | extreme |
-| 200 km/h into first | 24,180 | 0.96 | apex |
+| 130 km/h into first | 15,718 | 0.77 | extreme |
+| 150 km/h into first | 18,137 | 0.83 | extreme |
+| 220 km/h into second | 17,734 | 0.89 | extreme |
+| 200 km/h into first | 24,180 | 0.98 | apex |
 | **220 km/h, fifth into first** | 26,600 | **1.00** | apex |
 
 Tiers: **mild** `s < 0.35`, **serious** `0.35 ≤ s < 0.70`, **extreme** `s ≥ 0.70`, and **apex** is the top of extreme, `s ≥ 0.95`.

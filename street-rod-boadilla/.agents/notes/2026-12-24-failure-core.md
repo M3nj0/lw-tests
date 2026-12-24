@@ -11,6 +11,8 @@ The implementation departed from the design in these points.
 - The lab let key releases through to the game. A pedal held while clicking the lab could otherwise stick.
 - The severity of a real 220 km/h shift into first came out just under 1, because the car slows a little before the clutch bites.
 
+The maintainer then set a general rule for the extreme failures: any gear that forces more than twice the maximum revs causes one. The fifth-to-first shift at 220 km/h was only his example. A second commit applied the rule at 15,400 RPM, and the severity below that limit stayed under the extreme tier.
+
 The [failure suite](../../tests/game-failure.test.mjs) covered severity, the generator, the draw and both shows. All 158 tests, the type check and the game production build passed. `grep -rl "srb-failure-lab" dist-game` printed nothing. A stepped run in Chromium with software WebGL showed both outcomes from the chase camera, triggered from the lab and by real abuse. It also covered an armed failure, a repair followed by a second failure, and a new drive with a new seed. Draw calls stayed at 873 during `backfireBlast`.
 
 Frame time on a GPU, the sound by ear, the design review and the maintainer's visual review remained pending.

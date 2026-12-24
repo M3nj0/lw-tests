@@ -32,13 +32,28 @@ test('severity follows the cause, the shaft speed and the road speed', () => {
   for (const [cause, kmh, gear, expected, tier] of [
     ['limiter', 0, 0, .1, 'mild'], ['limiter', 200, 0, .2, 'mild'], ['forced', 70, 1, .19, 'mild'],
     ['forced', 140, 2, .45, 'serious'], ['forced', 120, 1, .56, 'serious'], ['forced', 220, 3, .67, 'serious'],
-    ['forced', 150, 1, .78, 'extreme'], ['forced', 220, 2, .9, 'extreme'], ['forced', 200, 1, .96, 'extreme'],
+    ['forced', 130, 1, .77, 'extreme'], ['forced', 150, 1, .82, 'extreme'], ['forced', 220, 2, .89, 'extreme'], ['forced', 200, 1, .98, 'extreme'],
   ]) {
     const severity = failureSeverity(cause, gear ? lockedRpm(kmh / 3.6, gear) : 7700, kmh / 3.6)
     assert.ok(Math.abs(severity - expected) < .01, `${cause} ${kmh} in ${gear}: ${severity}`)
     assert.equal(failureTier(severity), tier)
   }
   assert.equal(failureSeverity('forced', lockedRpm(220 / 3.6, 1), 220 / 3.6), 1)
+})
+
+test('any gear forced past twice the maximum revs is extreme, and nothing below that is', () => {
+  for (const kmh of [0, 60, 120, 220]) {
+    for (let rpm = 8000; rpm <= 30000; rpm += 50) {
+      const tier = failureTier(failureSeverity('forced', rpm, kmh / 3.6))
+      assert.equal(tier === 'extreme', rpm > 2 * 7700, `${rpm} RPM at ${kmh} km/h: ${tier}`)
+    }
+  }
+  for (const [gear, below, above] of [[1, 125, 132], [2, 188, 198]]) {
+    for (const [kmh, extreme] of [[below, false], [above, true]]) {
+      const car = moneyShift(rolling(kmh), gear)
+      assert.equal(failureTier(car.failureSeverity) === 'extreme', extreme, `${kmh} into ${gear}`)
+    }
+  }
 })
 
 test('the seeded generator is stable and stays inside its range', () => {

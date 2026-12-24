@@ -21,6 +21,8 @@ export type Outcome = {
   excludes: number                                               // mask of outcomes it cannot join
 }
 
+// The top of the engine's working range, where the limiter cuts in.
+const maxRpm = 7700
 const mild = 0, serious = 1, extreme = 2
 
 export const bit = Object.fromEntries(ids.map((id, i) => [id, 1 << i])) as Record<OutcomeId, number>
@@ -75,7 +77,10 @@ export function failureParam(seed: number, index: number, slot: number) {
 export function failureSeverity(cause: FailureCause, shaftRpm: number, speed: number) {
   const kmh = speed * 3.6
   if (cause === 'limiter') return .1 + .1 * clamp(kmh / 200)
-  return clamp(.15 + .55 * clamp((shaftRpm - 8000) / 12000) + .3 * clamp((kmh - 60) / 160))
+  const fast = clamp((kmh - 60) / 160)
+  // Any gear that forces more than twice the maximum revs is extreme. Road speed only sets how much.
+  if (shaftRpm > 2 * maxRpm) return .7 + .15 * clamp((shaftRpm - 2 * maxRpm) / 9000) + .15 * fast
+  return Math.min(.69, .15 + .55 * clamp((shaftRpm - 8000) / 12000) + .3 * fast)
 }
 
 export function failureTier(severity: number): Tier {
