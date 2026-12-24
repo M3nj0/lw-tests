@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bit, catalogue, drawFailure, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
-import { createFailureEffects } from '../src/game/failure-effects.ts'
+import { createFailureEffects, shows } from '../src/game/failure-effects.ts'
 import { tickSeconds } from '../src/game/clock.ts'
 
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
@@ -270,7 +270,7 @@ test('limping only ever joins a dropped exhaust', () => {
 })
 
 function stage(mask, reduced = false) {
-  const particles = [], bangs = [], pops = [], heat = []
+  const beats = [], particles = [], bangs = [], pops = [], heat = []
   const effects = createFailureEffects({
     particles: { emit: particle => particles.push({ ...particle }) },
     sound: { bang: levels => bangs.push(levels), pop: strength => pops.push(strength) },
@@ -283,6 +283,7 @@ function stage(mask, reduced = false) {
       setExhaustHeat: level => heat.push(level),
       restore() {},
     },
+    camera: { direct: (beat, scale) => beats.push([beat, scale]) },
     random: () => .5,
   })
   const drive = createDrive(course)
@@ -294,7 +295,7 @@ function stage(mask, reduced = false) {
   effects.observe(drive)
   effects.observe(drive)
   return {
-    effects, drive, particles, bangs, pops, heat,
+    effects, drive, beats, particles, bangs, pops, heat,
     play(seconds) { for (let i = 0; i < Math.round(seconds * 60); i++) effects.render(drive, 1 / 60, reduced) },
   }
 }
@@ -327,6 +328,32 @@ test('the backfire blast shoots flames, heats the pipes and respects reduced mot
     assert.equal(heat.at(-1), 0)
     assert.equal(effects.running, 0)
   }
+})
+
+test('each failure moves the camera once, by an amount that follows its severity', () => {
+  for (const [id, beat] of Object.entries({
+    puff: { push: .4, hold: .5, attack: .25, release: 1.2 },
+    backfireBlast: { shake: .3, push: -.5, fov: 2, hold: .15, attack: .04, release: .5 },
+    limp: { shake: .12, rise: -.15, hold: .4, release: .8 },
+  })) {
+    const { beats, play } = stage(bit[id])
+    play(2)
+    assert.deepEqual(beats, [[beat, .75]], id)
+  }
+})
+
+test('a failure leans to one side, fixed by its seed', t => {
+  const sides = []
+  t.mock.method(shows.puff, 'start', ({ side }) => sides.push(side))
+  const { effects, drive } = stage(0)
+  drive.failures = bit.puff
+  for (let seed = 1; seed <= 50; seed++) for (let i = 0; i < 2; i++) {
+    effects.reset()
+    drive.failureSeed = seed
+    effects.observe(drive)
+  }
+  for (let i = 0; i < 100; i += 2) assert.equal(sides[i], sides[i + 1])
+  assert.deepEqual([...new Set(sides)].sort(), [-1, 1])
 })
 
 test('losing a second cylinder plays the limp show again', () => {

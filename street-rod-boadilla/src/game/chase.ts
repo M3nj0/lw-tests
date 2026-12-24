@@ -24,9 +24,87 @@ export function angleBetween(from: number, to: number) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from))
 }
 
+// A camera move that dramatises an event. Every amount is optional.
+export type Beat = {
+  shake?: number     // trauma added, 0 to 1
+  push?: number      // metres towards the car, or away from it when negative
+  rise?: number      // metres up
+  slide?: number     // metres to the camera's right
+  yaw?: number       // radians of orbit round the car
+  roll?: number      // radians of tilt about the view axis
+  look?: number      // metres the aim point rises
+  fov?: number       // degrees added to the lens
+  attack?: number    // seconds to ease in
+  hold?: number      // seconds from the beat until the release starts
+  release?: number   // seconds to ease out
+}
+
+const limits = {
+  push: [-2.5, 1.5], rise: [-1.2, 1.2], slide: [-1.5, 1.5], yaw: [-.6, .6], roll: [-.14, .14], look: [0, 2.5], fov: [-6, 8],
+} as const
+type ChannelName = keyof typeof limits
+const channelNames = Object.keys(limits) as ChannelName[]
+
+function cameraDirector() {
+  const still = () => ({ value: 0, target: 0, hold: 0, attack: .08, release: .6 })
+  const channels = Object.fromEntries(channelNames.map(name => [name, still()])) as Record<ChannelName, ReturnType<typeof still>>
+  let trauma = 0, time = 0
+  const wave = (x: number) => Math.sin(x) * .6 + Math.sin(2.3 * x + 1.7) * .4
+
+  return {
+    clear() {
+      for (const name of channelNames) channels[name] = still()
+      trauma = time = 0
+    },
+    // While a move holds, only an equal or stronger one replaces it.
+    direct(beat: Beat, scale: number) {
+      trauma = Math.min(1, trauma + (beat.shake ?? 0) * scale)
+      const { attack = .08, hold = .4, release = .6 } = beat
+      for (const name of channelNames) {
+        const amount = beat[name]
+        if (amount === undefined) continue
+        const target = MathUtils.clamp(amount * scale, limits[name][0], limits[name][1])
+        const channel = channels[name]
+        if (channel.hold > 0 && Math.abs(target) < Math.abs(channel.target)) continue
+        Object.assign(channel, { target, hold, attack, release })
+      }
+    },
+    advance(seconds: number) {
+      time += seconds
+      trauma = Math.max(0, trauma - 1.6 * seconds)
+      for (const name of channelNames) {
+        const channel = channels[name]
+        if (channel.hold > 0) {
+          channel.value += (channel.target - channel.value) * (1 - Math.exp(-seconds / channel.attack))
+          channel.hold -= seconds
+        } else {
+          channel.value *= Math.exp(-seconds / channel.release)
+          if (Math.abs(channel.value) < 1e-4) channel.value = 0
+        }
+      }
+    },
+    // The offsets of this frame. The shake is part of the slide, the rise and the roll.
+    get pose() {
+      const k = trauma ** 2
+      return {
+        push: channels.push.value,
+        yaw: channels.yaw.value,
+        look: channels.look.value,
+        fov: channels.fov.value,
+        slide: channels.slide.value + .35 * k * wave(17 * time),
+        rise: channels.rise.value + .25 * k * wave(23 * time + 5),
+        roll: channels.roll.value + .045 * k * wave(19 * time + 9),
+      }
+    },
+  }
+}
+
+const plain: Record<ChannelName, number> = { push: 0, rise: 0, slide: 0, yaw: 0, roll: 0, look: 0, fov: 0 }
+
 export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: number) => number) {
   let heading = 0, speed = 0
   let baseY: number | undefined
+  const director = cameraDirector()
 
   function lens(fov: number) {
     if (camera.fov === fov) return
@@ -39,8 +117,10 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       heading = angle
       speed = 0
       baseY = undefined
+      director.clear()
       lens(60)
     },
+    direct(beat: Beat, scale = 1) { director.direct(beat, scale) },
     follow(position: Vector3, yaw: number, vx: number, vz: number, seconds: number, reduced: boolean) {
       const mps = Math.hypot(vx, vz)
       const forward = vx * Math.cos(yaw) + vz * Math.sin(yaw)
@@ -49,26 +129,31 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       heading += angleBetween(heading, aim) * (1 - Math.exp(-seconds / .12))
       speed = MathUtils.damp(speed, Math.min(220, mps * 3.6), 3.4, seconds)
       const low = Math.min(1, speed / 100), high = Math.max(0, (speed - 100) / 120)
-      const distance = 6.15 + 1.05 * low + 1.4 * high
+      director.advance(seconds)
+      const move = reduced ? plain : director.pose
+      const distance = Math.max(3.5, 6.15 + 1.05 * low + 1.4 * high - move.push)
       const height = 2.6 + .25 * low + .25 * high
       const ahead = 2.9 + 2.3 * low + 2.8 * high
-      lens(reduced ? 60 : 60 + 5 * low + 6 * high)
+      lens(reduced ? 60 : 60 + 5 * low + 6 * high + move.fov)
 
       baseY = MathUtils.damp(baseY ?? position.y, position.y, 11, seconds)
       const dx = Math.cos(heading), dz = Math.sin(heading)
-      const y = baseY + height
+      const backX = Math.cos(heading + move.yaw), backZ = Math.sin(heading + move.yaw)
+      const y = baseY + height + move.rise
       let radius = distance
       for (let r = 2.5; r < distance; r += .75) {
-        const floor = ground(position.x - dx * r, position.z - dz * r)
+        const floor = ground(position.x - backX * r, position.z - backZ * r)
         if (floor + .85 > baseY + 1 + (height - 1) * r / distance) {
           radius = Math.max(2.5, r - .75)
           break
         }
       }
-      const x = position.x - dx * radius, z = position.z - dz * radius
+      const x = position.x - backX * radius - backZ * move.slide
+      const z = position.z - backZ * radius + backX * move.slide
       const floor = ground(x, z)
       camera.position.set(x, Number.isFinite(floor) ? Math.max(floor + .85, y) : y, z)
-      camera.lookAt(position.x + dx * ahead, baseY + .87, position.z + dz * ahead)
+      camera.lookAt(position.x + dx * ahead, baseY + .87 + move.look, position.z + dz * ahead)
+      if (move.roll) camera.rotateZ(move.roll)
     },
   }
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Beat } from './chase.ts'
 import type { Drive } from './course.ts'
 import { emitSparks } from './exhaust.ts'
 import { bit, catalogue, failureParam, type Outcome, type OutcomeId } from './failure.ts'
@@ -13,6 +14,8 @@ type FailureCar = {
   restore(): void
 }
 
+type FailureCamera = { direct(beat: Beat, scale?: number): void }
+
 export type ShowContext = {
   drive: Drive
   severity: number
@@ -24,6 +27,8 @@ export type ShowContext = {
   backward: THREE.Vector3
   reduced: boolean
   random(): number
+  beat(beat: Beat): void                 // move the camera, by an amount that grows with the severity
+  side: -1 | 1                           // fixed direction for lateral moves of this outcome
 }
 
 export type Show = {
@@ -69,8 +74,9 @@ function smokeBall(context: ShowContext) {
 }
 
 const puff: Show = {
-  start({ sound }) {
+  start({ sound, beat }) {
     sound.bang({ crack: 0, thump: .5, decay: .09 })
+    beat({ push: .4, hold: .5, attack: .25, release: 1.2 })
   },
   frame(context, age, seconds) {
     for (const moment of [0, .12, .26]) if (reached(moment, age, seconds)) smokeBall(context)
@@ -86,14 +92,16 @@ const limp: Show = {
   start(context) {
     const { drive, sound, particles, outlets, backward, random } = context
     sound.bang({ crack: .6, thump: .5, decay: .06 })
+    context.beat({ shake: .12, rise: -.15, hold: .4, release: .8 })
     smokeBall(context)
     for (const outlet of outlets) emitSparks(particles, random, outlet, backward, drive.vx, drive.vz, 8)
   },
 }
 
 const backfireBlast: Show = {
-  start({ drive, sound, car, particles, outlets, backward, reduced, random }) {
+  start({ drive, sound, car, particles, outlets, backward, reduced, random, beat }) {
     sound.bang({ crack: 1.1, thump: .9, decay: .12, hold: .03 })
+    beat({ shake: .3, push: -.5, fov: 2, hold: .15, attack: .04, release: .5 })
     car.setExhaustHeat(1)
     for (const outlet of outlets) {
       emitSparks(particles, random, outlet, backward, drive.vx, drive.vz, 15)
@@ -140,13 +148,14 @@ const backfireBlast: Show = {
   },
 }
 
-const shows: Partial<Record<OutcomeId, Show>> = { puff, limp, backfireBlast }
+export const shows: Partial<Record<OutcomeId, Show>> = { puff, limp, backfireBlast }
 
 // Presentation only. It watches the drive for new outcomes and plays one show for each.
-export function createFailureEffects({ particles, sound, car, random = Math.random }: {
+export function createFailureEffects({ particles, sound, car, camera, random = Math.random }: {
   particles: Pick<Particles, 'emit'>
   sound: FailureSound
   car: FailureCar
+  camera: FailureCamera
   random?: () => number
 }) {
   const outlets = [new THREE.Vector3(), new THREE.Vector3()] as const
@@ -161,10 +170,12 @@ export function createFailureEffects({ particles, sound, car, random = Math.rand
   function begin(drive: Drive, { id, index }: Outcome) {
     const show = shows[id]
     if (!show) return
-    const seed = drive.failureSeed
+    const { failureSeed: seed, failureSeverity: severity } = drive
     const context: ShowContext = {
-      drive, severity: drive.failureSeverity, param: slot => failureParam(seed, index, slot),
+      drive, severity, param: slot => failureParam(seed, index, slot),
       particles, sound, car, outlets, backward, reduced: reducedMotion, random,
+      beat: beat => camera.direct(beat, .5 + .5 * severity),
+      side: failureParam(seed, index, 7) < .5 ? -1 : 1,
     }
     show.start?.(context)
     if (show.frame) running.push({ show, context, age: 0 })

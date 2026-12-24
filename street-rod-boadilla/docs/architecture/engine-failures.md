@@ -118,6 +118,12 @@ When one event mixes delayed and immediate endings, the engine dies at once and 
 
 The torque fades out over the last 2 m/s below the top speed and never brakes the car. A car that loses a cylinder at speed coasts down, and it can pass the limit downhill.
 
+## Camera direction
+
+Each show can move the [chase camera](../../src/game/chase.ts) with a beat: a shake plus any of seven channels, `push`, `rise`, `slide`, `yaw`, `roll`, `look` and `fov`. A channel eases to its amount, holds it and releases it. While it holds, only an equal or stronger beat replaces it, so two outcomes at once give the stronger move.
+
+Beats are written for severity 1 and `context.beat` scales their amounts by `0.5 + 0.5 * s`. `context.side` is -1 or 1, fixed by the failure seed, and gives lateral moves a direction. The offsets go on top of the solved chase pose and never feed back into it. The camera stays at least 0.85 m above the ground, and a beat never brings it closer to the car than 3.5 m. Reduced motion skips every offset.
+
 ## Failure lab
 
 `npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, arms them for the next real failure, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.

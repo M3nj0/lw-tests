@@ -181,7 +181,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     map.scene.add(particles.mesh)
     active.addEventListener('abort', particles.dispose, { once: true })
     const exhaust = createExhaust(particles, { pop: strength => sound.pop(strength) })
-    const effects = createFailureEffects({ particles, sound, car })
+    const effects = createFailureEffects({ particles, sound, car, camera: chase })
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()
 

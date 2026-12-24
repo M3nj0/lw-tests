@@ -142,6 +142,99 @@ test('chase widens smoothly at speed, respects reduced motion and terrain cleara
   assert.ok(camera.position.x >= -4 || camera.position.y >= 5.85)
 })
 
+// Two chase cameras behind the same car. Only `moved` takes the beats.
+function film(ground = () => 0, reduced = false) {
+  const plain = new THREE.PerspectiveCamera(60), moved = new THREE.PerspectiveCamera(60)
+  const chases = [chaseCamera(plain, ground), chaseCamera(moved, ground)]
+  const car = new THREE.Vector3()
+  function play(seconds, check) {
+    for (let i = 0; i < Math.round(seconds * 120); i++) {
+      for (const chase of chases) chase.follow(car, 0, 0, 0, 1 / 120, reduced)
+      check?.()
+    }
+  }
+  for (const chase of chases) chase.start(0)
+  play(1)
+  return {
+    plain, moved, play, chase: chases[1],
+    settled() {
+      assert.deepEqual(moved.position.toArray(), plain.position.toArray())
+      assert.deepEqual(moved.quaternion.toArray(), plain.quaternion.toArray())
+      assert.equal(moved.fov, plain.fov)
+    },
+  }
+}
+
+const orbit = camera => Math.atan2(-camera.position.z, -camera.position.x)
+const tilt = camera => new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y
+const aim = camera => camera.getWorldDirection(new THREE.Vector3()).y
+
+test('each camera move goes its own way, stays within its amount and returns to the plain pose', () => {
+  // The car faces +X, so the camera sits at -X and its right is +Z.
+  for (const [beat, measure, amount] of [
+    [{ push: 1 }, camera => camera.position.x, 1],
+    [{ push: -1 }, camera => camera.position.x, -1],
+    [{ rise: .8 }, camera => camera.position.y, .8],
+    [{ slide: 1 }, camera => camera.position.z, 1],
+    [{ yaw: .4 }, orbit, .4],
+    [{ roll: .1 }, tilt, .1],
+    [{ look: 1 }, aim, .2],
+    [{ fov: -5 }, camera => camera.fov, -5],
+  ]) {
+    const { plain, moved, play, chase, settled } = film()
+    settled()
+    chase.direct(beat)
+    play(.4)
+    const share = (measure(moved) - measure(plain)) / amount
+    assert.ok(share > .5 && share <= 1 + 1e-9, `${JSON.stringify(beat)}: ${share}`)
+    play(.6 * 12)
+    settled()
+  }
+})
+
+test('camera moves are limited, scaled and won by the stronger beat', () => {
+  const wild = film()
+  wild.chase.direct({ push: 10, roll: 3, yaw: 3, fov: 90, hold: 1 })
+  wild.play(1, () => {
+    const { x, z } = wild.moved.position
+    assert.ok(Math.hypot(x, z) >= 3.5 && Math.hypot(x, z) >= 6.15 - 1.5 - 1e-9)
+    assert.ok(orbit(wild.moved) <= .6 && Math.abs(tilt(wild.moved)) <= .14 && wild.moved.fov <= 68)
+  })
+  for (const [beats, reach] of [
+    [[[{ push: 1 }], [{ push: .3 }]], 1], [[[{ push: .3 }], [{ push: 1 }]], 1], [[[{ push: 1 }, .5]], .5],
+  ]) {
+    const { plain, moved, play, chase } = film()
+    for (const beat of beats) chase.direct(...beat)
+    play(.4)
+    assert.ok(Math.abs(moved.position.x - plain.position.x - reach) < .02)
+  }
+})
+
+test('a camera shake is small, short and leaves nothing behind', () => {
+  const { plain, moved, play, chase, settled } = film()
+  let peak = 0
+  chase.direct({ shake: 1 })
+  play(1, () => { peak = Math.max(peak, moved.position.distanceTo(plain.position)) })
+  assert.ok(peak > .1 && peak < .4, `${peak} m`)
+  settled()
+})
+
+test('camera moves stay above the ground, stop with reduced motion and end at the start', () => {
+  const hill = film(x => x < -4 ? 1.9 : 0)
+  hill.chase.direct({ rise: -1.2, slide: 1, hold: 1 })
+  hill.play(1, () => assert.ok(hill.moved.position.y >= (hill.moved.position.x < -4 ? 1.9 : 0) + .85 - 1e-9))
+  const strong = { shake: 1, push: 1, rise: 1, slide: 1, yaw: .5, roll: .1, look: 1, fov: 5, hold: 2 }
+  const calm = film(undefined, true)
+  calm.chase.direct(strong)
+  calm.play(1, calm.settled)
+  const again = film()
+  again.chase.direct(strong)
+  again.play(.3)
+  again.chase.start(0)
+  again.play(1)
+  again.settled()
+})
+
 test('reversing straight keeps the camera centered behind the hatch', () => {
   const camera = new THREE.PerspectiveCamera(60)
   const chase = chaseCamera(camera, () => 0)
