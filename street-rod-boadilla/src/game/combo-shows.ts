@@ -1,5 +1,5 @@
 import { anchors } from '../rally-car.ts'
-import { oilFlood, ringsEnd, type ComboId } from './combos.ts'
+import { oilFlood, ringsEnd, silence, type ComboId } from './combos.ts'
 import { emitSparks } from './exhaust.ts'
 import { failureMoment } from './failure.ts'
 import type { Flying } from './props.ts'
@@ -429,8 +429,22 @@ function pistonShot(): Show {
   }
 }
 
+// A puff, a dead engine and nothing else, while the camera leans in. The real failure follows.
+const falseAlarm: Show = {
+  start(context) {
+    shows.puff!.start!(context)
+    context.beat({ push: 1.5, look: .3, roll: .02 * context.side, attack: .7, hold: silence - .1, release: .15 })
+  },
+  frame(context, age, seconds) {
+    if (age >= silence) return false
+    // Metal that cools down, slower and slower.
+    for (const moment of [.7, .95, 1.3, 1.8]) if (reached(moment, age, seconds)) context.sound.tick(.35)
+    return shows.puff!.frame!(context, age, seconds)
+  },
+}
+
 export const comboShows: Record<ComboId, Show> = {
-  smokeRings, pressureCooker, exhaustCannon, fireOut,
+  smokeRings, pressureCooker, exhaustCannon, fireOut, falseAlarm,
   // These remember what they did, so every failure gets its own.
   get oilFire() { return oilFire() },
   get machineGun() { return machineGun() },

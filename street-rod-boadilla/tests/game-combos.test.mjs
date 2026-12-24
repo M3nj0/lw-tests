@@ -1,14 +1,17 @@
 import * as THREE from 'three'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { combos, combosIn, comboBit, pickCombos } from '../src/game/combos.ts'
-import { blowEngine, createDrive, stepDrive } from '../src/game/course.ts'
+import { combos, combosIn, comboBit, cryWolf, pickCombos } from '../src/game/combos.ts'
+import { blowEngine, createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { bit, catalogue, drawFailure, failureMoment } from '../src/game/failure.ts'
 import { createFailureEffects } from '../src/game/failure-effects.ts'
 import { tickSeconds } from '../src/game/clock.ts'
 
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
+const coast = { throttle: false, brake: false, steer: 0 }
 const outcomesOf = ({ needs, spark }) => needs | (spark & -spark)
+// These come from the outcomes. A false alarm has a rule of its own.
+const drawn = combos.filter(({ needs }) => needs)
 
 // Play a forced combo and note what it asks for, with the age at which it did.
 function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, each = () => {} } = {}) {
@@ -48,6 +51,7 @@ function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, ea
     each(drive, age)
     drive.point = [drive.point[0] + drive.vx / 60, drive.point[1]]
     drive.failureAge = age
+    if (drive.held && age >= drive.heldFor) blowEngine(drive, drive.held, .6)
     effects.observe(drive)
     effects.render(drive, 1 / 60, reduced)
   }
@@ -69,11 +73,11 @@ test('the combos keep their fixed bits and can really be drawn', () => {
     const mask = drawFailure({ rng: seed, cylinders: 4 }, severity)
     for (const { id } of combosIn(pickCombos(mask, mask, seed * 7919))) seen.add(id)
   }
-  assert.equal(seen.size, combos.length)
+  assert.equal(seen.size, drawn.length)
 })
 
 test('a combo needs its outcomes, plays as often as its chance and never moves the generator', () => {
-  for (const { bit: one, needs, spark, chance } of combos) {
+  for (const { bit: one, needs, spark, chance } of drawn) {
     const mask = needs | (spark & -spark)
     let played = 0
     for (let seed = 1; seed <= 4000; seed++) {
@@ -97,7 +101,7 @@ test('a combo needs its outcomes, plays as often as its chance and never moves t
 })
 
 test('a combo does not change how the car drives', () => {
-  for (const combo of combos) {
+  for (const combo of drawn) {
     const [one, other] = [0, combo.bit].map(plan => {
       const car = createDrive(course, undefined, 5)
       Object.assign(car, { speed: 40, forwardSpeed: 40, gear: 4, rpm: 5000, comboPlan: plan })
@@ -208,6 +212,44 @@ test('one piston flies up with a trail and rings on the road when it lands', () 
   const trail = of('particle').filter(({ args: [p] }) => p.alpha === .65).map(({ args: [p] }) => p.y)
   assert.ok(Math.max(...trail) > 14)
   assert.ok(of('clang').some(({ age }) => Math.abs(age - .55 - 34 / 9.81) < .04))
+})
+
+test('a false alarm holds back the same failure for two seconds of silence', () => {
+  let alarms = 0
+  for (let seed = 1; seed <= 400; seed++) {
+    const car = createDrive(course, undefined, seed)
+    Object.assign(car, { speed: 220 / 3.6, forwardSpeed: 220 / 3.6, gear: 5, rpm: 7000 })
+    const twin = { ...car, rng: seed, comboPlan: comboBit.oilFire }
+    for (const one of [car, twin]) requestShift(one, 1)
+    let waited = 0
+    for (let i = 0; i < 360 && !car.failures; i++) {
+      for (const one of [car, twin]) if (!one.failures) stepDrive(course, one, coast, tickSeconds)
+      if (car.held) {
+        waited++
+        assert.ok(car.engineFailed && !car.failures && car.throttle === 0)
+      }
+    }
+    assert.ok(car.failures && car.engineFailed && !car.held)
+    // Same outcomes and same details. Only the moment differs.
+    for (const key of ['failures', 'failureSeed', 'rng']) assert.equal(car[key], twin[key], `${seed}: ${key}`)
+    assert.equal(Boolean(car.combos & comboBit.falseAlarm), waited > 0)
+    if (!waited) continue
+    alarms++
+    assert.ok(Math.abs(waited * tickSeconds - 2.2) < .02, `${waited}`)
+  }
+  assert.ok(alarms > 20 && alarms < 62, `${alarms}`)
+  // A mild failure or a limping engine never pretends.
+  for (let seed = 1; seed < 2000; seed++) {
+    assert.ok(!cryWolf(seed, bit.puff, 0, .3) && !cryWolf(seed, bit.limp, 0, .6) && !cryWolf(seed, bit.seize, bit.limp, .6))
+  }
+})
+
+test('a false alarm shows a puff first and the whole failure afterwards', () => {
+  const { of, drive } = play('falseAlarm', 5, { extra: bit.bonnetBlast })
+  assert.equal(drive.failures, bit.bonnetBlast)
+  assert.deepEqual(of('boom').map(({ age, args }) => [Math.round(age * 10) / 10, args[0]]), [[2.2, 1.4]])
+  assert.ok(of('particle').some(({ age, args: [p] }) => age < .5 && p.r < .05))
+  assert.ok(of('camera').some(({ age, args: [beat] }) => age < .1 && beat.push === 1.5))
 })
 
 test('every combo ends clean after a reset and stays inside the pools', () => {

@@ -4,14 +4,14 @@ import { bit, failureParam } from './failure.ts'
 // outcomes are drawn. Its roll is a hash of the failure seed, not a number of the generator.
 
 // Bit positions. They are fixed for good.
-const ids = ['oilFire', 'machineGun', 'smokeRings', 'pressureCooker', 'fuse', 'torch', 'exhaustCannon', 'fireOut', 'pistonShot'] as const
+const ids = ['oilFire', 'machineGun', 'smokeRings', 'pressureCooker', 'fuse', 'torch', 'exhaustCannon', 'fireOut', 'pistonShot', 'falseAlarm'] as const
 export type ComboId = typeof ids[number]
 
 export type Combo = {
   id: ComboId
   index: number
   bit: number
-  needs: number      // every one of these outcomes
+  needs: number      // every one of these outcomes. 0 for a combo that has a rule of its own
   spark: number      // and at least one of these, unless it is 0
   chance: number     // how often it plays when its outcomes are there
   replaces: number   // outcomes whose own show it plays itself
@@ -40,6 +40,7 @@ export const combos: readonly Combo[] = [
   combo('exhaustCannon', .6, bit.backfireBlast | bit.exhaustDrop, { replaces: bit.exhaustDrop }),
   combo('fireOut', .6, bit.engineFire | bit.geyser, { replaces: bit.engineFire | bit.geyser }),
   combo('pistonShot', .6, bit.rodThrow | bit.bonnetPop),
+  combo('falseAlarm', .1, 0),
 ]
 
 export function combosIn(mask: number) {
@@ -54,6 +55,14 @@ export function pickCombos(mask: number, fresh: number, seed: number) {
   }, 0)
 }
 
+// Whether a failure hides behind a harmless puff first. Only the first failure of a drive can,
+// if it is serious, and never one that leaves the engine running. The roll is a hash of the generator's state, which stays as it is.
+export function cryWolf(rng: number, mask: number, before: number, severity: number) {
+  const { index, chance } = combos[ids.indexOf('falseAlarm')]
+  return !before && severity >= .35 && !(mask & bit.limp) && failureParam(rng, comboSlot + index, 0) < chance
+}
+
 // Timing that a combo shares with the show of its ingredient, in seconds.
 export const oilFlood = 4.5   // how long the sump pours when its oil burns
+export const silence = 2.2    // between a false alarm and the real failure
 export const ringsEnd = 1.9   // when the smoke screen starts, once the rings have gone

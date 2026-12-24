@@ -29,6 +29,7 @@ All new state is flat numbers on `Motion`, so the existing shallow copies in tes
 | `frontDrop` | Metres the front wheel contacts have come up since `bonnetBlast` folded the wheels, 0 to 0.113. |
 | `combos` | Bit mask of the [combos](#combos) of this drive. Bit `i` is index `i` of their list. |
 | `comboPlan` | Combos to force at the next failure instead of rolling them. 0 means roll. Only tests and the development panel write it. |
+| `held` | Outcomes that a false alarm holds back, or 0. `heldFor` counts down the seconds until they happen. |
 
 `engineFailed` keeps its meaning: the engine is dead. An engine that limps or is still dying has `engineFailed` false. A drive whose `engineFailed` is set by hand with `failures` 0, as one existing test does, behaves exactly as today.
 
@@ -216,7 +217,7 @@ Lasting smoke and fire go through `stream`, and bursts through `particles`. Abov
 
 A combo is what happens when outcomes of the same failure react to each other: something that none of them does alone. [combos.ts](../../src/game/combos.ts) lists them, and [combo-shows.ts](../../src/game/combo-shows.ts) plays them. Several can play in one failure.
 
-`pickCombos` looks at the outcomes of the drive after each failure. It rolls every combo that the new outcomes complete with a hash of the failure seed, from slot 32 on. It takes no number from the generator, so combos never change which outcomes are drawn or how the car drives. `combos` keeps the ones that play. `comboPlan` forces them once, for the lab and the tests.
+`pickCombos` looks at the outcomes of the drive after each failure. It rolls every combo that the new outcomes complete with a hash of the failure seed, from slot 32 on. It takes no number from the generator, so combos never change which outcomes are drawn. Only `falseAlarm` touches the drive: it stops the engine and holds the same failure back. The draw has already happened by then, so outcomes and details stay the same. `combos` keeps the ones that play. `comboPlan` forces them once, for the lab and the tests.
 
 | Combo | Outcomes | Chance | What is new |
 | --- | --- | --- | --- |
@@ -229,6 +230,7 @@ A combo is what happens when outcomes of the same failure react to each other: s
 | `exhaustCannon` | `backfireBlast` and `exhaustDrop` | 60% | The bang shoots the exhaust off at 0.3 s. It passes beside the camera and bounces down the road, and the car goes on without it. |
 | `fireOut` | `engineFire` and `geyser` | 60% | The fire bursts the radiator after 3.6 s and a white cloud puts it out. Half of the times it flares up again at 7 s with a small fireball. |
 | `pistonShot` | `rodThrow` and `bonnetPop` | 60% | One piston climbs 15 m with a white trail. The camera looks up after it, and it rings on the road 3.5 s later. |
+| `falseAlarm` | any first serious or extreme failure, except `limp` | 10% | A puff and a dead engine, 2.2 s of silence while the camera leans in, and then the real failure. |
 
 A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. A show can also step aside for a combo, as `smokeScreen`, `tankBlast` and the oil of `rodThrow` do. Give a new combo the next free bit and never move the old ones.
 

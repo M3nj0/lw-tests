@@ -538,7 +538,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const repair = () => {
         Object.assign(drive, {
           engineFailed: false, damage: 0, frontDrop: 0, limiterExposure: 0, rpm: 900,
-          failures: 0, combos: 0, failureAge: 0, failureSeverity: 0, cylinders: 4, missPhase: 0,
+          failures: 0, combos: 0, held: 0, failureAge: 0, failureSeverity: 0, cylinders: 4, missPhase: 0,
         })
         car.restore()
         effects.reset()

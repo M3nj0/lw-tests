@@ -96,7 +96,8 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         const { bit, needs, spark } = combos[Number(button.dataset.combo)]
         // The lowest bit of the spark is the mildest outcome that completes it. Selected ones join in.
         const extra = mask & spark ? 0 : spark & -spark
-        host.blow(mask | needs | extra, severity, bit)
+        // A combo without outcomes of its own goes with the selected ones, or with a draw.
+        host.blow(mask | needs | extra || drawFailure(host.drive(), severity), severity, bit)
         break
       }
       case 'random':

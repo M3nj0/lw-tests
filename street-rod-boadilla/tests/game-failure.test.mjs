@@ -27,7 +27,7 @@ function rolling(kmh, seed) {
 
 function moneyShift(car, gear = 1) {
   requestShift(car, gear)
-  for (let i = 0; i < 20 && !car.failures; i++) stepDrive(course, car, coast, tickSeconds)
+  for (let i = 0; i < 300 && !car.failures; i++) stepDrive(course, car, coast, tickSeconds)
   return car
 }
 
