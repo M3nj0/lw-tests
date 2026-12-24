@@ -63,6 +63,9 @@ export type Harm = {
   bias: number                            // share of the lock by which the steering is off, positive to the right
   push: number                            // share of the pull of the engine that still reaches the road
   crab: number                            // radians by which the car goes askew
+  steaming: number                        // seconds since the radiator burst, 0 while it is whole
+  life: number                            // seconds that the engine still runs without it
+  dead: boolean                           // the engine has stopped for the rest of the run
   dents: Dent[]                           // the last ones, oldest first
   dentCount: number                       // of the whole run
   noseCrush: number; tailCrush: number    // metres by which each end is shorter
@@ -74,7 +77,7 @@ export function createHarm(): Harm {
   return {
     outcomes: 0, plan: 0, lamps: lamps.map(() => 'whole'), panes: panes.map(() => ({ crack: 0, burst: false, fuse: 0, ahead: 0, right: 0, up: 0 })), pending: false,
     parts: Object.fromEntries(parts.map(id => [id, { state: 'fixed', side: 1, hold: 0 }])) as Record<PartId, Part>, hanging: 0,
-    limbs: [0, 1, 2, 3].map(() => ({ jam: 0, cuts: false, flat: false, rim: false, left: 0, bent: 0, lost: false, hold: 1, drag: 0, drop: 0 })), lame: false, toe: 0, bias: 0, push: 1, crab: 0,
+    limbs: [0, 1, 2, 3].map(() => ({ jam: 0, cuts: false, flat: false, rim: false, left: 0, bent: 0, lost: false, hold: 1, drag: 0, drop: 0 })), lame: false, toe: 0, bias: 0, push: 1, crab: 0, steaming: 0, life: 0, dead: false,
     dents: [], dentCount: 0, noseCrush: 0, tailCrush: 0, roofLeft: 0, roofRight: 0, contacts: 0, slams: 0,
   }
 }
@@ -241,6 +244,13 @@ function puncture(harm: Harm, wheel: number, lasts: number) {
   limb.jam = 0
 }
 
+// An engine without water coughs in its last moments.
+const coughs = 1.4
+export function coughing({ steaming, life }: Harm) {
+  const left = life - steaming
+  return steaming > 0 && left < coughs && Math.floor(left * 8) % 2 === 0
+}
+
 // The troubles that take their time: a tyre that rubs itself free, and a flat one that goes to pieces.
 function limp(car: Damaged, dt: number) {
   const { harm, speed } = car
@@ -309,6 +319,11 @@ const deeds: Record<HarmId, (car: Damaged, blow: Blow, chance: (slot: number) =>
   },
   lostWheel({ harm }, blow) {
     harm.limbs[wheelOf(blow)].lost = true
+  },
+  radiator({ harm }, _, chance) {
+    if (harm.steaming) return
+    harm.steaming = 1e-6
+    harm.life = 3 + 3 * chance(0)
   },
 }
 
@@ -382,6 +397,10 @@ export function suffer(car: Damaged, dt: number) {
     }
   }
   if (harm.lame) limp(car, dt)
+  if (harm.steaming) {
+    harm.steaming += dt
+    harm.dead ||= harm.steaming >= harm.life
+  }
   // What hangs shakes itself off while the car moves, sooner the faster it goes.
   if (harm.hanging && car.speed > 3) {
     const wear = dt * clamp(car.speed / 14, .3, 2)

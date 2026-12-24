@@ -8,6 +8,13 @@ export const stageSpeeds: Record<CrashTier, number> = { tap: 4, scrape: 14, hit:
 const slide = 1.1
 
 // How the car has to move, and where a bollard has to stand in car space, for the car to hit it with a zone at a closing speed.
+// The middle of each zone on the outline of the car, for damage without a crash.
+export function placeOf(zone: Side) {
+  const right = zone.endsWith('right') ? 1 : zone.endsWith('left') ? -1 : 0
+  if (zone === 'left' || zone === 'right') return { ahead: .2, right: right * footprint.width }
+  return { ahead: (zone.startsWith('front') ? 1 : -1) * (right ? 1.7 : footprint.length), right: right * .85 }
+}
+
 export function stageImpact(zone: Side, kmh: number, radius: number) {
   const closing = kmh / 3.6
   if (zone === 'left' || zone === 'right') {

@@ -3,7 +3,7 @@ import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
 import { collide, createCrashState, fly, gyration, setVelocity, stepLoose, type Obstacles } from './collision.ts'
 import { createFlight, landed, stumble, takeOff } from './chassis.ts'
-import { createHarm, suffer } from './damage.ts'
+import { coughing, createHarm, suffer } from './damage.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
@@ -118,12 +118,17 @@ export function blowEngine(car: Motion, mask: number, severity: number) {
 }
 
 function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boolean, dt: number) {
-  const pedal = input.throttle && !input.brake
+  const pedal = input.throttle && !input.brake && !coughing(car.harm)
   car.shiftTime = input.clutch && car.gear !== 0 ? .16 : Math.max(0, car.shiftTime - dt)
   car.shudder = 0
-  if (car.engineFailed) {
+  if (car.harm.dead) {
+    car.throttle = car.clutch = 0
+    car.limiterCut = false
+  }
+  if (car.engineFailed || car.harm.dead) {
     car.rpm = Math.max(0, car.rpm - dt * 9500)
-    return 0
+    // An engine that a crash has stopped holds the car back through the gearbox, until the driver lets it roll.
+    return !car.engineFailed && loaded && car.gear !== 0 && !input.clutch ? -1.2 : 0
   }
   const bite = clamp(1 - car.shiftTime / .1)
   const disengaged = car.gear === 0 || input.clutch
@@ -252,7 +257,7 @@ function idle(car: Motion, input: DriveInput, forward: number) {
 function soar(car: Motion, input: DriveInput, dt: number) {
   const [fromX, fromZ] = car.point
   powertrain(car, input, 0, false, dt)
-  if (car.cylinders < 4 && !car.engineFailed) misfire(car, dt)
+  if (car.cylinders < 4 && !car.engineFailed && !car.harm.dead) misfire(car, dt)
   car.steering += (-input.steer * radians * steering[0][1] - car.steering) * (1 - Math.exp(-dt / .12))
   car.rearSlide *= Math.exp(-dt / .16)
   const turned = idle(car, input, car.forwardSpeed) * dt / radius
@@ -268,12 +273,12 @@ function struggle(car: Motion, input: DriveInput, dt: number) {
   car.pinned += dt
   car.touchAge += dt
   powertrain(car, { ...input, throttle: input.throttle && car.rpm < 6200 }, 0, false, dt)
-  if (car.cylinders < 4 && !car.engineFailed) misfire(car, dt)
+  if (car.cylinders < 4 && !car.engineFailed && !car.harm.dead) misfire(car, dt)
   car.steering += (-input.steer * radians * steering[0][1] - car.steering) * (1 - Math.exp(-dt / .12))
   car.speed = car.forwardSpeed = car.vx = car.vz = car.yawRate = car.sideslip = car.stun = 0
   stepSuspension(car, car.point, car.heading, 0, 0, 0, dt)
   const turned = Math.min(26, Math.abs(idle(car, input, 0))) * Math.sign(car.gear)
-  const pulls = !car.engineFailed && car.gear !== 0 && !input.clutch && input.throttle && !input.brake
+  const pulls = !car.engineFailed && !car.harm.dead && car.gear !== 0 && !input.clutch && input.throttle && !input.brake
   car.skid = 0
   for (const wheel of car.wheels) {
     const driven = wheel.ahead > 0 && pulls
@@ -345,7 +350,7 @@ function move(car: Motion, input: DriveInput, dt: number) {
   // A seized engine holds the driven wheels through the gearbox. The clutch
   // pedal, neutral, or a clutch that has not bitten yet lets them roll.
   car.seized = (car.failures & seizedMask) !== 0 && car.gear !== 0 && !input.clutch && car.shiftTime < .1
-  if (car.cylinders < 4 && !car.engineFailed) misfire(car, dt)
+  if (car.cylinders < 4 && !car.engineFailed && !car.harm.dead) misfire(car, dt)
   const drive = sign === gearSign ? torqueDemand : -Math.abs(torqueDemand)
   const support = clamp(load / (mass * gravity))
   const grip = support * car.grip

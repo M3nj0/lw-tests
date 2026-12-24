@@ -4,12 +4,14 @@ import test from 'node:test'
 import { createObstacles, kinds } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { biteOf, inflict, limits, parts, suffer } from '../src/game/damage.ts'
-import { drawHarm, harmBit, harmsIn } from '../src/game/damage-outcomes.ts'
+import { drawHarm, harmBit, harmOutcomes, harmsIn } from '../src/game/damage-outcomes.ts'
 import { pieceIndex } from '../src/car-parts.ts'
 import { createDamageEffects } from '../src/game/damage-effects.ts'
 import { stageImpact, stageSpeeds } from '../src/game/dev/crash-stage.ts'
 import { createLimpingWheels } from '../src/game/limping-wheels.ts'
 import { createLooseParts } from '../src/game/loose-parts.ts'
+import { createRadiatorSteam } from '../src/game/radiator-steam.ts'
+import { audioLevels } from '../src/game/sound.ts'
 import { createDrivingCar } from '../src/game/vehicle.ts'
 
 const dt = 1 / 120
@@ -90,7 +92,7 @@ test('the same drive takes the same damage', () => {
 function devices() {
   const calls = {}, note = name => (...args) => { (calls[name] ??= []).push(args) }
   const kit = names => Object.fromEntries(names.map(name => [name, note(name)]))
-  return { calls, particles: kit(['emit']), debris: { throw: note('chunks') }, pebbles: { throw: note('pebbles'), update() {}, clear: note('swept') }, loose: { observe() {}, render() {}, reset() {} }, wheels: { observe() {}, render() {}, reset() {} }, sound: kit(['glass', 'shatter', 'tick']), random: () => .5 }
+  return { calls, particles: kit(['emit']), debris: { throw: note('chunks') }, pebbles: { throw: note('pebbles'), update() {}, clear: note('swept') }, loose: { observe() {}, render() {}, reset() {} }, wheels: { observe() {}, render() {}, reset() {} }, steam: { render() {}, reset() {} }, sound: kit(['glass', 'shatter', 'tick']), random: () => .5 }
 }
 
 const bodies = car => ['Bonnet', 'RearBumper'].map(name => car.group.getObjectByName(name)).concat(car.group.children[0])
@@ -379,4 +381,60 @@ test('the wheels show it: smoke, a bare rim, a wheel that rolls away, and whole 
   assert.ok(axles.every(({ visible }) => visible) && scene.children.length === 1)
   assert.deepEqual(kit.calls.hold.at(-1), ['rim', 0])
   car.dispose()
+})
+
+test('a burst radiator stops the engine a few seconds later, and the car coasts to a stop without a failure', () => {
+  const nose = blow({ ahead: 2, right: 0, tier: 'crash' }), gas = { throttle: true, brake: false, steer: 0 }
+  const car = rolling(harmBit.radiator, 2, { kmh: 40, at: nose, input: gas, each: car => { car.gear = 2 } })
+  assert.ok(car.harm.steaming > 1.9 && !car.harm.dead && car.speed * 3.6 > 45)
+  for (let i = 0; i < 5 * 120; i++) stepDrive(course, car, gas, dt)
+  assert.ok(car.harm.dead && car.throttle === 0)
+  const { speed } = car
+  for (let i = 0; i < 25 * 120; i++) stepDrive(course, car, gas, dt)
+  assert.ok(car.speed < .3 && speed > 10 && car.rpm === 0, `${speed} ${car.speed} ${car.rpm}`)
+  assert.deepEqual([car.failures, car.engineFailed, car.combos, car.extras, car.failureSeverity], [0, false, 0, 0, 0])
+  assert.equal(audioLevels(car).engine, 0)
+})
+
+test('only hard blows at the front burst the radiator', () => {
+  const share = (zone, tier) => {
+    let burst = 0
+    for (let seed = 1; seed <= 400; seed++) if (drawHarm({ zone, band: 'bumper', top: 3, tier, seed: seed * 7919 }) & harmBit.radiator) burst++
+    return burst / 400
+  }
+  assert.ok(share('front', 'crash') > .2 && share('front', 'wreck') > .5 && share('front-left', 'crash') < share('front', 'crash'))
+  assert.equal(share('front', 'hit') + share('rear', 'wreck') + share('left', 'wreck'), 0)
+})
+
+test('the steam blows hard until the engine stops, dies away, and ends with a repair', () => {
+  const car = createDrivingCar(() => 0, () => 0), calls = [], levels = []
+  const steam = createRadiatorSteam({ car, particles: { emit: puff => calls.push(puff) }, sound: { hold: (_, level) => levels.push(level), pop() {}, knock() {}, clang() {} } })
+  const drive = parked(), second = () => { calls.length = 0; for (let i = 0; i < 60; i++) steam.render(drive, 1 / 60); return calls.length }
+  assert.equal(second(), 0)
+  Object.assign(drive.harm, { steaming: 1, life: 4 })
+  const hard = second()
+  Object.assign(drive.harm, { steaming: 20, dead: true })
+  const soft = second()
+  Object.assign(drive.harm, { steaming: 60 })
+  assert.ok(hard > 60 && soft > 5 && soft < hard / 2 && second() === 0)
+  steam.reset()
+  assert.equal(levels.at(-1), 0)
+  car.dispose()
+})
+
+test('every obstacle draws from the catalogue, and nothing small does more than its blow allows', () => {
+  assert.equal(new Set(harmOutcomes.map(({ index }) => index)).size, harmOutcomes.length)
+  const seen = {}
+  for (const kind of Object.keys(kinds)) {
+    let mask = 0
+    for (let seed = 1; seed <= 60; seed++) {
+      const car = parked(), radius = .15
+      car.contacts.push({ serial: ++car.contactCount, kind, zone: 'front', band: 'bumper', ahead: 2, right: 0, up: .5, bottom: 0, top: 1.2, closing: 40, normalAhead: 1, normalRight: 0, normalUp: 0, aloft: false, tier: 'wreck', outcome: kinds[kind].outcomes[0].bit, seed: seed * 7919, radius })
+      suffer(car, dt)
+      mask |= car.harm.outcomes
+    }
+    seen[kind] = harmsIn(mask).length
+  }
+  assert.ok(Object.values(seen).every(count => count > 0), JSON.stringify(seen))
+  assert.ok(seen.wall > seen.plate, JSON.stringify(seen))
 })

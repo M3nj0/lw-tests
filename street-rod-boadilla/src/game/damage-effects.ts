@@ -8,6 +8,7 @@ import type { Debris } from './debris.ts'
 import type { GlassPebbles } from './glass-pebbles.ts'
 import type { createLimpingWheels } from './limping-wheels.ts'
 import type { createLooseParts } from './loose-parts.ts'
+import type { createRadiatorSteam } from './radiator-steam.ts'
 import type { Particles } from './particles.ts'
 
 export type DamagedCar = {
@@ -39,13 +40,14 @@ const lampStates: readonly LampState[] = ['whole', 'cracked', 'broken', 'hanging
 const sockets = lamps.map((name, i) => ({ x: (i % 2 ? 1 : -1) * (i < 2 ? .56 : .58), y: .733, z: i < 2 ? -1.975 : 1.975, end: i < 2 ? -1 : 1, spot: i < 2 ? name.replace('head', 'spot') as Piece : undefined }))
 const wire = .23
 
-export function createDamageEffects({ car, particles, debris, pebbles, loose, wheels, sound, random = Math.random }: {
+export function createDamageEffects({ car, particles, debris, pebbles, loose, wheels, steam, sound, random = Math.random }: {
   car: DamagedCar
   particles: Pick<Particles, 'emit'>
   debris: Pick<Debris, 'throw'>
   pebbles: Pick<GlassPebbles, 'throw' | 'update' | 'clear'>
   loose: Pick<ReturnType<typeof createLooseParts>, 'observe' | 'render' | 'reset'>
   wheels: Pick<ReturnType<typeof createLimpingWheels>, 'observe' | 'render' | 'reset'>
+  steam: Pick<ReturnType<typeof createRadiatorSteam>, 'render' | 'reset'>
   sound: DamageSound
   random?: () => number
 }) {
@@ -123,6 +125,7 @@ export function createDamageEffects({ car, particles, debris, pebbles, loose, wh
     clean = true
     loose.reset()
     wheels.reset()
+    steam.reset()
     shown = lamps.map(() => 'whole')
     cracked.fill(0)
     for (const name of lamps) poses[pieceIndex[name]].identity()
@@ -169,6 +172,7 @@ export function createDamageEffects({ car, particles, debris, pebbles, loose, wh
       for (let i = 0; i < shown.length; i++) if (shown[i] === 'hanging') dangle(drive, i, seconds, push)
       loose.render(drive, seconds)
       wheels.render(drive, seconds)
+      steam.render(drive, seconds)
     },
   }
 }

@@ -15,7 +15,7 @@ import { drivingClock, tickSeconds } from './clock.ts'
 import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
   type DriveInput, type Gear, type Mode } from './course.ts'
 import { createDamageEffects } from './damage-effects.ts'
-import { createHarm } from './damage.ts'
+import { createHarm, inflict } from './damage.ts'
 import { createDebris } from './debris.ts'
 import { createExhaust } from './exhaust.ts'
 import { createFailureEffects } from './failure-effects.ts'
@@ -27,6 +27,7 @@ import { createGroundScars } from './ground-scars.ts'
 import { createFallShadows } from './fall-shadows.ts'
 import { createLimpingWheels } from './limping-wheels.ts'
 import { createLooseParts } from './loose-parts.ts'
+import { createRadiatorSteam } from './radiator-steam.ts'
 import { createProps } from './props.ts'
 import { endingMask } from './failure.ts'
 import { createDrivingGround } from './ground.ts'
@@ -346,7 +347,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     active.addEventListener('abort', loose.dispose, { once: true })
     const limping = createLimpingWheels({ car, scene: map.scene, ground: surface, particles, debris, sound })
     active.addEventListener('abort', limping.dispose, { once: true })
-    const wounds = createDamageEffects({ car, particles, debris, pebbles, loose, wheels: limping, sound })
+    const wounds = createDamageEffects({ car, particles, debris, pebbles, loose, wheels: limping, steam: createRadiatorSteam({ car, particles, sound }), sound })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })
@@ -762,7 +763,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         car.restore()
         effects.reset()
       }
-      const [{ mountFailureLab }, { approach, facingPost, openWall, stageImpact, stageRow, stageTrees, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
+      const [{ mountFailureLab }, { approach, facingPost, openWall, placeOf, stageImpact, stageRow, stageTrees, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
         import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'),
       ])
       active.throwIfAborted()
@@ -910,6 +911,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           const speed = kmh / 3.6
           settle(speed, 0, false, cruise(speed))
           Object.assign(drive, { vx: speed * Math.cos(drive.heading), vz: speed * Math.sin(drive.heading), crashPlan: plan })
+        },
+        harm(mask, zone) {
+          inflict(drive, mask, { ...placeOf(zone), up: .55, tier: 'crash', seed: crypto.getRandomValues(new Uint32Array(1))[0] })
         },
         repairBody() {
           drive.harm = createHarm()

@@ -5,6 +5,8 @@ import type { Drive, Gear } from '../course.ts'
 import { kinds, tiers, zones, type Contact, type Kind, type Outcome, type Side } from '../collision.ts'
 import { postKinds, stageSpeeds, wallAngles, wallSpeeds, type PostKind } from './crash-stage.ts'
 import { surfaces, type SurfaceId } from '../surfaces.ts'
+import { lamps, panes, parts } from '../damage.ts'
+import { harmOutcomes } from '../damage-outcomes.ts'
 import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
@@ -18,6 +20,7 @@ export type LabHost = {
   place(kmh: number, gear: Gear): void
   repair(): void
   repairBody(): void
+  harm(mask: number, zone: Side): void // do an outcome of the damage catalogue to the car, without a crash
   boom(strength: number): void
   visitBollards(): void
   visitSurface(id: SurfaceId): void
@@ -50,6 +53,22 @@ const vault = kinds.parapet.outcomes.find(({ id }) => id === 'vault')!.bit
 function describe({ kind, zone, band, tier, closing, incidence, outcome }: Contact) {
   const { id } = (kinds[kind] as Kind).outcomes.find(({ bit }) => bit === outcome)!
   return `${kind} · ${zone}, ${band} · ${(closing * 3.6).toFixed(0)} km/h ${tier} · incidence ${incidence.toFixed(2)} · ${id}`
+}
+
+// Everything that is broken, in a line or two.
+function ailments({ harm }: Drive) {
+  const list = [
+    ...lamps.flatMap((name, i) => harm.lamps[i] === 'whole' ? [] : `${name} ${harm.lamps[i]}`),
+    ...panes.flatMap((name, i) => harm.panes[i].burst ? `${name} burst` : harm.panes[i].crack ? `${name} cracked` : []),
+    ...parts.flatMap(id => harm.parts[id].state === 'fixed' ? [] : `${id} ${harm.parts[id].state}`),
+    ...harm.limbs.flatMap(({ jam, flat, rim, bent, lost }, i) => {
+      const states = lost ? ['lost'] : [jam && `jammed ${jam.toFixed(0)} s`, rim ? 'on its rim' : flat && 'flat', bent && 'bent'].filter(Boolean)
+      return states.length ? `${['front left', 'front right', 'rear left', 'rear right'][i]} wheel ${states.join(', ')}` : []
+    }),
+    ...harm.bias ? [`steering off ${(harm.bias * 100).toFixed(0)}%`] : [],
+    ...harm.steaming ? [harm.dead ? 'engine dead' : `engine stops in ${(harm.life - harm.steaming).toFixed(0)} s`] : [],
+  ]
+  return list.length ? `\n${list.join(' · ')}` : ''
 }
 
 // Development only. The client loads it behind import.meta.env.DEV.
@@ -124,6 +143,10 @@ ${[70, 100].map(kmh => `
           <button type="button" data-lab="wall" data-kind="hedge" data-angle="90" data-kmh="60">Through a hedge</button>
           <button type="button" data-lab="wall" data-kind="hedge" data-angle="5" data-kmh="60">Along a hedge</button>
         </div>
+        <label>Damage at the <select data-place>${zones.map(zone => `<option value="${zone}"${zone === 'rear-right' ? ' selected' : ''}>${zone}</option>`).join('')}</select></label>
+        <div class="srb-failure-lab-buttons">${harmOutcomes.map(({ id, bit, rare }) => `
+          <button type="button" data-lab="harm" data-mask="${bit}">${rare ? 'Rare: ' : ''}${id}</button>`).join('')}
+        </div>
         <button type="button" data-lab="body">Repair body</button>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
@@ -138,6 +161,7 @@ ${[70, 100].map(kmh => `
   const output = lab.querySelector('summary span')!
   const readout = lab.querySelector('.srb-failure-lab-readout')!
   const target = lab.querySelector<HTMLSelectElement>('select[data-post]')!
+  const place = lab.querySelector<HTMLSelectElement>('select[data-place]')!
   let notice = ''
 
   // The combos and extras use the selection and the severity too, so the summary shows both.
@@ -169,7 +193,7 @@ ${[70, 100].map(kmh => `
     const { flying, asleep, altitude, launches } = drive.flight, degrees = (angle: number) => (angle * 180 / Math.PI).toFixed(0)
     const pose = `\n${asleep ? 'Lying still' : flying ? 'Off its wheels' : 'On its wheels'} · ${altitude.toFixed(2)} m up · roll ${degrees(drive.roll)}°, pitch ${degrees(drive.pitch)}° · ${launches} launches`
     const { dentCount, noseCrush, tailCrush, roofLeft, roofRight } = drive.harm, cm = (metres: number) => (metres * 100).toFixed(0)
-    const body = `\n${dentCount} dents · nose ${cm(noseCrush)} cm shorter, tail ${cm(tailCrush)} · roof ${cm(roofLeft)} | ${cm(roofRight)} cm lower`
+    const body = `\n${dentCount} dents · nose ${cm(noseCrush)} cm shorter, tail ${cm(tailCrush)} · roof ${cm(roofLeft)} | ${cm(roofRight)} cm lower${ailments(drive)}`
     const [fl, fr, rl, rr] = drive.wheels.map(({ surface }) => surfaces[surface].id)
     const { particles, debris, calls } = host.stats()
     readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}${body}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
@@ -218,6 +242,9 @@ ${[70, 100].map(kmh => `
         break
       case 'repair':
         host.repair()
+        break
+      case 'harm':
+        host.harm(Number(button.dataset.mask), place.value as Side)
         break
       case 'body':
         host.repairBody()

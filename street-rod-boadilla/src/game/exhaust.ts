@@ -3,7 +3,7 @@ import type { Particle, Particles } from './particles.ts'
 
 type Vec = { x: number; y: number; z: number }
 type Pop = { delay: number; strength: number; both: boolean }
-export type ExhaustFrame = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'damage' | 'shudder' | 'gear' | 'speed'> & { cylinders?: number }
+export type ExhaustFrame = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'damage' | 'shudder' | 'gear' | 'speed'> & { cylinders?: number; harm?: Pick<Drive['harm'], 'dead'> }
 
 const smokeCap = 12
 const popCap = 4
@@ -19,10 +19,10 @@ function clamp(value: number) {
 }
 
 // Smoke leaving each pipe. The look is the mean of its sources, weighted by their rates.
-export function exhaustLevels({ rpm, throttle, engineFailed, damage = 0, shudder = 0, speed, cylinders = 4 }: ExhaustFrame, pipe = 0) {
+export function exhaustLevels({ rpm, throttle, engineFailed, damage = 0, shudder = 0, speed, cylinders = 4, harm }: ExhaustFrame, pipe = 0) {
   // Misfire smoke has its own rate and look, because it leaves in chuffs.
   const levels = { rate: 0, misfire: 0, shade: 0, blue: 0, alpha: 0, oil: 0 }
-  if (engineFailed) return levels
+  if (engineFailed || harm?.dead) return levels
   const oil = clamp((damage - .15) / .85)
   // A standing car sits in its own smoke, so it needs far less than one that drives away from it.
   const away = .25 + .75 * clamp(speed / 15)
@@ -172,7 +172,7 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
       const before = previous ?? { throttle, gear, rpm }
       previous = { throttle, gear, rpm }
       pipes.forEach((pipe, i) => { pipe.levels = exhaustLevels(frame, i) })
-      if (frame.engineFailed) return silence()
+      if (frame.engineFailed || frame.harm?.dead) return silence()
 
       chuff = (chuff + seconds * Math.max(2.5, Math.min(9, rpm / 360))) % 1
       misfireShade = cylinders === 2 ? .02 : .35

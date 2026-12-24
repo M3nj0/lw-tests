@@ -5,11 +5,12 @@ import { detail } from './random.ts'
 // lensCracked: a crack across a lens. lensBroken: a dark lamp and shards. lampHanging: the unit comes out and hangs on its wire, still lit.
 // endCracked, endBurst: the windscreen or the rear window. sideCracked, sideBurst: the windows of the flank that was hit.
 // wingJam: the wing presses on the tyre. bentWheel: the arm too, so the car crabs. bentSteering: straight on is no longer straight. lostWheel: the corner drags on its brake disc.
+// radiator: steam, and a few seconds later the engine stops for good. It is the crash's own, and no engine failure knows of it.
 // The parts take a step each time: from fixed to loose, and from loose to gone.
 export type HarmId = 'lensCracked' | 'lensBroken' | 'lampHanging' | 'endCracked' | 'endBurst' | 'sideCracked' | 'sideBurst'
-  | 'wingJam' | 'flatTyre' | 'bentWheel' | 'bentSteering' | 'lostWheel'
+  | 'wingJam' | 'flatTyre' | 'bentWheel' | 'bentSteering' | 'lostWheel' | 'radiator'
   | 'frontBumper' | 'rearBumper' | 'bonnet' | 'tailgate' | 'door' | 'mirror' | 'spoiler' | 'grille' | 'plate' | 'exhaust'
-export type HarmGroup = 'lamps' | 'glass' | 'parts' | 'wheels'
+export type HarmGroup = 'lamps' | 'glass' | 'parts' | 'wheels' | 'engine'
 
 export type HarmOutcome = {
   id: HarmId
@@ -55,6 +56,7 @@ export const harmOutcomes: readonly HarmOutcome[] = [
   row(19, 'bentWheel', 'wheels', { ...corners, left: .8, right: .8, floor: .4 }, [0, .4, 1.8, 2]),
   row(20, 'bentSteering', 'wheels', { 'front-left': 1, 'front-right': 1, front: .6 }, [0, .3, 1.4, 1.2]),
   row(21, 'lostWheel', 'wheels', { ...corners, left: .35, right: .35 }, [0, 0, 0, 1.6], { rare: true }),
+  row(22, 'radiator', 'engine', { front: 1, 'front-left': .35, 'front-right': .35 }, [0, 0, 2.6, 6], { bands: facing }),
 ]
 export const harmBit = Object.fromEntries(harmOutcomes.map(({ id, bit }) => [id, bit])) as Record<HarmId, number>
 export const harmsIn = (mask: number) => harmOutcomes.filter(({ bit }) => mask & bit)
@@ -65,6 +67,7 @@ const draws: Record<HarmGroup, { picks: readonly number[]; nothing: readonly num
   glass: { picks: [0, 1, 1, 2], nothing: [1, 3, 2, .4] },
   parts: { picks: [0, 1, 2, 3], nothing: [1, 5, 2, 1] },
   wheels: { picks: [0, 1, 1, 2], nothing: [1, 12, 5, 2.5] },
+  engine: { picks: [0, 0, 1, 1], nothing: [1, 1, 5, 3] },
 }
 export const harmGroups = Object.keys(draws) as HarmGroup[]
 

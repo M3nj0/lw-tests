@@ -2,7 +2,7 @@ import type { Drive } from './course.ts'
 import { bit, dyingFraction } from './failure.ts'
 
 type Motor = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'skid' | 'airborne' | 'shudder'>
-  & Partial<Pick<Drive, 'cylinders' | 'seized' | 'speed' | 'failures' | 'failureSeed' | 'failureAge'>>
+  & Partial<Pick<Drive, 'cylinders' | 'seized' | 'speed' | 'failures' | 'failureSeed' | 'failureAge'>> & { harm?: Pick<Drive['harm'], 'dead'> }
 type SoundFrame = Motor & Pick<Drive, 'speed' | 'landingCount' | 'landingSpeed'>
 
 // One beat in four goes missing on three cylinders, and two in four on two.
@@ -12,13 +12,16 @@ export function misfireLevels(cylinders = 4) {
     : { depth: 0, divisor: 120, level: 1 }
 }
 
+// Blown up, or stopped by a crash.
+const stopped = ({ engineFailed, harm }: Motor) => engineFailed || harm?.dead === true
+
 export function audioLevels(frame: Motor) {
   const { engineFailed, failures = 0, failureSeed = 0, failureAge = 0 } = frame
   const open = Boolean(failures & bit.exhaustDrop)
   return {
     // Two firings per revolution in a four-stroke inline four.
     frequency: frame.rpm / 30,
-    engine: frame.engineFailed || frame.limiterCut ? 0 : (.125 + .15 * frame.throttle) * (1 + .55 * (frame.shudder ?? 0))
+    engine: stopped(frame) || frame.limiterCut ? 0 : (.125 + .15 * frame.throttle) * (1 + .55 * (frame.shudder ?? 0))
       * misfireLevels(frame.cylinders).level * (open ? 1.35 : 1),
     // Without its silencer the engine rasps.
     rasp: open ? 1.8 : 1,
@@ -67,7 +70,7 @@ export function boomLevels(strength: number) {
 export const beepNotes = { ready: { pitch: 523.25, seconds: .35 }, go: { pitch: 1046.5, seconds: .95 } }
 
 // How loud each lasting voice of a damaged car is at its full level.
-const lastingLevels = { rasp: .3, howl: 1.3, rim: .5 }
+const lastingLevels = { rasp: .3, howl: 1.3, rim: .5, jet: .16 }
 export type LastingVoice = keyof typeof lastingLevels
 
 // All sources run continuously. This also lets an OfflineAudioContext render the
@@ -110,8 +113,8 @@ export function createVoices(ctx: BaseAudioContext) {
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
   const knock = gain(bed), thud = gain(bed), grate = gain(bed), screech = gain(bed)
   const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), kerb = gain(bed), leaves = gain(bed), tube = gain(bed), iron = gain(bed), glass = gain(bed), tinkle = gain(bed), wood = gain(bed)
-  // What lasts as long as the car is in that state. rasp: a loose part on the road. howl: a wing on a tyre. rim: a wheel without its tyre.
-  const lasting = { rasp: gain(bed), howl: gain(bed), rim: gain(bed) }
+  // What lasts as long as the car is in that state. rasp: a loose part on the road. howl: a wing on a tyre. rim: a wheel without its tyre. jet: steam from the radiator.
+  const lasting = { rasp: gain(bed), howl: gain(bed), rim: gain(bed), jet: gain(bed) }
   const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
@@ -169,6 +172,7 @@ export function createVoices(ctx: BaseAudioContext) {
   edge.Q.value = 5
   noise.connect(body)
   noise.connect(edge)
+  noise.connect(filter('highpass', 2400, lasting.jet))
   // Rubber on sheet metal moans low, and its pitch wanders.
   for (const [frequency, q] of [[330, 14], [505, 18]]) {
     const moan = filter('bandpass', frequency, lasting.howl)
@@ -394,7 +398,7 @@ export function createVoices(ctx: BaseAudioContext) {
       exhaust.frequency.setTargetAtTime((190 + frequency * 1.6 + frame.throttle * 2100) * rasp, at, .02)
       motor.gain.setTargetAtTime(engine, at, engine ? .012 : .005)
       intake.gain.setTargetAtTime(engine * frame.throttle * .26, at, .012)
-      mechanical.gain.setTargetAtTime(frame.engineFailed ? 0 : .035, at, frame.engineFailed ? .065 : .015)
+      mechanical.gain.setTargetAtTime(stopped(frame) ? 0 : .035, at, stopped(frame) ? .065 : .015)
       grind.gain.setTargetAtTime(scraping, at, .03)
       const tyre = tyreLevels(skid, frame.speed)
       hiss.frequency.setTargetAtTime(480 + 640 * tyre.slip, at, .026)

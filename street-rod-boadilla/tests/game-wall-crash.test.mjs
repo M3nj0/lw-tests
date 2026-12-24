@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createObstacles, kinds } from '../src/game/collision.ts'
+import { harmBit } from '../src/game/damage-outcomes.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 
 const dt = 1 / 120, degrees = 180 / Math.PI
@@ -15,6 +16,8 @@ function crash(kmh, { seed = 1, seconds = 6, plan = kmh >= 120 ? bits.breach : 0
   const car = Object.assign(createDrive(course, undefined, seed, obstacles), {
     point: [0, -3], heading: reverse ? -Math.PI / 2 : Math.PI / 2, speed, forwardSpeed: reverse ? -speed : speed, vz: speed, gear: reverse ? 0 : 4, crashPlan: plan,
   })
+  // This is about how the car moves. A dead engine or a lost wheel is a matter for the damage suite.
+  car.harm.plan = harmBit.lensCracked
   let steepest = 0, turned = 0, nearest = Infinity, last = car.heading, over = 0
   for (let i = 0; i < seconds * 120; i++) {
     stepDrive(course, car, input, dt)

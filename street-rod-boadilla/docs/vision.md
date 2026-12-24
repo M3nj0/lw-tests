@@ -101,7 +101,7 @@ He also ruled that crashes do not combine with the engine failures. The combos o
 These decisions are the designer's defaults. The maintainer may overrule any of them.
 
 - A crash never ends, penalises or scores the run. A car that still moves drives on with its damage. A wrecked one stays in the scene until Escape.
-- The damage covers scrapes, dents, broken lights and detached parts, never the cabin. Marks last the whole run and reset on a new drive.
+- The damage covers scrapes, dents, broken lights and detached parts, never the cabin. Marks last the whole run and reset on a new drive. The [car damage](architecture/car-damage.md) page describes them.
 - Four tiers by closing speed: scrape below 20 km/h, hit below 60, crash below 120 and wreck above.
 - The order is bollards, ground surfaces, car damage, then lampposts, signs and trees, then walls and buildings, and combos last.
 

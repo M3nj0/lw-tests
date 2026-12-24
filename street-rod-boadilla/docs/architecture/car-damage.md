@@ -52,6 +52,7 @@ The box that the crash engine sweeps does not change shape.
 | `bentWheel` | A corner, a flank or the underside | 0, 0.4, 1.8, 2 |
 | `bentSteering` | The front and its corners | 0, 0.3, 1.4, 1.2 |
 | `lostWheel`, rare | A corner, seldom a flank | 0, 0, 0, 1.6 |
+| `radiator` | The front, seldom its corners | 0, 0, 2.6, 6 |
 
 The zones scale the weights: a front corner counts 1.2 for the bumper and 0.7 for the bonnet, for example. A scrape cracks a lens at most, and a thing lower than 90 cm needs a crash to reach the glass.
 
@@ -88,6 +89,16 @@ Two seconds of coasting from 100 km/h take the car 6 m to the side with a jammed
 
 A whole wheel has a grip of 1 and zeros for the rest, so an undamaged car, or one with only marks, drives exactly as before. After a hero landing the wheels are always whole, because the point of it is to drive on. [limping-wheels.ts](../../src/game/limping-wheels.ts) shows the smoke, the sparks, the bits of tyre and the wheel that rolls away.
 
+## Radiator
+
+A hard blow at the front can burst the radiator, a third of the crashes and two thirds of the wrecks. A jet of steam comes out of the grille, the engine coughs, and after 3 to 6 s it stops for the rest of the run. In gear it then holds the car back with 1.2 m/s², so the car coasts to a stop, and it stays there until the player leaves with Escape.
+
+`harm.dead` says so, and `engineFailed` and the failure catalogue know nothing of it. So no outcome, combo or extra of an [engine failure](engine-failures.md) ever follows from a crash, and the HUD shows no failure. [radiator-steam.ts](../../src/game/radiator-steam.ts) has the steam and the hiss, which die away within some 35 s.
+
+## Adding an outcome
+
+Add a row to the catalogue with the next index, and a deed for its id in `damage.ts`. Every obstacle draws from the same rows. The kind only decides how hard the blow is and how high it reaches, so a new kind of obstacle needs nothing here. `inflict` does any mask of outcomes to the car at a given place, `drawHarm` picks the mask, and `harm.plan` forces it for the next blow.
+
 ## Lab
 
-**Repair body** in the **Crashes** section of the [lab](collisions.md#crash-lab) gives the car its shape and its paint back. The readout counts the dents and says how much shorter each end is.
+The **Crashes** section of the [lab](collisions.md#crash-lab) has a button for every outcome. Each does its damage at the place chosen under **Damage at the**, without a crash. **Repair body** gives the car its shape, its parts, its wheels and its engine back. The readout counts the dents, says how much shorter each end is and lists everything that is broken.
