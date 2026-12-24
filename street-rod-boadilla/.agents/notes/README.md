@@ -86,3 +86,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Play the combos more often](2026-12-24-combo-chances.md)
 - [Fold the failure lab into sections](2026-12-24-lab-sections.md)
 - [Record how the engine failures were built](2026-12-24-effects-playbook.md)
+- [Fix what the combo review found](2026-12-24-combo-review-fixes.md)

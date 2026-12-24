@@ -87,7 +87,7 @@ export function blowEngine(car: Motion, mask: number, severity: number) {
   car.failures |= mask
   car.failureSeed = (nextRandom(car) * 4294967296) >>> 0
   car.failureAge = 0
-  car.combos |= car.comboPlan || pickCombos(car.failures, mask, car.failureSeed)
+  car.combos |= car.comboPlan || pickCombos(car.failures, mask, car.failureSeed, severity)
   car.comboPlan = 0
   car.extras = car.extraPlan || pickExtras(car.failures, car.failureSeed)
   car.extraPlan = 0

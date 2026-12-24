@@ -1,5 +1,6 @@
 import { anchors } from '../rally-car.ts'
 import { oilFlood, ringsEnd, silence, type ComboId } from './combos.ts'
+import { debrisDrag } from './debris.ts'
 import { emitSparks } from './exhaust.ts'
 import { failureMoment } from './failure.ts'
 import type { Flying } from './props.ts'
@@ -290,6 +291,7 @@ function torch(): Show {
     frame(context, age, seconds) {
       const { drive, car, stream, sound, side, random } = context
       if (age < tear) shows.bonnetPop!.frame!(context, age, seconds)
+      else sound.steam(0)
       if (reached(.7, age, seconds)) {
         sound.bang({ crack: 0, thump: .9, decay: .3 })
         context.beat({ push: -1.8, rise: .8, look: 1, attack: .5, hold: tear, release: 1.5 })
@@ -381,13 +383,17 @@ const fireOut: Show = {
         ...car.anchor([spread(.9), .9, -1.4], spot), ...launch(drive, .9, spread(1), 1.6 + random(), 0),
         r: .9, g: .9, b: .9, alpha: .4, size: .4, grow: 2, life: 1.6, drag: 1.4, lift: .5,
       })
-    }
+    } else if (age > flare) sound.steam(0)
     return true
   },
 }
 
 // One piston leaves through the bonnet, straight up. The camera follows it, and a while later it is back.
 const fired = .55, climb = 17
+// Loose parts lose speed to the air, and the trail has to stay on the piston.
+const reachOf = (t: number) => (1 - Math.exp(-debrisDrag * t)) / debrisDrag
+const heightOf = (t: number) => (climb + 9.81 / debrisDrag) * reachOf(t) - 9.81 / debrisDrag * t
+const lands = 3.25 // seconds from the shot to the road
 function pistonShot(): Show {
   let from: Drive | undefined, x = 0, y = 0, z = 0, vx = 0, vz = 0
   return {
@@ -404,10 +410,10 @@ function pistonShot(): Show {
         sound.whistle(.5)
         sparks(drive, particles, random, at, 25)
       }
-      const flown = age - fired, lands = 2 * climb / 9.81
+      const flown = age - fired
       if (!from || flown > lands + .2) return !from
-      const since = Math.min(flown, lands)
-      const place = (t: number) => ({ x: x + vx * t, y: y + climb * t - 4.905 * t * t, z: z + vz * t })
+      const since = Math.min(flown, lands), slowed = Math.exp(-debrisDrag * since)
+      const place = (t: number) => ({ x: x + vx * reachOf(t), y: y + heightOf(t), z: z + vz * reachOf(t) })
       // A thick white trail, laid point by point so that it is a line in the sky.
       for (let i = Math.floor(120 * seconds + random()); i > 0 && flown < lands; i--) {
         const past = random() * seconds
@@ -417,7 +423,7 @@ function pistonShot(): Show {
         })
       }
       if (!reduced && flown < lands) particles.emit({
-        ...place(since), vx, vy: climb - 9.81 * since, vz, glow: 1, r: 1, g: .55, b: .15, alpha: 1, size: .3, grow: .3, life: .05,
+        ...place(since), vx: vx * slowed, vy: (climb + 9.81 / debrisDrag) * slowed - 9.81 / debrisDrag, vz: vz * slowed, glow: 1, r: 1, g: .55, b: .15, alpha: 1, size: .3, grow: .3, life: .05,
       })
       if (reached(fired + lands, age, seconds)) {
         sound.clang(1)

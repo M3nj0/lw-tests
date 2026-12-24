@@ -14,6 +14,7 @@ export type Combo = {
   needs: number      // every one of these outcomes. 0 for a combo that has a rule of its own
   spark: number      // and at least one of these, unless it is 0
   chance: number     // how often it plays when its outcomes are there
+  from: number       // the lowest severity at which it plays
   replaces: number   // outcomes whose own show it plays itself
 }
 
@@ -25,8 +26,8 @@ export const comboSlot = 32
 const fires = bit.backfireBlast | bit.exhaustDrop | bit.engineFire | bit.hollywood | bit.bonnetBlast
   | bit.engineEject | bit.fireTrails | bit.tankBlast
 
-function combo(id: ComboId, chance: number, needs: number, { spark = 0, replaces = 0 } = {}): Combo {
-  return { id, index: ids.indexOf(id), bit: comboBit[id], needs, spark, chance, replaces }
+function combo(id: ComboId, chance: number, needs: number, { spark = 0, from = 0, replaces = 0 } = {}): Combo {
+  return { id, index: ids.indexOf(id), bit: comboBit[id], needs, spark, chance, from, replaces }
 }
 
 // In index order.
@@ -37,7 +38,7 @@ export const combos: readonly Combo[] = [
   combo('pressureCooker', .85, bit.geyser | bit.bonnetPop, { replaces: bit.geyser | bit.bonnetPop }),
   combo('fuse', .5, bit.tankBlast, { spark: bit.fireTrails | bit.exhaustDrop }),
   combo('torch', .85, bit.bonnetPop | bit.engineFire, { replaces: bit.bonnetPop }),
-  combo('exhaustCannon', .85, bit.backfireBlast | bit.exhaustDrop, { replaces: bit.exhaustDrop }),
+  combo('exhaustCannon', .85, bit.backfireBlast | bit.exhaustDrop, { from: .35, replaces: bit.exhaustDrop }),
   combo('fireOut', .85, bit.engineFire | bit.geyser, { replaces: bit.engineFire | bit.geyser }),
   combo('pistonShot', .85, bit.rodThrow | bit.bonnetPop),
   combo('falseAlarm', .1, 0),
@@ -49,9 +50,9 @@ export function combosIn(mask: number) {
 }
 
 // The combos that a new event sets off. `fresh` holds the outcomes of the event and `mask` all of the drive so far.
-export function pickCombos(mask: number, fresh: number, seed: number) {
-  return combos.reduce((picked, { index, bit: one, needs, spark, chance }) => {
-    const complete = (mask & needs) === needs && (!spark || (mask & spark) !== 0) && (fresh & (needs | spark)) !== 0
+export function pickCombos(mask: number, fresh: number, seed: number, severity = 1) {
+  return combos.reduce((picked, { index, bit: one, needs, spark, chance, from }) => {
+    const complete = severity >= from && (mask & needs) === needs && (!spark || (mask & spark) !== 0) && (fresh & (needs | spark)) !== 0
     return complete && failureParam(seed, comboSlot + index, 0) < chance ? picked | one : picked
   }, 0)
 }

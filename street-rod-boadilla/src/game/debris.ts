@@ -9,6 +9,9 @@ export type Chunk = {
   life?: number                   // seconds
 }
 
+// Share of its speed that a part loses to the air per second.
+export const debrisDrag = .15
+
 // Outside the loaded map the ground answers -50 or NaN.
 const missing = -50
 
@@ -56,7 +59,7 @@ export function createDebris(ground: (x: number, z: number) => number, capacity 
   function step(i: number, dt: number, onBounce?: (x: number, y: number, z: number, speed: number) => void) {
     const x = i * 3, y = x + 1, z = x + 2
     velocity[y] -= 9.81 * dt
-    const drag = 1 - .15 * dt
+    const drag = 1 - debrisDrag * dt
     for (let k = x; k <= z; k++) {
       velocity[k] *= drag
       position[k] += velocity[k] * dt

@@ -228,13 +228,13 @@ A combo is what happens when outcomes of the same failure react to each other: s
 | `pressureCooker` | `geyser` and `bonnetPop` | 85% | Steam hisses from the seams and the bonnet rattles for 1.5 s. Then it bursts open under a column of steam almost twice as tall. |
 | `fuse` | `tankBlast` with `fireTrails` or `exhaustDrop` | 50% | The tank dribbles a line of fuel. The flame races up it during the last second and reaches the car as the tank goes off. |
 | `torch` | `bonnetPop` and `engineFire` | 85% | The open bonnet scoops wind into the fire, and one long flame streams over the roof. The bonnet tears off after 3.6 s and flies back burning. |
-| `exhaustCannon` | `backfireBlast` and `exhaustDrop` | 85% | The bang shoots the exhaust off at 0.3 s. It passes beside the camera and bounces down the road, and the car goes on without it. |
+| `exhaustCannon` | `backfireBlast` and `exhaustDrop`, from severity 0.35 | 85% | The bang shoots the exhaust off at 0.3 s. It passes beside the camera and bounces down the road, and the car goes on without it. |
 | `fireOut` | `engineFire` and `geyser` | 85% | The fire bursts the radiator after 3.6 s and a white cloud puts it out. Half of the times it flares up again at 7 s with a small fireball. |
-| `pistonShot` | `rodThrow` and `bonnetPop` | 85% | One piston climbs 15 m with a white trail. The camera looks up after it, and it rings on the road 3.5 s later. |
+| `pistonShot` | `rodThrow` and `bonnetPop` | 85% | One piston climbs 12 to 13 m with a white trail. The camera looks up after it, and it rings on the road 3.3 s later. |
 | `falseAlarm` | any first serious or extreme failure, except `limp` | 10% | A puff and a dead engine, 2.2 s of silence while the camera leans in, and then the real failure. |
 | `returnToSender` | `engineEject` with `bonnetBlast`, `broadside` or `seize` | 50% | The engine goes straight up and comes down on the roof of its own car about 2 s later. The car sags, and the engine rides there burning. |
 
-`engineEject` plays `returnToSender` itself, because it holds the engine. Every other combo has a show. A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. A show can also step aside for a combo, as `smokeScreen`, `tankBlast` and the oil of `rodThrow` do. Give a new combo the next free bit and never move the old ones.
+`engineEject` plays `returnToSender` itself, because it holds the engine. Every other combo has a show. A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. `from` is the lowest severity at which it plays, which keeps limiter failures small. A show that asked for steam, scraping or fire has to ask for 0 when it stops, because these sounds hold their last level. A show can also step aside for a combo, as `smokeScreen`, `tankBlast` and the oil of `rodThrow` do. Give a new combo the next free bit and never move the old ones.
 
 ## Small touches
 
@@ -250,6 +250,19 @@ Every failure also gets up to two small touches, so that two failures with the s
 | `underSparks` | Sparks and scraping in fits and starts under one side | `exhaustDrop`, `seize`, `broadside` |
 
 Each touch starts at its own seeded moment, so the first bang does not hide it.
+
+## How many different failures
+
+The number of distinct results that one failure of a healthy engine can give:
+
+| Tier | Outcome sets | With combos | With combos and touches |
+| --- | --- | --- | --- |
+| Mild | 22 | 25 | 346 |
+| Serious | 102 | 352 | 3,556 |
+| Extreme | 1,176 | 6,156 | 25,636 |
+| **All** | **1,278** | **6,508** | **29,192** |
+
+The design review walked every pick the draw can make and checked it against 3,000,000 draws per tier. An engine left on 3 or on 2 cylinders counts as two results. Every mild result can also come out of a serious failure, so the rows do not add up. Sides, timings and seeded details are not counted.
 
 ## Size of each outcome
 

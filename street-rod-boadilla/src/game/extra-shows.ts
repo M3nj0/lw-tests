@@ -103,13 +103,15 @@ const underSparks: Show = {
   frame(context, age, seconds) {
     const { drive, car, particles, sound, random, param, side } = context
     const start = delay(context), end = start + 3 + 3 * param(1)
-    if (age < start || drive.speed < 3 || drive.airborne) return age < end
-    const strike = Math.max(0, Math.sin(11 * age) + Math.sin(7.3 * age + 1) - .3)
+    if (age < start) return true
+    const rubbing = age < end && drive.speed >= 3 && !drive.airborne
+    const strike = rubbing ? Math.max(0, Math.sin(11 * age) + Math.sin(7.3 * age + 1) - .3) : 0
     if (strike) {
       const { x, y, z } = car.anchor([.7 * side, .06, 1.9], spot)
       sparks(drive, particles, random, { x, y, z }, Math.floor(150 * strike * seconds + random()))
-      sound.scrape(.35 * Math.min(1, strike))
     }
+    // Asked for in every frame, also with 0, because the scrape holds its last level.
+    sound.scrape(.35 * Math.min(1, strike))
     return age < end
   },
 }

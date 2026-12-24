@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { combos, combosIn, comboBit, cryWolf, pickCombos, returnMoment } from '../src/game/combos.ts'
 import { blowEngine, createDrive, requestShift, stepDrive } from '../src/game/course.ts'
+import { createDebris } from '../src/game/debris.ts'
 import { extras, extrasIn, pickExtras } from '../src/game/extras.ts'
 import { bit, catalogue, drawFailure, failureMoment } from '../src/game/failure.ts'
 import { createFailureEffects } from '../src/game/failure-effects.ts'
@@ -101,6 +102,28 @@ test('a combo needs its outcomes, plays as often as its chance and never moves t
   assert.equal(forced.combos, comboBit.machineGun)
   assert.equal(forced.comboPlan, 0)
   for (const key of ['rng', 'failureSeed', 'failures', 'cylinders']) assert.equal(plain[key], forced[key])
+})
+
+test('a limiter failure never shoots its exhaust off', () => {
+  const mask = bit.backfireBlast | bit.exhaustDrop
+  for (let seed = 1; seed <= 400; seed++) {
+    const car = createDrive(course, undefined, seed)
+    blowEngine(car, mask, .2)
+    assert.equal(car.combos & comboBit.exhaustCannon, 0)
+    assert.equal(pickCombos(mask, mask, seed, .34) & comboBit.exhaustCannon, 0)
+  }
+  assert.ok(Array.from({ length: 50 }, (_, seed) => pickCombos(mask, mask, seed, .35)).some(picked => picked & comboBit.exhaustCannon))
+})
+
+test('no lasting sound stays on after the show that asked for it', () => {
+  const runs = [...combos.map(({ id }) => [id, 0]), ...extras.map(({ bit: one }) => ['falseAlarm', one])]
+  for (const [id, one] of runs) for (const seed of [3, 4, 5, 6]) {
+    const { log } = play(id, 45, { seed, extras: one, extra: one ? bit.puff : 0 })
+    for (const name of ['steam', 'scrape', 'fire']) {
+      const last = log.filter(entry => entry.name === name).at(-1)
+      if (last?.args[0] > 0) assert.ok(last.age > 44.9, `${id} ${one} leaves ${name} at ${last.args[0]} since ${last.age}`)
+    }
+  }
 })
 
 test('a combo does not change how the car drives, except for the engine that lands on it', () => {
@@ -209,13 +232,27 @@ test('steam puts the fire out, and in about half of the cases it comes back', ()
 })
 
 test('one piston flies up with a trail and rings on the road when it lands', () => {
-  const { of } = play('pistonShot', 6)
+  const { of } = play('pistonShot', 6, { kmh: 220 })
   const shot = of('part').filter(({ args: [part] }) => part.vy === 17)
   assert.equal(shot.length, 1)
   assert.ok(Math.abs(shot[0].age - .55) < .03)
   const trail = of('particle').filter(({ args: [p] }) => p.alpha === .65).map(({ args: [p] }) => p.y)
-  assert.ok(Math.max(...trail) > 14)
-  assert.ok(of('clang').some(({ age }) => Math.abs(age - .55 - 34 / 9.81) < .04))
+  assert.ok(Math.max(...trail) > 12.5)
+  // The real pool takes the piston along the same path as the glowing head of the trail.
+  const pool = createDebris(() => -10)
+  pool.throw(shot[0].args[0])
+  const matrix = new THREE.Matrix4(), place = new THREE.Vector3()
+  const heads = of('particle').filter(({ age, args: [p] }) => p.glow && p.size === .3 && p.life === .05 && age > shot[0].age)
+  assert.ok(heads.length > 150)
+  // The shot can fall up to one frame before the piston is thrown.
+  const frame = 220 / 3.6 / 60
+  for (const { args: [head] } of heads) {
+    pool.update(1 / 60)
+    pool.mesh.getMatrixAt(0, matrix)
+    assert.ok(place.setFromMatrixPosition(matrix).distanceTo(head) < 1.1 * frame, `${place.distanceTo(head)}`)
+  }
+  const landing = of('clang').at(-1).age - shot[0].age
+  assert.ok(Math.abs(landing - 3.25) < .04, `${landing}`)
 })
 
 test('a false alarm holds back the same failure for two seconds of silence', () => {

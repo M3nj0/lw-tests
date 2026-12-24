@@ -77,6 +77,8 @@ What the reviews caught:
 | Shakes of 0.12 and 0.3 moved the picture by 1 pixel. | A new shake law, below. |
 | A camera move froze at the finish line. | It runs out. |
 | The architecture page still explained the extreme tier through his example, and the maximum revs had three copies. | State the rule, and share one constant. |
+| Three combo and touch shows stopped asking for a lasting sound without sending 0, so the hiss or scrape stayed on until the menu. | Send 0, and test what is still on 45 s later. |
+| A combo shot the exhaust off in limiter failures, which have to stay small. | A lowest severity for each combo. |
 | The HUD test that a ticket asked for was never written. | The [HUD suite](../tests/game-hud.test.mjs). |
 
 Scripted checks that paid off:
