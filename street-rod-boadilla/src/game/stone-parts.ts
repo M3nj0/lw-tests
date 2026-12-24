@@ -54,6 +54,7 @@ const builders = {
     p.y *= .6
   }),
   twig: () => chunk(new THREE.CylinderGeometry(.012, .022, .5, 4).rotateZ(Math.PI / 2), 0x4a3626, 0x6b5238, (p, i) => { p.y += .05 * Math.sin(i * 2.1) }),
+  glassShard: () => chunk(new THREE.CylinderGeometry(.075, .075, .012, 3), 0xe9f0e4, 0xf6ecc4, (p, i) => { p.x *= 1 + .5 * Math.sin(i * 2.7) }),
   plasterChip: () => chunk(new THREE.CylinderGeometry(.08, .09, .03, 5), 0xd9c7a8, 0xeadfca, (p, i) => { p.x *= 1 + .4 * Math.sin(i * 2.1) }),
 }
 

@@ -196,7 +196,7 @@ test('the same seed breaks a post in the same way', () => {
 
 // Play a crash with its presentation, on a post made of plain parts.
 export function stagePost(kind, kmh, options = {}) {
-  const calls = {}, note = name => (...args) => { (calls[name] ??= []).push(args) }, model = new THREE.Group(), material = new THREE.MeshBasicMaterial()
+  const calls = {}, note = name => (...args) => { (calls[name] ??= []).push(args) }, model = new THREE.Group(), material = new THREE.MeshLambertMaterial()
   model.position.set(options.x ?? 0, 0, 0)
   for (const [name, y] of [[undefined, 1], ['head', 3], ['glass', 3.1], ['plate', 2.3], ['crown', 3]]) {
     const part = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .1), material)
@@ -243,5 +243,76 @@ test('a sign shows what became of it, and stands again for the next drive', () =
     effects.reset()
     assert.ok(topOf(model).y > .99999 && model.position.y === 0 && scene.children.length === 1)
     assert.ok(model.children.length === 5 && model.children.every(({ visible }) => visible))
+  }
+})
+
+const drawnBy = ({ contact }) => kinds[contact.kind].outcomes.find(({ bit }) => bit === contact.outcome).id
+
+test('a lamppost shakes, leans and stops the car up to 80 km/h, and comes out above', () => {
+  for (const kind of ['lamppost', 'tallLamp']) {
+    for (const [kmh, id] of [[12, 'hold'], [30, 'lean'], [70, 'lean']]) {
+      const hit = meet(kind, kmh)
+      assert.equal(drawnBy(hit), id)
+      assert.ok(hit.car.gone.length === 0 && hit.car.point[0] < 3, 'it holds')
+    }
+    assert.ok(meet(kind, 70).car.leaning[0].angle > meet(kind, 30).car.leaning[0].angle)
+    const torn = meet(kind, 100, { plan: bitOf(kind, 'tear'), seconds: .4 })
+    assert.deepEqual(torn.car.gone, [torn.id])
+    assert.ok(torn.car.speed * 3.6 > 65 && torn.car.speed * 3.6 < 85, `${torn.car.speed * 3.6} km/h left of 100`)
+  }
+})
+
+test('a corner on a lamppost turns the car aside and lets it go on', () => {
+  const { car, contact } = meet('lamppost', 75, { right: .82, seconds: 1 })
+  assert.equal(contact.zone, 'front-right')
+  assert.ok(car.point[1] < -1 && car.speed * 3.6 > 30, `${car.point[1]} m aside at ${car.speed * 3.6} km/h`)
+  assert.equal(car.gone.length, 0)
+})
+
+test('1 lamppost in 10 stands and drops its lantern on the car', () => {
+  let drops = 0
+  for (let seed = 1; seed <= 400; seed++) if (drawnBy(meet('lamppost', 100, { seed, seconds: .3 })) === 'drop') drops++
+  assert.ok(drops > 24 && drops < 60, `${drops} of 400`)
+  for (let seed = 1; seed <= 12; seed++) {
+    const { car } = meet('lamppost', 100, { seed, plan: bitOf('lamppost', 'drop'), seconds: 6 })
+    assert.ok(car.gone.length === 0 && car.point[0] < 3, 'the pole stops the car')
+    const roof = car.contacts.find(({ kind }) => kind === 'lantern')
+    assert.equal(roof?.zone, 'roof', `seed ${seed}: it lands on the car`)
+    assert.ok(car.loose[0].resting)
+  }
+})
+
+test('a felled lamppost comes to lie, now and then on the car, and stays an obstacle', () => {
+  let struck = 0
+  for (let seed = 1; seed <= 20; seed++) {
+    const { car } = meet('lamppost', 110, { seed, plan: bitOf('lamppost', 'tear'), seconds: 9 }), [body] = car.loose
+    assert.equal(body.kind, 'fallenPole')
+    assert.ok(body.resting && Math.abs(Math.cos(body.rod.tip)) < .06 && body.y < .3, `seed ${seed}: ${body.y} m, ${body.rod.tip}`)
+    if (car.contacts.some(({ kind, zone }) => kind === 'fallenPole' && zone === 'roof')) struck++
+    assert.ok(!car.flight.flying && Math.abs(car.roll) < .2)
+    // Drive into it again.
+    Object.assign(car, { point: [(body.ax + body.bx) / 2 - 6, (body.az + body.bz) / 2], heading: 0, vx: 14, vz: 0, speed: 14, forwardSpeed: 14, yawRate: 0 })
+    const before = car.contactCount
+    for (let i = 0; i < 120; i++) stepDrive(course, car, coast, dt)
+    assert.ok(car.contactCount > before, 'it is still in the way')
+  }
+  assert.ok(struck > 4, `${struck} of 20 on the car`)
+})
+
+test('the lantern flickers, dies, breaks and is whole again for the next drive', () => {
+  const colours = new Set(), glassOf = model => model.children.find(({ userData }) => userData.part === 'glass')
+  const lean = stagePost('lamppost', 40, { pure: true, watch: (_, model) => colours.add(glassOf(model).material.color.getHex()) })
+  assert.ok(colours.size > 1 && topOf(lean.model).x > .03)
+  assert.ok(lean.calls.iron && lean.calls.emit.length > 40)
+  const tear = stagePost('lamppost', 110, { plan: bitOf('lamppost', 'tear'), seconds: 9, pure: true })
+  assert.ok(Math.abs(topOf(tear.model).y) < .06 && tear.calls.throw.some(([{ part }]) => part === 'glassShard'))
+  const drop = stagePost('lamppost', 100, { plan: bitOf('lamppost', 'drop'), seconds: 6 })
+  assert.equal(drop.scene.children.length, 2)
+  assert.ok(!glassOf(drop.model).visible && drop.calls.glass.length > 1)
+  const shared = glassOf(stagePost('lamppost', 4, { right: 5 }).model).material
+  for (const { model, effects, scene } of [lean, tear, drop]) {
+    effects.reset()
+    assert.ok(topOf(model).y > .99999 && scene.children.length === 1 && model.children.every(({ visible }) => visible))
+    assert.equal(glassOf(model).material.color.getHex(), shared.color.getHex())
   }
 })

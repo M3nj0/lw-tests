@@ -121,3 +121,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Let a car on its nose fall over](2026-12-24-nose-stand-falls.md)
 - [Make every pole and trunk solid](2026-12-24-solid-posts.md)
 - [Bend, fold and tear off the signs](2026-12-24-broken-signs.md)
+- [Shake, bend and fell the lampposts](2026-12-24-falling-lampposts.md)

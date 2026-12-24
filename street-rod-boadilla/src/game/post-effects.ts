@@ -17,11 +17,14 @@ export type PostSound = {
   clang(level: number): void
   knock(level: number): void
   scrape?(level: number): void
+  boom?(strength: number): void
   tube?(level: number): void              // a thin steel tube rings
+  iron?(level: number): void              // cast iron tolls
+  glass?(level: number): void             // a pane breaks
   brush?(level: number): void             // leaves
 }
 
-const fallen = ['fallenSign', 'plate'] as const
+const fallen = ['fallenSign', 'plate', 'fallenPole', 'lantern'] as const
 export type Fallen = typeof fallen[number]
 const isFallen = (kind: KindId): kind is Fallen => (fallen as readonly string[]).includes(kind)
 export const isPost = (kind: KindId) => Boolean((kinds[kind] as Kind).post) || kind === 'sign' || isFallen(kind)
@@ -37,6 +40,9 @@ const swings: Partial<Record<KindId, Swing>> = {
   youngTree: { each: .008, most: .14, rate: 2.9, fades: .9 },
 }
 
+// The light of a lamp once something has shaken it.
+type Lamp = { material: THREE.MeshLambertMaterial; tint: THREE.Color; state: 'lit' | 'flickers' | 'dead'; age: number; spills: number; next: number }
+
 type Post = {
   model: THREE.Object3D
   position: THREE.Vector3; quaternion: THREE.Quaternion // its own place, for the next drive
@@ -48,7 +54,10 @@ type Post = {
   settled: boolean
   parts: { part: THREE.Object3D; position: THREE.Vector3; quaternion: THREE.Quaternion; visible: boolean }[]
   marks: THREE.Object3D[]
+  restore?: () => void
   bounces: number; knocks: number
+  lamp?: Lamp
+  turned: number                          // radians that a piece without a rod has tumbled
   down: boolean                           // it lies, and its shadow is on the map
 }
 
@@ -78,11 +87,75 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     if (known || !model) return known
     const post: Post = {
       model, position: model.position.clone(), quaternion: model.quaternion.clone(), leanX: 0, leanZ: 0, toX: 0, toZ: 0, since: Infinity, quick: .06,
-      swayX: 0, swayZ: 0, sway: Infinity, swing: swings[kind] ?? swings.sign!, settled: true, bounces: 0, knocks: 0, down: false, marks: [],
+      swayX: 0, swayZ: 0, sway: Infinity, swing: swings[kind] ?? swings.sign!, settled: true, bounces: 0, knocks: 0, turned: 0, down: false, marks: [],
       parts: model.children.map(part => ({ part, position: part.position.clone(), quaternion: part.quaternion.clone(), visible: part.visible })),
     }
     posts.set(id, post)
     return post
+  }
+
+  // Its glass gets a material of its own, because all lamps share one.
+  function lampOf(post: Post) {
+    if (post.lamp) return post.lamp
+    const panes = named(post, 'glass') as THREE.Mesh[]
+    if (!panes.length) return
+    const shared = panes[0].material as THREE.MeshLambertMaterial, material = shared.clone()
+    for (const pane of panes) pane.material = material
+    post.restore = () => { for (const pane of panes) pane.material = shared; material.dispose() }
+    return post.lamp = { material, tint: material.color.clone(), state: 'lit', age: 0, spills: 0, next: 0 }
+  }
+
+  // Where its light hangs, whatever the attitude of the pole.
+  function lightOf(post: Post) {
+    const [pane] = named(post, 'glass')
+    return pane ? along.copy(pane.position).applyQuaternion(post.model.quaternion).add(post.model.position) : along.copy(post.model.position)
+  }
+
+  // It flickers, dies or goes on flickering, and sheds sparks for a while.
+  function shine(post: Post, seconds: number) {
+    const { lamp } = post
+    if (!lamp) return
+    lamp.age += seconds
+    const { material, tint, state, age } = lamp
+    // Slow flashes with short gaps read as a bad contact. A dead one gives a last few and stays dark.
+    const wild = age < 1.6, on = state === 'dead' ? wild && age > .1 && Math.sin(31 * age) + Math.sin(83 * age) > .5 : state === 'lit' ? !wild || Math.sin(37 * age) + Math.sin(71 * age) > -.6 : Math.sin(9 * age) + Math.sin(23 * age) + Math.sin(41 * age) > -.4
+    material.color.copy(tint).multiplyScalar(on ? 1 : .2)
+    material.emissive.set(on && (state !== 'lit' || wild) ? 0xffa53a : 0).multiplyScalar(.75)
+    lamp.next -= seconds
+    if (lamp.spills > 0 && lamp.next < 0) {
+      const { x, y, z } = lightOf(post)
+      lamp.spills--
+      lamp.next = .02 + .09 * random()
+      for (let i = 0; i < 3; i++) glint(x + spread(.15), y, z + spread(.15), spread(1.6), .8 * random(), spread(1.6), .07, 1.1)
+      if (on) particles.emit({ x, y, z, vx: 0, vy: 0, vz: 0, shape: 0, glow: 1, r: 1, g: .7, b: .3, alpha: .8, size: .5, grow: .2, life: .09, drag: 0, lift: 0 })
+    }
+  }
+
+  // Its glass is gone.
+  function shatter(post: Post, x: number, y: number, z: number, vx: number, vz: number, near = 1) {
+    if (!post.lamp || post.lamp.state === 'dead' && post.lamp.spills < 0) return
+    Object.assign(post.lamp, { state: 'dead', age: 2, spills: -1 })
+    shine(post, 0)
+    sound.glass?.(near)
+    for (let i = 0; i < 9; i++) debris.throw({ x: x + spread(.15), y: y + .1, z: z + spread(.15), vx: .5 * vx + spread(2.2), vy: 1 + 2.4 * random(), vz: .5 * vz + spread(2.2), part: 'glassShard', spin: 8 + 10 * random(), life: 14 })
+    for (let i = 0; i < 16; i++) glint(x, y, z, .5 * vx + spread(4), 1 + 4 * random(), .5 * vz + spread(4), .06)
+  }
+
+  // Give marked parts of it a model of their own, about a point `height` above its foot.
+  function detach(id: number, post: Post, names: string[], height: number) {
+    const model = new THREE.Group(), parts = names.flatMap(name => named(post, name)), at = parts[0]?.position
+    model.position.copy(post.model.position)
+    for (const part of parts) {
+      const copy = part.clone()
+      copy.position.sub(axis.set(at.x, height, at.z))
+      model.add(copy)
+      part.visible = false
+    }
+    post.model.parent?.add(model)
+    const piece: Post = { ...post, model, marks: [], parts: [], restore: undefined, position: new THREE.Vector3(at?.x, height, at?.z).applyQuaternion(post.model.quaternion).add(post.model.position), bounces: 0, knocks: 0, settled: true }
+    model.position.copy(piece.position)
+    posts.set(-id, piece)
+    return piece
   }
 
   const named = ({ model }: Post, name: string) => model.children.filter(({ userData }) => userData.part === name)
@@ -112,8 +185,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     post.settled = false
   }
 
-  function glint(x: number, y: number, z: number, vx: number, vy: number, vz: number, size = .05) {
-    particles.emit({ x, y, z, vx, vy, vz, shape: 1, glow: 1, r: 1, g: .72, b: .35, alpha: 1, size, grow: size, life: .3 + .4 * random(), drag: .6, lift: -9.8 })
+  function glint(x: number, y: number, z: number, vx: number, vy: number, vz: number, size = .05, life = .5) {
+    particles.emit({ x, y, z, vx, vy, vz, shape: 1, glow: 1, r: 1, g: .72, b: .35, alpha: 1, size, grow: size, life: life * (.6 + .8 * random()), drag: .6, lift: -9.8 })
   }
 
   function puff(x: number, y: number, z: number, count: number, vx: number, vz: number, size: number) {
@@ -167,34 +240,72 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     }
     if (outcome === 'shear') {
       // Its plate gets a model of its own.
-      const plates = named(post, 'plate'), model = new THREE.Group()
-      for (const plate of plates) {
-        const copy = plate.clone()
-        copy.position.set(0, .29, 0)
-        model.add(copy)
-        plate.visible = false
-      }
-      post.model.parent?.add(model)
-      posts.set(-obstacle, { ...post, model, marks: [], parts: [], position: new THREE.Vector3(0, -100, 0), bounces: 0, knocks: 0, settled: true })
+      detach(obstacle, post, ['plate'], 2.32)
       sound.clang(.7)
       camera.direct({ look: 1.3, push: -.9, hold: 1.1, attack: .25, release: .7 })
     }
     if (outcome !== 'hold') for (let i = 0; i < 6 + 10 * force; i++) glint(contact.x, y + .4, contact.z, .7 * drive.vx + spread(4), 1 + 4 * random(), .7 * drive.vz + spread(4))
   }
 
+  function strikeLamp(drive: Drive, contact: Contact, outcome: OutcomeId, post: Post) {
+    const { closing, obstacle, faceX, faceZ, tier, seed } = contact, force = Math.min(1, closing / 28), { position: { x, y, z } } = post, lamp = lampOf(post)
+    shake(post, -faceX, -faceZ, closing)
+    sound.iron?.(tier === 'tap' ? .15 : .35 + .65 * force)
+    if (tier === 'tap') return
+    smear(post, contact, drive.obstacles.get(obstacle)?.radius ?? .13)
+    if (lamp) {
+      // Harder blows kill it, and in between it never recovers.
+      const worse = outcome === 'lean' ? force + .5 * (seed % 97) / 97 > .72 ? 'dead' : 'flickers' : outcome === 'hold' ? 'lit' : 'dead'
+      if (lamp.state !== 'dead') lamp.state = lamp.state === 'flickers' && worse === 'lit' ? 'flickers' : worse
+      Object.assign(lamp, { age: 0, spills: lamp.spills < 0 ? -1 : 4 + Math.round(16 * force), next: .05 })
+      sound.glass?.(.15 + .3 * force)
+    }
+    const bent = drive.leaning.find(({ id }) => id === obstacle)
+    if (outcome === 'lean' && bent) {
+      lean(post, bent.angle, bent.heading, .1)
+      scars.mark('crack', x, z, bent.heading, .9)
+      puff(x, y + .1, z, 6, 0, 0, .9)
+    }
+    // Up to the lantern, which is where the show is.
+    if (outcome === 'hold' || outcome === 'lean') camera.direct({ look: .5 + .7 * force, push: -.4 * force, hold: .45, attack: .14, release: .6 })
+    if (outcome === 'tear') {
+      cast(post, false)
+      post.settled = true
+      scars.mark('hole', x, z, Math.atan2(drive.vz, drive.vx), 1.1)
+      puff(x, y + .15, z, 18, .2 * drive.vx, .2 * drive.vz, 1.5)
+      for (let i = 0; i < 12; i++) debris.throw({ x: x + spread(.2), y: y + .15, z: z + spread(.2), vx: .3 * drive.vx + spread(2.4), vy: 2.5 + 3 * random(), vz: .3 * drive.vz + spread(2.4), part: i % 3 ? 'clod' : 'pavingShard', spin: 6 + 8 * random(), life: 16 })
+      sound.thud(.8)
+      camera.direct({ look: .7, push: -1, yaw: contact.right > 0 ? .16 : -.16, hold: .8, attack: .15, release: .8 })
+    }
+    if (outcome === 'drop') {
+      const head = detach(obstacle, post, ['glass', 'head'], post.model.children.length > 3 ? 3.96 : 6.15)
+      head.lamp = lamp
+      post.lamp = undefined
+      cast(post, true)
+      scars.mark('crack', x, z, Math.atan2(drive.vz, drive.vx), 1)
+      camera.direct({ look: 1.5, push: -1.2, hold: .9, attack: .2, release: .6 })
+    }
+  }
+
   function strike(drive: Drive, contact: Contact) {
     const { kind, obstacle } = contact
     if (isFallen(kind)) {
       // Something that came down on the car.
+      const heavy = kind === 'fallenPole', post = posts.get(obstacle)
       if (contact.aloft && contact.zone === 'roof') {
-        sound.clang(.5)
-        sound.tube?.(.8)
-      }
+        sound.clang(heavy ? .9 : .5)
+        if (heavy || kind === 'lantern') sound.iron?.(.8)
+        else sound.tube?.(.8)
+        if (heavy) sound.boom?.(.35)
+        if (heavy || kind === 'lantern') camera.direct({ shake: .9, rise: -.15, hold: .15, attack: .04, release: .5 })
+        if (kind === 'lantern' && post) shatter(post, contact.x, drive.bodyY + contact.up, contact.z, drive.vx, drive.vz)
+      } else if (heavy) sound.iron?.(Math.min(1, .3 + contact.closing / 25))
       return
     }
     const post = take(obstacle, kind)
     if (!post) return
     if (kind === 'sign') return strikeSign(drive, contact, outcomeOf(contact), post)
+    if (kind === 'lamppost' || kind === 'tallLamp') return strikeLamp(drive, contact, outcomeOf(contact), post)
     shake(post, -contact.faceX, -contact.faceZ, contact.closing)
     if (contact.tier !== 'tap') smear(post, contact, drive.obstacles.get(obstacle)?.radius ?? .1)
   }
@@ -214,7 +325,9 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     model.quaternion.copy(quaternion)
     if (angle > 1e-4) model.quaternion.premultiply(turn.setFromAxisAngle(axis.set(z / angle, 0, -x / angle), angle))
     for (const { part } of post.parts) if (part.userData.part === 'plate' && post.swing === swings.sign) part.rotation.z = .5 * swing * Math.min(1, 12 * Math.hypot(swayX, swayZ)) * Math.cos(31 * sway)
-    if (share < 1 || since < .9 || sway < 4 * fades) return
+    // A lamp that flickers keeps doing so.
+    shine(post, seconds)
+    if (share < 1 || since < .9 || sway < 4 * fades || post.lamp && (post.lamp.age < 2 || post.lamp.state === 'flickers')) return
     post.settled = true
     refreshShadows()
   }
@@ -241,6 +354,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
       post.down = true
       cast(post, true)
     } else if (!rod.ride) shadows.cast(foot.x + half * along.x, foot.y + half * along.y, foot.z + half * along.z, lay, radius + half * Math.abs(Math.sin(tip)), 2 * radius + .06)
+    shine(post, seconds)
     if (rod.ride) drag(drive, body, seconds)
   }
 
@@ -267,12 +381,39 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     } else shadows.cast(body.x, body.y, body.z, 0, .28, .28)
   }
 
+  // A lantern that tumbles and comes to lie on its side.
+  function tumble(body: Loose, post: Post, seconds: number, fraction: number) {
+    const { model } = post
+    if (body.resting && post.down) return
+    if (body.age < 0) {
+      model.position.y = post.position.y - .04 * (1 + Math.sin(40 * body.age)) * Math.max(0, 1 + 2 * body.age)
+      return shine(post, seconds)
+    }
+    const flat = (Math.floor(post.turned / Math.PI) + .5) * Math.PI
+    post.turned = body.rolling ? post.turned + (flat - post.turned) * (1 - Math.exp(-seconds / .07)) : post.turned + body.spin * seconds
+    model.position.set(THREE.MathUtils.lerp(body.px, body.x, fraction), THREE.MathUtils.lerp(body.py, body.y, fraction), THREE.MathUtils.lerp(body.pz, body.z, fraction))
+    model.quaternion.setFromAxisAngle(axis.set(Math.cos(body.id), 0, Math.sin(body.id)), post.turned)
+    if (body.resting) {
+      post.down = true
+      cast(post, true)
+    } else shadows.cast(body.x, body.y, body.z, 0, .22, .22)
+  }
+
   function land(drive: Drive, body: Loose, post: Post) {
     if (body.bounces > post.bounces) {
       const near = 1 / (1 + Math.hypot(body.x - drive.point[0], body.z - drive.point[1]) / 14), force = Math.min(1, body.thud / 9)
-      sound.tube?.((.25 + .75 * force) * near)
+      const heavy = body.kind === 'fallenPole'
+      if (heavy || body.kind === 'lantern') sound.iron?.((.3 + .7 * force) * near)
+      else sound.tube?.((.25 + .75 * force) * near)
+      if (heavy) sound.thud(Math.min(1, 1.5 * force * near))
       sound.knock(.5 * force * near)
-      puff(body.x, body.base + .1, body.z, 2 + Math.round(5 * force), .3 * body.vx, .3 * body.vz, .7)
+      puff(body.x, body.base + .1, body.z, 2 + Math.round((heavy ? 12 : 5) * force), .3 * body.vx, .3 * body.vz, heavy ? 1.2 : .7)
+      if (post.lamp && force > .2) {
+        const { x, y, z } = lightOf(post)
+        if (!isRod(body) || y - body.base < 1.2) shatter(post, x, y, z, body.vx, body.vz, near)
+      }
+      if (heavy && force > .5) scars.mark('crack', body.x, body.z, Math.atan2(body.vz, body.vx), 1.3)
+      if (heavy) camera.direct({ shake: .8 * force * near })
       for (let i = 0; i < 8 * force; i++) glint(body.x + spread(.6), body.base + .1, body.z + spread(.6), .6 * body.vx + spread(2.5), 1 + 3 * random(), .6 * body.vz + spread(2.5))
       if (force * near > .15) camera.direct({ shake: .3 * force * near })
     }
@@ -288,7 +429,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
       const post = isFallen(body.kind) ? posts.get(body.id) : undefined
       if (!post) return isFallen(body.kind)
       if (isRod(body)) fall(drive, body, post, seconds, fraction)
-      else sail(body, post, fraction)
+      else if (body.kind === 'plate') sail(body, post, fraction)
+      else tumble(body, post, seconds, fraction)
       land(drive, body, post)
       return true
     },
@@ -302,7 +444,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     reset() {
       if (dragged) sound.scrape?.(0)
       dragged = dragging = false
-      for (const [id, { model, position, quaternion, parts, marks }] of posts) {
+      for (const [id, { model, position, quaternion, parts, marks, restore }] of posts) {
+        restore?.()
         for (const mark of marks) mark.removeFromParent()
         if (id < 0) {
           model.removeFromParent()

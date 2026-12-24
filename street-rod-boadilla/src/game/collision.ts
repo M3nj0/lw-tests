@@ -44,7 +44,8 @@ const key = (col: number, row: number) => (col + 32768) * 65536 + row + 32768
 // cornice: a hole, and a piece of the roof edge comes down a moment later. embed: the car stays stuck in the hole.
 // Of a low wall: chunk: a piece breaks off. vault: the car goes over it. Of a hedge: flatten: the car goes through and leaves a gap.
 // Of a sign: fold: flat on the ground at its foot. shear: the plate comes off and flies on. hook: the pole hangs on to the car for a while.
-export type OutcomeId = 'fold' | 'shear' | 'hook' | 'hold' | 'lean' | 'tear' | 'launch' | 'overhead' | 'nudge' | 'scuff' | 'chip' | 'crack' | 'breach' | 'cornice' | 'embed'
+// Of a lamp: drop: the pole stands, and the lantern comes down on the car.
+export type OutcomeId = 'drop' | 'fold' | 'shear' | 'hook' | 'hold' | 'lean' | 'tear' | 'launch' | 'overhead' | 'nudge' | 'scuff' | 'chip' | 'crack' | 'breach' | 'cornice' | 'embed'
   | 'chunk' | 'vault' | 'flatten'
 export type Outcome = {
   id: OutcomeId
@@ -57,15 +58,17 @@ export type Outcome = {
 
 export type Kind = {
   mass: number                            // kg, once it moves
+  torn?: number                           // kg that the car still has to push away once it has come out, instead of `mass`
   restitution: number                     // of the car against it while it holds
   solid?: boolean                         // it never moves, and the body crumples on it
   post?: boolean                          // it is thin and upright, so the car turns about it and does not lie flat against it
+  glance?: number                         // radians by which a corner of the car folds back round it, if more than round a trunk
   friction?: number                       // along it, as a share of the push into it
   soft?: number                           // the share of its speed that the car loses to each piece as it goes through
   jolt?: number                           // how much of a blow rocks the car when it comes out, 1 if left out
   bends?: readonly [number, number]       // degrees by which it leans after the mildest and the hardest blow that it stands
   yields?: number                         // m/s that a car may press on it, over time, before it folds
-  falls?: { kind: string; foot: number; head: number } // what it becomes on the ground, and how thick its ends are there
+  falls?: { kind: string; foot: number; head: number; whirl?: number } // what it becomes on the ground, how thick its ends are there, and how briskly it turns over
   lift: number                            // how much of a blow throws the car up as it comes out of the ground, 1 for a bollard under the nose
   outcomes: readonly Outcome[]
 }
@@ -115,8 +118,17 @@ export const kinds = {
   fallenSign: { mass: 14, restitution: .1, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   plate: { mass: 4, restitution: .1, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   // Cast iron, and the tall steel poles of the roads.
-  lamppost: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .25, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
-  tallLamp: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .25, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  lamppost: {
+    mass: Infinity, torn: 320, restitution: .1, solid: true, post: true, glance: 1.32, friction: .2, jolt: .7, lift: 0, bends: [2.5, 9], falls: { kind: 'fallenPole', foot: .13, head: .19, whirl: .4 },
+    outcomes: [outcome(0, 'hold', 0, 20), outcome(1, 'lean', 20, 80), outcome(2, 'tear', 80, Infinity, 9), outcome(3, 'drop', 80, Infinity, 1, true)],
+  },
+  tallLamp: {
+    mass: Infinity, torn: 260, restitution: .1, solid: true, post: true, glance: 1.32, friction: .2, jolt: .7, lift: 0, bends: [3, 11], falls: { kind: 'fallenPole', foot: .12, head: .14, whirl: .36 },
+    outcomes: [outcome(0, 'hold', 0, 20), outcome(1, 'lean', 20, 80), outcome(2, 'tear', 80, Infinity, 9), outcome(3, 'drop', 80, Infinity, 1, true)],
+  },
+  // One on the ground, and a lantern that came down on its own.
+  fallenPole: { mass: 170, restitution: .2, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  lantern: { mass: 28, restitution: .2, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   // The pole of a flag, and the block that it stands on.
   mast: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .25, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
   plinth: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .35, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
@@ -483,14 +495,26 @@ const cornice = { half: .85, radius: .22, highest: 6.2 }
 // Break a piece off the edge of the roof above the blow. It comes down a moment later.
 function crumble(car: Body, { eaves = 0, base, ax, az, bx, bz }: Obstacle, { x, z, faceX, faceZ, seed, serial }: Contact) {
   if (eaves < 2.6) return
-  const { half, radius } = cornice, arm = (half - radius) / (Math.hypot(bx - ax, bz - az) || 1), px = x + .5 * faceX, pz = z + .5 * faceZ, y = base + Math.min(eaves - .1, cornice.highest)
-  car.loose.push({
-    id: -serial, run: -serial, kind: 'masonry', radius, bottom: 0, top: 2 * radius, base: y - radius, half,
-    ax: px - arm * (bx - ax), az: pz - arm * (bz - az), bx: px + arm * (bx - ax), bz: pz + arm * (bz - az),
-    x: px, y, z: pz, px, py: y, pz, vx: 0, vy: 0, vz: 0, spin: 1.2 + detail(seed, 0, 53),
-    age: -.6 - .4 * detail(seed, 0, 50), ghost: 9, bounces: 0, thud: 0, knocks: 0, clout: 0, rolling: false, resting: false,
-    flight: 0, aimAhead: -.7 + 1.1 * detail(seed, 0, 51), aimRight: detail(seed, 0, 52) < .7 ? .5 * detail(seed, 0, 54) : 1.6 + .4 * detail(seed, 0, 54), aimHeading: 0, drop: true,
+  const { half, radius } = cornice, arm = (half - radius) / (Math.hypot(bx - ax, bz - az) || 1), y = base + Math.min(eaves - .1, cornice.highest)
+  letFall(car, 'masonry', -serial, { half, radius, x: x + .5 * faceX, y, z: z + .5 * faceZ, acrossX: arm * (bx - ax), acrossZ: arm * (bz - az) }, {
+    wait: .6 + .4 * detail(seed, 0, 50), aimAhead: -.7 + 1.1 * detail(seed, 0, 51), aimRight: detail(seed, 0, 52) < .7 ? .5 * detail(seed, 0, 54) : 1.6 + .4 * detail(seed, 0, 54), spin: 1.2 + detail(seed, 0, 53),
   })
+}
+
+// Leave something hanging up there that comes down on the car after `wait` seconds.
+function letFall(car: Body, kind: KindId, id: number, { half, radius, x, y, z, acrossX = 0, acrossZ = 0 }: { half: number; radius: number; x: number; y: number; z: number; acrossX?: number; acrossZ?: number },
+  { wait, aimAhead, aimRight, spin }: { wait: number; aimAhead: number; aimRight: number; spin: number }) {
+  car.loose.push({
+    id, run: id, kind, radius, bottom: 0, top: 2 * radius, base: y - radius, half, ax: x - acrossX, az: z - acrossZ, bx: x + acrossX, bz: z + acrossZ,
+    x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, spin, age: -wait, ghost: 9, bounces: 0, thud: 0, knocks: 0, clout: 0, rolling: false, resting: false,
+    flight: 0, aimAhead, aimRight, aimHeading: 0, drop: true,
+  })
+}
+
+// The lantern of a lamp that holds comes loose and falls on the car that struck it.
+function loseHead(car: Body, { id, ax, az, base, top }: Obstacle, { seed }: Contact) {
+  letFall(car, 'lantern', -id, { half: .26, radius: .17, x: ax, y: base + top - .3, z: az },
+    { wait: .45 + .35 * detail(seed, 0, 50), aimAhead: .1 + 1.1 * detail(seed, 0, 51), aimRight: .8 * (detail(seed, 0, 52) - .5), spin: 3 + 3 * detail(seed, 0, 53) })
 }
 
 // Heights of the bonnet and the roof above the road, and m/s to the side with which a piece slides off them.
@@ -546,7 +570,7 @@ function dent(car: Body, body: Loose, ahead: number, right: number, top: number,
 function fell(car: Body, obstacle: Obstacle, { closing, seed, right, normalAhead }: Contact, id: OutcomeId, alongX: number, alongZ: number) {
   const { falls } = kinds[obstacle.kind] as Kind
   if (!falls) return false
-  const chance = (slot: number) => detail(seed, 0, slot), half = (obstacle.top - obstacle.bottom) / 2, side = Math.abs(right) > .2 ? Math.sign(right) : chance(0) < .5 ? -1 : 1
+  const chance = (slot: number) => detail(seed, 0, slot), half = (obstacle.top - obstacle.bottom) / 2, side = Math.abs(right) > .2 ? Math.sign(right) : chance(0) < .5 ? -1 : 1, whirl = falls.whirl ?? 1
   car.gone.push(obstacle.id)
   // What stays bent at its foot lies the way it was pushed.
   const bend = (angle: number) => {
@@ -570,13 +594,13 @@ function fell(car: Body, obstacle: Obstacle, { closing, seed, right, normalAhead
     car.loose.push(loose)
     return true
   }
-  const wide = Math.abs(normalAhead) > .7 ? side * (1.7 + .07 * closing) * (.8 + .4 * chance(1)) : 0, pace = closing * (.7 + .2 * chance(2))
+  const wide = Math.abs(normalAhead) > .7 ? side * (1.7 + .07 * closing) * (.8 + .4 * chance(1)) * (.4 + .6 * whirl) : 0, pace = closing * (.7 + .2 * chance(2))
   // The bumper sweeps its foot away, so the top comes back over the car.
   loose.vx = alongX * pace - wide * Math.sin(car.heading)
   loose.vz = alongZ * pace + wide * Math.cos(car.heading)
-  loose.vy = (2.4 + .07 * closing) * (.85 + .3 * chance(3))
-  loose.spin = -(3.4 + .2 * closing) * (.8 + .4 * chance(4))
-  loose.rod = { tip: 0, lay: Math.atan2(alongZ, alongX), twirl: side * (1 + 2.5 * chance(5)), foot: falls.foot, head: falls.head, strikes: 0, wait: .3 }
+  loose.vy = (2.4 + .07 * closing) * (.85 + .3 * chance(3)) * (.3 + .7 * whirl)
+  loose.spin = -(3.4 + .2 * closing) * (.8 + .4 * chance(4)) * whirl
+  loose.rod = { tip: 0, lay: Math.atan2(alongZ, alongX), twirl: side * (1 + 2.5 * chance(5)) * whirl, foot: falls.foot, head: falls.head, strikes: 0, wait: .3 }
   if (id === 'hook') {
     // Its foot is caught below the bumper, and the plate drags behind the car.
     const ride: Ride = { seconds: 2.6 + 1.6 * chance(6), ahead: -.75 - half * .97, right: side * (.35 + .2 * chance(7)), up: .19, tip: 1.63, lay: Math.PI - side * .12 }
@@ -894,11 +918,11 @@ const centred = { full: .3, none: .62 }
 // The metal next to a corner folds back and lets the post slip past. Metres off the middle from which it begins, metres to the end of it, and radians that the blow then turns to the side. The less of the post lies in the way of the car, the further it turns.
 const corner = { from: .62, over: .33, turn: 1.05, most: 1.46 }
 
-function foldCorner(at: Probe) {
+function foldCorner(at: Probe, turn = corner.turn) {
   const flank = Math.abs(at.normalAhead) < .1, along = flank ? 0 : clamp((Math.abs(at.right) - corner.from) / corner.over)
   if (!along) return
   const past = Math.abs(at.normalRight)
-  const angle = Math.max(Math.atan2(Math.abs(at.normalRight), Math.abs(at.normalAhead)), (corner.turn + (corner.most - corner.turn) * past) * along)
+  const angle = Math.max(Math.atan2(Math.abs(at.normalRight), Math.abs(at.normalAhead)), (turn + (corner.most - turn) * past) * along)
   at.normalAhead = Math.sign(at.normalAhead) * Math.cos(angle)
   at.normalRight = Math.sign(at.right) * Math.sin(angle)
 }
@@ -964,7 +988,7 @@ const dazed = { from: 3, full: 24, longest: 1.1 } // m/s, m/s and seconds
 function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const kind: Kind = kinds[obstacle.kind]
   laid.from = laid.to = NaN
-  if (kind.post) foldCorner(at)
+  if (kind.post) foldCorner(at, kind.glance)
   else if (kind.solid) spread(car, obstacle, at)
   const { ahead, right, normalAhead, normalRight } = at
   const cos = Math.cos(car.heading), sin = Math.sin(car.heading)
@@ -978,7 +1002,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   // Whatever leans on something thin long enough pushes it over.
   const last = car.contacts[car.contacts.length - 1], pushed = kind.yields !== undefined && last?.obstacle === obstacle.id && car.touchAge < separate && last.pressed - last.closing > kind.yields
   const tier = pushed ? 'scrape' : crashTier(closing, sliding)
-  if (pushed) car.crashPlan = kind.outcomes.find(({ id }) => id === 'fold')!.bit
+  if (pushed) car.crashPlan = (kind.outcomes.find(({ id }) => id === 'fold') ?? kind.outcomes.find(({ id }) => id === 'tear'))!.bit
 
   const again = !pushed && car.touching === obstacle.run && !moving && goesOn(car, tier, nx, nz), since = car.touchAge
   car.touching = obstacle.run
@@ -1019,7 +1043,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const gives = gave(done)
   // A gentle push does not bounce, or a car at rest against a stone would tremble.
   const bounce = closing > .6 && !gives ? bounceOf(kind, closing, sliding) : 0
-  const loose = gives || moving ? 1 / kind.mass : 0
+  const loose = gives ? 1 / (kind.torn ?? kind.mass) : moving ? 1 / kind.mass : 0
   const felt = gives ? feltShare(closing) : 1
   const twist = kind.solid && !kind.post && !again ? cornering : 1
   const impulse = felt * (1 + bounce) * closing / (1 / hatchMass + twist * lever ** 2 / (hatchMass * gyration) + loose)
@@ -1035,7 +1059,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     shake(car, contact, (moving ? .4 : gives ? kind.jolt ?? 1 : 1) * clamp(1 - (toss.up - before) / launching))
     // The tyres lose their hold for a moment.
     if (closing > 1) car.grip = Math.min(car.grip, 1 - .75 * Math.min(1, impulse / hatchMass / 8))
-    if (kind.solid) car.stun = Math.max(car.stun, dazed.longest * clamp((closing - dazed.from) / (dazed.full - dazed.from)))
+    if (kind.solid && !gives) car.stun = Math.max(car.stun, dazed.longest * clamp((closing - dazed.from) / (dazed.full - dazed.from)))
   }
 
   if (done === 'cornice') crumble(car, obstacle, contact)
@@ -1044,7 +1068,8 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     car.yawRate = car.stun = 0
     car.pinned = 1e-6
   } else if (done === 'vault') hurdle(contact, obstacle)
-  else if (kind.solid && !again) topple(contact)
+  else if (kind.solid && !again && !gives) topple(contact)
+  if (done === 'drop') loseHead(car, obstacle, contact)
   if (gives) fell(car, obstacle, contact, done, -nx, -nz) || uproot(car, obstacle, contact, done, -nx, -nz, slideX, slideZ)
   else if (done === 'lean') {
     const bent = car.leaning.find(({ id }) => id === obstacle.id)
@@ -1195,11 +1220,11 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
       const along = Math.hypot(nx, nz) > .3 ? Math.hypot(nx, nz) : 0, pace = Math.hypot(car.vx, car.vz) || 1
       const wayX = along ? nx / along : car.vx / pace, wayZ = along ? nz / along : car.vz / pace
       fell(car, obstacle, contact, done, wayX, wayZ) || uproot(car, obstacle, contact, done, wayX, wayZ, slideX, slideZ)
-    }
+    } else if (done === 'drop') loseHead(car, obstacle, contact)
   }
   const gives = gave(done)
   const bounce = closing > .6 && !gives ? bounceOf(kind, closing, sliding) : 0
-  const loose = gives || moving ? hatchMass / kind.mass : 0
+  const loose = gives ? hatchMass / (kind.torn ?? kind.mass) : moving ? hatchMass / kind.mass : 0
   const blow = (gives ? feltShare(closing) : 1) * (1 + bounce) * closing / (yieldAt(car, rx, ry, rz, nx, ny, nz) + loose)
   const rub = sliding > 0 ? Math.min((kind.friction ?? friction) * blow, sliding) / sliding : 0
   // The stone goes away under the car. It must not work like a ramp.

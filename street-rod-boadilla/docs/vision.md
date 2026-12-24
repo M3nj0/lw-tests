@@ -50,7 +50,9 @@ What happens to the car depends on where it hits the lamppost.
 | A corner of the car | The impact can simply deflect the car, with a shake. The car keeps a dent at that spot and a broken headlight, and now and then the bulb is left hanging. The bulb may be hard to see from behind, so keep the work on it small. |
 | The middle of the car | The impact can throw the driver out through the windscreen. |
 
-The structure, the outcomes and the 1 in 10 come from the maintainer. The speeds are undecided.
+The structure, the outcomes and the 1 in 10 come from the maintainer.
+
+**Status:** the lamppost does all of it. It shakes and leans below 80 km/h and comes out above, a figure for the maintainer to judge. [Lamps](architecture/collisions.md#lamps) has the details. The dent, the broken headlight, the hanging bulb and the driver are still to come.
 
 ### First part: engine failures
 

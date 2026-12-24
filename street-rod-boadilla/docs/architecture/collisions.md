@@ -143,6 +143,21 @@ A post that holds is as hard as a wall, but the car turns about it.
 
 Whatever it does above 30 km/h takes about 4% of the speed, and hardly rocks the car. The blow marks the bumper, the pole scratches the bonnet, and one that comes back over the car scratches the roof as well.
 
+### Lamps
+
+The [example of the vision](../vision.md#the-lamppost-example), with its speeds filled in. They are those into the pole, so a corner or a brush counts for less.
+
+| Outcome | Speed | What happens |
+| --- | --- | --- |
+| `hold` | below 20 km/h | The pole shakes, the lantern blinks and drops a few sparks. |
+| `lean` | 20 to 80 km/h | It stops the car like a wall, tail up from 55 km/h, and leans by 2.5 to 9°, the road lights up to 11°. The lantern keeps flickering, and after a hard blow it dies. |
+| `tear` | from 80 km/h, 9 in 10 | It comes out with 320 kg to push away, 260 for a road light, which takes about 20% of the speed. It turns over its foot and falls across the road, on the verge or on the car. |
+| `drop` (rare) | from 80 km/h, 1 in 10 | The pole stands and stops the car. The lantern comes loose, and about a second later it falls on the car. |
+
+A corner of the car folds back further round a lamp than round a trunk (`glance`), so it turns the car aside and lets it go on. The flagpole and its block hold at any speed.
+
+`letFall` hangs a piece over the car and lets it go later. The cornice of a house uses it as well.
+
 ### Long things that fall
 
 A pole that comes out is a loose obstacle with a `rod`. [rods.ts](../../src/game/rods.ts) moves it as a stiff rod that tips in one upright plane, `lay`, by the angle `tip`, while the plane turns. Both ends strike the ground, bounce and drag, until it lies on them and slides to a stop. On the way it can come down on the car, which `comeAcross` records as a contact with the roof. Lying, it is an obstacle of its own kind, as thick as `falls` in the table says. A `ride` ties it to the car for a while.
