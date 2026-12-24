@@ -11,7 +11,7 @@ export type Flight = {
 export type Bounce = (x: number, y: number, z: number, speed: number, heavy?: boolean) => void
 
 // A piece in flight, as the outside sees it. Its values follow the piece.
-export type Flying = { readonly at: THREE.Vector3; readonly velocity: THREE.Vector3; readonly landed: boolean }
+export type Flying = { readonly mesh: THREE.Mesh; readonly at: THREE.Vector3; readonly velocity: THREE.Vector3; readonly landed: boolean }
 
 type Prop = Flight & {
   mesh: THREE.Mesh
@@ -101,6 +101,11 @@ export function createProps(ground: (x: number, z: number) => number) {
         prop.mesh.quaternion.copy(prop.turn)
         prop.mesh.position.copy(prop.at).sub(offset.copy(prop.centre).applyQuaternion(prop.turn))
       }
+    },
+    // Stops moving one piece, for whoever takes it over.
+    release(mesh: THREE.Mesh) {
+      const i = props.findIndex(prop => prop.mesh === mesh)
+      if (i >= 0) props.splice(i, 1)
     },
     // Forgets the pieces. The car takes them back itself.
     clear() { props.length = 0 },

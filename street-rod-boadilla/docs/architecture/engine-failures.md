@@ -217,7 +217,7 @@ Lasting smoke and fire go through `stream`, and bursts through `particles`. Abov
 
 A combo is what happens when outcomes of the same failure react to each other: something that none of them does alone. [combos.ts](../../src/game/combos.ts) lists them, and [combo-shows.ts](../../src/game/combo-shows.ts) plays them. Several can play in one failure.
 
-`pickCombos` looks at the outcomes of the drive after each failure. It rolls every combo that the new outcomes complete with a hash of the failure seed, from slot 32 on. It takes no number from the generator, so combos never change which outcomes are drawn. Only `falseAlarm` touches the drive: it stops the engine and holds the same failure back. The draw has already happened by then, so outcomes and details stay the same. `combos` keeps the ones that play. `comboPlan` forces them once, for the lab and the tests.
+`pickCombos` looks at the outcomes of the drive after each failure. It rolls every combo that the new outcomes complete with a hash of the failure seed, from slot 32 on. It takes no number from the generator, so combos never change which outcomes are drawn. Two of them touch the drive. The engine of `returnToSender` pushes the car down when it lands, at `returnMoment`. `falseAlarm` stops the engine and holds the same failure back. The draw has already happened by then, so outcomes and details stay the same. `combos` keeps the ones that play. `comboPlan` forces them once, for the lab and the tests.
 
 | Combo | Outcomes | Chance | What is new |
 | --- | --- | --- | --- |
@@ -231,8 +231,9 @@ A combo is what happens when outcomes of the same failure react to each other: s
 | `fireOut` | `engineFire` and `geyser` | 60% | The fire bursts the radiator after 3.6 s and a white cloud puts it out. Half of the times it flares up again at 7 s with a small fireball. |
 | `pistonShot` | `rodThrow` and `bonnetPop` | 60% | One piston climbs 15 m with a white trail. The camera looks up after it, and it rings on the road 3.5 s later. |
 | `falseAlarm` | any first serious or extreme failure, except `limp` | 10% | A puff and a dead engine, 2.2 s of silence while the camera leans in, and then the real failure. |
+| `returnToSender` | `engineEject` with `bonnetBlast`, `broadside` or `seize` | 25% | The engine goes straight up and comes down on the roof of its own car about 2 s later. The car sags, and the engine rides there burning. |
 
-A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. A show can also step aside for a combo, as `smokeScreen`, `tankBlast` and the oil of `rodThrow` do. Give a new combo the next free bit and never move the old ones.
+`engineEject` plays `returnToSender` itself, because it holds the engine. Every other combo has a show. A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. A show can also step aside for a combo, as `smokeScreen`, `tankBlast` and the oil of `rodThrow` do. Give a new combo the next free bit and never move the old ones.
 
 ## Size of each outcome
 

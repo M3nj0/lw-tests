@@ -1,7 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { comboBit, cryWolf, pickCombos, silence } from './combos.ts'
+import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 
@@ -203,8 +203,12 @@ function misfire(car: Motion, dt: number) {
 }
 
 // Whether the blow of an outcome lands on this tick. A moment of 0 is the tick after the failure.
-function struck({ failures, failureSeed, failureAge }: Motion, id: 'hollywood' | 'bonnetBlast' | 'engineEject' | 'tankBlast', dt: number) {
-  return (failures & bit[id]) !== 0 && Math.round(failureAge / dt) === Math.round(failureMoment(failures, failureSeed, id) / dt) + 1
+function struck(car: Motion, id: 'hollywood' | 'bonnetBlast' | 'engineEject' | 'tankBlast', dt: number) {
+  return (car.failures & bit[id]) !== 0 && landsOn(car, failureMoment(car.failures, car.failureSeed, id), dt)
+}
+
+function landsOn({ failureAge }: Motion, moment: number, dt: number) {
+  return Math.round(failureAge / dt) === Math.round(moment / dt) + 1
 }
 
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
@@ -228,6 +232,12 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   if (struck(car, 'engineEject', dt)) {
     car.pitchRate -= .8
     car.speed = Math.max(0, car.speed - 1.5)
+  }
+  // The engine comes down on the roof and the car sags under it.
+  if (car.combos & comboBit.returnToSender && landsOn(car, returnMoment(car.failures, car.failureSeed), dt)) {
+    car.verticalSpeed -= 1.6
+    car.pitchRate += .35
+    car.speed *= .92
   }
   // The blast at the rear kicks the tail up.
   if (struck(car, 'tankBlast', dt)) {

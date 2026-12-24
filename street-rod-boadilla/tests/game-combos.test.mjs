@@ -1,13 +1,14 @@
 import * as THREE from 'three'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { combos, combosIn, comboBit, cryWolf, pickCombos } from '../src/game/combos.ts'
+import { combos, combosIn, comboBit, cryWolf, pickCombos, returnMoment } from '../src/game/combos.ts'
 import { blowEngine, createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { bit, catalogue, drawFailure, failureMoment } from '../src/game/failure.ts'
 import { createFailureEffects } from '../src/game/failure-effects.ts'
 import { tickSeconds } from '../src/game/clock.ts'
 
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
+const rareMask = catalogue.reduce((mask, { rare, bit: one }) => rare ? mask | one : mask, 0)
 const coast = { throttle: false, brake: false, steer: 0 }
 const outcomesOf = ({ needs, spark }) => needs | (spark & -spark)
 // These come from the outcomes. A false alarm has a rule of its own.
@@ -27,7 +28,7 @@ function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, ea
     debris: { throw: note('part'), update() {}, clear() {} }, props: { launch(...args) {
       note('launch')(...args)
       return { at, velocity: at, landed: false }
-    }, update() {}, clear() {} },
+    }, release: note('release'), update() {}, clear() {} },
     oil: ribbon('oil'), fire: ribbon('fire'), fireballs: { ignite: note('ball'), advance() {}, clear() {} },
     decals: { stamp() {}, advance() {}, clear() {} }, flash: { flash() {}, advance() {}, clear() {} },
     scene: new THREE.Scene(), ground: () => 0,
@@ -39,7 +40,7 @@ function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, ea
         backward.set(-1, 0, 0)
       },
       anchor: ([across, up, along], target) => target.set(drive.point[0] - along, up, drive.point[1] + across),
-      setExhaustHeat: note('heat'), setBonnet: note('bonnet'), setExhaustDrop: note('pipes'), setSoot() {}, detach: part => ({ name: part }), restore() {},
+      setExhaustHeat: note('heat'), setBonnet: note('bonnet'), setExhaustDrop: note('pipes'), carryEngine: note('carry'), setSoot() {}, detach: part => ({ name: part }), restore() {},
     },
     camera: { direct: note('camera') }, random: () => .5,
   })
@@ -100,8 +101,9 @@ test('a combo needs its outcomes, plays as often as its chance and never moves t
   for (const key of ['rng', 'failureSeed', 'failures', 'cylinders']) assert.equal(plain[key], forced[key])
 })
 
-test('a combo does not change how the car drives', () => {
+test('a combo does not change how the car drives, except for the engine that lands on it', () => {
   for (const combo of drawn) {
+    if (combo.id === 'returnToSender') continue
     const [one, other] = [0, combo.bit].map(plan => {
       const car = createDrive(course, undefined, 5)
       Object.assign(car, { speed: 40, forwardSpeed: 40, gear: 4, rpm: 5000, comboPlan: plan })
@@ -250,6 +252,29 @@ test('a false alarm shows a puff first and the whole failure afterwards', () => 
   assert.deepEqual(of('boom').map(({ age, args }) => [Math.round(age * 10) / 10, args[0]]), [[2.2, 1.4]])
   assert.ok(of('particle').some(({ age, args: [p] }) => age < .5 && p.r < .05))
   assert.ok(of('camera').some(({ age, args: [beat] }) => age < .1 && beat.push === 1.5))
+})
+
+test('the engine comes back down on the roof, and the car sags and recovers', () => {
+  const { of } = play('returnToSender', 4)
+  const engines = of('launch').filter(({ args }) => args[0].name === 'engine')
+  assert.equal(engines.length, 1)
+  assert.equal(of('carry').length, 1)
+  assert.equal(of('release').length, 1)
+  assert.ok(of('carry')[0].age > 1.8 && of('carry')[0].age < 2.5)
+  for (const kmh of [0, 60, 140, 220]) for (const spark of [bit.bonnetBlast, bit.broadside, bit.seize, rareMask]) for (let seed = 1; seed <= 20; seed++) {
+    const car = createDrive(course, undefined, seed)
+    Object.assign(car, { speed: kmh / 3.6, forwardSpeed: kmh / 3.6, gear: kmh ? 5 : 1, comboPlan: comboBit.returnToSender })
+    blowEngine(car, bit.engineEject | spark, .9)
+    const lands = returnMoment(car.failures, car.failureSeed)
+    let sag = 0
+    for (let i = 0; i < 1200; i++) {
+      stepDrive(course, car, coast, tickSeconds)
+      if (Math.abs(car.failureAge - lands) < .02) sag = Math.min(sag, car.verticalSpeed)
+      assert.ok([car.bodyY, car.pitch, car.roll, car.speed, ...car.point].every(Number.isFinite))
+    }
+    assert.ok(sag < -.8 || spark === rareMask, `${sag}`)
+    assert.ok(!car.airborne && Math.abs(car.pitch) < .2 && Math.abs(car.roll) < .2)
+  }
 })
 
 test('every combo ends clean after a reset and stays inside the pools', () => {

@@ -1,7 +1,7 @@
 // One show for each outcome of a failure, and the pieces they are made of. Presentation only.
 import * as THREE from 'three'
 import { anchors, type SootArea } from '../rally-car.ts'
-import { comboBit, oilFlood, ringsEnd } from './combos.ts'
+import { comboBit, engineClimb, oilFlood, returnMoment, ringsEnd } from './combos.ts'
 import type { Beat } from './chase.ts'
 import type { Debris } from './debris.ts'
 import type { Drive } from './course.ts'
@@ -35,6 +35,7 @@ export type FailureCar = {
   setBonnet(angle: number): void
   detach(part: CarPart): THREE.Mesh | undefined
   setExhaustDrop(angle: number): void
+  carryEngine(mesh: THREE.Mesh): void     // on the roof
   setSoot(area: SootArea): void
   restore(): void
 }
@@ -54,7 +55,7 @@ export type ShowContext = {
   fireballs: Pick<Fireballs, 'ignite'>
   decals: Pick<GroundDecals, 'stamp'>
   flash: Pick<Flash, 'flash'>
-  props: Pick<Props, 'launch'>
+  props: Pick<Props, 'launch' | 'release'>
   scene: THREE.Object3D                  // where parts that leave the car go
   ground(x: number, z: number): number
   sound: FailureSound
@@ -663,7 +664,7 @@ function engineEject(): Show {
   let engine: Flying | undefined, landedAt = Infinity
   return {
     frame(context, age, seconds) {
-      const { drive, sound, car, particles, debris, decals, random, side, param, beat, shake } = context
+      const { drive, sound, car, particles, debris, decals, random, side, beat, shake } = context
       const start = failureMoment(drive.failures, drive.failureSeed, 'engineEject')
       const now = (moment: number) => reached(moment, age, seconds)
       const spread = (reach: number) => (random() * 2 - 1) * reach
@@ -676,7 +677,25 @@ function engineEject(): Show {
           x, y, z, ...launch(drive, .9, spread(4), 4 + 5 * random(), spread(3)), part, spin: 8 + 8 * random(),
         })
         fling(context, 'bonnet', { vy: 7, spin: [5, 2, 3], radius: .4 }, 3, 2 * side)
-        engine = fling(context, 'engine', { vy: 10 + 2 * param(0), spin: [3, 4, 1], radius: .3 }, 3.6, -.8 * side)
+        const back = drive.combos & comboBit.returnToSender ? { behind: .35, side: 0 } : { behind: 3.6, side: -.8 * side }
+        engine = fling(context, 'engine', { vy: engineClimb(drive.failureSeed), spin: [3, 4, 1], radius: .3 }, back.behind, back.side)
+      }
+      if (engine && drive.combos & comboBit.returnToSender) {
+        const comes = returnMoment(drive.failures, drive.failureSeed)
+        if (now(comes)) {
+          context.props.release(engine.mesh)
+          car.carryEngine(engine.mesh)
+          explode(context, 1, { rise: -.6, push: 1.2, roll: .08 * side, attack: .05, hold: .7, release: 1.2 })
+          sound.clang(1)
+          sparks(drive, particles, random, car.anchor(anchors.roof, spot), 35)
+        }
+        if (age >= comes) {
+          // It rides on the roof and goes on burning.
+          const heat = age < comes + 14 ? .6 : .15
+          burn(context, heat, seconds, [anchors.roof])
+          sound.fire(heat)
+          return true
+        }
       }
       if (engine) {
         if (engine.landed && landedAt === Infinity) {

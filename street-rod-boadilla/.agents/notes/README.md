@@ -81,3 +81,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Let the radiator put the fire out](2026-12-24-combo-fire-out.md)
 - [Shoot a piston into the sky](2026-12-24-combo-piston-shot.md)
 - [Hide a failure behind a false alarm](2026-12-24-combo-false-alarm.md)
+- [Drop the engine back on its own car](2026-12-24-combo-return-to-sender.md)

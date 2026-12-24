@@ -1,10 +1,10 @@
-import { bit, failureParam } from './failure.ts'
+import { bit, failureMoment, failureParam } from './failure.ts'
 
 // Outcomes of the same failure that react to each other. A combo never changes which
 // outcomes are drawn. Its roll is a hash of the failure seed, not a number of the generator.
 
 // Bit positions. They are fixed for good.
-const ids = ['oilFire', 'machineGun', 'smokeRings', 'pressureCooker', 'fuse', 'torch', 'exhaustCannon', 'fireOut', 'pistonShot', 'falseAlarm'] as const
+const ids = ['oilFire', 'machineGun', 'smokeRings', 'pressureCooker', 'fuse', 'torch', 'exhaustCannon', 'fireOut', 'pistonShot', 'falseAlarm', 'returnToSender'] as const
 export type ComboId = typeof ids[number]
 
 export type Combo = {
@@ -41,6 +41,7 @@ export const combos: readonly Combo[] = [
   combo('fireOut', .6, bit.engineFire | bit.geyser, { replaces: bit.engineFire | bit.geyser }),
   combo('pistonShot', .6, bit.rodThrow | bit.bonnetPop),
   combo('falseAlarm', .1, 0),
+  combo('returnToSender', .25, bit.engineEject, { spark: bit.bonnetBlast | bit.broadside | bit.seize }),
 ]
 
 export function combosIn(mask: number) {
@@ -60,6 +61,13 @@ export function pickCombos(mask: number, fresh: number, seed: number) {
 export function cryWolf(rng: number, mask: number, before: number, severity: number) {
   const { index, chance } = combos[ids.indexOf('falseAlarm')]
   return !before && severity >= .35 && !(mask & bit.limp) && failureParam(rng, comboSlot + index, 0) < chance
+}
+
+// How fast the engine leaves the car, and the moment at which it comes down on the roof.
+export function engineClimb(seed: number) { return 10 + 2 * failureParam(seed, 12, 0) }
+export function returnMoment(mask: number, seed: number) {
+  const climb = engineClimb(seed), higher = 1.1 // metres from the engine bay to where it lies on the roof
+  return failureMoment(mask, seed, 'engineEject') + (climb + Math.sqrt(climb ** 2 - 2 * 9.81 * higher)) / 9.81
 }
 
 // Timing that a combo shares with the show of its ingredient, in seconds.

@@ -111,6 +111,16 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     car.setSoot(area)
   }
 
+  // Put the engine that comes back on the roof, askew.
+  const roof = [.12, 1.62, .35] as const
+  function carryEngine(mesh: THREE.Mesh) {
+    car.group.add(mesh)
+    mesh.rotation.set(.12, .5, 1.45)
+    mesh.geometry.computeBoundingBox()
+    const centre = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyEuler(mesh.rotation)
+    mesh.position.fromArray(roof).sub(centre)
+  }
+
   // Undo everything a failed engine did to the car.
   function restore() {
     if (homes.some(({ part }) => part.parent !== car.group)) for (const child of order) car.group.add(child)
@@ -128,7 +138,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   return {
-    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, restore, setBonnet: car.setBonnet,
+    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, restore, carryEngine, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)

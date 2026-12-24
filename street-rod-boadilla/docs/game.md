@@ -66,6 +66,7 @@ Some failures react to each other, and then you see something that neither does 
 - **Fire out, or not.** The fire bursts the radiator and the steam puts it out. Sometimes it comes back.
 - **Piston shot.** One piston leaves through the bonnet and climbs into the sky. A few seconds later you hear it land.
 - **False alarm (rare).** The engine dies with a puff. Two seconds of silence. Then the real failure comes.
+- **Return to sender (rare).** The engine shoots up into the sky and comes back down on the roof of the car.
 
 After a failure, steer and brake while the car coasts, or return to the menu and select the track again.
 

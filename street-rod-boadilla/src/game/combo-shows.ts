@@ -443,7 +443,8 @@ const falseAlarm: Show = {
   },
 }
 
-export const comboShows: Record<ComboId, Show> = {
+// A combo without a show of its own is played by the show of its outcome.
+export const comboShows: Partial<Record<ComboId, Show>> = {
   smokeRings, pressureCooker, exhaustCannon, fireOut, falseAlarm,
   // These remember what they did, so every failure gets its own.
   get oilFire() { return oilFire() },

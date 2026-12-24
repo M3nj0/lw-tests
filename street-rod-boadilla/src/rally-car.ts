@@ -18,6 +18,7 @@ export const anchors = {
   frontContacts: [[-.754, .03, -1.22], [.754, .03, -1.22]],
   rearContacts: [[-.754, .03, 1.22], [.754, .03, 1.22]],
   tank: [0, .5, 1.75],
+  roof: [0, 1.75, .35],
   rearArches: [[-.9, .55, 1.22], [.9, .55, 1.22]],
 } as const satisfies Record<string, Point | readonly Point[]>
 

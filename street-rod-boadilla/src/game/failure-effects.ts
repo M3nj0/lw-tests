@@ -18,7 +18,7 @@ export function createFailureEffects({
 }: {
   particles: Pick<Particles, 'emit' | 'stats'>
   debris: Pick<Debris, 'throw' | 'update' | 'clear'>
-  props: Pick<Props, 'launch' | 'update' | 'clear'>
+  props: Pick<Props, 'launch' | 'release' | 'update' | 'clear'>
   oil: Pick<GroundRibbon, 'lay' | 'lift' | 'advance' | 'clear'>
   fire: Pick<GroundRibbon, 'lay' | 'lift' | 'advance' | 'clear'>
   fireballs: Pick<Fireballs, 'ignite' | 'advance' | 'clear'>
