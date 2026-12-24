@@ -69,3 +69,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Keep the clutch slipping through a launch](2026-12-24-launch-clutch-slip.md)
 - [Add temporary sound and gameplay options](2026-12-24-options-menu.md)
 - [Open options from the driving lab](2026-12-24-lab-options.md)
+- [Keep options inside the driving lab](2026-12-24-options-only-in-lab.md)
