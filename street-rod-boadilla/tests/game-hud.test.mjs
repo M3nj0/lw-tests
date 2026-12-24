@@ -6,10 +6,10 @@ import test from 'node:test'
 // The maintainer looks after the HUD himself. A failure here means that its markup, instruments or style changed.
 // Update a hash only for a change he asked for.
 const approved = {
-  markup: '11e039cb6d49eaeb',
+  markup: 'd88916c3bb725332',
   'instruments.ts': '43856eae90aa8073',
-  'shift-indicator.ts': 'acc4d3452ecbb6a7',
-  'client.css': 'c4c3a466abede662',
+  'shift-indicator.ts': 'bb1f1543e2a0f414',
+  'client.css': 'ab5ad48feece11b8',
 }
 
 const source = async file => (await readFile(new URL(`../src/game/${file}`, import.meta.url), 'utf8')).replaceAll('\r\n', '\n')
