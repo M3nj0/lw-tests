@@ -388,17 +388,6 @@
 
 .srb-game-finish button { padding: .45rem .75rem; }
 
-.srb-game-credit {
-  position: absolute;
-  right: max(.45rem, env(safe-area-inset-right));
-  bottom: max(.4rem, env(safe-area-inset-bottom));
-  padding: .13rem .28rem;
-  border-radius: .15rem;
-  background: #131b1ad6;
-  color: var(--game-ink);
-  font-size: .62rem;
-}
-
 .srb-game-fade {
   position: absolute;
   inset: 0;
