@@ -586,13 +586,13 @@ const toss = { up: 0, pitch: 0, roll: 0, seed: 0, stunt: undefined as Stunt | un
 // Pushed sideways hard enough, it always rolls.
 function drawStunt({ closing, right, normalAhead, seed }: Contact): Stunt | undefined {
   const chance = detail(seed, 0, 21), kmh = closing * 3.6
-  if (Math.abs(normalAhead) < .7) return kmh > 115 + 55 * chance ? 'barrel' : undefined
-  if (Math.abs(right) < .55) return kmh > 190 && chance < .14 ? 'flip' : undefined
-  if (kmh > 170 && chance < .22) return 'corkscrew'
+  if (Math.abs(normalAhead) < .7) return kmh > 137 + 68 * chance ? 'barrel' : undefined
+  if (Math.abs(right) < .55) return kmh > 205 && chance < .14 ? 'flip' : undefined
+  if (kmh > 190 && chance < .22) return 'corkscrew'
   // The rarest one rolls once and drives on.
-  if (kmh > 150 && chance > .93) return 'hero'
+  if (kmh > 175 && chance > .93) return 'hero'
   // The harder the blow, the surer it rolls away from that corner.
-  return kmh > 130 + 60 * chance ? 'barrel' : undefined
+  return kmh > 155 + 60 * chance ? 'barrel' : undefined
 }
 
 function throwUp(car: Body, contact: Contact, lift: number) {
@@ -606,9 +606,9 @@ function throwUp(car: Body, contact: Contact, lift: number) {
   // The struck end leaves first, and the car turns about the other one.
   toss.pitch += Math.sign(ahead) * 1.7 * (1 - Math.exp(-up / 1.3))
   // A blow under a corner also rolls the car away from it.
-  toss.roll += corner * (.22 * up + .11 * Math.max(0, closing - 42)) * (.85 + .3 * detail(seed, 0, 20))
+  toss.roll += corner * (.22 * up + .11 * Math.max(0, closing - 51)) * (.85 + .3 * detail(seed, 0, 20))
   // A car that is pushed sideways into something low trips over it.
-  const over = lift * Math.abs(normalRight) * Math.max(0, closing - 26)
+  const over = lift * Math.abs(normalRight) * Math.max(0, closing - 31)
   if (!over) return
   toss.up += raise(car, .5 + .07 * over)
   toss.roll -= Math.sign(normalRight) * Math.min(5, 1.5 + .13 * over) * (.85 + .3 * detail(seed, 0, 20))

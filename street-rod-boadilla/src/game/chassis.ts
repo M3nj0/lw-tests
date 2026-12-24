@@ -247,8 +247,8 @@ function balance(car: Vehicle, dt: number) {
 // Radians from the heading to the way it goes.
 const wayOff = ({ vx, vz, heading }: Vehicle) => Math.atan2(vz * Math.cos(heading) - vx * Math.sin(heading), vx * Math.cos(heading) + vz * Math.sin(heading))
 
-// How much of the tipping a car is spared at a speed in m/s: all of it up to 110 km/h, and none from 160.
-export const steadiness = (pace: number) => Math.max(0, Math.min(1, (160 - pace * 3.6) / 50))
+// How much of the tipping a car is spared at a speed in m/s: all of it up to 130 km/h, and none from 185.
+export const steadiness = (pace: number) => Math.max(0, Math.min(1, (185 - pace * 3.6) / 55))
 
 // A car that comes down more or less upright straightens out, so that its wheels take the fall. One that is rolling goes on.
 function straighten(car: Vehicle, dt: number) {
@@ -310,12 +310,12 @@ function guide(car: Vehicle, dt: number, below: number) {
 }
 
 // m/s sideways from which a wheel that catches on something throws the car over it.
-const tripping = { kerb: 10, soft: 20 }
+const tripping = { kerb: 13, soft: 25 }
 
 // The low outer edge of a car that slides sideways stops, and the rest goes on over it. `aside` is its speed to the right.
 function trip(car: Vehicle, aside: number, share: number, seed: number) {
   const { flight } = car, { plan } = flight, side = Math.sign(aside), sin = Math.sin(car.heading), cos = Math.cos(car.heading)
-  const stunt = plan ?? (Math.abs(aside) > 17 + 11 * detail(seed, 0, 45) ? 'barrel' : Math.abs(aside) > 14 && detail(seed, 0, 46) < .1 ? 'hero' : undefined)
+  const stunt = plan ?? (Math.abs(aside) > 22 + 15 * detail(seed, 0, 45) ? 'barrel' : Math.abs(aside) > 19 && detail(seed, 0, 46) < .1 ? 'hero' : undefined)
   takeOff(car)
   const stop = (stunt ? .5 : 1) * share * aside, reach = .8 * side
   push(car, -sin * reach, -.42, cos * reach, sin * stop, 0, -cos * stop)
