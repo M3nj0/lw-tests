@@ -104,4 +104,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Let the pavement rumble](2026-12-24-pavement-rumble.md)
 - [Raise the chase camera with speed](2026-12-24-camera-speed-rise.md)
 - [Raise the chase camera further at speed](2026-12-24-camera-higher.md)
+- [Roll the car over](2026-12-24-rollovers.md)
 - [Throw the car up and let it fly](2026-12-24-chassis-flight.md)

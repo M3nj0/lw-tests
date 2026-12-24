@@ -1,4 +1,5 @@
 import { footprint, type CrashTier, type Zone } from '../collision.ts'
+import type { Stunt } from '../chassis.ts'
 import type { TrackPoint } from '../../track.ts'
 
 // Closing speeds in km/h that stand for each tier.
@@ -20,6 +21,12 @@ export function stageImpact(zone: Zone, kmh: number, radius: number) {
   const reverse = zone.startsWith('rear'), lead = reverse ? .1 : .25
   const right = zone.endsWith('right') ? .76 : zone.endsWith('left') ? -.76 : .12
   return { speed: closing, sideslip: 0, reverse, ahead: (reverse ? -1 : 1) * (footprint.length + radius + closing * lead), right }
+}
+
+// A blow that sets each stunt off.
+export const stuntStages: Record<Stunt, { zone: Zone; kmh: number }> = {
+  barrel: { zone: 'front-right', kmh: 130 }, flip: { zone: 'front', kmh: 140 }, corkscrew: { zone: 'front-left', kmh: 140 },
+  side: { zone: 'front-right', kmh: 110 }, roof: { zone: 'front', kmh: 130 },
 }
 
 // Six bollards in a row down the middle of the way, as far apart as those at the palace.

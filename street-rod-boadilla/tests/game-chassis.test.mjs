@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { energyOf, stepFlight, takeOff, toWorld } from '../src/game/chassis.ts'
+import { energyOf, stepFlight, stunts, takeOff, toWorld } from '../src/game/chassis.ts'
 import { createObstacles, kinds } from '../src/game/collision.ts'
 import { coastOut, createDrive, stepDrive } from '../src/game/course.ts'
-import { stageImpact, stageRow } from '../src/game/dev/crash-stage.ts'
+import { stageImpact, stageRow, stuntStages } from '../src/game/dev/crash-stage.ts'
+import { createTerrainMap, surfaceNumber } from '../src/game/surfaces.ts'
 
 const dt = 1 / 120
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
@@ -40,7 +41,7 @@ function run(car, seconds, each, input = coast) {
   return car
 }
 
-const numbers = car => [...car.point, car.bodyY, car.heading, car.pitch, car.roll, car.speed, car.vx, car.vz, car.verticalSpeed, car.yawRate, ...Object.values(car.flight).map(Number)]
+const numbers = car => [...car.point, car.bodyY, car.heading, car.pitch, car.roll, car.speed, car.vx, car.vz, car.verticalSpeed, car.yawRate, ...Object.values(car.flight).filter(value => typeof value === 'number')]
 const upright = car => Math.cos(car.pitch) * Math.cos(car.roll)
 
 test('a flight never gains energy, however the car tumbles', () => {
@@ -184,4 +185,78 @@ test('a point of the car is in the same place for the springs and for the box', 
   takeOff(car)
   const after = toWorld(car, .8, 1.2, -1.7, {})
   for (const axis of ['x', 'y', 'z']) assert.ok(Math.abs(before[axis] - after[axis]) < 1e-9)
+})
+
+test('a car that comes down on its roof slides, lies still and cannot drive until it is put back', () => {
+  const car = aloft({ height: 2, kmh: 80, roll: Math.PI - .3, rollRate: .6 })
+  let slid = 0
+  run(car, 12, () => { if (car.flight.rub > 1) slid += car.speed * dt })
+  assert.ok(car.flight.asleep && upright(car) < -.9 && slid > 10, `${upright(car)}, ${slid}`)
+  const { point, bodyY } = car
+  car.gear = 1
+  run(car, 2, undefined, { throttle: true, brake: false, steer: 1 })
+  assert.deepEqual([car.point, car.bodyY, car.speed], [point, bodyY, 0])
+  assert.ok(car.rpm > 5000 && car.wheels.every(({ load }) => !load))
+  assert.equal(car.finishedAt, undefined, 'nothing ends')
+})
+
+// A kerb along the road, two metres to the right of the car, and nothing else.
+const kerb = [[[-50, 3], [400, 3]]]
+function sliding(kmh, slip, terrain) {
+  const car = createDrive(course, undefined, 1, undefined, terrain)
+  car.point = [0, 0]
+  Object.assign(car, { speed: kmh / 3.6, forwardSpeed: kmh / 3.6 * Math.cos(slip), sideslip: slip, vx: kmh / 3.6 * Math.cos(slip), vz: kmh / 3.6 * Math.sin(slip) })
+  return car
+}
+
+test('a fast slide into a kerb trips the car, and a slow one or a straight climb does not', () => {
+  const terrain = createTerrainMap([], kerb)
+  for (const kmh of [60, 100]) {
+    const car = sliding(kmh, 1.2, terrain)
+    let most = 0
+    run(car, 6, () => { most = Math.max(most, -car.roll) })
+    assert.ok(car.flight.launches > 0 && most > 1, `${kmh}: ${most}`)
+  }
+  for (const [kmh, slip] of [[25, 1.2], [120, .15], [60, 0]]) assert.equal(run(sliding(kmh, slip, terrain), 4).flight.launches, 0, `${kmh}, ${slip}`)
+})
+
+test('wheels that plough sideways through grass dig in and roll the car', () => {
+  const lawn = { liftAt(_a, _b, _c, _d, out) { out.height = 0 }, surfaceAt: () => surfaceNumber.grass }
+  assert.ok(run(sliding(90, 1.25, lawn), 3).flight.launches > 0)
+  assert.equal(run(sliding(40, 1.25, lawn), 3).flight.launches, 0)
+  assert.equal(run(sliding(90, 1.25, { ...lawn, surfaceAt: () => surfaceNumber.asphalt }), 3).flight.launches, 0)
+})
+
+test('a violent blow on a flank rolls the car over what it hit', () => {
+  for (const [zone, side] of [['left', 1], ['right', -1]]) {
+    const stage = stageImpact(zone, 120, radius)
+    let turned = 0
+    const car = rolling(0, [stage])
+    Object.assign(car, { speed: stage.speed, sideslip: stage.sideslip, forwardSpeed: stage.speed * Math.cos(stage.sideslip) })
+    run(car, 8, () => { if (car.flight.flying) turned += car.rollRate * dt })
+    assert.ok(side * turned > 1.5 * Math.PI, `${zone}: ${turned}`)
+  }
+})
+
+test('each forced stunt does what its name says', () => {
+  for (const id of stunts) for (let seed = 1; seed <= 12; seed++) {
+    const { zone, kmh } = stuntStages[id], car = rolling(kmh, [stageImpact(zone, kmh, radius)], seed)
+    car.flight.plan = id
+    let rolled = 0, over = 0, was = 1, first
+    run(car, 14, () => {
+      const { flight } = car, up = upright(car)
+      if (flight.flying && !flight.asleep) rolled += car.rollRate * dt
+      if (Math.abs(up) > .3 && Math.sign(up) !== was) {
+        was = Math.sign(up)
+        over++
+      }
+      if (first === undefined && flight.slams && flight.age > .3) first = up
+    })
+    const name = `${id}, seed ${seed}: ${rolled}, ${over}, ${upright(car)}`
+    if (id === 'barrel' || id === 'corkscrew') assert.ok(Math.abs(rolled) > 1.7 * Math.PI && Math.abs(rolled) < 9.2 * Math.PI, name)
+    if (id === 'flip') assert.ok(over >= 1 && over <= 6, name)
+    if (id === 'side') assert.ok(car.flight.asleep && Math.abs(upright(car)) < .5, name)
+    if (id === 'roof') assert.ok(car.flight.asleep && upright(car) < -.9, name)
+    assert.equal(car.flight.plan, undefined)
+  }
 })

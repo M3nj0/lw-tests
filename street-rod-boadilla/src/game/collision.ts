@@ -1,6 +1,6 @@
 // What the car hits, where on the car, how hard, and what that does to both. Part of the simulation:
 // it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
-import { push, stepFlight, takeOff, toCar, toWay, yieldAt, centre, type Place, type Vehicle } from './chassis.ts'
+import { perform, push, stepFlight, takeOff, toCar, toWay, yieldAt, centre, type Place, type Stunt, type Vehicle } from './chassis.ts'
 import { detail, scramble } from './random.ts'
 import { shake } from './suspension.ts'
 
@@ -576,16 +576,34 @@ const raise = (car: Body, amount: number) => amount * clamp(1 - Math.max(0, car.
 const launching = 1
 
 // What the blows of this tick still have to throw up, in m/s and rad/s.
-const toss = { up: 0, pitch: 0, roll: 0 }
+const toss = { up: 0, pitch: 0, roll: 0, seed: 0, stunt: undefined as Stunt | undefined, side: 1 }
 
-function throwUp(car: Body, { closing, ahead, right, normalAhead, seed }: Contact, lift: number) {
+// Now and then a wreck does more than its blow asks for: nose over tail from a blow in the middle, a corkscrew from one under a corner.
+// Pushed sideways hard enough, it always rolls.
+function drawStunt({ closing, right, normalAhead, seed }: Contact): Stunt | undefined {
+  const chance = detail(seed, 0, 21), kmh = closing * 3.6
+  if (Math.abs(normalAhead) < .7) return kmh > 80 + 40 * chance ? 'barrel' : undefined
+  if (Math.abs(right) < .55) return kmh > 160 && chance < .14 ? 'flip' : undefined
+  return kmh > 140 && chance < .22 ? 'corkscrew' : undefined
+}
+
+function throwUp(car: Body, contact: Contact, lift: number) {
+  const { closing, ahead, right, normalAhead, normalRight, seed } = contact
   const up = raise(car, lift * liftOf(closing) * Math.abs(normalAhead))
   const corner = clamp(right / .8, -1, 1)
   toss.up += up
+  toss.seed = seed
+  toss.stunt = car.flight.plan ?? (lift === 1 ? drawStunt(contact) : undefined)
+  toss.side = Math.abs(normalAhead) > .7 ? Math.sign(right) || 1 : -Math.sign(normalRight)
   // The struck end leaves first, and the car turns about the other one.
   toss.pitch += Math.sign(ahead) * 1.7 * (1 - Math.exp(-up / 1.3))
   // A blow under a corner also rolls the car away from it.
   toss.roll += corner * (.22 * up + .11 * Math.max(0, closing - 30)) * (.85 + .3 * detail(seed, 0, 20))
+  // A car that is pushed sideways into something low trips over it.
+  const over = lift * Math.abs(normalRight) * Math.max(0, closing - 14)
+  if (!over) return
+  toss.up += raise(car, .5 + .07 * over)
+  toss.roll -= Math.sign(normalRight) * Math.min(5, 1.5 + .13 * over) * (.85 + .3 * detail(seed, 0, 20))
 }
 
 function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
@@ -847,6 +865,7 @@ export function collide(car: Body, x: number, z: number, from: number, dt: numbe
   if (!near.length) return
   let heading = from, left = 1, touched = false
   toss.up = toss.pitch = toss.roll = 0
+  toss.stunt = undefined
   // The world keeps the direction of travel while the heading changes under it.
   const face = (angle: number) => {
     car.sideslip += car.heading - angle
@@ -892,5 +911,8 @@ export function collide(car: Body, x: number, z: number, from: number, dt: numbe
   car.verticalSpeed += toss.up
   car.pitchRate += toss.pitch
   car.rollRate += toss.roll
-  if (toss.up > launching) takeOff(car)
+  if (toss.up <= launching && Math.abs(toss.roll) < 2 && !toss.stunt) return
+  takeOff(car)
+  if (toss.stunt) perform(car, toss.stunt, toss.side, toss.seed)
+  car.flight.plan = undefined
 }

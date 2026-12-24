@@ -2,6 +2,8 @@
 // Part of the simulation: it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
 // It is made to look right from the chase camera, not to be right.
 import type { TrackPoint } from '../track.ts'
+import { detail } from './random.ts'
+import { surfaces } from './surfaces.ts'
 import type { Suspension } from './suspension.ts'
 
 // m/s². A little less than on Earth, so that a flight can be read.
@@ -13,6 +15,11 @@ export const centre = .55
 // Squares of the radii of gyration about the three axes of the body: pitch, yaw and roll.
 const inertia = [1.6, 1.72, .56] as const
 const tyre = .34
+
+// What a flight does beyond the plain one. barrel: rolls about its length. flip: nose over tail. corkscrew: both.
+// side, roof: comes down on that and slides on it.
+export type Stunt = 'barrel' | 'flip' | 'corkscrew' | 'side' | 'roof'
+export const stunts: readonly Stunt[] = ['barrel', 'flip', 'corkscrew', 'side', 'roof']
 
 type Flight = {
   flying: boolean                         // the box is in charge. Otherwise the driving model and the springs are
@@ -30,18 +37,23 @@ type Flight = {
   slamX: number; slamY: number; slamZ: number // where on the car
   rub: number                             // m/s at which bodywork slides over the ground, 0 when none does
   rubX: number; rubY: number; rubZ: number // where on the car
+  dug: number                             // metres that the wheels have ploughed sideways through soft ground
+  stunt?: Stunt                           // what this flight does
+  plan?: Stunt                            // what the next one has to do, for the lab and the tests
+  toPitch: number; toRoll: number; toYaw: number // rates that a stunt winds up to while it leaves the ground
+  left: number                            // radians that a guided roll still has to turn before it lands
 }
 
 export function createFlight(): Flight {
   return {
     flying: false, asleep: false, x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0,
     age: 0, still: 0, touching: false, altitude: 0, launches: 0,
-    slams: 0, slam: 0, slamX: 0, slamY: 0, slamZ: 0, rub: 0, rubX: 0, rubY: 0, rubZ: 0,
+    slams: 0, slam: 0, slamX: 0, slamY: 0, slamZ: 0, rub: 0, rubX: 0, rubY: 0, rubZ: 0, dug: 0, toPitch: 0, toRoll: 0, toYaw: 0, left: 0,
   }
 }
 
 // What the box shares with the driving model. Both keep the speed of the car in the same three numbers.
-export type Vehicle = Pick<Suspension, 'ground' | 'terrain' | 'wheels' | 'bodyY' | 'pitch' | 'roll' | 'verticalSpeed' | 'pitchRate' | 'rollRate'
+export type Vehicle = { seed: number; kerbCount: number; kerbX: number; kerbZ: number } & Pick<Suspension, 'ground' | 'terrain' | 'wheels' | 'bodyY' | 'pitch' | 'roll' | 'verticalSpeed' | 'pitchRate' | 'rollRate'
   | 'airborne' | 'flightTime' | 'landingSpeed' | 'landingCount' | 'grip' | 'shovePitch' | 'shoveRoll' | 'shoveUp' | 'sway'> & {
   point: TrackPoint; heading: number; sideslip: number; yawRate: number
   speed: number; forwardSpeed: number; vx: number; vz: number
@@ -149,11 +161,137 @@ export function takeOff(car: Vehicle) {
   flight.wz = Math.cos(heading) * pitchRate + m[8] * rollRate
   flight.flying = true
   flight.asleep = flight.touching = false
-  flight.age = flight.still = flight.rub = 0
+  flight.age = flight.still = flight.rub = flight.dug = flight.left = 0
+  flight.stunt = undefined
   flight.launches++
   car.shovePitch = car.shoveRoll = car.shoveUp = car.sway = 0
   car.airborne = true
   car.grip = 0
+}
+
+// Give the box the rates of turn that the springs talk about: the rise of the nose, the rise of the right side, and the turn of the heading.
+function setRates(car: Vehicle, pitchRate: number, rollRate: number, yawRate: number) {
+  const { flight, heading } = car
+  turn(flight)
+  flight.wx = -Math.sin(heading) * pitchRate + m[2] * rollRate
+  flight.wy = -yawRate + m[5] * rollRate
+  flight.wz = Math.cos(heading) * pitchRate + m[8] * rollRate
+}
+
+const rollsOn = ({ stunt }: Flight) => stunt === 'barrel' || stunt === 'corkscrew'
+
+// Throw a car that has just taken off into one of the stunts. `side` is 1 when its right side goes up.
+export function perform(car: Vehicle, stunt: Stunt, side: number, seed: number) {
+  const { flight } = car, vary = .9 + .2 * detail(seed, 0, 40), rate = Math.abs(car.yawRate) > 1 ? Math.sign(car.yawRate) : car.yawRate
+  // Thrown sideways it already lies across its way. Otherwise it turns until it does.
+  const across = Math.abs(car.vz * Math.cos(car.heading) - car.vx * Math.sin(car.heading)) > .6 * Math.hypot(car.vx, car.vz)
+  flight.stunt = stunt
+  flight.toPitch = flight.toRoll = flight.toYaw = 0
+  const climb = { barrel: 4.7, flip: 5.8, corkscrew: 5.8, side: 3.6, roof: 4.2 }[stunt]
+  car.verticalSpeed = Math.max(car.verticalSpeed, climb * vary)
+  const wind = (pitch: number, roll: number, yaw: number) => {
+    flight.toPitch = pitch * vary
+    flight.toRoll = roll * vary
+    flight.toYaw = yaw
+  }
+  if (rollsOn(flight)) {
+    // One to four rolls, by its speed. Most end on the wheels, some on the roof or a side.
+    const rolls = 1 + Math.floor(Math.min(3, car.speed / 13) * (.55 + .45 * detail(seed, 0, 43))), end = detail(seed, 0, 44)
+    flight.left = side * 2 * Math.PI * (rolls + (end < .55 ? 0 : end < .85 ? .5 : .25))
+  }
+  if (stunt === 'flip') flight.left = 1.9 * Math.PI
+  if (stunt === 'barrel') wind(across ? 0 : .3, side * 6.2, across ? .2 * rate : side * -1.1)
+  // The nose digs in and the tail goes over it, the way the car rolls.
+  else if (stunt === 'flip') wind(-Math.sign(car.forwardSpeed || 1) * 5.4, .3 * side, .3 * rate)
+  else if (stunt === 'corkscrew') wind(1.7, side * 5.4, side * -1.6)
+  else flight.left = side * (stunt === 'side' ? .5 : 1) * Math.PI
+}
+
+// Seconds in which a stunt gathers its spin.
+const winding = .3
+
+// Turn a guided roll so that it is through when the car comes down, faster at first.
+function guide(car: Vehicle, dt: number, below: number) {
+  const { flight } = car
+  const rolling = rollsOn(flight)
+  if (flight.stunt && flight.toPitch + flight.toRoll && flight.age < winding) {
+    // It gathers its spin as it rises, or the low side would never clear the ground.
+    const share = 1 - Math.exp(-dt / (.4 * winding))
+    setRates(car, car.pitchRate + share * (flight.toPitch - car.pitchRate), car.rollRate + share * (flight.toRoll - car.rollRate), car.yawRate + share * (flight.toYaw - car.yawRate))
+  }
+  if (rolling && flight.left) {
+    // Each time it strikes the ground, its speed keeps it rolling until it has done its turns.
+    const side = Math.sign(flight.left), left = Math.abs(flight.left), rate = side * car.rollRate
+    if (flight.touching && flight.age > winding) {
+      const least = 2 + 3.6 * Math.min(1, left / 5)
+      if (left > .7 && rate < least) setRates(car, car.pitchRate * Math.exp(-3 * dt), side * (rate + (least - rate) * (1 - Math.exp(-14 * dt))), car.yawRate)
+      else if (left < .4) setRates(car, car.pitchRate, car.rollRate * Math.exp(-9 * dt), car.yawRate * Math.exp(-2 * dt))
+    }
+    flight.left = Math.max(1e-3, left - rate * dt) * side
+    return
+  }
+  if (flight.stunt === 'flip') {
+    // Over the level axis across its way, so that it does not hang on its nose or its tail.
+    const pace = Math.hypot(car.vx, car.vz)
+    if (pace < 3) return
+    const ax = car.vz / pace, az = -car.vx / pace, rate = flight.wx * ax + flight.wz * az
+    if (flight.touching && flight.left > .9 && rate < 2.8 && flight.age > winding) {
+      const more = (2.8 - rate) * (1 - Math.exp(-9 * dt))
+      flight.wx += more * ax
+      flight.wz += more * az
+    }
+    flight.left = Math.max(1e-3, flight.left - rate * dt)
+    return
+  }
+  if (flight.touching && flight.age > winding) {
+    // It stays the way it came down and slides.
+    if (flight.stunt === 'side' || flight.stunt === 'roof') setRates(car, car.pitchRate, car.rollRate * Math.exp(-7 * dt), car.yawRate * Math.exp(-1.5 * dt))
+    flight.left = 0
+  }
+  if (!flight.left) return
+  // The centre of a car on its side or its roof lies higher.
+  const drop = flight.y - below - .9, rest = Math.max(.05, (car.verticalSpeed + Math.sqrt(Math.max(0, car.verticalSpeed ** 2 + 2 * flightGravity * drop))) / flightGravity)
+  const rate = 1.35 * flight.left / rest
+  flight.left -= rate * dt
+  setRates(car, -1.35 * car.pitch / Math.max(.2, rest), rate, .94 * car.yawRate)
+}
+
+// m/s sideways from which a wheel that catches on something throws the car over it.
+const tripping = { kerb: 8, soft: 12 }
+
+// The low outer edge of a car that slides sideways stops, and the rest goes on over it. `aside` is its speed to the right.
+function trip(car: Vehicle, aside: number, share: number, seed: number) {
+  const { flight } = car, { plan } = flight, side = Math.sign(aside), sin = Math.sin(car.heading), cos = Math.cos(car.heading)
+  const stunt = plan ?? (Math.abs(aside) > 14 + 9 * detail(seed, 0, 45) ? 'barrel' : undefined)
+  takeOff(car)
+  const stop = (stunt ? .5 : 1) * share * aside, reach = .8 * side
+  push(car, -sin * reach, -.42, cos * reach, sin * stop, 0, -cos * stop)
+  car.verticalSpeed += Math.min(2.8, .8 + .09 * Math.abs(aside))
+  flight.plan = undefined
+  if (stunt) perform(car, stunt, -side, seed)
+}
+
+// Look for a cause to roll over while the springs carry the car. `kerbs` is the count before this tick.
+export function stumble(car: Vehicle, kerbs: number, dt: number) {
+  const { flight } = car, sin = Math.sin(car.heading), cos = Math.cos(car.heading), aside = car.vz * cos - car.vx * sin, pace = Math.abs(aside)
+  if (pace < tripping.kerb) {
+    flight.dug = 0
+    return
+  }
+  const seed = (car.seed + car.kerbCount * 7919 + flight.launches * 104729) >>> 0
+  if (car.kerbCount !== kerbs && (car.kerbX || car.kerbZ)) {
+    // Only an edge that lies across the slide holds the wheels.
+    const across = Math.abs(car.kerbZ * cos - car.kerbX * sin) / Math.hypot(car.kerbX, car.kerbZ)
+    if (pace * across > tripping.kerb) return trip(car, aside, .34 + .14 * detail(seed, 0, 41), seed)
+  }
+  let loose = 0, digging = 0
+  for (const wheel of car.wheels) if (wheel.right * aside > 0 && surfaces[wheel.surface].loose) {
+    loose++
+    if (wheel.load) digging++
+  }
+  // Rough ground shakes a wheel off for a moment. The furrow goes on, as long as both wheels run over soft ground.
+  flight.dug = loose === 2 && pace > tripping.soft ? flight.dug + pace * dt * digging / 2 : 0
+  if (flight.dug > 4 + 5 * detail(seed, 0, 42)) trip(car, aside, .3 + .1 * detail(seed, 0, 41), seed)
 }
 
 // Everybody else reads the pose and the motion from the drive. Keep them in step with the box.
@@ -404,7 +542,11 @@ const droop = .12, bump = .09
 
 // Whether the car stands, or is about to land, on its wheels.
 function lands(car: Vehicle) {
-  const { flight } = car, { x: nx, y: ny, z: nz } = normal
+  const { flight } = car
+  if (flight.stunt && flight.age < winding) return false
+  // It has turns left to do, and the speed for them.
+  if (rollsOn(flight) && Math.abs(flight.left) > .8 && Math.hypot(car.vx, car.vz) > 4) return false
+  const { x: nx, y: ny, z: nz } = normal
   if (m[1] * nx + m[4] * ny + m[7] * nz < .8) return false
   // How far the nose and the right side point out of the ground.
   const nose = -(m[2] * nx + m[5] * ny + m[8] * nz), right = m[0] * nx + m[3] * ny + m[6] * nz
@@ -412,6 +554,8 @@ function lands(car: Vehicle) {
   const { wx, wy, wz } = flight
   const pitchRate = m[0] * wx + m[3] * wy + m[6] * wz, rollRate = m[2] * wx + m[5] * wy + m[8] * wz
   if (Math.abs(pitchRate) > upright.spin || Math.abs(rollRate) > upright.spin || Math.abs(wy) > upright.turn) return false
+  // It is still rolling away from its wheels.
+  if (Math.abs(rollRate) > 1.2 && right * rollRate >= 0) return false
   // Sideways at speed, the tyres would trip it.
   if (Math.abs(m[0] * car.vx + m[6] * car.vz) > upright.aside) return false
   for (let i = 0; i < wheels; i++) {
@@ -485,7 +629,9 @@ export function stepFlight(car: Vehicle, dt: number, steps = 1, meet?: (car: Veh
   if (flight.asleep) return
   flight.age += dt
   car.flightTime += dt
-  slope(car, measure(car))
+  const below = measure(car)
+  slope(car, below)
+  guide(car, dt, below)
   const before = energyOf(car)
   car.verticalSpeed -= flightGravity * dt
   // The air holds back a car at speed, and its long body turns against it.

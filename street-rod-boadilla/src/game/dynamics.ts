@@ -2,7 +2,7 @@ import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
 import { collide, createCrashState, fly, gyration, setVelocity, stepLoose, type Obstacles } from './collision.ts'
-import { createFlight, landed, takeOff } from './chassis.ts'
+import { createFlight, landed, stumble, takeOff } from './chassis.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
@@ -420,8 +420,11 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const travel = Math.hypot(car.point[0] - fromX, car.point[1] - fromZ)
   // A blow has thrown it off its wheels.
   if (car.flight.flying) return travel
+  const kerbs = car.kerbCount
   // Keep the arcade cornering boost out of the body's roll torque.
   stepSuspension(car, car.point, car.heading, travel, sign * gained / dt, clamp(lateral, -14, 14), dt)
+  stumble(car, kerbs, dt)
+  if (car.flight.flying) return travel
   // A real jump, off a crest or a kerb. An engine that blows up under the car keeps its own flight.
   if (car.airborne && !car.failures) {
     let below = 0

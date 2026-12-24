@@ -622,7 +622,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         car.restore()
         effects.reset()
       }
-      const [{ mountFailureLab }, { approach, stageImpact, stageRow }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
+      const [{ mountFailureLab }, { approach, stageImpact, stageRow, stuntStages }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
         import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'),
       ])
       active.throwIfAborted()
@@ -705,6 +705,21 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         vault(kmh) {
           settle(kmh / 3.6, 0, false, cruise(kmh / 3.6))
           for (const { ahead, right } of stageRow(kmh, bollardSize.radius)) plant(ahead, right)
+        },
+        stunt(id) {
+          const { zone, kmh } = stuntStages[id], stage = stageImpact(zone, kmh, bollardSize.radius)
+          settle(stage.speed, 0, false, cruise(stage.speed))
+          drive.flight.plan = id
+          plant(stage.ahead, stage.right)
+        },
+        // Slide sideways into a kerb.
+        tripKerb(kmh) {
+          const speed = kmh / 3.6, spot = facingKerb(map.kerbs, terrain, 70, drive.point, 3 + .12 * speed)
+          if (!spot) return
+          const way = Math.atan2(spot.direction[1], spot.direction[0]) - 1.2
+          setDown({ point: spot.point, direction: [Math.cos(way), Math.sin(way)] })
+          settle(speed, 1.2, false, 0)
+          Object.assign(drive, { vx: speed * spot.direction[0], vz: speed * spot.direction[1] })
         },
         impact(zone, kmh, plan = 0) {
           const stage = stageImpact(zone, kmh, bollardSize.radius)

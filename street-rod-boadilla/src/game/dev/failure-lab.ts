@@ -5,6 +5,7 @@ import type { Drive, Gear } from '../course.ts'
 import { kinds, tiers, zones, type Contact, type Kind, type Outcome, type Zone } from '../collision.ts'
 import { stageSpeeds } from './crash-stage.ts'
 import { surfaces, type SurfaceId } from '../surfaces.ts'
+import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
 export type LabHost = {
@@ -20,12 +21,16 @@ export type LabHost = {
   visitKerb(angle: number): void // degrees between the car and the kerb
   impact(zone: Zone, kmh: number, plan?: number): void // plant a bollard and drive into it. `plan` forces its outcome
   vault(kmh: number): void // plant six bollards in a row and drive through them
+  stunt(id: Stunt): void // hit a bollard and do this in the air
+  tripKerb(kmh: number): void
   rightCar(): void
   showColliders(on: boolean): void
   stats(): { particles: number; debris: number; calls: number }
 }
 
 const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', .77], ['180 into 1st', .92], ['220 into 1st', 1]] as const
+
+const stuntNames: Record<Stunt, string> = { barrel: 'Barrel roll', flip: 'End over end', corkscrew: 'Corkscrew', side: 'Rest on its side', roof: 'Rest on its roof' }
 
 const rares = (kinds.bollard.outcomes as readonly Outcome[]).filter(({ rare }) => rare)
 
@@ -80,6 +85,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         </div>
         <div class="srb-failure-lab-buttons">${[90, 150, 220].map(kmh => `
           <button type="button" data-lab="vault" data-kmh="${kmh}">Six bollards at ${kmh}</button>`).join('')}
+${[60, 100].map(kmh => `
+          <button type="button" data-lab="trip" data-kmh="${kmh}">Side trip on a kerb at ${kmh}</button>`).join('')}${stunts.map(id => `
+          <button type="button" data-lab="stunt" data-stunt="${id}">${stuntNames[id]}</button>`).join('')}
           <button type="button" data-lab="right">Put the car back on its wheels</button>
         </div>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
@@ -186,6 +194,12 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         break
       case 'vault':
         host.vault(Number(button.dataset.kmh))
+        break
+      case 'trip':
+        host.tripKerb(Number(button.dataset.kmh))
+        break
+      case 'stunt':
+        host.stunt(button.dataset.stunt as Stunt)
         break
       case 'right':
         host.rightCar()

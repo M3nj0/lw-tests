@@ -149,6 +149,23 @@ The ground holds 20 points: the lowest point of each tyre, the bumpers, the belt
 
 `landed` gives the car back when a wheel comes down on the ground, the nose is within 30° and the sides within 24° of it, the spin is slow, and the car does not travel sideways faster than 8.5 m/s. The springs take the fall in the same tick, with weak dampers for a moment, so the car sinks in and rebounds. Otherwise the box goes on until it lies still. A car at rest off its wheels sleeps in the box and cannot drive.
 
+### Rolling over
+
+A rollover needs a cause, and the sideways speed decides how far it goes.
+
+| Cause | When |
+| --- | --- |
+| A kerb | Two wheels slide into it faster than 8 m/s across its edge. |
+| Soft ground | Both leading wheels plough sideways through grass or gravel faster than 12 m/s, for 4 to 9 m. |
+| A blow on a flank | A bollard hits the side at 80 to 120 km/h or more. |
+| A landing | The car comes down sideways, or on an edge. |
+
+`trip` stops the wheels at their height while the body goes on. That is a barrel roll once the car slides faster than 14 to 23 m/s, and otherwise the box finds out by itself whether it goes over.
+
+`perform` starts one of the `stunts`: a barrel roll of one to four turns, end over end, or a corkscrew. The speed limits the turns. The spin builds up over 0.3 s, `guide` keeps a roll going until its turns are done, and the car then comes down on its wheels, its roof or a side. A square blow above 160 km/h throws the car end over end in 14% of cases, and one on a corner above 140 km/h turns it like a corkscrew in 22%. The hash of the seed draws these, so the same drive always ends the same way. Rest on its side and rest on its roof exist for the lab, and `flight.plan` forces any of them once.
+
+The [failures of the engine](engine-failures.md) never see any of this, and a car on its roof keeps its healthy engine.
+
 A car that crosses the finish in the air keeps flying, and `coastOut` brakes it to a stop once it is down. Its time does not change.
 
 ## Marks on the car
@@ -168,4 +185,4 @@ The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangle
 
 ## Crash lab
 
-The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
+The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 60 and 100, five force a named stunt, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
