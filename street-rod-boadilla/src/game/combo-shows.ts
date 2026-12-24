@@ -3,6 +3,7 @@ import { oilFlood, ringsEnd, type ComboId } from './combos.ts'
 import { emitSparks } from './exhaust.ts'
 import { failureMoment } from './failure.ts'
 import type { Flying } from './props.ts'
+import type { Drive } from './course.ts'
 import { born, burn, exhale, explode, flameJet, fling, geyserFlow, launch, paint, reached, shows, sparks, spot, torch as burnPiece, type Show, type ShowContext } from './failure-shows.ts'
 
 // A line of fuel or oil behind the car. It lights where a front of flame passes over it.
@@ -385,6 +386,49 @@ const fireOut: Show = {
   },
 }
 
+// One piston leaves through the bonnet, straight up. The camera follows it, and a while later it is back.
+const fired = .55, climb = 17
+function pistonShot(): Show {
+  let from: Drive | undefined, x = 0, y = 0, z = 0, vx = 0, vz = 0
+  return {
+    frame(context, age, seconds) {
+      const { drive, sound, car, debris, particles, random, reduced } = context
+      if (reached(fired, age, seconds)) {
+        from = drive
+        const at = car.anchor(anchors.engine, spot);
+        ({ x, y, z } = at)
+        // It keeps a little less than the speed of the car, so it stays in the picture on its way up.
+        ;({ vx, vz } = launch(drive, .95, .6 * context.side, 0, 0))
+        debris.throw({ x, y, z, vx, vy: climb, vz, part: 'piston', spin: 16, life: 12 })
+        explode(context, .9, { look: 2.5, push: -2.5, fov: 5, attack: .12, hold: 1.7, release: 1 })
+        sound.whistle(.5)
+        sparks(drive, particles, random, at, 25)
+      }
+      const flown = age - fired, lands = 2 * climb / 9.81
+      if (!from || flown > lands + .2) return !from
+      const since = Math.min(flown, lands)
+      const place = (t: number) => ({ x: x + vx * t, y: y + climb * t - 4.905 * t * t, z: z + vz * t })
+      // A thick white trail, laid point by point so that it is a line in the sky.
+      for (let i = Math.floor(120 * seconds + random()); i > 0 && flown < lands; i--) {
+        const past = random() * seconds
+        particles.emit({
+          ...place(Math.max(0, since - past)), vx: .9 * vx, vy: 0, vz: .9 * vz,
+          r: .93, g: .93, b: .93, alpha: .65, size: .22, grow: .7, life: 1.5, drag: .1,
+        })
+      }
+      if (!reduced && flown < lands) particles.emit({
+        ...place(since), vx, vy: climb - 9.81 * since, vz, glow: 1, r: 1, g: .55, b: .15, alpha: 1, size: .3, grow: .3, life: .05,
+      })
+      if (reached(fired + lands, age, seconds)) {
+        sound.clang(1)
+        sound.tick(1)
+        context.shake(.35)
+      }
+      return true
+    },
+  }
+}
+
 export const comboShows: Record<ComboId, Show> = {
   smokeRings, pressureCooker, exhaustCannon, fireOut,
   // These remember what they did, so every failure gets its own.
@@ -392,4 +436,5 @@ export const comboShows: Record<ComboId, Show> = {
   get machineGun() { return machineGun() },
   get fuse() { return fuse() },
   get torch() { return torch() },
+  get pistonShot() { return pistonShot() },
 }

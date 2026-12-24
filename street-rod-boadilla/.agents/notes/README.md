@@ -79,3 +79,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Blow the engine fire over the roof](2026-12-24-combo-torch.md)
 - [Shoot the loose exhaust off the car](2026-12-24-combo-exhaust-cannon.md)
 - [Let the radiator put the fire out](2026-12-24-combo-fire-out.md)
+- [Shoot a piston into the sky](2026-12-24-combo-piston-shot.md)

@@ -228,6 +228,7 @@ A combo is what happens when outcomes of the same failure react to each other: s
 | `torch` | `bonnetPop` and `engineFire` | 60% | The open bonnet scoops wind into the fire, and one long flame streams over the roof. The bonnet tears off after 3.6 s and flies back burning. |
 | `exhaustCannon` | `backfireBlast` and `exhaustDrop` | 60% | The bang shoots the exhaust off at 0.3 s. It passes beside the camera and bounces down the road, and the car goes on without it. |
 | `fireOut` | `engineFire` and `geyser` | 60% | The fire bursts the radiator after 3.6 s and a white cloud puts it out. Half of the times it flares up again at 7 s with a small fireball. |
+| `pistonShot` | `rodThrow` and `bonnetPop` | 60% | One piston climbs 15 m with a white trail. The camera looks up after it, and it rings on the road 3.5 s later. |
 
 A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. A show can also step aside for a combo, as `smokeScreen`, `tankBlast` and the oil of `rodThrow` do. Give a new combo the next free bit and never move the old ones.
 

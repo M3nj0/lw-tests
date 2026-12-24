@@ -200,6 +200,16 @@ test('steam puts the fire out, and in about half of the cases it comes back', ()
   assert.ok(returned > 8 && returned < 32, `${returned}`)
 })
 
+test('one piston flies up with a trail and rings on the road when it lands', () => {
+  const { of } = play('pistonShot', 6)
+  const shot = of('part').filter(({ args: [part] }) => part.vy === 17)
+  assert.equal(shot.length, 1)
+  assert.ok(Math.abs(shot[0].age - .55) < .03)
+  const trail = of('particle').filter(({ args: [p] }) => p.alpha === .65).map(({ args: [p] }) => p.y)
+  assert.ok(Math.max(...trail) > 14)
+  assert.ok(of('clang').some(({ age }) => Math.abs(age - .55 - 34 / 9.81) < .04))
+})
+
 test('every combo ends clean after a reset and stays inside the pools', () => {
   for (const { id } of combos) {
     const { effects, of } = play(id, 3)
