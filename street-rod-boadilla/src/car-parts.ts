@@ -5,6 +5,7 @@ import * as THREE from 'three'
 export const pieces = [
   'body', 'headLeft', 'headRight', 'tailLeft', 'tailRight', 'spotLeft', 'spotRight',
   'windscreen', 'rearWindow', 'leftFront', 'leftRear', 'rightFront', 'rightRear',
+  'frontBumper', 'grille', 'plate', 'tailgate', 'spoiler', 'doorLeft', 'doorRight', 'mirrorLeft', 'mirrorRight',
 ] as const
 export type Piece = typeof pieces[number]
 export const pieceIndex = Object.fromEntries(pieces.map((name, i) => [name, i])) as Record<Piece, number>
@@ -96,4 +97,68 @@ export function sortPieces(geometry: THREE.BufferGeometry) {
     geometry.setAttribute(name, new THREE.Float32BufferAttribute(sorted, itemSize))
   }
   return ranges
+}
+
+type Range = readonly [from: number, to: number]
+export type Cut = {
+  x: Range; y: Range; z: Range
+  faces(nx: number, nz: number, x: number): boolean  // whether a triangle with this normal and this middle belongs to it
+  piece?: Piece                                       // what it becomes
+  color?: number
+}
+
+// Cut a stretch of sheet out of the merged shell along straight lines, and give it a piece or a colour of its own.
+// The triangles outside it and the shape of the car stay as they are.
+export function carve(geometry: THREE.BufferGeometry, cuts: readonly Cut[]) {
+  const names = Object.keys(geometry.attributes), sizes = names.map(name => geometry.attributes[name].itemSize)
+  const offset = (name: string) => names.slice(0, names.indexOf(name)).reduce((sum, _, i) => sum + sizes[i], 0)
+  const at = offset('position'), normal = offset('normal'), color = offset('color'), tag = offset('tag')
+  type Corner = number[]
+  let triangles: Corner[][] = []
+  for (let i = 0; i < geometry.attributes.position.count; i += 3) {
+    triangles.push([0, 1, 2].map(k => names.flatMap((name, n) => Array.from({ length: sizes[n] }, (_, j) => geometry.attributes[name].array[(i + k) * sizes[n] + j]))))
+  }
+  // The two sides of a triangle that a plane crosses.
+  function split(corners: Corner[], axis: number, value: number): Corner[][] {
+    const sides = corners.map(corner => Math.sign(Math.round((corner[at + axis] - value) * 1e6)))
+    if (!sides.includes(1) || !sides.includes(-1)) return [corners]
+    return [1, -1].flatMap(side => {
+      const ring: Corner[] = []
+      corners.forEach((a, i) => {
+        const next = (i + 1) % 3, b = corners[next]
+        if (sides[i] !== -side) ring.push(a)
+        if (sides[i] * sides[next] < 0) {
+          const t = (value - a[at + axis]) / (b[at + axis] - a[at + axis])
+          ring.push(a.map((from, k) => from + (b[k] - from) * t))
+        }
+      })
+      return ring.slice(2).map((corner, i) => [ring[0], ring[i + 1], corner])
+    })
+  }
+  for (const { x, y, z, faces, piece, color: tint } of cuts) {
+    const limits = [x, y, z], middle = (corners: Corner[], axis: number) => corners.reduce((sum, corner) => sum + corner[at + axis], 0) / 3
+    triangles = triangles.flatMap(corners => {
+      if (corners[0][tag + 2] !== pieceIndex.body || !faces(corners[0][normal], corners[0][normal + 2], middle(corners, 0))) return [corners]
+      if (limits.some(([from, to], axis) => corners.every(c => c[at + axis] <= from) || corners.every(c => c[at + axis] >= to))) return [corners]
+      let bits = [corners]
+      limits.forEach(([from, to], axis) => { bits = bits.flatMap(bit => split(bit, axis, from)).flatMap(bit => split(bit, axis, to)) })
+      return bits.map(bit => {
+        if (limits.some(([from, to], axis) => middle(bit, axis) < from || middle(bit, axis) > to)) return bit
+        const paint = tint === undefined ? undefined : new THREE.Color(tint)
+        return bit.map(corner => {
+          const next = corner.slice()
+          if (piece) next[tag + 2] = pieceIndex[piece]
+          if (paint) paint.toArray(next, color)
+          return next
+        })
+      })
+    })
+  }
+  const corners = triangles.flat()
+  let from = 0
+  names.forEach((name, n) => {
+    const start = from
+    geometry.setAttribute(name, new THREE.Float32BufferAttribute(corners.flatMap(corner => corner.slice(start, start + sizes[n])), sizes[n]))
+    from += sizes[n]
+  })
 }

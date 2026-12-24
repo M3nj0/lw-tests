@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import type { Crush } from '../car-bodywork.ts'
 import { createRallyCar, tailpipes, type Graze, type Scratch, type SootArea } from '../rally-car.ts'
+import { pieceIndex, type Piece } from '../car-parts.ts'
 import type { TrackPoint } from '../track.ts'
 import { angleBetween } from './chase.ts'
 import type { Drive } from './course.ts'
 import { centre } from './chassis.ts'
+import type { Panel } from './loose-parts.ts'
 import { foldedDrop, foldedReach } from './dynamics.ts'
 
 type Ground = (x: number, z: number) => number
@@ -111,7 +113,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   function setExhaustHeat(level: number) {
-    car.parts.exhausts.material.emissive.setRGB(1, .22, .04).multiplyScalar(1.6 * level)
+    car.parts.exhausts.material.emissive.setRGB(1, .22, .04).multiplyScalar(car.parts.exhausts.visible ? 1.6 * level : 0)
   }
 
   // Where every part belongs. Failures can blow some of them off.
@@ -133,7 +135,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   // Hand over a part that is about to fly off, or nothing if the car has already lost it.
   function detach(part: 'bonnet' | 'engine' | 'rearBumper' | 'exhausts') {
     const mesh = car.parts[part]
-    if (mesh.parent !== car.group) return
+    if (mesh.parent !== car.group || !mesh.visible && part !== 'engine') return
     if (part === 'exhausts') car.silencer.visible = true
     else if (part !== 'rearBumper') car.parts.engine.visible = true
     return mesh
@@ -188,6 +190,43 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     tuckPipes()
   }
 
+  // The parts that a blow tears off. The mesh of the car hides, and a copy of it flies away.
+  const shell = order[0] as THREE.Mesh
+  function copyPiece(name: Piece | Panel) {
+    if (name in car.parts) {
+      const part = car.parts[name as Panel]
+      if (name === 'exhausts') car.silencer.visible = true
+      const copy = part.clone()
+      car.silencer.visible = false
+      part.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale)
+      return copy
+    }
+    const { start, count } = car.ranges[pieceIndex[name as Piece]], geometry = new THREE.BufferGeometry()
+    for (const attribute of ['position', 'normal', 'color']) {
+      geometry.setAttribute(attribute, new THREE.BufferAttribute((shell.geometry.attributes[attribute].array as Float32Array).slice(3 * start, 3 * (start + count)), 3))
+    }
+    const copy = new THREE.Mesh(geometry, car.parts.bonnet.material)
+    copy.userData.own = true
+    return copy
+  }
+  const swung = new THREE.Matrix4(), whole = new THREE.Vector3()
+  function hang(panel: Panel, pose: THREE.Matrix4 | undefined) {
+    const part = car.parts[panel], { position, rotation } = homes.find(home => home.part === part)!
+    if (part.parent !== car.group) return
+    part.position.copy(position)
+    part.rotation.copy(rotation)
+    if (pose) {
+      part.updateMatrix()
+      swung.multiplyMatrices(pose, part.matrix).decompose(part.position, part.quaternion, whole)
+    }
+    if (panel === 'bonnet') car.parts.engine.visible = pose !== undefined
+    if (panel === 'exhausts') part.position.z -= .85 * tail
+  }
+  function hide(panel: Panel, hidden: boolean) {
+    car.parts[panel].visible = !hidden
+    if (panel === 'bonnet') car.parts.engine.visible = hidden
+  }
+
   // Undo everything a failed engine did to the car.
   function restore() {
     if (homes.some(({ part }) => part.parent !== car.group)) for (const child of order) car.group.add(child)
@@ -206,7 +245,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   return {
-    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, polish: car.polish, skin: car.skin!, dent: car.dent, crush, beat, restore, carryEngine, setBonnet: car.setBonnet,
+    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, polish: car.polish, skin: car.skin!, pieceOf: (name: Piece) => pieceIndex[name], copyPiece, hang, hide, dent: car.dent, crush, beat, restore, carryEngine, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)
@@ -258,7 +297,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3) {
       const { exhausts } = car.parts
       const [x, y, z] = tailpipes[index]
-      if (exhausts.parent !== car.group) {
+      if (exhausts.parent !== car.group || !exhausts.visible) {
         // Without the exhaust, the engine breathes out under the middle of the car.
         car.group.localToWorld(position.set(.4 * x, y + .03, z - .9))
         backward.set(0, 0, 1).transformDirection(car.group.matrixWorld)

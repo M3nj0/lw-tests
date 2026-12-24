@@ -25,6 +25,7 @@ import { createGlassPebbles } from './glass-pebbles.ts'
 import { createGroundDecals } from './ground-decals.ts'
 import { createGroundScars } from './ground-scars.ts'
 import { createFallShadows } from './fall-shadows.ts'
+import { createLooseParts } from './loose-parts.ts'
 import { createProps } from './props.ts'
 import { endingMask } from './failure.ts'
 import { createDrivingGround } from './ground.ts'
@@ -340,7 +341,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const pebbles = createGlassPebbles(surface)
     map.scene.add(pebbles.mesh)
     active.addEventListener('abort', pebbles.dispose, { once: true })
-    const wounds = createDamageEffects({ car, particles, debris, pebbles, sound })
+    const loose = createLooseParts({ car, scene: map.scene, ground: surface, particles, sound })
+    active.addEventListener('abort', loose.dispose, { once: true })
+    const wounds = createDamageEffects({ car, particles, debris, pebbles, loose, sound })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })

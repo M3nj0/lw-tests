@@ -66,6 +66,10 @@ export function boomLevels(strength: number) {
 // Two low notes count her in. The third is an octave higher and long: the jacket comes down and the clock starts.
 export const beepNotes = { ready: { pitch: 523.25, seconds: .35 }, go: { pitch: 1046.5, seconds: .95 } }
 
+// How loud each lasting voice of a damaged car is at its full level.
+const lastingLevels = { rasp: .3 }
+export type LastingVoice = keyof typeof lastingLevels
+
 // All sources run continuously. This also lets an OfflineAudioContext render the
 // exact same graph as the client, including fast changes between video frames.
 export function createVoices(ctx: BaseAudioContext) {
@@ -106,6 +110,8 @@ export function createVoices(ctx: BaseAudioContext) {
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
   const knock = gain(bed), thud = gain(bed), grate = gain(bed), screech = gain(bed)
   const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), kerb = gain(bed), leaves = gain(bed), tube = gain(bed), iron = gain(bed), glass = gain(bed), tinkle = gain(bed), wood = gain(bed)
+  // What lasts as long as the car is in that state. rasp: a loose part on the road.
+  const lasting = { rasp: gain(bed) }
   const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
@@ -158,6 +164,11 @@ export function createVoices(ctx: BaseAudioContext) {
   const metal = filter('bandpass', 3100, drag)
   metal.Q.value = 4
   noise.connect(metal)
+  const body = filter('bandpass', 1500, lasting.rasp), edge = filter('bandpass', 3600, lasting.rasp)
+  body.Q.value = 2
+  edge.Q.value = 5
+  noise.connect(body)
+  noise.connect(edge)
   // The level of the flames wanders with slow noise, so they flutter.
   const flames = ctx.createGain(), flicker = ctx.createGain()
   flames.connect(fire)
@@ -350,7 +361,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, screech, cobbles, crunch, turf, kerb, leaves, tube, iron, glass, tinkle, wood, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, screech, cobbles, crunch, turf, kerb, leaves, tube, iron, glass, tinkle, wood, ...Object.values(lasting), subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       ringing.at = -1
@@ -503,6 +514,9 @@ export function createVoices(ctx: BaseAudioContext) {
     scrape(level: number, time = ctx.currentTime) {
       drag.gain.setTargetAtTime(.15 * level, Math.max(time, last), .04)
     },
+    hold(voice: LastingVoice, level: number, time = ctx.currentTime) {
+      lasting[voice].gain.setTargetAtTime(lastingLevels[voice] * level, Math.max(time, last), .04)
+    },
     fire(level: number, time = ctx.currentTime) {
       fire.gain.setTargetAtTime(.22 * level, Math.max(time, last), .15)
     },
@@ -641,6 +655,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     scrape(level: number) {
       if (playing && context?.state === 'running') voices?.scrape(level)
+    },
+    hold(voice: LastingVoice, level: number) {
+      if (playing && context?.state === 'running') voices?.hold(voice, level)
     },
     fire(level: number) {
       if (playing && context?.state === 'running') voices?.fire(level)

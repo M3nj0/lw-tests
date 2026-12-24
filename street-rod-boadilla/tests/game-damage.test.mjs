@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
+import { Scene } from 'three'
 import test from 'node:test'
 import { createObstacles, kinds } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
-import { biteOf, inflict, limits, suffer } from '../src/game/damage.ts'
+import { biteOf, inflict, limits, parts, suffer } from '../src/game/damage.ts'
 import { drawHarm, harmBit, harmsIn } from '../src/game/damage-outcomes.ts'
 import { pieceIndex } from '../src/car-parts.ts'
 import { createDamageEffects } from '../src/game/damage-effects.ts'
 import { stageImpact, stageSpeeds } from '../src/game/dev/crash-stage.ts'
+import { createLooseParts } from '../src/game/loose-parts.ts'
 import { createDrivingCar } from '../src/game/vehicle.ts'
 
 const dt = 1 / 120
@@ -87,7 +89,7 @@ test('the same drive takes the same damage', () => {
 function devices() {
   const calls = {}, note = name => (...args) => { (calls[name] ??= []).push(args) }
   const kit = names => Object.fromEntries(names.map(name => [name, note(name)]))
-  return { calls, particles: kit(['emit']), debris: { throw: note('chunks') }, pebbles: { throw: note('pebbles'), update() {}, clear: note('swept') }, sound: kit(['glass', 'shatter', 'tick']), random: () => .5 }
+  return { calls, particles: kit(['emit']), debris: { throw: note('chunks') }, pebbles: { throw: note('pebbles'), update() {}, clear: note('swept') }, loose: { observe() {}, render() {}, reset() {} }, sound: kit(['glass', 'shatter', 'tick']), random: () => .5 }
 }
 
 const bodies = car => ['Bonnet', 'RearBumper'].map(name => car.group.getObjectByName(name)).concat(car.group.children[0])
@@ -202,5 +204,77 @@ test('lamps go dark or hang on their wire, windows leave as pebbles, and a repai
   effects.reset()
   assert.ok(looks.every(look => look.lengthSq() === 0) && poses.every(pose => pose.equals(poses[0])))
   assert.equal(kit.calls.swept.length, 1)
+  car.dispose()
+})
+
+test('a part comes loose first, hangs for a while on the move, and leaves with whatever it carries', () => {
+  const car = parked(), strike = blow({ tier: 'hit', seed: 3 })
+  inflict(car, harmBit.door, strike)
+  const { doorRight, mirrorRight } = car.harm.parts
+  assert.deepEqual([doorRight.state, mirrorRight.state, car.harm.hanging], ['loose', 'fixed', 1])
+  for (let i = 0; i < 120 * 60; i++) suffer(car, dt)
+  assert.equal(doorRight.state, 'loose', 'a car that stands keeps it')
+  car.speed = 20
+  let seconds = 0
+  for (; doorRight.state === 'loose' && seconds < 60; seconds += dt) suffer(car, dt)
+  assert.ok(seconds > 3 && seconds < 20, `${seconds}`)
+  assert.deepEqual([doorRight.state, mirrorRight.state, car.harm.hanging, car.harm.panes[4].burst], ['gone', 'gone', 0, true])
+  // The next blow takes off one that is loose.
+  inflict(car, harmBit.frontBumper, strike)
+  inflict(car, harmBit.frontBumper, strike)
+  assert.equal(car.harm.parts.frontBumper.state, 'gone')
+})
+
+test('harder blows take off more parts', () => {
+  const lost = tier => {
+    let sum = 0
+    for (let seed = 1; seed <= 200; seed++) {
+      const car = parked(), strike = { zone: 'rear-left', band: 'bumper', top: 3, tier, seed: seed * 7919 }
+      inflict(car, drawHarm(strike, ['parts']), { ahead: -1.9, right: -.8, up: .5, tier, seed: strike.seed })
+      sum += parts.filter(id => car.harm.parts[id].state !== 'fixed').length
+      assert.ok(['frontBumper', 'grille', 'bonnet', 'doorRight'].every(id => car.harm.parts[id].state === 'fixed'))
+    }
+    return sum / 200
+  }
+  const [scrape, hit, crash, wreck] = ['scrape', 'hit', 'crash', 'wreck'].map(lost)
+  assert.ok(scrape === 0 && hit > .1 && hit < .8 && crash > hit + .3 && wreck > crash, [scrape, hit, crash, wreck].join())
+})
+
+test('a loose part moves with one end on the car, a lost one lies on the road, and a repair brings them back', () => {
+  const car = createDrivingCar(() => 0, () => 0), scene = new Scene(), kit = devices()
+  scene.add(car.group)
+  const sound = { ...kit.sound, clang() {}, knock() {}, tube() {}, hold: (voice, level) => (kit.calls.hold ??= []).push([voice, level]) }
+  const loose = createLooseParts({ car, scene, ground: () => 0, particles: kit.particles, sound }), drive = parked()
+  Object.assign(drive, { speed: 20, forwardSpeed: 20, vx: 20 })
+  const pose = name => car.skin.poses[pieceIndex[name]], first = pose('body').clone(), bumper = car.group.getObjectByName('RearBumper'), at = bumper.position.clone()
+  const strike = blow({ ahead: -1.9, right: .8, tier: 'hit', seed: 3 })
+  inflict(drive, harmBit.door | harmBit.rearBumper, strike)
+  for (let i = 0; i < 60; i++) {
+    loose.observe(drive)
+    loose.render(drive, 1 / 60)
+  }
+  assert.ok(!pose('doorRight').equals(first) && !pose('mirrorRight').equals(first), 'the mirror swings with its door')
+  assert.ok(bumper.position.distanceTo(at) > .05 && kit.calls.emit.length > 20, 'the bumper drags with sparks')
+  assert.ok(kit.calls.hold.at(-1)[1] > .5)
+  inflict(drive, harmBit.door | harmBit.rearBumper, strike)
+  loose.observe(drive)
+  assert.equal(scene.children.length, 4, 'the door, its mirror and the bumper fly')
+  assert.ok(!bumper.visible && pose('doorRight').elements[0] === 0)
+  for (let i = 0; i < 600; i++) loose.render(drive, 1 / 60)
+  for (const mesh of scene.children.slice(1)) {
+    mesh.geometry.computeBoundingBox()
+    const y = mesh.localToWorld(mesh.geometry.boundingBox.getCenter(mesh.position.clone())).y
+    assert.ok(y > 0 && y < .4, `${y}`)
+  }
+  loose.reset()
+  assert.ok(scene.children.length === 1 && bumper.visible && bumper.position.equals(at) && pose('doorRight').equals(first))
+  car.dispose()
+})
+
+test('the pieces that can leave are cut out without changing the car', () => {
+  const car = createDrivingCar(() => 0, () => 0), door = car.copyPiece('doorRight')
+  door.geometry.computeBoundingBox()
+  const { min, max } = door.geometry.boundingBox
+  assert.ok(min.x > .6 && max.x < .95 && min.y > .3 && max.y < .95 && max.z - min.z > 1.1 && max.z - min.z < 1.25)
   car.dispose()
 })

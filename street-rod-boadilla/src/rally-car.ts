@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bodywork, restOf } from './car-bodywork.ts'
-import { pieceIndex, pieceMaterial, sortPieces, type Piece } from './car-parts.ts'
+import { carve, pieceIndex, pieceMaterial, sortPieces, type Cut, type Piece } from './car-parts.ts'
 import { paintwork, refine } from './car-paintwork.ts'
 
 export type { Graze, Scratch, SootArea } from './car-paintwork.ts'
@@ -119,6 +119,22 @@ function rearBumperBar() {
   return mesh
 }
 
+// The doors are cut out of the flanks. What the bumpers, the grille and the plate cover is dark, for the day when they are gone.
+const door = { y: [.345, .925], z: [-.7, .46] } as const
+const end = (nose: boolean) => (_: number, nz: number) => nose ? nz < -.5 : nz > .5
+const level = (nx: number, nz: number) => Math.abs(nx) < .3 && Math.abs(nz) < .3
+const cuts: readonly Cut[] = [
+  { ...door, x: [.77, .9], piece: 'doorRight', faces: (nx, _, x) => nx > .3 || x > .85 },
+  { ...door, x: [-.9, -.77], piece: 'doorLeft', faces: (nx, _, x) => nx < -.3 || x < -.85 },
+  // The edges of the two boxes that the flank is made of.
+  { ...door, x: [.65, .9], piece: 'doorRight', faces: level },
+  { ...door, x: [-.9, -.65], piece: 'doorLeft', faces: level },
+  { x: [-.9, .9], y: [.2, .575], z: [-2, -1.9], color: cabin, faces: end(true) },
+  { x: [-.9, .9], y: [.2, .575], z: [1.9, 1.9595], color: cabin, faces: end(false) },
+  { x: [-.35, .35], y: [.61, .83], z: [-1.965, -1.9], color: cabin, faces: end(true) },
+  { x: [-.205, .205], y: [.635, .757], z: [1.9, 1.9595], color: cabin, faces: end(false) },
+]
+
 function body() {
   const { box, disc, panel, finish, as } = assembly(true)
   box(rubber, [0, .44, 0], [1.29, .45, 3.73], .07)
@@ -130,12 +146,18 @@ function body() {
   for (const end of [-1, 1]) {
     box(paint, [0, .54, end * 1.79], [1.684, .5, .338], .045)
   }
-  bumper(box, -1)
+  as('frontBumper', () => bumper(box, -1))
 
   // Tapered cabin, separate panes and pillars.
   box(highlight, [0, 1.432, .47], [1.394, .102, 1.762], .048)
   for (const [bottom, top, direction] of [[-1.12, -.38, -1], [1.817, 1.3, 1]]) {
-    panel(trim, [-.826, .88, bottom], [.826, .88, bottom], [.672, 1.43, top], [-.672, 1.43, top])
+    const frame = () => panel(trim, [-.826, .88, bottom], [.826, .88, bottom], [.672, 1.43, top], [-.672, 1.43, top])
+    if (direction < 0) frame()
+    else {
+      as('tailgate', frame)
+      // The dark hole that it closes.
+      panel(cabin, [.8, .89, bottom - .02], [-.8, .89, bottom - .02], [-.66, 1.42, top - .02], [.66, 1.42, top - .02])
+    }
     const edge = (fraction: number, out = .009) => THREE.MathUtils.lerp(bottom, top, fraction) + direction * out
     // The dark cabin, which shows once the glass is gone.
     panel(cabin, [-.75, .935, edge(.1, .004)], [.75, .935, edge(.1, .004)], [.622, 1.375, edge(.9, .004)], [-.622, 1.375, edge(.9, .004)])
@@ -154,10 +176,18 @@ function body() {
       pane(cabin, .004)
       as(`${s < 0 ? 'left' : 'right'}${i ? 'Rear' : 'Front'}`, () => pane(glass, .008))
     })
-    box(trim, [s * .848, .997, -.741], [.202, .065, .088])
-    box(paint, [s * .929, 1.021, -.739], [.174, .124, .169], .047)
-    box(steel, [s * .929, 1.021, -.654], [.139, .079, .013])
-    box(trim, [s * .872, .814, .281], [.025, .042, .185])
+    const flank = s < 0 ? 'Left' : 'Right'
+    as(`mirror${flank}`, () => {
+      box(trim, [s * .848, .997, -.741], [.202, .065, .088])
+      box(paint, [s * .929, 1.021, -.739], [.174, .124, .169], .047)
+      box(steel, [s * .929, 1.021, -.654], [.139, .079, .013])
+    })
+    as(`door${flank}`, () => box(trim, [s * .872, .814, .281], [.025, .042, .185]))
+    // The dark inside of the car, behind the door.
+    const [low, high, front, back] = [door.y[0], door.y[1], door.z[0], door.z[1]], deep = s * .63, out = s * .84
+    panel(cabin, [deep, low, front], [deep, low, back], [deep, high, back], [deep, high, front])
+    for (const z of [front, back]) panel(cabin, [deep, low, z], [out, low, z], [out, high, z], [deep, high, z])
+    for (const y of [low, high]) panel(cabin, [deep, y, front], [out, y, front], [out, y, back], [deep, y, back])
     box(trim, [s * .861, .29, 0], [.067, .105, 1.66])
     box(cream, [s * .862, .465, 0], [.019, .168, 1.64])
     panel(gold, [s * .878, .382, .06], [s * .878, .382, .39],
@@ -184,7 +214,7 @@ function body() {
       box(gold, [s * .732, .73, -1.988], [.097, .144, .032], .013)
       box(cabin, [s * .56, .73, -1.86], [.016, .016, .23])
     })
-    disc(trim, [s * .235, .594, -2.03], .144, .126)
+    as('frontBumper', () => disc(trim, [s * .235, .594, -2.03], .144, .126))
     as(`spot${lit}`, () => disc(0xffda7c, [s * .235, .594, -2.098], .113, .018))
     box(trim, [s * .589, .722, 1.953], [.455, .21, .061], .025)
     as(`tail${lit}`, () => {
@@ -192,13 +222,17 @@ function body() {
       box(gold, [s * .743, .734, 1.986], [.088, .139, .031])
       box(cabin, [s * .58, .734, 1.86], [.016, .016, .23])
     })
-    box(trim, [s * .546, 1.053, 1.834], [.065, .383, .117], .016, .19)
-    box(paint, [s * .792, 1.249, 1.847], [.041, .154, .342], .017, -.12)
+    as('spoiler', () => {
+      box(trim, [s * .546, 1.053, 1.834], [.065, .383, .117], .016, .19)
+      box(paint, [s * .792, 1.249, 1.847], [.041, .154, .342], .017, -.12)
+    })
   }
-  box(highlight, [0, 1.246, 1.847], [1.584, .078, .315], .027, -.12)
-  box(trim, [0, .719, -1.959], [.706, .224, .055])
-  for (const y of [.68, .74, .8]) box(steel, [0, y, -1.99], [.637, .012, .014])
-  box(cream, [0, .696, 1.969], [.418, .128, .02])
+  as('spoiler', () => box(highlight, [0, 1.246, 1.847], [1.584, .078, .315], .027, -.12))
+  as('grille', () => {
+    box(trim, [0, .719, -1.959], [.706, .224, .055])
+    for (const y of [.68, .74, .8]) box(steel, [0, y, -1.99], [.637, .012, .014])
+  })
+  as('plate', () => box(cream, [0, .696, 1.969], [.418, .128, .02]))
   box(paint, [0, 1.506, -.026], [.503, .084, .338], .035)
   box(trim, [0, 1.517, -.194], [.412, .04, .013])
   return finish()
@@ -265,6 +299,7 @@ export function createRallyCar(fine = false) {
   pipes.add(muffler)
   const bonnet = bonnetPanel(), engine = engineBlock(), rearBumper = rearBumperBar()
   if (fine) for (const mesh of [shell, bonnet, rearBumper]) mesh.geometry = refine(mesh.geometry, mesh.position)
+  if (fine) carve(shell.geometry, cuts)
   const ranges = sortPieces(shell.geometry), skin = fine ? pieceMaterial(shell.material) : undefined
   group.add(shell, pipes, bonnet, engine, rearBumper)
   const tyre = wheel()
@@ -282,7 +317,7 @@ export function createRallyCar(fine = false) {
     // Radians from shut. The engine only shows while something uncovers it.
     setBonnet(angle: number) {
       bonnet.rotation.x = angle
-      engine.visible = angle > .02 || bonnet.parent !== group
+      engine.visible = angle > .02 || bonnet.parent !== group || !bonnet.visible
     },
     setSteering(radians: number) {
       for (const { pivot } of wheels) if (pivot.position.z < 0) pivot.rotation.y = radians

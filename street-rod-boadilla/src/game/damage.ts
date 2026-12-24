@@ -25,12 +25,24 @@ export type Pane = {
   ahead: number; right: number; up: number // where on the car the cracks start
 }
 
+// What can come off the car. A loose part still hangs by one end.
+export const parts = ['frontBumper', 'rearBumper', 'bonnet', 'tailgate', 'spoiler', 'doorLeft', 'doorRight', 'mirrorLeft', 'mirrorRight', 'grille', 'plate', 'exhaust'] as const
+export type PartId = typeof parts[number]
+export type PartState = 'fixed' | 'loose' | 'gone'
+export type Part = {
+  state: PartState
+  side: -1 | 1                            // the end that came loose, 1 the right one
+  hold: number                            // seconds at speed until it lets go
+}
+
 export type Harm = {
   outcomes: number                        // bits of every outcome so far
   plan: number                            // bits to force on the next blow, for the lab and the tests
   lamps: LampState[]
   panes: Pane[]
   pending: boolean                        // some pane has a fuse
+  parts: Record<PartId, Part>
+  hanging: number                         // how many parts are loose
   dents: Dent[]                           // the last ones, oldest first
   dentCount: number                       // of the whole run
   noseCrush: number; tailCrush: number    // metres by which each end is shorter
@@ -41,6 +53,7 @@ export type Harm = {
 export function createHarm(): Harm {
   return {
     outcomes: 0, plan: 0, lamps: lamps.map(() => 'whole'), panes: panes.map(() => ({ crack: 0, burst: false, fuse: 0, ahead: 0, right: 0, up: 0 })), pending: false,
+    parts: Object.fromEntries(parts.map(id => [id, { state: 'fixed', side: 1, hold: 0 }])) as Record<PartId, Part>, hanging: 0,
     dents: [], dentCount: 0, noseCrush: 0, tailCrush: 0, roofLeft: 0, roofRight: 0, contacts: 0, slams: 0,
   }
 }
@@ -136,6 +149,36 @@ function burstPane(harm: Harm, index: number, wait = 0) {
   }
 }
 
+// Whatever is screwed to a part leaves with it.
+const riders: Partial<Record<PartId, PartId>> = { tailgate: 'spoiler', doorLeft: 'mirrorLeft', doorRight: 'mirrorRight' }
+// The chance that a part comes off at once, by the rank of the tier. The rest hang for a while first.
+const clean = { tap: 0, scrape: 0, hit: .1, crash: .35, wreck: .65 }
+
+// One step further: from fixed to loose, and from loose to gone.
+function loosen(harm: Harm, id: PartId, { right, tier }: Blow, chance: (slot: number) => number) {
+  const part = harm.parts[id]
+  if (part.state === 'gone') return
+  if (part.state === 'loose' || chance(0) < clean[tier]) return drop(harm, id)
+  part.state = 'loose'
+  part.side = Math.abs(right) < .15 ? chance(1) < .5 ? -1 : 1 : right < 0 ? -1 : 1
+  part.hold = 6 + 19 * chance(2)
+  harm.hanging++
+}
+
+function drop(harm: Harm, id: PartId) {
+  const part = harm.parts[id], rider = riders[id]
+  if (part.state === 'gone') return
+  if (part.state === 'loose') harm.hanging--
+  part.state = 'gone'
+  if (rider) drop(harm, rider)
+  if (id === 'tailgate') burstPane(harm, 1)
+  if (id === 'doorLeft') burstPane(harm, 2)
+  if (id === 'doorRight') burstPane(harm, 4)
+}
+
+const loosens = (id: PartId) => ({ harm }: Damaged, blow: Blow, chance: (slot: number) => number) => loosen(harm, id, blow, chance)
+const onSide = (left: PartId, right: PartId) => ({ harm }: Damaged, blow: Blow, chance: (slot: number) => number) => loosen(harm, blow.right < 0 ? left : right, blow, chance)
+
 // What each outcome does to the car, at the place of the blow.
 const deeds: Record<HarmId, (car: Damaged, blow: Blow, chance: (slot: number) => number) => void> = {
   lensCracked: (car, blow, chance) => breakLamp(car.harm, blow, 'cracked', chance),
@@ -153,6 +196,16 @@ const deeds: Record<HarmId, (car: Damaged, blow: Blow, chance: (slot: number) =>
     if (chance(3) < .6) for (const [i, pane] of [0, 1].entries()) if (chance(4 + i) < .8) burstPane(harm, (struck < 4 ? 4 : 2) + pane, .1 + .14 * chance(6 + i))
     crackPane(harm, blow.ahead > -.2 ? 0 : 1, .4 + .3 * chance(8), blow)
   },
+  frontBumper: loosens('frontBumper'),
+  rearBumper: loosens('rearBumper'),
+  bonnet: loosens('bonnet'),
+  tailgate: loosens('tailgate'),
+  door: onSide('doorLeft', 'doorRight'),
+  mirror: onSide('mirrorLeft', 'mirrorRight'),
+  spoiler: loosens('spoiler'),
+  grille: loosens('grille'),
+  plate: loosens('plate'),
+  exhaust: loosens('exhaust'),
 }
 
 // The window of the struck flank nearest to a blow. Each flank has a front one with an even index and a rear one after it.
@@ -192,6 +245,7 @@ function takeFall(car: Damaged) {
   dentFromFall(car, harm, seed)
   if (bite < 20) return
   const blow: Blow = { ahead: -slamZ, right: slamX, up: slamY, tier: tierOf(bite), seed }, chance = (slot: number) => detail(seed, 1, slot)
+  inflict(car, drawHarm({ zone: slamY > 1.2 ? 'roof' : zoneAt(-slamZ, slamX), band: slamY > 1.2 ? 'above' : 'body', top: slamY, tier: blow.tier, seed }, ['parts']), blow)
   if (slamY > .8) {
     const side = slamY > 1.2 ? .85 : .35, both = Math.min(1, bite / 45)
     if (chance(0) < side * both) burstPane(harm, paneOf(blow), .03 + .05 * chance(1))
@@ -214,6 +268,14 @@ export function suffer(car: Damaged, dt: number) {
         pane.fuse -= dt
         harm.pending = true
       }
+    }
+  }
+  // What hangs shakes itself off while the car moves, sooner the faster it goes.
+  if (harm.hanging && car.speed > 3) {
+    const wear = dt * clamp(car.speed / 14, .3, 2)
+    for (const id of parts) {
+      const part = harm.parts[id]
+      if (part.state === 'loose' && (part.hold -= wear) <= 0) drop(harm, id)
     }
   }
   if (car.contactCount !== harm.contacts) {

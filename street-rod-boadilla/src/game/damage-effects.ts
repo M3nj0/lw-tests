@@ -6,6 +6,7 @@ import type { Drive } from './course.ts'
 import { lamps, panes, type Dent, type LampState } from './damage.ts'
 import type { Debris } from './debris.ts'
 import type { GlassPebbles } from './glass-pebbles.ts'
+import type { createLooseParts } from './loose-parts.ts'
 import type { Particles } from './particles.ts'
 
 export type DamagedCar = {
@@ -37,11 +38,12 @@ const lampStates: readonly LampState[] = ['whole', 'cracked', 'broken', 'hanging
 const sockets = lamps.map((name, i) => ({ x: (i % 2 ? 1 : -1) * (i < 2 ? .56 : .58), y: .733, z: i < 2 ? -1.975 : 1.975, end: i < 2 ? -1 : 1, spot: i < 2 ? name.replace('head', 'spot') as Piece : undefined }))
 const wire = .23
 
-export function createDamageEffects({ car, particles, debris, pebbles, sound, random = Math.random }: {
+export function createDamageEffects({ car, particles, debris, pebbles, loose, sound, random = Math.random }: {
   car: DamagedCar
   particles: Pick<Particles, 'emit'>
   debris: Pick<Debris, 'throw'>
   pebbles: Pick<GlassPebbles, 'throw' | 'update' | 'clear'>
+  loose: Pick<ReturnType<typeof createLooseParts>, 'observe' | 'render' | 'reset'>
   sound: DamageSound
   random?: () => number
 }) {
@@ -117,9 +119,10 @@ export function createDamageEffects({ car, particles, debris, pebbles, sound, ra
     dents = crushed = quiet = before = 0
     if (clean) return
     clean = true
+    loose.reset()
     shown = lamps.map(() => 'whole')
     cracked.fill(0)
-    for (const pose of poses) pose.identity()
+    for (const name of lamps) poses[pieceIndex[name]].identity()
     for (const look of looks) look.set(0, 0, 0, 0)
     pebbles.clear()
   }
@@ -138,20 +141,20 @@ export function createDamageEffects({ car, particles, debris, pebbles, sound, ra
       if (sum !== crushed) car.crush(harm)
       crushed = sum
       if (!harm.outcomes && clean && !harm.slams) return
+      clean = false
       for (let i = 0; i < shown.length; i++) if (harm.lamps[i] !== shown[i]) {
         shown[i] = harm.lamps[i]
-        clean = false
         showLamp(drive, i, shown[i])
       }
       for (let i = 0; i < cracked.length; i++) {
         const pane = harm.panes[i], amount = pane.burst ? 2 : pane.crack
         if (amount === cracked[i]) continue
-        clean = false
         cracked[i] = amount
         looks[pieceIndex[panes[i]]].set(amount, 0, i < 2 ? pane.right : -pane.ahead, Math.max(.95, Math.min(1.3, pane.up + .3)))
         if (pane.burst) shower(drive, i)
         else sound.glass(.45)
       }
+      loose.observe(drive)
     },
     render(drive: Drive, seconds: number) {
       quiet -= seconds
@@ -160,6 +163,7 @@ export function createDamageEffects({ car, particles, debris, pebbles, sound, ra
       const push = Math.max(-20, Math.min(20, (drive.forwardSpeed - before) / seconds))
       before = drive.forwardSpeed
       for (let i = 0; i < shown.length; i++) if (shown[i] === 'hanging') dangle(drive, i, seconds, push)
+      loose.render(drive, seconds)
     },
   }
 }

@@ -5,6 +5,8 @@ export type Flight = {
   vx?: number; vy: number; vz?: number                          // world velocity at launch
   spin: readonly [number, number, number]                       // rad/s about the mesh's own axes
   radius: number                                                // height of its centre when it touches the road tumbling
+  // The axis of the mesh that points up when it lies still, and half its thickness along it. Its own Y, if left out.
+  flat?: { axis: readonly [number, number, number]; half: number }
   // Lands a set distance behind the car, in view of the camera, whatever the speed of the car does meanwhile.
   guide?: { back: number; side: number; carrier(): Carrier }
 }
@@ -21,13 +23,12 @@ type Prop = Flight & {
 }
 
 const gravity = 9.81
-const limit = 4
 const missing = -50
 
 // Pieces of the car itself that fly off, bounce and stay on the road.
-export function createProps(ground: (x: number, z: number) => number) {
+export function createProps(ground: (x: number, z: number) => number, limit = 4) {
   const props: Prop[] = []
-  const up = new THREE.Vector3(0, 1, 0), own = new THREE.Vector3(), offset = new THREE.Vector3()
+  const up = new THREE.Vector3(0, 1, 0), upright = [0, 1, 0] as const, own = new THREE.Vector3(), offset = new THREE.Vector3()
   const level = new THREE.Quaternion(), tumble = new THREE.Quaternion(), rates = new THREE.Euler()
 
   function step(prop: Prop, dt: number, onBounce?: Bounce) {
@@ -53,7 +54,7 @@ export function createProps(ground: (x: number, z: number) => number) {
     if (!prop.resting) turn.multiply(tumble.setFromEuler(rates.set(spin[0] * dt, spin[1] * dt, spin[2] * dt)))
     if (prop.resting) {
       // Lie down on whichever face is closer.
-      own.copy(up).applyQuaternion(turn)
+      own.fromArray(prop.flat?.axis ?? upright).applyQuaternion(turn)
       level.setFromUnitVectors(own, offset.copy(up).multiplyScalar(own.y < 0 ? -1 : 1)).multiply(turn)
       turn.slerp(level, 1 - Math.exp(-dt / .1))
       const slide = Math.max(0, 1 - 4 * dt)
@@ -88,7 +89,7 @@ export function createProps(ground: (x: number, z: number) => number) {
         from = { ahead: ex * dx + ez * dz, right: ez * dx - ex * dz }
       }
       const prop: Prop = {
-        ...flight, landed: false, mesh, centre, half: (box.max.y - box.min.y) / 2, at, from, age: 0, resting: false, floor: -Infinity,
+        ...flight, landed: false, mesh, centre, half: flight.flat?.half ?? (box.max.y - box.min.y) / 2, at, from, age: 0, resting: false, floor: -Infinity,
         velocity: new THREE.Vector3(flight.vx ?? 0, flight.vy, flight.vz ?? 0), turn: mesh.quaternion.clone(),
       }
       props.push(prop)

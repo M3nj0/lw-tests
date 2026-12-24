@@ -39,14 +39,32 @@ The box that the crash engine sweeps does not change shape.
 | `endBurst` | Windscreen or rear window | 0, 0, 1, 6 |
 | `sideCracked` | The nearest window of the flank | 0, 1.6, 1, 0.3 |
 | `sideBurst` | The windows of the flank | 0, 1, 6, 10 |
+| `frontBumper`, `rearBumper` | Their end, and its corners most | 0, 2, 3, 3 |
+| `bonnet`, `tailgate` | Their end and the roof | 0, 0.6, 2.5, 2.5 |
+| `door` | The flank that was hit | 0, 1, 2.5, 3 |
+| `mirror` | The flank that was hit | 0, 2, 2, 2 |
+| `spoiler` | Rear and roof | 0, 0.6, 2, 2 |
+| `grille` | Front | 0, 1.5, 2, 2 |
+| `plate` | Rear | 0, 2, 2, 2 |
+| `exhaust` | Rear and underside | 0, 1, 2, 2 |
 
-A scrape cracks a lens at most, and a thing lower than 90 cm needs a crash to reach the glass.
+The zones scale the weights: a front corner counts 1.2 for the bumper and 0.7 for the bonnet, for example. A scrape cracks a lens at most, and a thing lower than 90 cm needs a crash to reach the glass.
 
 ## Lamps and glass
 
 A broken lamp is dark, with a web of cracks and shards on the road. One that hangs is still lit and swings on its wire until the next blow takes it off. Cracks in a window start where the blow came from. The next one spreads them, and a window that is cracked all over bursts. A violent blow on a flank bursts the struck window at once, the other one of that flank within 0.12 s, and after a wreck often those of the other side. While the car rolls, each side that comes down can lose the window above it, 0.03 to 0.18 s later.
 
 The shell is still one draw call. [car-parts.ts](../../src/car-parts.ts) gives every vertex the number of its piece. The vertex shader moves each piece with a matrix of its own, and the fragment shader draws the cracks, darkens the lamps and cuts a burst window down to its jagged rim. Behind each window lies a dark panel, so nothing shows through the car. The lumps of glass are one [instanced mesh](../../src/game/glass-pebbles.ts) of up to 420, one draw call in all. They bounce and stay on the road, and the newest replace the oldest.
+
+## Parts that come off
+
+A part is fixed, loose or gone, and each outcome takes it one step further. A hit takes it straight off one time in ten, a crash 35 times in a hundred and a wreck 65. A loose one lets go after 6 to 25 s at 50 km/h, sooner at speed and never while the car stands. A door takes its mirror and its window along, and the tailgate the spoiler and the rear window.
+
+[loose-parts.ts](../../src/game/loose-parts.ts) shows them. A loose bumper or exhaust drags on the road with sparks and a rasp, the bonnet and the tailgate flap in the wind, a door swings out in corners, and the rest dangle and rattle. Each part has a row with its hinge, its springs and how it leaves. A part that goes tumbles over the road and lies there for the rest of the run.
+
+`carve` in [car-parts.ts](../../src/car-parts.ts) cuts the doors out of the flanks of the merged shell along straight lines, so the car looks the same until one opens. What lies behind a door, a bumper, the grille and the plate is dark. The matrix of a piece that has gone shrinks it to nothing, and a copy of its triangles, dents and scratches included, flies away as a mesh of its own. So a loose part costs no draw call, and each one on the road costs one, twelve at most. The bonnet, the rear bumper and the exhaust were meshes of their own already. While an [engine failure](engine-failures.md) runs, it moves those three, and one that a blow has taken off is not there for it.
+
+The cuts and the dark insides cost about 2,800 triangles. The driven car has 59,000 in all.
 
 ## Lab
 

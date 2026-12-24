@@ -16,7 +16,7 @@ The [engine failures](engine-failures.md) page describes the seeded draw of outc
 
 The [collisions](collisions.md) page describes how the car hits the obstacles of the map, what each contact records and what it does to both sides.
 
-The [car damage](car-damage.md) page describes what blows do to the bodywork, the lamps and the windows of the car.
+The [car damage](car-damage.md) page describes what blows do to the bodywork, the lamps, the windows and the loose parts of the car.
 
 The [ground surfaces](surfaces.md) page describes how the car finds what lies under each wheel and how that changes its grip.
 
