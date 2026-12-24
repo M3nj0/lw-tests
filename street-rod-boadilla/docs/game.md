@@ -31,6 +31,8 @@ The outer tachometer follows engine RPM and the inner speedometer shows kilometr
 
 Throttle can rev the engine without driving the wheels while in neutral or while you hold the shifter open. Sustained rev limiter use in either state can damage the engine, as can downshifts that force it above its safe speed. If the engine fails, steer and brake while the car coasts, or return to the menu and select the track again.
 
+The two exhaust pipes show what the engine is doing. They give off a light haze at idle, a dark puff when you open the throttle at low revs and black smoke while the engine lugs. They spit flames on the rev limiter, on a hard upshift and when you lift off at high revs. A downshift that over-revs the engine makes them fire almost continuously. A damaged engine trails blue-grey oil smoke that thickens as the damage grows.
+
 The camera pulls back as the car builds speed. The suspension follows the terrain and the car can leave the ground over a crest. With a gear engaged, transmission and wheel inertia slow the rise in RPM in the air. The engine note follows throttle and RPM. The tyres scrub and leave fading rubber traces when they slip against the ground. The car follows your steering, including beyond the road edge.
 
 Both modes measure elapsed time between forward passes across the start and finish crossings. Pass any marked checkpoints in order. After the run, choose **Menu** to return to the parked hatch.

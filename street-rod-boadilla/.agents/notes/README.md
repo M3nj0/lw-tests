@@ -42,3 +42,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Clarify the map credit on the game screen](2026-12-24-map-credit-label.md)
 - [Remove the map credit from the game screen](2026-12-24-remove-map-credit-label.md)
 - [Record the vision and the crash milestone](2026-12-24-project-vision.md)
+- [Add twin exhausts with smoke and backfires](2026-12-24-twin-exhausts.md)

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRallyCar } from '../src/rally-car.ts'
+import { createRallyCar, tailpipes } from '../src/rally-car.ts'
 import { readFileSync } from 'node:fs'
-import { Texture, Vector3 } from 'three'
+import { Box3, Texture, Vector3 } from 'three'
 import { parkedRallyCar } from '../src/editor/parked-car.ts'
 import { createTerrain } from '../src/editor/terrain.ts'
 
@@ -26,6 +26,23 @@ test('all four wheels roll signed distances while only the front pair steer', ()
     assert.equal(pivot.rotation.y, pivot.position.z < 0 ? -.2 : 0)
   }
   assert.equal(car.group.rotation.y, 0)
+})
+
+test('twin tailpipes stick out under the rear bumper on the driving and the parked hatch', () => {
+  const { group, parts } = createRallyCar()
+  assert.equal(parts.exhausts.name, 'Exhausts')
+  assert.equal(parts.exhausts.parent, group)
+  assert.deepEqual(parts.exhausts.position.toArray(), [0, .205, 1.72])
+  assert.equal(group.children.filter(child => child.isGroup).length, 4)
+  const { min, max } = new Box3().setFromObject(parts.exhausts)
+  assert.ok(max.z > 2.1)
+  assert.ok(min.y > .12)
+  assert.ok(Math.abs(min.x + max.x) < 1e-6)
+  assert.equal(tailpipes.length, 2)
+  const [left, right] = tailpipes
+  assert.deepEqual([-left[0], left[1], left[2]], right)
+  assert.ok(max.z - left[2] < .02)
+  assert.ok(parkedRallyCar(() => 0).getObjectByName('Exhausts').isMesh)
 })
 
 test('the parked hatch faces out of the first bay with all four tyres on the pavement', () => {

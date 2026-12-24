@@ -8,9 +8,11 @@ import { angleBetween, chaseCamera, introOrbit } from './chase.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
 import { canShift, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
   type DriveInput, type Gear, type Mode } from './course.ts'
+import { createExhaust } from './exhaust.ts'
 import { createDrivingGround } from './ground.ts'
 import { drivingInstruments } from './instruments.ts'
 import type { MapAssets } from './map-assets.ts'
+import { createParticles } from './particles.ts'
 import { raceMusic } from './race-music.ts'
 import { shiftIndicator } from './shift-indicator.ts'
 import { createSkidMarks } from './skid-marks.ts'
@@ -174,6 +176,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const marks = createSkidMarks()
     map.scene.add(marks.mesh)
     active.addEventListener('abort', marks.dispose, { once: true })
+    const particles = createParticles()
+    map.scene.add(particles.mesh)
+    active.addEventListener('abort', particles.dispose, { once: true })
+    const exhaust = createExhaust(particles, { pop: strength => sound.pop(strength) })
+    const outlets = [new THREE.Vector3(), new THREE.Vector3()]
+    const backward = new THREE.Vector3()
 
     let phase: Phase = 'orbit'
     let mode: Mode = 'practice'
@@ -297,6 +305,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (phase !== 'track') return
       controls.clear()
       drive = createDrive(course, surface)
+      exhaust.reset()
       selectedGear = drive.gear
       lastPose = capturePose(drive)
       const staging = sampleCar(drive)
@@ -350,6 +359,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         if (gear === selectedGear) selectedGear = drive.gear
       }
       stepDrive(course, drive, input, tickSeconds)
+      exhaust.observe(drive, tickSeconds)
       marks.update(drive)
       sound.update(drive)
     }
@@ -379,11 +389,28 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       cue.hidden = drive.activeTime >= driveCueSeconds
     }
 
+    function emitExhaust(vx: number, vz: number, seconds: number) {
+      outlets.forEach((outlet, i) => car.tailpipe(i, outlet, backward))
+      exhaust.emit(outlets, backward, vx, vz, seconds, reducedMotion.matches)
+    }
+
+    function lightParticles() {
+      const { children } = map.scene
+      const sun = children.find(child => child instanceof THREE.DirectionalLight)
+      const sky = children.find(child => child instanceof THREE.HemisphereLight)
+      if (!sun || !sky) return
+      particles.setLighting(sun.position.clone().sub(sun.target.position),
+        sun.color.clone().multiplyScalar(sun.intensity), sky.color.clone().multiplyScalar(sky.intensity))
+    }
+
     function update(seconds: number, visibleSeconds: number) {
+      if (phase === 'pullout' || phase === 'driving' || phase === 'finish') particles.advance(seconds)
       if (phase === 'returning') {
         fadeTime += visibleSeconds
         if (fadeTime >= returnSeconds) {
           marks.clear()
+          particles.clear()
+          exhaust.reset()
           car.group.visible = false
           parked.visible = true
           orbitTime = 0
@@ -409,8 +436,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         const distance = now.distance - travelled
         const speed = distance / Math.max(.001, visibleSeconds)
         const throttle = progress === 1 ? 0 : Math.min(.55, speed / 12)
-        sound.update({ ...drive, speed, throttle, rpm: 900 + 2300 * throttle })
+        const engine = { ...drive, speed, throttle, rpm: 900 + 2300 * throttle }
+        sound.update(engine)
+        exhaust.observe(engine, visibleSeconds)
         car.move(now.point, now.forward, distance, now.steering)
+        emitExhaust(now.forward[0] * speed, now.forward[1] * speed, seconds)
         travelled = now.distance
         cameraAngle = pulloutAngle + pulloutTurn * blend
         cameraPose(car.group.position, cameraAngle,
@@ -429,6 +459,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         pump()
         if (paused) return
         const heading = car.render(lastPose, drive, drive.finishedAt === undefined ? simulation.fraction : 1, reducedMotion.matches)
+        emitExhaust(drive.vx, drive.vz, seconds)
         chase.follow(car.group.position, heading, drive.vx, drive.vz, seconds, reducedMotion.matches)
         driveHud()
         if (drive.finishedAt !== undefined) {
@@ -471,6 +502,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     orbit()
     map.update(camera.position.x, camera.position.y, camera.position.z)
+    // The first map update aims the sun.
+    lightParticles()
     await map.whenReady(650)
     active.throwIfAborted()
     draw()

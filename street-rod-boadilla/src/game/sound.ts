@@ -21,6 +21,10 @@ export function tyreLevels(skid: number, speed: number) {
   }
 }
 
+export function popLevels(strength: number) {
+  return { crack: .5 * strength, thump: .35 * strength, decay: .028 + .03 * strength }
+}
+
 // All sources run continuously. This also lets an OfflineAudioContext render the
 // exact same graph as the client, including fast changes between video frames.
 export function createVoices(ctx: BaseAudioContext) {
@@ -53,6 +57,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const volume = gain(master)
   const motor = gain(volume), mechanical = gain(volume), intake = gain(volume)
   const scrub = gain(volume), squeal = gain(volume), impact = gain(volume)
+  const crack = gain(volume), thump = gain(volume)
   const exhaust = filter('lowpass', 240, motor)
   const pulse = ctx.createOscillator(), rumble = ctx.createOscillator()
   const harmonics = new Float32Array([0, 1, .52, .31, .19, .11, .13, .07, .04, .06, .02, .03, .02])
@@ -81,10 +86,14 @@ export function createVoices(ctx: BaseAudioContext) {
   flutter.connect(upper.frequency)
   noise.connect(filter('bandpass', 540, intake))
   noise.connect(filter('lowpass', 160, impact))
+  const snap = filter('bandpass', 1400, crack)
+  snap.Q.value = 1.1
+  noise.connect(snap)
+  noise.connect(filter('lowpass', 220, thump))
   const sources = [pulse, rumble, noise]
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
-    motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain]
+    motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain]
   let landings = 0, last = 0
   return {
     start(count: number, rpm = 900) {
@@ -93,7 +102,7 @@ export function createVoices(ctx: BaseAudioContext) {
       for (const param of parameters) param.cancelScheduledValues(last)
       pulse.frequency.setValueAtTime(rpm / 30, last)
       rumble.frequency.setValueAtTime(rpm / 60, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump]) node.gain.setValueAtTime(0, last)
       volume.gain.setTargetAtTime(1, last, .018)
     },
     update(frame: SoundFrame, time = ctx.currentTime) {
@@ -118,6 +127,14 @@ export function createVoices(ctx: BaseAudioContext) {
         impact.gain.setTargetAtTime(0, at + .015, .048)
       }
       landings = frame.landingCount
+    },
+    pop(strength: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      const levels = popLevels(strength)
+      crack.gain.setTargetAtTime(levels.crack, at, .001)
+      crack.gain.setTargetAtTime(0, at + .004, levels.decay)
+      thump.gain.setTargetAtTime(levels.thump, at, .002)
+      thump.gain.setTargetAtTime(0, at + .012, .05)
     },
     fade() {
       volume.gain.setTargetAtTime(0, ctx.currentTime, .009)
@@ -172,6 +189,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     update(frame: SoundFrame) {
       if (playing && context?.state === 'running') voices?.update(frame)
+    },
+    pop(strength: number) {
+      if (playing && context?.state === 'running') voices?.pop(strength)
     },
     pause() {
       if (!playing) return

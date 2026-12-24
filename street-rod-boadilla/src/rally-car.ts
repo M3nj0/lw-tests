@@ -7,6 +7,9 @@ const paint = 0x13899b, highlight = 0x35afb7, cream = 0xffedc4, gold = 0xffa634
 const rubber = 0x20212a, trim = 0x303443, glass = 0x365568, steel = 0x989baa
 type Point = [number, number, number]
 
+// Outlet centres in car space. Smoke and flames leave along +Z.
+export const tailpipes: readonly Point[] = [[-.42, .205, 2.14], [.42, .205, 2.14]]
+
 // Bake rigid pieces together. The shell and each spinning wheel need one draw apiece.
 function assembly() {
   const parts: THREE.BufferGeometry[] = []
@@ -130,11 +133,27 @@ function body() {
   return finish()
 }
 
+function exhausts() {
+  const { disc, finish } = assembly()
+  for (const [x, y, z] of tailpipes) {
+    disc(steel, [x, y, z - .21], .05, .42)
+    disc(0xd7d9e2, [x, y, z - .05], .058, .1)
+    disc(0x08080a, [x, y, z + .001], .045, .004)
+  }
+  const mesh = finish()
+  mesh.name = 'Exhausts'
+  // Put the origin at the front hanger so the pipes can hang from it.
+  mesh.geometry.translate(0, -.205, -1.72)
+  mesh.position.set(0, .205, 1.72)
+  return mesh
+}
+
 // Local forward is -Z. Steering is yaw in radians, positive to the driver's left.
 export function createRallyCar() {
   const group = new THREE.Group()
   group.name = 'Rally hatch'
-  group.add(body())
+  const pipes = exhausts()
+  group.add(body(), pipes)
   const tyre = wheel()
   const wheels = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => {
     const pivot = new THREE.Group()
@@ -145,7 +164,7 @@ export function createRallyCar() {
     return { pivot, axle }
   }))
   return {
-    group, wheels,
+    group, wheels, parts: { exhausts: pipes },
     setSteering(radians: number) {
       for (const { pivot } of wheels) if (pivot.position.z < 0) pivot.rotation.y = radians
     },

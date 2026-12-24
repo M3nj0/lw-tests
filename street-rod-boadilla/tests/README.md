@@ -16,8 +16,10 @@ The [track suite](track.test.mjs) checks direction recovery from street picks, s
 
 The [corridor suite](editor-corridor.test.mjs) checks the Nacedero bridge elevation, road and lane continuity, paint containment and terrain conformity, island lamp positions, flag motion, kerb openings, targeted paint removal, block and green paving, blue parking markings, custom roof finishes, tile atlas selection, removal of conflicting furniture and the replacement batches against the bundled building meshes.
 
-The [rally car suite](rally-car.test.mjs) checks signed travel, front steering, parking orientation and tyre contact on the map.
+The [rally car suite](rally-car.test.mjs) checks signed travel, front steering, the twin tailpipes, parking orientation and tyre contact on the map.
 
 The [game course suite](game-course.test.mjs) checks timing at the crossings, engine response, input cancellation and wheel contact. The [driving suite](game-driving.test.mjs) checks free steering, instrument angles, immediate lever pickup, short diagonal and curved shifts, magnetic centre capture, neutral jitter and every gear transition. The [dynamics suite](game-dynamics.test.mjs) checks reverse, the direction lock, neutral, clutch engagement, low-RPM engine load, acceleration, the fifth-gear limit, engine damage, braking, handbrake slides and suspension. The [runtime suite](game-runtime.test.mjs) checks intro fast-forward, driving time, the chase camera, interpolated vehicle poses and audio response. The [race music suite](game-race-music.test.mjs) checks preparation, playback on track selection, pause and reset.
 
 The [tyre suite](game-tyres.test.mjs) checks the skid audio response, contact and slip, surface-conforming tyre marks, fade, reset and reuse of the bounded geometry.
+
+The [effects suite](game-effects.test.mjs) checks the particle pool, exhaust smoke, every backfire trigger, the flash limit and the particle budget of one frame.

@@ -5,7 +5,7 @@ import { drivingClock, tickSeconds } from '../src/game/clock.ts'
 import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { chaseCamera, introOrbit } from '../src/game/chase.ts'
 import { createDrivingCar, capturePose } from '../src/game/vehicle.ts'
-import { audioLevels, drivingSound } from '../src/game/sound.ts'
+import { audioLevels, drivingSound, popLevels } from '../src/game/sound.ts'
 
 const gas = { throttle: true, brake: false, steer: 0 }
 
@@ -205,6 +205,34 @@ test('lugging pulses the engine and rocks the body without shaking the camera or
   car.dispose()
 })
 
+test('a backfire cracks louder and rings longer with its strength', () => {
+  const soft = popLevels(.3), hard = popLevels(1)
+  assert.ok(hard.crack > soft.crack && hard.thump > soft.thump && hard.decay > soft.decay)
+  assert.equal(popLevels(0).crack, 0)
+  assert.equal(popLevels(0).thump, 0)
+})
+
+test('the tailpipe outlets follow the turned and pitched car', () => {
+  const car = createDrivingCar(() => 0, () => 0)
+  const drive = createDrive({ start: { point: [4, 0], direction: [1, 0] } })
+  car.render(capturePose(drive), drive, 1)
+  const outlet = new THREE.Vector3(), backward = new THREE.Vector3()
+  car.tailpipe(0, outlet, backward)
+  const [x, z] = drive.point
+  assert.ok(x - outlet.x > 2.1 && Math.abs(outlet.z - z) > .4)
+  assert.ok(backward.distanceTo(new THREE.Vector3(-1, 0, 0)) < 1e-6)
+  const left = outlet.z
+  car.tailpipe(1, outlet, backward)
+  assert.ok(Math.abs(outlet.z - z + left - z) < 1e-6)
+  drive.heading = Math.PI / 2
+  drive.pitch = .2
+  car.render(capturePose(drive), drive, 1)
+  car.tailpipe(0, outlet, backward)
+  assert.ok(z - outlet.z > 2 && backward.y < -.1)
+  assert.ok(Math.abs(backward.length() - 1) < 1e-6)
+  car.dispose()
+})
+
 test('denied audio stays silent, retries only on trusted interaction and stops on teardown', () => {
   const original = globalThis.AudioContext
   let attempts = 0
@@ -221,6 +249,7 @@ test('denied audio stays silent, retries only on trusted interaction and stops o
     assert.equal(attempts, 0)
     sound.play({}, true)
     sound.update({})
+    sound.pop(1)
     sound.pause()
     sound.play({}, false)
     assert.equal(attempts, 1)

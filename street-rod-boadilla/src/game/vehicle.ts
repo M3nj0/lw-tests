@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createRallyCar } from '../rally-car.ts'
+import { createRallyCar, tailpipes } from '../rally-car.ts'
 import type { TrackPoint } from '../track.ts'
 import { angleBetween } from './chase.ts'
 import type { Drive } from './course.ts'
@@ -106,6 +106,11 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
       group.updateMatrixWorld(true)
       updateShadow()
       return heading
+    },
+    // World position of a tailpipe outlet and the unit vector pointing out of it.
+    tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3) {
+      car.group.localToWorld(position.fromArray(tailpipes[index]))
+      backward.set(0, 0, 1).transformDirection(car.group.matrixWorld)
     },
     dispose() {
       car.group.removeFromParent()
