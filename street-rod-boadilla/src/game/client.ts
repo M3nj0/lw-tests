@@ -2,8 +2,10 @@ import './client.css'
 import * as THREE from 'three'
 import type { CorridorSurvey } from '../editor/corridor-profile.ts'
 import { bollardSize } from '../editor/corridor-furniture.ts'
+import { crownWidth, trunkRadius } from '../editor/standing.ts'
 import { loadMap } from '../editor/map.ts'
 import { createTrack, type TrackPoint } from '../track.ts'
+import type { PostKind } from './dev/crash-stage.ts'
 import { drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit, type Aloft } from './chase.ts'
 import { centre as centreHeight, createFlight } from './chassis.ts'
@@ -33,6 +35,7 @@ import { createSkidMarks } from './skid-marks.ts'
 import { drivingSound } from './sound.ts'
 import type { Piece, Skin } from './wall-effects.ts'
 import { createWallMarks } from './wall-marks.ts'
+import { addPosts } from './posts.ts'
 import { addBarriers, addBuildings, blockAt, centreline, createBreakage, sourceFootprints, tilesAlong, type SourceBuilding } from './walls.ts'
 import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
 import { createSurfaceEffects } from './surface-effects.ts'
@@ -242,6 +245,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     trackButton.querySelector('strong')!.textContent = entry.name
     const road = centreline(track.legs), built = new Set(await map.readJson<string[]>('buildings/index.json'))
     const houses = (await Promise.all(tilesAlong(road).filter(id => built.has(id)).map(id => map.readJson<SourceBuilding[]>(`buildings/${id}.json`)))).flat()
+    const upright = await map.standing(tilesAlong(road))
     active.throwIfAborted()
 
     const parked = map.rallyCar
@@ -288,7 +292,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     })
     const terrain = createTerrainMap(map.surfaces, map.kerbs)
     // The model of everything that a crash can move, by the id of its obstacle.
-    const standing = new Map<number, THREE.Group>()
+    const standing = new Map<number, THREE.Object3D>()
     function addBollard(model: THREE.Group) {
       const { x, y, z } = model.position
       const id = obstacles.add({ kind: 'bollard', at: [x, z], radius: bollardSize.radius, base: y, bottom: 0, top: bollardSize.height })
@@ -300,6 +304,16 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (import.meta.env.DEV) console.warn(`Building ${building} stands on the road, so the car passes through it`)
     })
     const pieces = addBarriers(obstacles, map.barriers, surface)
+    const posts = addPosts(obstacles, { ...upright, fixtures: map.fixtures }, road, surface)
+    for (const [id, model] of posts.models) standing.set(id, model)
+    // A lamp or a tree of the exported map is one instance of many. It gets a model of its own when something touches it.
+    const models = {
+      get(id: number) {
+        const known = standing.get(id), spot = !known && posts.drawn.get(id), lifted = spot ? map.lift(spot, spot.base) : undefined
+        if (lifted) standing.set(id, lifted)
+        return known ?? lifted
+      },
+    }
     const scars = createGroundScars(surface)
     const shadows = createFallShadows(surface)
     map.scene.add(scars.group, shadows.mesh)
@@ -318,7 +332,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       return found
     }
     map.scene.add(wallMarks.group)
-    const crashes = createCrashEffects({ models: standing, scars, car, particles, debris, shadows, sound, camera: chase, refreshShadows: map.refreshShadows, walls: skins, marks: wallMarks, breakOff })
+    const crashes = createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera: chase, refreshShadows: map.refreshShadows, walls: skins, marks: wallMarks, breakOff })
     active.addEventListener('abort', crashes.dispose, { once: true })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
@@ -729,7 +743,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         car.restore()
         effects.reset()
       }
-      const [{ mountFailureLab }, { approach, openWall, stageImpact, stageRow, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
+      const [{ mountFailureLab }, { approach, facingPost, openWall, stageImpact, stageRow, stageTrees, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
         import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'),
       ])
       active.throwIfAborted()
@@ -761,23 +775,38 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         lastPose = capturePose(drive)
         chase.start(heading)
       }
-      const unplant = ({ id, model }: { id: number; model: THREE.Group }) => {
+      const unplant = ({ id, model }: { id: number; model: THREE.Object3D }) => {
         obstacles.remove(id)
         standing.delete(id)
         drive.loose = drive.loose.filter(body => body.id !== id)
         model.removeFromParent()
       }
       const pristine = map.bollards[0].model.clone()
-      const planted: { id: number; model: THREE.Group }[] = []
-      // Stand a real bollard next to the car.
-      const plant = (ahead: number, right: number) => {
+      const planted: { id: number; model: THREE.Object3D }[] = []
+      const pristinePosts = new Map<PostKind, { model: THREE.Object3D; radius: number; height: number; crown?: number }>()
+      for (const kind of ['sign', 'lamppost', 'tallLamp'] as const) {
+        const { model, radius, height } = map.fixtures.find(fixture => fixture.kind === kind)!
+        pristinePosts.set(kind, { model: model.clone(), radius, height })
+      }
+      for (const kind of ['tree', 'youngTree'] as const) {
+        const { height, species } = stageTrees[kind]
+        pristinePosts.set(kind, { model: map.tree(height, species), radius: trunkRadius(height, species), height, crown: crownWidth(height, species) })
+      }
+      const radiusOf = (kind: PostKind) => pristinePosts.get(kind)?.radius ?? bollardSize.radius
+      // Stand a real bollard or another post next to the car.
+      const plant = (ahead: number, right: number, kind: PostKind = 'bollard') => {
         const { point: [x, z], heading } = drive, dx = Math.cos(heading), dz = Math.sin(heading)
         const px = x + ahead * dx - right * dz, pz = z + ahead * dz + right * dx
-        const model = pristine.clone()
-        model.position.set(px, surface(px, pz), pz)
+        const post = pristinePosts.get(kind), model = (post?.model ?? pristine).clone(), base = surface(px, pz)
+        model.position.set(px, base, pz)
         map.scene.add(model)
         map.refreshShadows()
-        planted.push({ id: addBollard(model), model })
+        let id: number
+        if (post && kind !== 'bollard') {
+          const { radius, height, crown } = post
+          standing.set(id = obstacles.add({ kind, at: [px, pz], radius, base, bottom: 0, top: height, crown }), model)
+        } else id = addBollard(model as THREE.Group)
+        planted.push({ id, model })
         if (planted.length > 16) unplant(planted.shift()!)
       }
       const cruise = (speed: number): Gear => ([1, 2, 3, 4, 5] as const).find(gear => lockedRpm(speed, gear) < 6000) ?? 5
@@ -835,12 +864,17 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           settle(speed, 1.2, false, 0)
           Object.assign(drive, { vx: speed * spot.direction[0], vz: speed * spot.direction[1] })
         },
-        impact(zone, kmh, plan = 0) {
-          const stage = stageImpact(zone, kmh, bollardSize.radius)
+        visitPost(kind) {
+          const found = [...posts.models.keys(), ...posts.drawn.keys()].map(id => obstacles.get(id)!).filter(post => post.kind === kind && !drive.gone.includes(post.id))
+          const spot = facingPost(found, road, clearSight, drive.point)
+          if (spot) setDown(spot)
+        },
+        impact(zone, kmh, plan = 0, kind = 'bollard') {
+          const stage = stageImpact(zone, kmh, radiusOf(kind))
           const forward = !stage.reverse && !stage.sideslip
           settle(stage.speed, stage.sideslip, stage.reverse, forward ? cruise(stage.speed) : 0)
           drive.crashPlan = plan
-          plant(stage.ahead, stage.right)
+          plant(stage.ahead, stage.right, kind)
         },
         visitWall(kind) {
           const face = wallFor(kind)

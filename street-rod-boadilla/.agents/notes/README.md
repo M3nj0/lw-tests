@@ -119,3 +119,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Make a square hit throw the tail up](2026-12-24-square-hits.md)
 - [Break parapets and hedges](2026-12-24-parapets-and-hedges.md)
 - [Let a car on its nose fall over](2026-12-24-nose-stand-falls.md)
+- [Make every pole and trunk solid](2026-12-24-solid-posts.md)

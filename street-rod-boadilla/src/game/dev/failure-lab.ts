@@ -3,7 +3,7 @@ import { combos, combosIn } from '../combos.ts'
 import { extras, extrasIn } from '../extras.ts'
 import type { Drive, Gear } from '../course.ts'
 import { kinds, tiers, zones, type Contact, type Kind, type Outcome, type Side } from '../collision.ts'
-import { stageSpeeds, wallAngles, wallSpeeds } from './crash-stage.ts'
+import { postKinds, stageSpeeds, wallAngles, wallSpeeds, type PostKind } from './crash-stage.ts'
 import { surfaces, type SurfaceId } from '../surfaces.ts'
 import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
@@ -21,7 +21,8 @@ export type LabHost = {
   visitBollards(): void
   visitSurface(id: SurfaceId): void
   visitKerb(angle: number): void // degrees between the car and the kerb
-  impact(zone: Side, kmh: number, plan?: number): void // plant a bollard and drive into it. `plan` forces its outcome
+  visitPost(kind: PostKind): void
+  impact(zone: Side, kmh: number, plan?: number, kind?: PostKind): void // plant something and drive into it. `plan` forces its outcome
   vault(kmh: number): void // plant six bollards in a row and drive through them
   stunt(id: Stunt): void // hit a bollard and do this in the air
   tripKerb(kmh: number): void
@@ -39,6 +40,9 @@ const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', 
 const stuntNames: Record<Stunt, string> = { barrel: 'Barrel roll', flip: 'End over end', corkscrew: 'Corkscrew', side: 'Rest on its side', roof: 'Rest on its roof', hero: 'Hero landing', teeter: 'Balance on its side' }
 
 const rares = (kinds.bollard.outcomes as readonly Outcome[]).filter(({ rare }) => rare), wallRares = (kinds.wall.outcomes as readonly Outcome[]).filter(({ rare }) => rare)
+
+const postNames: Record<PostKind, string> = { bollard: 'bollard', sign: 'sign', lamppost: 'lamppost', tallLamp: 'roundabout light', tree: 'big tree', youngTree: 'young tree' }
+const postRares = postKinds.slice(1).flatMap(kind => (kinds[kind].outcomes as readonly Outcome[]).filter(({ rare }) => rare).map(({ id, bit }) => ({ kind, id, bit })))
 
 const vault = kinds.parapet.outcomes.find(({ id }) => id === 'vault')!.bit
 
@@ -84,12 +88,17 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
           <button type="button" data-lab="kerb" data-angle="70">Face a kerb</button>
           <button type="button" data-lab="kerb" data-angle="15">Kerb at 15°</button>
         </div>
+        <div class="srb-failure-lab-buttons">${postKinds.slice(1).map(kind => `
+          <button type="button" data-lab="post" data-kind="${kind}">Go to a ${postNames[kind]}</button>`).join('')}
+        </div>
+        <label>Hit a <select data-post>${postKinds.map(kind => `<option value="${kind}">${postNames[kind]}</option>`).join('')}</select></label>
         <div class="srb-failure-lab-crashes"><span></span>${tiers.map(tier => `<span>${tier}</span>`).join('')}${zones.map(zone => `
           <span>${zone}</span>${tiers.map(tier => `<button type="button" data-lab="impact" data-zone="${zone}" data-kmh="${stageSpeeds[tier]}"
             title="${zone}, ${tier}">${stageSpeeds[tier]}</button>`).join('')}`).join('')}
         </div>
         <div class="srb-failure-lab-buttons">${rares.map(({ id, bit }) => `
-          <button type="button" data-lab="impact" data-zone="front" data-kmh="${stageSpeeds.wreck}" data-plan="${bit}">Rare: ${id}</button>`).join('')}
+          <button type="button" data-lab="impact" data-zone="front" data-kmh="${stageSpeeds.wreck}" data-plan="${bit}" data-kind="bollard">Rare: ${id}</button>`).join('')}${postRares.map(({ kind, id, bit }) => `
+          <button type="button" data-lab="impact" data-zone="front" data-kmh="${stageSpeeds.wreck}" data-plan="${bit}" data-kind="${kind}">${postNames[kind]}: ${id}</button>`).join('')}
         </div>
         <div class="srb-failure-lab-buttons">${[90, 150, 220].map(kmh => `
           <button type="button" data-lab="vault" data-kmh="${kmh}">Six bollards at ${kmh}</button>`).join('')}
@@ -126,6 +135,7 @@ ${[70, 100].map(kmh => `
   const slider = lab.querySelector<HTMLInputElement>('input[type=range]')!
   const output = lab.querySelector('summary span')!
   const readout = lab.querySelector('.srb-failure-lab-readout')!
+  const target = lab.querySelector<HTMLSelectElement>('select[data-post]')!
   let notice = ''
 
   // The combos and extras use the selection and the severity too, so the summary shows both.
@@ -215,7 +225,10 @@ ${[70, 100].map(kmh => `
         host.visitKerb(Number(button.dataset.angle))
         break
       case 'impact':
-        host.impact(button.dataset.zone as Side, Number(button.dataset.kmh), Number(button.dataset.plan ?? 0))
+        host.impact(button.dataset.zone as Side, Number(button.dataset.kmh), Number(button.dataset.plan ?? 0), (button.dataset.kind ?? target.value) as PostKind)
+        break
+      case 'post':
+        host.visitPost(button.dataset.kind as PostKind)
         break
       case 'vault':
         host.vault(Number(button.dataset.kmh))
@@ -264,12 +277,12 @@ ${[70, 100].map(kmh => `
     if (button === toggle) open()
     else if (button?.dataset.lab === 'options') host.openOptions()
     else if (button) act(button)
-    if (event.target !== slider && button?.dataset.lab !== 'options') backToGame()
+    if (event.target !== slider && event.target !== target && button?.dataset.lab !== 'options') backToGame()
   }, { signal })
   // Keep the game from reading the panel as driving input. Key releases still
   // pass, so a pedal held while clicking here cannot stick.
   for (const type of ['pointerdown', 'keydown']) lab.addEventListener(type, event => event.stopPropagation(), { signal })
-  lab.addEventListener('mousedown', event => { if (event.target !== slider) event.preventDefault() }, { signal })
+  lab.addEventListener('mousedown', event => { if (event.target !== slider && event.target !== target) event.preventDefault() }, { signal })
   window.addEventListener('keydown', event => {
     if (event.code !== 'F2' || event.repeat) return
     event.preventDefault()

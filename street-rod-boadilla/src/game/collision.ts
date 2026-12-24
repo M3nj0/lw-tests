@@ -57,6 +57,7 @@ export type Kind = {
   mass: number                            // kg, once it moves
   restitution: number                     // of the car against it while it holds
   solid?: boolean                         // it never moves, and the body crumples on it
+  post?: boolean                          // it is thin and upright, so the car turns about it and does not lie flat against it
   friction?: number                       // along it, as a share of the push into it
   soft?: number                           // the share of its speed that the car loses to each piece as it goes through
   lift: number                            // how much of a blow throws the car up as it comes out of the ground, 1 for a bollard under the nose
@@ -90,6 +91,18 @@ export const kinds = {
       outcome(0, 'scuff', 0, 20), outcome(1, 'chip', 20, 60), outcome(2, 'chunk', 60, Infinity, 8), outcome(3, 'vault', 120, Infinity, 1, true),
     ],
   },
+  // The timber of the footbridge.
+  railing: { mass: Infinity, restitution: .1, solid: true, friction: .35, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  // Steel tubes with a plate.
+  sign: { mass: 40, restitution: .05, lift: 0, outcomes: [outcome(0, 'hold', 0, 6), outcome(1, 'lean', 6, 30), outcome(2, 'tear', 30, Infinity, 8)] },
+  // Cast iron, and the tall steel poles of the roads.
+  lamppost: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .25, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  tallLamp: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .25, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  // The pole of a flag, and the block that it stands on.
+  mast: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .25, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  plinth: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .35, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  tree: { mass: Infinity, restitution: .08, solid: true, post: true, friction: .3, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  youngTree: { mass: Infinity, restitution: .08, solid: true, post: true, friction: .3, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
   hedge: { mass: Infinity, restitution: 0, soft: .05, lift: 0, outcomes: [outcome(0, 'flatten', 0, Infinity)] },
 } as const satisfies Record<string, Kind>
 export type KindId = keyof typeof kinds
@@ -105,8 +118,9 @@ export type ObstacleInput = {
   bottom: number; top: number             // metres above that ground
   eaves?: number                          // metres above that ground of the edge of the roof, from which a piece can fall
   run?: number                            // the wall that it is a piece of, from `run()`
+  crown?: number                          // half the width of the top of a tree
 }
-export type Obstacle = Shape & { id: number; run: number; kind: KindId; base: number; bottom: number; top: number; eaves?: number }
+export type Obstacle = Shape & { id: number; run: number; kind: KindId; base: number; bottom: number; top: number; eaves?: number; crown?: number }
 
 // An obstacle that was knocked out of the ground, in flight, rolling or at rest. It keeps the id of the obstacle.
 // Its collider lies across its way, as a round shaft does when it rolls.
@@ -149,8 +163,8 @@ export function createObstacles() {
   }
 
   return {
-    add({ kind, at: [ax, az], to: [bx, bz] = [ax, az], radius, base, bottom, top, run, eaves }: ObstacleInput) {
-      const id = next++, obstacle: Obstacle = { id, run: run ?? id, kind, ax, az, bx, bz, radius, base, bottom, top, eaves }
+    add({ kind, at: [ax, az], to: [bx, bz] = [ax, az], radius, base, bottom, top, run, eaves, crown }: ObstacleInput) {
+      const id = next++, obstacle: Obstacle = { id, run: run ?? id, kind, ax, az, bx, bz, radius, base, bottom, top, eaves, crown }
       all.set(obstacle.id, obstacle)
       covered(obstacle, at => {
         const list = cells.get(at)
@@ -681,7 +695,9 @@ const gave = (id: OutcomeId) => id === 'tear' || id === 'launch' || id === 'over
 // Round a corner of a building begins another wall.
 function goesOn({ contacts, touchAge }: Body, tier: CrashTier, faceX: number, faceZ: number) {
   const last = contacts[contacts.length - 1]
-  if (!last || (kinds[last.kind] as Kind).solid && last.faceX * faceX + last.faceZ * faceZ < .9) return false
+  if (!last) return false
+  const { solid, post } = kinds[last.kind] as Kind
+  if (solid && !post && last.faceX * faceX + last.faceZ * faceZ < .9) return false
   return touchAge < separate && (tier === 'tap' || tier === 'scrape' && last.tier !== 'tap')
 }
 
@@ -762,6 +778,19 @@ const bounceOf = ({ restitution, solid }: Kind, closing: number, sliding: number
 // The share of its lever with which a corner that crumples on a wall turns the car. The rest throws the whole car off.
 // A car that goes on rubbing gets the full lever, which presses its flank flat.
 const cornering = .5
+// Metres off the middle of the nose within which a post stops the car, and those over which it turns the car round itself instead.
+const centred = { full: .3, none: .62 }
+// The metal next to a corner folds back and lets the post slip past. Metres off the middle from which it begins, metres to the end of it, and radians that the blow then turns to the side. The less of the post lies in the way of the car, the further it turns.
+const corner = { from: .62, over: .33, turn: 1.05, most: 1.46 }
+
+function foldCorner(at: Probe) {
+  const flank = Math.abs(at.normalAhead) < .1, along = flank ? 0 : clamp((Math.abs(at.right) - corner.from) / corner.over)
+  if (!along) return
+  const past = Math.abs(at.normalRight)
+  const angle = Math.max(Math.atan2(Math.abs(at.normalRight), Math.abs(at.normalAhead)), (corner.turn + (corner.most - corner.turn) * past) * along)
+  at.normalAhead = Math.sign(at.normalAhead) * Math.cos(angle)
+  at.normalRight = Math.sign(at.right) * Math.sin(angle)
+}
 
 // Metres by which a flank or an end may miss lying flat and still take the blow along its whole length. A hard blow crushes more.
 const crumple = { least: .03, more: .012 }
@@ -801,8 +830,9 @@ function hurdle({ closing, seed, right }: Contact, { run, top }: Obstacle) {
 }
 
 // A blow square on lifts the other end. From 120 km/h the car may stand on its nose, turn over from there, or spin away.
-function topple({ closing, sliding, normalAhead, right, seed }: Contact) {
-  const kmh = closing * 3.6, square = clamp((Math.abs(normalAhead) - .8) / .15) * clamp(1.6 - 2 * sliding / closing)
+function topple({ kind, closing, sliding, normalAhead, right, seed }: Contact) {
+  const { post } = kinds[kind] as Kind, middle = post ? clamp((centred.none - Math.abs(right)) / (centred.none - centred.full)) : 1
+  const kmh = closing * 3.6, square = middle * clamp((Math.abs(normalAhead) - .8) / .15) * clamp(1.6 - 2 * sliding / closing)
   if (kmh < 55 || !square) return
   const chance = detail(seed, 0, 60), vary = .92 + .16 * detail(seed, 0, 61), side = Math.abs(right) > .25 ? Math.sign(right) : detail(seed, 0, 62) < .5 ? -1 : 1
   // Faster than this it would go past the upright and lean on the wall.
@@ -823,7 +853,8 @@ const dazed = { from: 3, full: 24, longest: 1.1 } // m/s, m/s and seconds
 function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const kind: Kind = kinds[obstacle.kind]
   laid.from = laid.to = NaN
-  if (kind.solid) spread(car, obstacle, at)
+  if (kind.post) foldCorner(at)
+  else if (kind.solid) spread(car, obstacle, at)
   const { ahead, right, normalAhead, normalRight } = at
   const cos = Math.cos(car.heading), sin = Math.sin(car.heading)
   // From the obstacle to the car.
@@ -876,7 +907,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const bounce = closing > .6 && !gives ? bounceOf(kind, closing, sliding) : 0
   const loose = gives || moving ? 1 / kind.mass : 0
   const felt = gives ? feltShare(closing) : 1
-  const twist = kind.solid && !again ? cornering : 1
+  const twist = kind.solid && !kind.post && !again ? cornering : 1
   const impulse = felt * (1 + bounce) * closing / (1 / hatchMass + twist * lever ** 2 / (hatchMass * gyration) + loose)
   const rub = sliding > 0 ? Math.min((kind.friction ?? friction) * impulse / hatchMass, sliding) / sliding : 0
   // The tyres catch the car within a tenth of a second, so the kick has to be sharp to show.

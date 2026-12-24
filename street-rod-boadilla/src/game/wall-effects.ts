@@ -15,7 +15,8 @@ export type Skin = Pick<Footprint, 'front' | 'plinth' | 'color'>
 export type Piece = { x: number; z: number; angle: number; long: number; wide: number }
 export type WallSound = { grate(level: number, seconds?: number): void; screech(level: number): void; brush?(level: number): void }
 
-export const isSolid = ({ kind }: Pick<Contact, 'kind'>) => Boolean((kinds[kind] as Kind).solid)
+// Walls. A post is as hard, but the car cannot rub along it.
+export const isSolid = ({ kind }: Pick<Contact, 'kind'>) => Boolean((kinds[kind] as Kind).solid && !(kinds[kind] as Kind).post)
 
 const reach: Place = { x: 0, y: 0, z: 0 }
 const tick = 1 / 120

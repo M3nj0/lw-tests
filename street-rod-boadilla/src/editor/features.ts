@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Point } from './roads.ts'
-import { tileOrigin } from './terrain.ts'
+import { crownWidth, readTrees } from './standing.ts'
 
 type Ground = (x: number, z: number) => number
 export type PlantedTree = { point: Point; height: number; species: number }
@@ -108,7 +108,7 @@ export function createTreeLayer(atlas: THREE.Texture) {
   const transform = new THREE.Object3D()
 
   function place(mesh: THREE.InstancedMesh, index: number, ground: Ground, x: number, z: number, height: number, species: number, local: boolean, seed: number) {
-    const width = Math.min(7, height * (species === 4 ? .14 : species === 2 ? .23 : .45))
+    const width = crownWidth(height, species)
     transform.position.set(x, ground(x, z), z)
     transform.rotation.y = seed * .16
     transform.scale.set(width, height, local ? width * (.88 + .13 * Math.cos(seed)) : width)
@@ -119,31 +119,19 @@ export function createTreeLayer(atlas: THREE.Texture) {
 
   function tile(id: string, data: ArrayBuffer, ground: Ground, onRoad: (x: number, z: number) => boolean,
     streetTrees: (x: number, z: number) => boolean) {
-    const [x0, z0] = tileOrigin(id)
-    const bytes = new DataView(data)
-    if (bytes.byteLength % 6 !== 0) throw new Error(`Invalid tree tile ${id}`)
-    const offsets = geometries.map(() => [] as number[])
-    for (let offset = 0; offset < bytes.byteLength; offset += 6) {
-      const x = x0 + bytes.getInt16(offset, true) / 10
-      const z = z0 + bytes.getInt16(offset + 2, true) / 10
+    const variants = geometries.map(() => [] as ReturnType<typeof readTrees>)
+    for (const tree of readTrees(id, data)) {
+      const { x, z, species } = tree
       if (onRoad(x, z)) continue
-      const selector = (offset / 6 * 17 + bytes.getInt16(offset, true)) % 20
-      const species = selector < 8 ? 0 : selector < 15 ? 1 : selector < 17 ? 2 : 3
       const local = (x > 500 && x < 1170 && z > -420 && z < 320 && Math.abs(x - z - 865) < 280) || streetTrees(x, z)
-      offsets[species + (local ? 4 : 0)].push(offset)
+      variants[species + (local ? 4 : 0)].push(tree)
     }
 
-    return offsets.flatMap((entries, variant) => {
+    return variants.flatMap((entries, variant) => {
       if (!entries.length) return []
-      const species = variant % 4
       const local = variant >= 4
       const mesh = new THREE.InstancedMesh(geometries[variant], local ? foliage : material, entries.length)
-      for (const [index, offset] of entries.entries()) {
-        const x = x0 + bytes.getInt16(offset, true) / 10
-        const z = z0 + bytes.getInt16(offset + 2, true) / 10
-        const height = bytes.getInt16(offset + 4, true) / 10
-        place(mesh, index, ground, x, z, height, species, local, offset)
-      }
+      for (const [index, { x, z, height, species, offset }] of entries.entries()) place(mesh, index, ground, x, z, height, species, local, offset)
       mesh.castShadow = true
       return [mesh]
     })
@@ -162,11 +150,20 @@ export function createTreeLayer(atlas: THREE.Texture) {
     })
   }
 
+  // One tree with a model of its own, with its foot at the origin.
+  function single(height: number, species: number) {
+    const model = new THREE.Group(), mesh = new THREE.InstancedMesh(geometries[species + 4], foliage, 1)
+    place(mesh, 0, () => 0, 0, 0, height, species, true, 7)
+    mesh.castShadow = true
+    model.add(mesh)
+    return model
+  }
+
   function dispose() {
     for (const geometry of geometries) geometry.dispose()
     material.dispose()
     foliage.dispose()
   }
 
-  return { tile, plant, dispose }
+  return { tile, plant, single, dispose }
 }

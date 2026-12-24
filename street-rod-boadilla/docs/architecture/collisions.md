@@ -2,7 +2,7 @@
 
 The car collides with the obstacles that the map declares. [collision.ts](../../src/game/collision.ts) finds the contact, names it, draws what the obstacle does and pushes the car. It is part of the simulation: it runs on the 120 Hz drive tick, reads no clock and no `Math.random`, and does not import three.js. No physics library is involved.
 
-Granite bollards, the walls of the buildings and low walls are obstacles. The map has 23 bollards on the palace approach and 13 on San Babilés, away from the track. [Walls](#walls) stop the car, turn it or throw it off.
+Granite bollards, the walls of the buildings, low walls and everything thin and upright are obstacles. The map has 23 bollards on the palace approach and 13 on San Babilés, away from the track. [Walls](#walls) stop the car, turn it or throw it off. [Posts](#signs-lamps-and-trees) are the signs, the lamps and the trees.
 
 A crash never ends, scores or penalises the run. Crashes and [engine failures](engine-failures.md) are separate systems. Neither sets off, feeds or changes the other.
 
@@ -30,7 +30,7 @@ At 220 km/h the car covers 0.51 m in a tick, more than the width of a bollard. `
 | The bridge parapets, the garden boundary and the brick walls of San Babilés | `parapet` | The same file, 0.84, 0.96 and 0.45 m high. |
 | The hedges along the streets | `hedge` | The same file, about 0.6 m high, one obstacle for each block of 0.65 m. |
 
-An edge that stands against another part or another house is left out. A building that stands on the centreline of the track would be wrong data, so it is left out and the development build logs it. There is none today. Walls reach 6 m above the roof, because the ground under a house would let a car fall into it. Buildings further away, the wooden footbridge and garden plots are not solid.
+An edge that stands against another part or another house is left out. A building that stands on the centreline of the track would be wrong data, so it is left out and the development build logs it. There is none today. Walls reach 6 m above the roof, because the ground under a house would let a car fall into it. The low garden walls of the exported map are parapets within 80 m of the track, and the railings of the footbridge are solid too. Buildings further away, hedges and flowers of the exported map and its kerbstones off the corridors are not.
 
 All the walls of a building share a `run`. As long as the car touches the same run, and the wall does not turn away by more than about 25°, it is one contact.
 
@@ -102,6 +102,33 @@ From 55 km/h a wall that stops the car throws its other end up. `topple` sets ho
 In reverse the nose goes up the same way, without the rare endings. While an end is up, the chase camera moves round to show the flank.
 
 A car that is stuck has `pinned` above 0. The driving model then only runs the engine, the steering and the springs. The driven wheels spin and take it nowhere, and the revs stay below the limiter, so being stuck never breaks the engine. A restart frees it, and so does **Free the car** in the lab.
+
+## Signs, lamps and trees
+
+[posts.ts](../../src/game/posts.ts) makes everything upright near the track solid when the game loads. [standing.ts](../../src/editor/standing.ts) reads the exported files and holds the rules by which a corridor replaces what they draw. The map uses the same rules, so nothing that is drawn is missing and nothing solid is invisible.
+
+| What | Kind | Source | Solid |
+| --- | --- | --- | --- |
+| Signs on a steel tube | `sign` | `signs` of the corridors | 20 |
+| Cast-iron lanterns, 4.3 m | `lamppost` | `streetLights` of the corridors | 22 |
+| Roundabout lights, 6.3 m, one with a sign on it | `tallLamp` | `islandLights` of the Nacedero corridor | 3 |
+| Road lights, 5.6 m | `tallLamp` | [Exported objects](../../public/map-details/index.json) | 56 |
+| The flagpole and its block | `mast`, `plinth` | `flagRoundabout` | 2 |
+| Trees from 5 m | `tree` | [Tree tiles](../../public/trees/index.json) 377, corridors 61 | 438 |
+| Trees below 5 m, and the four shrubs on the roundabout | `youngTree` | Tree tiles 155, corridors 47, shrubs 4 | 206 |
+
+The corridors are solid as a whole, and the exported tiles within 80 m of the centreline. The radius of a trunk follows the drawn one, 7 to 42 cm. Three signs of the survey at the palace junction lie just inside the traced edge of the asphalt. The map used to leave them out. `besideAsphalt` now stands them 40 cm beside the road.
+
+The corridors draw their posts as models. Exported lamps and trees are instances among hundreds. When something touches one, `lift` in [map.ts](../../src/editor/map.ts) takes it out of the instances and draws a model of its own in the same place, also after its tile has been unloaded and loaded again.
+
+A post that holds is as hard as a wall, but the car turns about it.
+
+| Where it hits the nose, at 90 km/h | What happens |
+| --- | --- |
+| Up to 0.3 m from the middle | The car stops and its tail goes up, [as at a wall](#square-on). |
+| 0.3 to 0.6 m | The nose stays and the tail comes round, by 60 to 90°. |
+| From 0.62 m to the corner | The metal folds back. `foldCorner` turns the blow to the side, and the car slips past with 20 to 70% of its speed, the less broadside the less of the post stood in its way. |
+| The flank | It scrapes past. |
 
 ## The contact record
 
@@ -292,4 +319,4 @@ The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangle
 
 ## Crash lab
 
-The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. **Go to a wall**, **Go to the bridge parapet** and **Go to a hedge** put the car in front of one, and a table drives it into the wall at 5 to 90° and 30 to 160 km/h. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 70 and 100, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. **Free the car** pulls it out of a wall. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
+The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. **Go to a sign** and four more bring the car to the nearest of each kind of post, and **Hit a** chooses what the buttons plant. **Go to a wall**, **Go to the bridge parapet** and **Go to a hedge** put the car in front of one, and a table drives it into the wall at 5 to 90° and 30 to 160 km/h. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 70 and 100, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. **Free the car** pulls it out of a wall. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.

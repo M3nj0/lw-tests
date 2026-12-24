@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createJunctionFixtures, createRoundaboutFurniture, type Bollard, type FixtureAnimation } from './corridor-furniture.ts'
+import { createJunctionFixtures, createRoundaboutFurniture, type Bollard, type Fixture, type FixtureAnimation } from './corridor-furniture.ts'
 import { bridgeCoordinates, correctedRoadElevation, kerbSize, type Barrier, type Drawn, type CorridorSurvey, type Elevation, type Kerb, type RoadVertex } from './corridor-profile.ts'
 import { applyCorridorSurfaceLayers, remainingKerbSpans, type CorridorSurfaceLayer, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createPavementMaterial } from './pavement.ts'
@@ -236,10 +236,10 @@ function roadMarkings(polygons: Point[][], ground: Elevation, color = 0xeee9da) 
   return markings
 }
 
-export function createStreetDetails(name: string, surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[], kerbs?: Kerb[], barriers?: Barrier[]) {
+export function createStreetDetails(name: string, surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[], kerbs?: Kerb[], barriers?: Barrier[], fixtures?: Fixture[]) {
   const group = new THREE.Group()
   group.name = name + ' street details'
-  group.add(roadMarkings(surfaces.paint, ground), createJunctionFixtures(surfaces, ground, animations, bollards))
+  group.add(roadMarkings(surfaces.paint, ground), createJunctionFixtures(surfaces, ground, animations, bollards, fixtures))
   if (surfaces.bluePaint?.length) group.add(roadMarkings(surfaces.bluePaint, ground, 0x4a81b3))
   const batch = new CorridorMeshes()
   const kerb = lit(0xb9aa94)
@@ -288,7 +288,7 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
   return group
 }
 
-export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, surfaces: CorridorSurfaces, streetSurface: CorridorSurfaceLayer, kerbClearings: Point[][], kerbs?: Kerb[], barriers?: Barrier[]) {
+export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, surfaces: CorridorSurfaces, streetSurface: CorridorSurfaceLayer, kerbClearings: Point[][], kerbs?: Kerb[], barriers?: Barrier[], fixtures?: Fixture[]) {
   const group = new THREE.Group()
   group.name = 'Nacedero streets and bridge'
   const batch = new CorridorMeshes()
@@ -356,7 +356,7 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
   for (let depth = 9.2; depth < 14.2; depth++) {
     stripe(batch, stoneCap, garden(14.2, depth), garden(14.2, depth + 1), 2.56, ground, .05)
   }
-  group.add(createRoundaboutFurniture(surfaces, ground))
+  group.add(createRoundaboutFurniture(surfaces, ground, fixtures))
 
   for (const [a, b] of segments(survey.bridge.channel)) stripe(batch, streambed, a, b, 1.1, ground, .05)
   const halfDeck = survey.bridge.width / 2
@@ -418,6 +418,7 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
     const displacement = side * survey.bridge.footbridgeWidth / 2
     const start = offset({ point: footStart, side: footSide, width: 0 }, displacement)
     const end = offset({ point: footEnd, side: footSide, width: 0 }, displacement)
+    barriers?.push({ kind: 'railing', from: start, to: end, width: .1, height: 1.4 })
     for (const rail of [.42, .94]) wall(batch, wood, start, end, .095, (x, z) => footHeight(x, z) + rail, .045)
     for (let i = 0; i <= 14; i++) {
       const point: Point = [start[0] + fdx * i / 14, start[1] + fdz * i / 14]

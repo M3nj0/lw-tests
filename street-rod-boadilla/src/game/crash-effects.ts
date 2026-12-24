@@ -123,7 +123,7 @@ const flights: Partial<Record<OutcomeId, Beat>> = {
 
 // Presentation only. It watches the drive for new contacts and shows what each did. It never writes the drive.
 export function createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera, refreshShadows, walls = new Map(), marks, breakOff, random = Math.random }: {
-  models: ReadonlyMap<number, THREE.Object3D>  // of the obstacles, by id
+  models: Pick<ReadonlyMap<number, THREE.Object3D>, 'get'> // of the obstacles, by id
   scars: Pick<GroundScars, 'mark' | 'clear'>
   car: { scratch(mark: Scratch | Graze): unknown; polish(): void }
   particles: Pick<Particles, 'emit'>

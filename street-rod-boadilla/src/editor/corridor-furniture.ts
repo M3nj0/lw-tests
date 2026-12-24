@@ -1,15 +1,34 @@
 import * as THREE from 'three'
 import type { Elevation } from './corridor-profile.ts'
-import { clearsCorridorFurniture, corridorSurfaceAt, type CorridorSurfaces } from './corridor-surfaces.ts'
+import { corridorSurfaceAt, type CorridorSurfaces } from './corridor-surfaces.ts'
 import type { Point } from './roads.ts'
+import { keepsFurniture } from './standing.ts'
 
-const lampColors = new Map([[0x40474a, 0], [0x31383a, 0], [0x343d3a, .33], [0xffeed3, .47]])
-const curbstoneColor = 0xbfb9aa
 export type FixtureAnimation = (seconds: number) => void
 // A granite bollard that the game can knock about. The group stands at its foot, and moving it moves the whole stone.
 export type Bollard = { corridor: string; point: Point; model: THREE.Group }
 // The stone itself, for whoever builds something of the same shape. It is a little thinner at the top.
 export const bollardSize = { radius: .15, height: .64 }
+// Anything else upright that a corridor draws and a car can hit. The model stands at its foot, like that of a bollard.
+// Its parts are marked in `userData.part`: the plate of a sign, the head of a lamp and the glass in it.
+export type Fixture = { kind: 'sign' | 'lamppost' | 'tallLamp' | 'mast' | 'plinth' | 'youngTree'; point: Point; radius: number; height: number; model: THREE.Object3D; crown?: number }
+
+// The corridors trace the edge of the road closely, and a few signs of the survey fall just inside it. They stand beside the road.
+export function besideAsphalt(surfaces: CorridorSurfaces, [x, z]: Point): Point {
+  if (corridorSurfaceAt(surfaces, x, z) !== 'asphalt') return [x, z]
+  let best: Point = [x, z], nearest = Infinity
+  for (const ring of surfaces.asphalt) for (const [i, [ax, az]] of ring.entries()) {
+    const [bx, bz] = ring[(i + 1) % ring.length], dx = bx - ax, dz = bz - az
+    const t = THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+    const px = ax + t * dx, pz = az + t * dz, distance = Math.hypot(px - x, pz - z)
+    if (distance >= nearest || !distance) continue
+    const beyond = 1 + .4 / distance, spot: Point = [x + (px - x) * beyond, z + (pz - z) * beyond]
+    if (corridorSurfaceAt(surfaces, ...spot) === 'asphalt') continue
+    nearest = distance
+    best = spot
+  }
+  return best
+}
 
 export function removeOverlappingRoadFurniture(model: THREE.Group, surfaces: CorridorSurfaces | undefined, roundabout: Point, continuations: CorridorSurfaces[] = []) {
   const matrix = new THREE.Matrix4()
@@ -20,24 +39,7 @@ export function removeOverlappingRoadFurniture(model: THREE.Group, surfaces: Cor
     for (let index = 0; index < object.count; index++) {
       object.getMatrixAt(index, matrix)
       object.getColorAt(index, color)
-      const tint = color.getHex()
-      // Only the Nacedero block uses this garden in 2_0. Its new gate faces the parking bays.
-      if ((tint === 0xb69b87 || tint === 0x495931) &&
-        matrix.elements[12] > 800 && matrix.elements[12] < 895 &&
-        matrix.elements[14] > 54 && matrix.elements[14] < 154) continue
-      const lampOffset = lampColors.get(tint)
-      const m = matrix.elements
-      const alongX = Math.hypot(m[0], m[2])
-      const x = m[12] + (lampOffset ?? 0) * m[0] / (alongX || 1)
-      const z = m[14] + (lampOffset ?? 0) * m[2] / (alongX || 1)
-      if (continuations.some(corridor => clearsCorridorFurniture(corridor, x, z))) continue
-      if (lampOffset !== undefined || tint === curbstoneColor) {
-        const nacedero = surfaces && corridorSurfaceAt(surfaces, x, z)
-        const surface = continuations.reduce((finish, corridor) => corridorSurfaceAt(corridor, x, z) || finish, nacedero)
-        if (lampOffset !== undefined && (surface === 'asphalt' || nacedero === 'island' ||
-          Math.hypot(x - roundabout[0], z - roundabout[1]) < 22 && surface === 'paving')) continue
-        if (tint === curbstoneColor && surface) continue
-      }
+      if (!keepsFurniture({ nacedero: surfaces, roundabout, bands: continuations }, color.getHex(), matrix.elements)) continue
       if (remaining !== index) {
         object.setMatrixAt(remaining, matrix)
         object.setColorAt(remaining, color)
@@ -52,7 +54,7 @@ export function removeOverlappingRoadFurniture(model: THREE.Group, surfaces: Cor
   })
 }
 
-export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[]) {
+export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[], fixtures?: Fixture[]) {
   const group = new THREE.Group()
   const steel = new THREE.MeshLambertMaterial({ color: 0x87908d })
   const attach = (mesh: THREE.Mesh, x: number, y: number, z: number) => {
@@ -62,13 +64,26 @@ export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Eleva
     group.add(mesh)
     return mesh
   }
+  // A model of its own for something that a car can knock about, with its foot at the origin.
+  const stand = (kind: Fixture['kind'], [x, z]: Point, radius: number, height: number, parts: [mesh: THREE.Mesh, y: number, part?: string][]) => {
+    const model = new THREE.Group()
+    model.name = kind
+    model.position.set(x, ground(x, z), z)
+    for (const [mesh, y, part] of parts) {
+      model.add(attach(mesh, mesh.position.x, y, mesh.position.z))
+      mesh.userData.part = part
+    }
+    group.add(model)
+    fixtures?.push({ kind, point: [x, z], radius, height, model })
+  }
   const flag = surfaces.flagRoundabout
   if (flag) {
     const [x, z] = flag.pole
     const y = ground(x, z)
     const base = new THREE.MeshLambertMaterial({ color: 0xb7a58a })
-    attach(new THREE.Mesh(new THREE.BoxGeometry(1.75, .32, 1.75), base), x, y + .14, z)
-    attach(new THREE.Mesh(new THREE.CylinderGeometry(.076, .17, 18, 12), steel), x, y + 9.16, z)
+    const block = attach(new THREE.Mesh(new THREE.BoxGeometry(1.75, .32, 1.75), base), x, y + .14, z)
+    const pole = attach(new THREE.Mesh(new THREE.CylinderGeometry(.076, .17, 18, 12), steel), x, y + 9.16, z)
+    fixtures?.push({ kind: 'plinth', point: [x, z], radius: .95, height: .3, model: block }, { kind: 'mast', point: [x, z], radius: .17, height: 18, model: pole })
     const colors = [new THREE.Color(0xad2333), new THREE.Color(0xe9b933)]
     const positions: number[] = []
     const tints: number[] = []
@@ -119,9 +134,7 @@ export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Eleva
   }
 
   const designs = new Map<'crossing' | 'yield', THREE.MeshLambertMaterial>()
-  for (const { point: [x, z], facing: [dx, dz], kind } of surfaces.signs ?? []) {
-    if (corridorSurfaceAt(surfaces, x, z) === 'asphalt') continue
-    const y = ground(x, z)
+  for (const { point, facing: [dx, dz], kind } of surfaces.signs ?? []) {
     let material = designs.get(kind)
     if (!material) {
       const canvas = document.createElement('canvas')
@@ -167,9 +180,10 @@ export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Eleva
       material = new THREE.MeshLambertMaterial({ map: texture, alphaTest: .5, side: THREE.DoubleSide })
       designs.set(kind, material)
     }
-    attach(new THREE.Mesh(new THREE.CylinderGeometry(.027, .035, 2.27, 8), steel), x, y + 1.135, z)
-    const face = attach(new THREE.Mesh(new THREE.PlaneGeometry(.58, .58), material), x + .035 * dx, y + 2.32, z + .035 * dz)
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(.58, .58), material)
+    face.position.set(.035 * dx, 0, .035 * dz)
     face.rotation.y = Math.atan2(dx, dz)
+    stand('sign', besideAsphalt(surfaces, point), .035, 2.6, [[new THREE.Mesh(new THREE.CylinderGeometry(.027, .035, 2.27, 8), steel), 1.135], [face, 2.32, 'plate']])
   }
   if (surfaces.bollards?.length) {
     const granite = new THREE.MeshLambertMaterial({ color: 0xbeb3a1 })
@@ -192,14 +206,10 @@ export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Eleva
     const lantern = new THREE.CylinderGeometry(.19, .134, .35, 4)
     const cover = new THREE.CylinderGeometry(.043, .193, .18, 4)
     const collar = new THREE.CylinderGeometry(.157, .08, .11, 4)
-    for (const [x, z] of surfaces.streetLights) {
-      const y = ground(x, z)
-      attach(new THREE.Mesh(stem, iron), x, y + 1.89, z)
-      attach(new THREE.Mesh(foot, iron), x, y + .18, z)
-      attach(new THREE.Mesh(collar, iron), x, y + 3.745, z)
-      attach(new THREE.Mesh(lantern, glass), x, y + 3.961, z)
-      attach(new THREE.Mesh(cover, iron), x, y + 4.226, z)
-    }
+    for (const point of surfaces.streetLights) stand('lamppost', point, .13, 4.3, [
+      [new THREE.Mesh(stem, iron), 1.89], [new THREE.Mesh(foot, iron), .18], [new THREE.Mesh(collar, iron), 3.745, 'head'],
+      [new THREE.Mesh(lantern, glass), 3.961, 'glass'], [new THREE.Mesh(cover, iron), 4.226, 'head'],
+    ])
   }
   if (surfaces.flowerBeds?.length) {
     const clusterCounts = surfaces.flowerBeds.map(({ radii: [rx, rz] }) => Math.max(7, Math.ceil(15 * Math.PI * rx * rz)))
@@ -233,7 +243,7 @@ export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Eleva
   return group
 }
 
-export function createRoundaboutFurniture(surfaces: CorridorSurfaces, ground: Elevation) {
+export function createRoundaboutFurniture(surfaces: CorridorSurfaces, ground: Elevation, fixtures?: Fixture[]) {
   const group = new THREE.Group()
   group.name = 'Mártires island and lighting'
   const island = surfaces.asphaltHoles?.[0]
@@ -277,14 +287,20 @@ export function createRoundaboutFurniture(surfaces: CorridorSurfaces, ground: El
   const pole = new THREE.CylinderGeometry(.065, .105, 6.3, 10)
   const arms = new THREE.BoxGeometry(1.05, .09, .11)
   const heads = new THREE.BoxGeometry(.37, .1, .23)
-  for (const [x, z] of lights) {
-    const y = ground(x, z)
+  const lamps = lights.map(([x, z]) => {
     const direction = new THREE.Vector2(x - center[0], z - center[1]).normalize()
-    const heading = Math.atan2(-direction.y, direction.x)
-    place(pole, steel, x, y + 3.15, z)
-    place(arms, steel, x + direction.x * .4, y + 6.2, z + direction.y * .4).rotation.y = heading
-    place(heads, glass, x + direction.x * .95, y + 6.15, z + direction.y * .95).rotation.y = heading
-  }
+    const heading = Math.atan2(-direction.y, direction.x), model = new THREE.Group()
+    model.name = 'tallLamp'
+    model.position.set(x, ground(x, z), z)
+    const arm = place(arms, steel, direction.x * .4, 6.2, direction.y * .4), head = place(heads, glass, direction.x * .95, 6.15, direction.y * .95)
+    arm.rotation.y = head.rotation.y = heading
+    arm.userData.part = 'head'
+    head.userData.part = 'glass'
+    model.add(place(pole, steel, 0, 3.15, 0), arm, head)
+    group.add(model)
+    fixtures?.push({ kind: 'tallLamp', point: [x, z], radius: .105, height: 6.3, model })
+    return model
+  })
 
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 96
@@ -313,10 +329,11 @@ export function createRoundaboutFurniture(surfaces: CorridorSurfaces, ground: El
   const signTexture = new THREE.CanvasTexture(canvas)
   signTexture.colorSpace = THREE.SRGBColorSpace
   const signMaterial = new THREE.MeshLambertMaterial({ map: signTexture })
-  const [signX, signZ] = lights.reduce((south, light) => light[1] > south[1] ? light : south)
-  const signY = ground(signX, signZ) + 2.25
-  const sign = place(new THREE.CircleGeometry(.29, 24), signMaterial, signX - .08, signY, signZ + .09)
+  // It hangs on the southernmost lamp.
+  const carrier = lamps.reduce((south, lamp) => lamp.position.z > south.position.z ? lamp : south)
+  const sign = place(new THREE.CircleGeometry(.29, 24), signMaterial, -.08, 2.25, .09)
   sign.rotation.y = -.43
+  carrier.add(sign)
 
   const planting = [[-.8, -.45, 4.5, 1.15], [.75, -.4, 3.7, 1.05], [.05, .8, 3.2, 1.0], [-1.4, .45, 2.45, .8]]
   for (const [index, [dx, dz, height, radius]] of planting.entries()) {
@@ -324,7 +341,8 @@ export function createRoundaboutFurniture(surfaces: CorridorSurfaces, ground: El
     const z = center[1] + dz
     const profile = [[0, 0], [.51, .06], [1, .23], [.9, .39], [.66, .64], [.3, .88], [0, 1]]
     const geometry = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r * radius, h * height)), 13)
-    place(geometry, shrubColors[index], x, ground(x, z), z)
+    const model = place(geometry, shrubColors[index], x, ground(x, z), z)
+    fixtures?.push({ kind: 'youngTree', point: [x, z], radius: .12, height, model, crown: radius })
   }
   return group
 }

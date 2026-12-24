@@ -5,11 +5,12 @@ import { streetBands } from './corridor-catalog.ts'
 import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks } from './corridor-frontage.ts'
 import { createCorridorMesh, createStreetDetails } from './corridor-mesh.ts'
 import type { Barrier, CorridorSurvey, Footprint, Frontage, Kerb } from './corridor-profile.ts'
-import { removeOverlappingRoadFurniture, type Bollard, type FixtureAnimation } from './corridor-furniture.ts'
-import { applyCorridorSurfaceLayers, corridorSurfaceAt, createCorridorSurfaceLayer, isCorridorTreeZone, remainingRoadPaint, surfaceOverlapsTile, type CorridorSurfaces } from './corridor-surfaces.ts'
+import { removeOverlappingRoadFurniture, type Bollard, type Fixture, type FixtureAnimation } from './corridor-furniture.ts'
+import { applyCorridorSurfaceLayers, createCorridorSurfaceLayer, isCorridorTreeZone, remainingRoadPaint, surfaceOverlapsTile, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createTreeLayer, type PlantedTree } from './features.ts'
 import { createLocationLookup } from './location.ts'
 import { createRoadIndex, type Point, type ReadJson } from './roads.ts'
+import { coversTree, lampColors, lampFootOf, readFurniture, readTrees, type GardenWall, type TileLamp, type TileTree } from './standing.ts'
 import { createStreetHighlight } from './street-highlight.ts'
 import { createTerrain, mapBounds, tileCoordinates, tileOrigin, tileSize } from './terrain.ts'
 
@@ -27,11 +28,15 @@ const exportDir = 'map-details'
 const detailRadius = 1600
 const maxRequests = 6
 
-async function readModel(bytes: ArrayBuffer, loader: GLTFLoader, signal: AbortSignal) {
+async function unpack(bytes: ArrayBuffer) {
   const tag = new Uint8Array(bytes, 0, 2)
-  const data = tag[0] === 0x1f && tag[1] === 0x8b
+  return tag[0] === 0x1f && tag[1] === 0x8b
     ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     : bytes
+}
+
+async function readModel(bytes: ArrayBuffer, loader: GLTFLoader, signal: AbortSignal) {
+  const data = await unpack(bytes)
   signal.throwIfAborted()
   const model = (await loader.parseAsync(data, '')).scene
   model.traverse(object => {
@@ -164,15 +169,15 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const streetSurface = createCorridorSurfaceLayer(nacederoSurfaces, corridorSurvey.bridge, [endX - startX, endZ - startZ], Math.min(8, anisotropy), maxTextureSize)
   const surfaceLayers = [streetSurface, ...bands.map(band => band.layer)]
   const terrain = createTerrain(elevations, catalog.terrain, groundImage, corridorSurvey.bridge, surfaceLayers)
-  const kerbs: Kerb[] = [], barriers: Barrier[] = [], footprints: Footprint[] = []
+  const kerbs: Kerb[] = [], barriers: Barrier[] = [], footprints: Footprint[] = [], fixtures: Fixture[] = []
   const corridor = createCorridorMesh(corridorSurvey, terrain.ground, nacederoSurfaces, streetSurface,
-    bands.flatMap(band => band.surfaces.oldKerbClear ?? []), kerbs, barriers)
+    bands.flatMap(band => band.surfaces.oldKerbClear ?? []), kerbs, barriers, fixtures)
   const frontage = createCorridorFrontage('Nacedero blocks', corridorSurvey.fronts, blocks, terrain.ground, footprints)
   const fixtureAnimations: FixtureAnimation[] = []
   const bollards: Bollard[] = []
   const streetDetails = bands.flatMap(({ name, surfaces, frontage }) => {
     const posts: Omit<Bollard, 'corridor'>[] = []
-    const details = createStreetDetails(name, surfaces, terrain.ground, fixtureAnimations, posts, kerbs, barriers)
+    const details = createStreetDetails(name, surfaces, terrain.ground, fixtureAnimations, posts, kerbs, barriers, fixtures)
     for (const post of posts) bollards.push({ corridor: name, ...post })
     return [createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground, footprints), details]
   })
@@ -192,6 +197,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   ocean.position.y = -.5
   scene.add(ocean, water)
 
+  // What the corridors have put in the place of the exported furniture and trees.
+  const corridors = { nacedero: corridorSurfaces, roundabout: corridorSurvey.roundabout.center, bands: bands.map(band => band.surfaces) }
   const treesLayer = createTreeLayer(canopy)
   const plantedTrees = treesLayer.plant(bands.flatMap(band => band.frontage.trees), terrain.ground)
   scene.add(...plantedTrees)
@@ -248,16 +255,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     }
     const tile = {
       model: model.value,
-      trees: vegetation.value ? treesLayer.tile(id, vegetation.value, terrain.ground, (x, z) => {
-        if (tileBands.some(({ surfaces }) => {
-          const surface = corridorSurfaceAt(surfaces, x, z)
-          return surface === 'asphalt' || surface === 'paving' || surface === 'shoulder'
-        })) return true
-        if (!inCorridor) return false
-        const surface = corridorSurfaceAt(corridorSurfaces, x, z)
-        const [cx, cz] = corridorSurvey.roundabout.center
-        return surface === 'asphalt' || surface === 'paving' || (x > 864 && x < 894 && z > 55 && z < 94) || surface === 'island' && Math.hypot(x - cx, z - cz) < 6.5
-      }, (x, z) => tileBands.some(({ surfaces }) => isCorridorTreeZone(surfaces, x, z))) : [],
+      trees: vegetation.value ? treesLayer.tile(id, vegetation.value, terrain.ground, (x, z) =>
+        coversTree({ ...corridors, nacedero: inCorridor ? corridorSurfaces : undefined, bands: tileBands.map(band => band.surfaces) }, x, z), (x, z) => tileBands.some(({ surfaces }) => isCorridorTreeZone(surfaces, x, z))) : [],
     }
     terrain.addDetail(id, ground.value)
     if (tile.model) {
@@ -276,6 +275,7 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     }
     for (const tree of tile.trees) scene.add(tree)
     resident.set(id, tile)
+    for (const [mesh, index] of lifted.flatMap(spot => spot.tile === id ? drawnAt(spot) : [])) hide(mesh, index)
     sun.shadow.needsUpdate = true
   }
 
@@ -388,6 +388,86 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     return point && point.y >= 0 ? point : undefined
   }
 
+  // One thing that is drawn as instances: a street lamp or a tree. Without a tile a corridor has planted it.
+  type Spot = { what: 'lamp' | 'tree'; point: Point; tile?: string }
+  const lifted: Spot[] = []
+  const nowhere = new THREE.Matrix4().makeScale(0, 0, 0)
+
+  function drawnAt({ what, point: [x, z], tile }: Spot) {
+    const { model, trees = plantedTrees } = (tile ? resident.get(tile) : undefined) ?? {}, found: [THREE.InstancedMesh, number][] = []
+    const matrix = new THREE.Matrix4(), color = new THREE.Color()
+    const look = (mesh: THREE.InstancedMesh, footOf: (index: number) => Point | undefined) => {
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix)
+        const foot = footOf(i)
+        if (foot && Math.hypot(foot[0] - x, foot[1] - z) < .05) found.push([mesh, i])
+      }
+    }
+    if (what === 'tree') for (const mesh of trees) look(mesh, () => [matrix.elements[12], matrix.elements[14]])
+    else model?.traverse(mesh => {
+      if (mesh instanceof THREE.InstancedMesh && mesh.instanceColor) look(mesh, i => {
+        mesh.getColorAt(i, color)
+        return lampColors.has(color.getHex()) ? lampFootOf(color.getHex(), matrix.elements) : undefined
+      })
+    })
+    return found
+  }
+
+  function hide(mesh: THREE.InstancedMesh, index: number) {
+    mesh.setMatrixAt(index, nowhere)
+    mesh.instanceMatrix.needsUpdate = true
+  }
+
+  // Take a lamp or a tree out of the instances and give it a model of its own that can move, with its foot at the origin.
+  function lift(spot: Spot, base: number) {
+    const parts = drawnAt(spot)
+    if (!parts.length) return
+    const model = new THREE.Group(), matrix = new THREE.Matrix4(), color = new THREE.Color()
+    model.name = spot.what
+    model.position.set(spot.point[0], base, spot.point[1])
+    for (const [mesh, index] of parts) {
+      // An instanced mesh of one shares the shape and the material, and keeps its own colour.
+      const part = new THREE.InstancedMesh(mesh.geometry, mesh.material, 1)
+      mesh.getMatrixAt(index, matrix)
+      matrix.elements[12] -= spot.point[0]
+      matrix.elements[13] -= base
+      matrix.elements[14] -= spot.point[1]
+      matrix.decompose(part.position, part.quaternion, part.scale)
+      part.setMatrixAt(0, new THREE.Matrix4())
+      mesh.getColorAt(index, color)
+      part.setColorAt(0, color)
+      const offset = spot.what === 'lamp' ? lampColors.get(color.getHex()) : 0
+      part.userData.part = offset ? offset > .4 ? 'glass' : 'head' : undefined
+      part.castShadow = part.receiveShadow = true
+      model.add(part)
+      hide(mesh, index)
+    }
+    scene.add(model)
+    lifted.push(spot)
+    refreshShadows()
+    return model
+  }
+
+  // Every lamp, garden wall and tree of the exported tiles, and the trees that the corridors planted.
+  async function standing(tiles: readonly string[]) {
+    const lamps: (TileLamp & { tile: string })[] = [], walls: GardenWall[] = [], planted: (Omit<TileTree, 'offset'> & { tile?: string })[] = []
+    await Promise.all(tiles.map(async tile => {
+      if (objects.has(tile)) {
+        const furniture = readFurniture(await unpack(await bytes(`${exportDir}/objects/${tile}.glb.gz`)), corridors)
+        lamps.push(...furniture.lamps.map(lamp => ({ ...lamp, tile })))
+        walls.push(...furniture.walls)
+      }
+      if (trees.has(tile)) planted.push(...readTrees(tile, await bytes(`trees/${tile}.bin`)).filter(({ x, z }) => !coversTree(corridors, x, z)).map(tree => ({ ...tree, tile })))
+    }))
+    // The order in which the files arrive must not change the numbers of the obstacles.
+    const order = (a: { tile?: string }, b: { tile?: string }) => (a.tile ?? '') < (b.tile ?? '') ? -1 : a.tile === b.tile ? 0 : 1
+    walls.sort((a, b) => a.from[0] - b.from[0] || a.from[1] - b.from[1])
+    return {
+      lamps: lamps.sort(order), walls,
+      trees: [...planted.sort(order), ...bands.flatMap(band => band.frontage.trees).map(({ point: [x, z], height, species }) => ({ x, z, height, species, tile: undefined }))],
+    }
+  }
+
   // The shadow map is drawn once and kept. Ask for a new one after moving something that casts a shadow.
   function refreshShadows() { sun.shadow.needsUpdate = true }
 
@@ -397,5 +477,5 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   // The exported buildings that a corridor has replaced with its own.
   const replaced = new Set([blocks, ...bands.map(band => band.frontage.tiles)].flatMap(tiles => Object.values(tiles)).flatMap(({ buildings }) => buildings.map(({ id }) => id)))
 
-  return { scene, bollards, surfaces, kerbs, barriers, footprints, replaced, refreshShadows, ground: corridor.surface, rallyCar, roads, locate, highlight: highlight.show, terrainAt, readJson, update, whenReady, dispose }
+  return { scene, bollards, fixtures, standing, lift, tree: treesLayer.single, surfaces, kerbs, barriers, footprints, replaced, refreshShadows, ground: corridor.surface, rallyCar, roads, locate, highlight: highlight.show, terrainAt, readJson, update, whenReady, dispose }
 }

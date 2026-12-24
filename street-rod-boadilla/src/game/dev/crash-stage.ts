@@ -90,3 +90,30 @@ export function stageWall({ from, way, out, long }: Face, degrees: number, kmh: 
   const back = at - run * cos - footprint.length * cos
   return { point: [from[0] + back * way[0] + away * out[0], from[1] + back * way[1] + away * out[1]] as TrackPoint, direction }
 }
+
+// The posts that a lab button can plant next to the car, with the measures of the ones on the map.
+export type PostKind = 'bollard' | 'sign' | 'lamppost' | 'tallLamp' | 'tree' | 'youngTree'
+export const postKinds: readonly PostKind[] = ['bollard', 'sign', 'lamppost', 'tallLamp', 'tree', 'youngTree']
+// Metres, and the species that the map draws.
+export const stageTrees = { tree: { height: 8.4, species: 0 }, youngTree: { height: 4.4, species: 1 } }
+
+// The spot on the road from which the car can drive straight into the nearest post of its kind, `before` metres ahead.
+export function facingPost(posts: readonly Pick<Obstacle, 'ax' | 'az'>[], road: readonly TrackPoint[], sight: LineOfSight, near: TrackPoint, before = 25) {
+  let best: { point: TrackPoint; direction: TrackPoint } | undefined, least = Infinity
+  for (const { ax, az } of posts) {
+    let index = 0, beside = Infinity
+    road.forEach(([x, z], i) => {
+      const away = Math.hypot(x - ax, z - az)
+      if (away < beside) [beside, index] = [away, i]
+    })
+    const far = beside + .05 * Math.hypot(ax - near[0], az - near[1])
+    if (beside > 14 || far >= least) continue
+    let from = index
+    while (from > 0 && Math.hypot(road[from][0] - ax, road[from][1] - az) < before) from--
+    const point = road[from], long = Math.hypot(ax - point[0], az - point[1])
+    if (long < .8 * before || long > 2 * before || sight(point[0], 0, point[1], ax, 0, az) < 1) continue
+    least = far
+    best = { point: [...point], direction: [(ax - point[0]) / long, (az - point[1]) / long] }
+  }
+  return best
+}
