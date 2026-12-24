@@ -105,7 +105,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const crack = gain(bed), thump = gain(bed), grind = gain(bed)
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
   const knock = gain(bed), thud = gain(bed), grate = gain(bed), screech = gain(bed)
-  const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), kerb = gain(bed), leaves = gain(bed), tube = gain(bed), iron = gain(bed), glass = gain(bed)
+  const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), kerb = gain(bed), leaves = gain(bed), tube = gain(bed), iron = gain(bed), glass = gain(bed), wood = gain(bed)
   const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
@@ -246,6 +246,15 @@ export function createVoices(ctx: BaseAudioContext) {
     share.connect(iron)
     return partial
   })
+  // Wood that splits: a hollow knock under a tearing crack.
+  const trunk = [118, 263, 512].map(frequency => {
+    const partial = ctx.createOscillator()
+    partial.type = 'triangle'
+    partial.frequency.value = frequency
+    partial.connect(wood)
+    return partial
+  })
+  noise.connect(filter('bandpass', 1500, wood))
   // The start signal: a clear note with its octave.
   const tones = [[1, 1], [2, .35]].map(([octave, level]) => {
     const tone = ctx.createOscillator(), share = ctx.createGain()
@@ -302,11 +311,11 @@ export function createVoices(ctx: BaseAudioContext) {
     again.connect(delay)
     delay.connect(wall)
   }
-  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...stone, ...pipe, ...toll, weight, wander, ...tones]
+  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...stone, ...pipe, ...toll, ...trunk, weight, wander, ...tones]
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, screech.gain, cobbles.gain, crunch.gain, turf.gain, kerb.gain, leaves.gain, tube.gain, iron.gain, glass.gain, ...tones.map(tone => tone.frequency),
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, screech.gain, cobbles.gain, crunch.gain, turf.gain, kerb.gain, leaves.gain, tube.gain, iron.gain, glass.gain, wood.gain, ...tones.map(tone => tone.frequency),
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
   let ringing: Required<BangLevels> & { at: number } = { at: -1, crack: 0, thump: 0, decay: 0, hold: 0 }
@@ -335,7 +344,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, screech, cobbles, crunch, turf, kerb, leaves, tube, iron, glass, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, screech, cobbles, crunch, turf, kerb, leaves, tube, iron, glass, wood, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       ringing.at = -1
@@ -455,6 +464,14 @@ export function createVoices(ctx: BaseAudioContext) {
       const at = Math.max(time, last)
       glass.gain.setTargetAtTime(1.1 * level, at, .001)
       glass.gain.setTargetAtTime(0, at + .03, .13)
+    },
+    // The harder it is, the longer it goes on splitting.
+    wood(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      wood.gain.setTargetAtTime(.8 * level, at, .001)
+      wood.gain.setTargetAtTime(.12 * level, at + .015, .02)
+      if (level > .5) wood.gain.setTargetAtTime(.6 * level, at + .09, .002)
+      wood.gain.setTargetAtTime(0, at + .11, .03 + .05 * level)
     },
     // A tyre running over a kerb. Short and quiet, because it is no impact.
     kerb(level: number, time = ctx.currentTime) {
@@ -592,6 +609,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     glass(level: number) {
       if (playing && context?.state === 'running') voices?.glass(level)
+    },
+    wood(level: number) {
+      if (playing && context?.state === 'running') voices?.wood(level)
     },
     kerb(level: number) {
       if (playing && context?.state === 'running') voices?.kerb(level)

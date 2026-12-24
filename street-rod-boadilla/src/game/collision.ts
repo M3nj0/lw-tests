@@ -45,7 +45,7 @@ const key = (col: number, row: number) => (col + 32768) * 65536 + row + 32768
 // Of a low wall: chunk: a piece breaks off. vault: the car goes over it. Of a hedge: flatten: the car goes through and leaves a gap.
 // Of a sign: fold: flat on the ground at its foot. shear: the plate comes off and flies on. hook: the pole hangs on to the car for a while.
 // Of a lamp: drop: the pole stands, and the lantern comes down on the car.
-export type OutcomeId = 'drop' | 'fold' | 'shear' | 'hook' | 'hold' | 'lean' | 'tear' | 'launch' | 'overhead' | 'nudge' | 'scuff' | 'chip' | 'crack' | 'breach' | 'cornice' | 'embed'
+export type OutcomeId = 'drop' | 'strip' | 'break' | 'limb' | 'snap' | 'carry' | 'fold' | 'shear' | 'hook' | 'hold' | 'lean' | 'tear' | 'launch' | 'overhead' | 'nudge' | 'scuff' | 'chip' | 'crack' | 'breach' | 'cornice' | 'embed'
   | 'chunk' | 'vault' | 'flatten'
 export type Outcome = {
   id: OutcomeId
@@ -132,8 +132,20 @@ export const kinds = {
   // The pole of a flag, and the block that it stands on.
   mast: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .25, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
   plinth: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .35, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
-  tree: { mass: Infinity, restitution: .08, solid: true, post: true, friction: .3, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
-  youngTree: { mass: Infinity, restitution: .08, solid: true, post: true, friction: .3, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  // Of a grown tree: strip: the bark comes off. break: a branch comes down beside the car as well. limb: a big one comes down on it.
+  tree: {
+    mass: Infinity, restitution: .08, solid: true, post: true, friction: .3, lift: 0,
+    outcomes: [outcome(0, 'hold', 0, 20), outcome(1, 'strip', 20, 60), outcome(2, 'break', 60, Infinity, 7), outcome(3, 'limb', 120, Infinity, 1, true)],
+  },
+  // snap: the trunk breaks and leaves a stump. carry: it stays on the bonnet for a while.
+  youngTree: {
+    mass: Infinity, torn: 190, restitution: .08, solid: true, post: true, glance: 1.2, friction: .3, jolt: .7, lift: 0, bends: [5, 17], falls: { kind: 'fallenTree', foot: .14, head: .3, whirl: .42 }, outcomes: [
+      outcome(0, 'hold', 0, tapSpeed), outcome(1, 'lean', tapSpeed, 50), outcome(2, 'tear', 50, Infinity, 5), outcome(3, 'snap', 50, Infinity, 4), outcome(4, 'carry', 100, Infinity, 1, true),
+    ],
+  },
+  // One on the ground, and a branch.
+  fallenTree: { mass: 110, restitution: .1, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  branch: { mass: 30, restitution: .1, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   hedge: { mass: Infinity, restitution: 0, soft: .05, lift: 0, outcomes: [outcome(0, 'flatten', 0, Infinity)] },
 } as const satisfies Record<string, Kind>
 export type KindId = keyof typeof kinds
@@ -517,6 +529,13 @@ function loseHead(car: Body, { id, ax, az, base, top }: Obstacle, { seed }: Cont
     { wait: .45 + .35 * detail(seed, 0, 50), aimAhead: .1 + 1.1 * detail(seed, 0, 51), aimRight: .8 * (detail(seed, 0, 52) - .5), spin: 3 + 3 * detail(seed, 0, 53) })
 }
 
+// A branch lets go of the tree that the car struck: a big one falls on the car, any other beside it.
+function shed(car: Body, { id, ax, az, base, top }: Obstacle, { seed, faceX, faceZ }: Contact, big: boolean) {
+  const chance = (slot: number) => detail(seed, 0, slot), half = big ? 1.25 : .8, side = chance(0) < .5 ? -1 : 1
+  letFall(car, 'branch', -id, { half, radius: big ? .16 : .11, x: ax + .7 * faceX, y: base + Math.max(3, .5 * top), z: az + .7 * faceZ },
+    { wait: .35 + .45 * chance(50), aimAhead: big ? -.2 + 1.2 * chance(51) : .6 + 1.2 * chance(51), aimRight: big ? .7 * (chance(52) - .5) : side * (1.9 + .5 * chance(52)), spin: (big ? 1.6 : 2.6) + 1.5 * chance(53) })
+}
+
 // Heights of the bonnet and the roof above the road, and m/s to the side with which a piece slides off them.
 const lid = { bonnet: .95, roof: 1.45, off: 1.9 }
 
@@ -600,12 +619,18 @@ function fell(car: Body, obstacle: Obstacle, { closing, seed, right, normalAhead
   loose.vz = alongZ * pace + wide * Math.cos(car.heading)
   loose.vy = (2.4 + .07 * closing) * (.85 + .3 * chance(3)) * (.3 + .7 * whirl)
   loose.spin = -(3.4 + .2 * closing) * (.8 + .4 * chance(4)) * whirl
-  loose.rod = { tip: 0, lay: Math.atan2(alongZ, alongX), twirl: side * (1 + 2.5 * chance(5)) * whirl, foot: falls.foot, head: falls.head, strikes: 0, wait: .3 }
+  loose.rod = { tip: 0, lay: Math.atan2(alongZ, alongX), twirl: side * (1 + 2.5 * chance(5)) * whirl, foot: falls.foot, head: obstacle.crown ? Math.max(falls.head, .42 * obstacle.crown) : falls.head, strikes: 0, wait: .3 }
   if (id === 'hook') {
     // Its foot is caught below the bumper, and the plate drags behind the car.
     const ride: Ride = { seconds: 2.6 + 1.6 * chance(6), ahead: -.75 - half * .97, right: side * (.35 + .2 * chance(7)), up: .19, tip: 1.63, lay: Math.PI - side * .12 }
     loose.rod.ride = ride
   }
+  if (id === 'carry') {
+    // It lies across the bonnet, and its crown sticks out on one side.
+    loose.rod.ride = { seconds: 1.5 + 1.1 * chance(6), ahead: 1.45, right: side * .75, up: 1.1, tip: 1.5, lay: side * Math.PI / 2 }
+  }
+  // As thick as it takes for a car to notice it on the road.
+  if (falls.foot > .1) loose.radius = Math.max(.11, loose.radius)
   placeRod(loose as LooseRod)
   car.loose.push(loose)
   return true
@@ -823,7 +848,7 @@ export function outcomeOf({ kind, outcome }: Pick<Contact, 'kind' | 'outcome'>):
 }
 
 // Whether it leaves its place, so that the car goes on.
-const gave = (id: OutcomeId) => id === 'tear' || id === 'launch' || id === 'overhead' || id === 'fold' || id === 'shear' || id === 'hook'
+const gave = (id: OutcomeId) => id === 'tear' || id === 'launch' || id === 'overhead' || id === 'fold' || id === 'shear' || id === 'hook' || id === 'snap' || id === 'carry'
 
 // The same touch goes on. Only a tap that turns into something harder starts anew, or it would leave no mark.
 // Round a corner of a building begins another wall.
@@ -916,7 +941,7 @@ const cornering = .5
 // Metres off the middle of the nose within which a post stops the car, and those over which it turns the car round itself instead.
 const centred = { full: .3, none: .62 }
 // The metal next to a corner folds back and lets the post slip past. Metres off the middle from which it begins, metres to the end of it, and radians that the blow then turns to the side. The less of the post lies in the way of the car, the further it turns.
-const corner = { from: .62, over: .33, turn: 1.05, most: 1.46 }
+const corner = { from: .7, over: .12, turn: 1.05, most: 1.46 }
 
 function foldCorner(at: Probe, turn = corner.turn) {
   const flank = Math.abs(at.normalAhead) < .1, along = flank ? 0 : clamp((Math.abs(at.right) - corner.from) / corner.over)
@@ -1070,6 +1095,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   } else if (done === 'vault') hurdle(contact, obstacle)
   else if (kind.solid && !again && !gives) topple(contact)
   if (done === 'drop') loseHead(car, obstacle, contact)
+  if (done === 'break' || done === 'limb') shed(car, obstacle, contact, done === 'limb')
   if (gives) fell(car, obstacle, contact, done, -nx, -nz) || uproot(car, obstacle, contact, done, -nx, -nz, slideX, slideZ)
   else if (done === 'lean') {
     const bent = car.leaning.find(({ id }) => id === obstacle.id)
@@ -1221,6 +1247,7 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
       const wayX = along ? nx / along : car.vx / pace, wayZ = along ? nz / along : car.vz / pace
       fell(car, obstacle, contact, done, wayX, wayZ) || uproot(car, obstacle, contact, done, wayX, wayZ, slideX, slideZ)
     } else if (done === 'drop') loseHead(car, obstacle, contact)
+    else if (done === 'break' || done === 'limb') shed(car, obstacle, contact, done === 'limb')
   }
   const gives = gave(done)
   const bounce = closing > .6 && !gives ? bounceOf(kind, closing, sliding) : 0

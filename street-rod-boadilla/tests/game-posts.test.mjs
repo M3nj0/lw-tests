@@ -316,3 +316,60 @@ test('the lantern flickers, dies, breaks and is whole again for the next drive',
     assert.equal(glassOf(model).material.color.getHex(), shared.color.getHex())
   }
 })
+
+test('a blow strips the bark of a grown tree, and a crash brings a branch down', () => {
+  assert.deepEqual([10, 40, 90].map(kmh => drawnBy(meet('tree', kmh, { seconds: .5 }))), ['hold', 'strip', 'break'])
+  let limbs = 0
+  for (let seed = 1; seed <= 200; seed++) if (drawnBy(meet('tree', 150, { seed, seconds: .3 })) === 'limb') limbs++
+  assert.ok(limbs > 12 && limbs < 45, `${limbs} of 200`)
+  for (let seed = 1; seed <= 12; seed++) {
+    const beside = meet('tree', 90, { seed, seconds: 6 }), limb = meet('tree', 100, { seed, plan: bitOf('tree', 'limb'), seconds: 6 })
+    assert.ok(!beside.car.contacts.some(({ kind, zone }) => kind === 'branch' && zone === 'roof'), 'a small one falls beside the car')
+    assert.ok(limb.car.contacts.some(({ kind, zone }) => kind === 'branch' && zone === 'roof'), `seed ${seed}: a big one on it`)
+    for (const { car } of [beside, limb]) assert.ok(car.loose[0].resting && car.gone.length === 0)
+  }
+})
+
+test('a young tree leans, and from 50 km/h snaps or comes out with its roots', () => {
+  const lean = meet('youngTree', 30)
+  assert.ok(drawnBy(lean) === 'lean' && lean.car.leaning[0].angle > .1 && lean.car.point[0] < 3)
+  const drawn = new Set()
+  for (let seed = 1; seed <= 60; seed++) {
+    const hit = meet('youngTree', 130, { seed, seconds: .4 })
+    drawn.add(drawnBy(hit))
+    assert.ok(hit.car.speed * 3.6 > 90, `${hit.car.speed * 3.6} km/h left of 130`)
+  }
+  assert.deepEqual([...drawn].sort(), ['carry', 'snap', 'tear'])
+  for (let seed = 1; seed <= 20; seed++) {
+    const { car } = meet('youngTree', 80, { seed, seconds: 10 }), [body] = car.loose
+    assert.ok(body.resting && Math.abs(Math.cos(body.rod.tip)) < .4, `seed ${seed}: it lies on its trunk and its crown`)
+  }
+})
+
+test('a young tree can stay on the bonnet for some metres', () => {
+  let from, to
+  const { car } = meet('youngTree', 110, { plan: bitOf('youngTree', 'carry'), seconds: 10, each: ({ loose: [body], point }) => {
+    if (!body?.rod.ride) return
+    from ??= point[0]
+    to = point[0]
+    assert.ok(Math.hypot(body.x - point[0], body.z - point[1]) < 2)
+  } })
+  assert.ok(to - from > 25, `${to - from} m`)
+  assert.ok(car.loose[0].resting && car.loose[0].x < car.point[0])
+})
+
+test('a tree loses leaves and bark, and its pieces are cleared away for the next drive', () => {
+  const strip = stagePost('tree', 40, { pure: true }), limb = stagePost('tree', 100, { plan: bitOf('tree', 'limb'), seconds: 6, pure: true })
+  assert.ok(strip.model.children.length === 6, 'a patch of bare wood')
+  assert.ok(strip.calls.throw.some(([{ part }]) => part === 'barkSlab') && strip.calls.wood && strip.calls.brush)
+  assert.equal(limb.scene.children.length, 2)
+  const lies = limb.scene.children[1]
+  assert.ok(Math.abs(topOf(lies).y) < .1 && lies.position.y < .4, 'the branch lies on the ground')
+  const snap = stagePost('youngTree', 80, { plan: bitOf('youngTree', 'snap'), seconds: 9 }), out = stagePost('youngTree', 80, { plan: bitOf('youngTree', 'tear'), seconds: 9 })
+  assert.equal(snap.scene.children.length, 2, 'a stump stays')
+  assert.ok(Math.abs(topOf(snap.model).y) < .4 && Math.abs(topOf(out.model).y) < .4)
+  for (const { model, effects, scene } of [strip, limb, snap, out]) {
+    effects.reset()
+    assert.ok(topOf(model).y > .99999 && scene.children.length === 1 && model.children.length === 5)
+  }
+})

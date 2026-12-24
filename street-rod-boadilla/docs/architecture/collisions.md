@@ -121,13 +121,14 @@ The corridors are solid as a whole, and the exported tiles within 80 m of the ce
 
 The corridors draw their posts as models. Exported lamps and trees are instances among hundreds. When something touches one, `lift` in [map.ts](../../src/editor/map.ts) takes it out of the instances and draws a model of its own in the same place, also after its tile has been unloaded and loaded again.
 
-A post that holds is as hard as a wall, but the car turns about it.
+A trunk is as hard as a wall, but the car turns about it.
 
-| Where it hits the nose, at 90 km/h | What happens |
+| Where it hits the nose, at 80 to 90 km/h | What happens |
 | --- | --- |
 | Up to 0.3 m from the middle | The car stops and its tail goes up, [as at a wall](#square-on). |
-| 0.3 to 0.6 m | The nose stays and the tail comes round, by 60 to 90°. |
-| From 0.62 m to the corner | The metal folds back. `foldCorner` turns the blow to the side, and the car slips past with 20 to 70% of its speed, the less broadside the less of the post stood in its way. |
+| 0.3 to 0.6 m | The nose stays and the tail comes round, by 55 to 90°. |
+| 0.6 to 0.74 m | The nose hooks on it. The car stops at 25 to 40° to its way. |
+| From 0.75 m to the corner | The metal folds back. `foldCorner` turns the blow to the side, and the car slips past with 20 to 70% of its speed, the less broadside the less of the post stood in its way. |
 | The flank | It scrapes past. |
 
 ### Signs
@@ -157,6 +158,24 @@ The [example of the vision](../vision.md#the-lamppost-example), with its speeds 
 A corner of the car folds back further round a lamp than round a trunk (`glance`), so it turns the car aside and lets it go on. The flagpole and its block hold at any speed.
 
 `letFall` hangs a piece over the car and lets it go later. The cornice of a house uses it as well.
+
+### Trees
+
+| Outcome of a grown tree | Speed | What happens |
+| --- | --- | --- |
+| `hold` | below 20 km/h | The tree shudders and drops a few leaves. |
+| `strip` | 20 to 60 km/h | The bark comes off at the height of the bumper and shows pale wood, which stays. A brush strips a long piece. |
+| `break` | from 60 km/h | A branch comes down beside the car as well. |
+| `limb` (rare) | from 120 km/h, 1 in 8 | A big one comes down on the car. |
+
+| Outcome of a young tree | Speed | What happens |
+| --- | --- | --- |
+| `lean` | 6 to 50 km/h | It stops the car and leans by 5 to 17°. |
+| `tear` | from 50 km/h, 5 in 9 | It comes out with its roots and falls. |
+| `snap` | from 50 km/h, 4 in 9 | It breaks at the bumper and leaves a splintered stump. |
+| `carry` (rare) | from 100 km/h, 1 in 10 | It lies down across the bonnet and rides along for 1.5 to 2.6 s. |
+
+A young tree takes about 15% of the speed. A grown one holds at any speed, and a square blow [throws the tail up](#square-on) with the endings of a wreck. The leaves have the colour of their tree, and the harder the blow, the more of them fall and the longer it goes on. A fallen tree lies on its trunk and its crown and is in the way.
 
 ### Long things that fall
 

@@ -115,8 +115,9 @@ type Stuff = { dust: number; tint: readonly [number, number, number]; part?: Sto
 const granite: Stuff = { dust: 1, tint: [.95, .8, .58], part: 'graniteChip', chips: 1, sparks: 1, camera: 1 }
 const steel: Stuff = { dust: .2, tint: [.6, .52, .42], chips: 0, sparks: .9, camera: .5, most: 'hit' }
 const iron: Stuff = { dust: .35, tint: [.6, .52, .42], chips: 0, sparks: 1.5, camera: 1 }
+const wood: Stuff = { dust: .6, tint: [.55, .43, .3], part: 'barkSlab', chips: .9, sparks: .12, camera: 1 }
 const stuffs: Partial<Record<Contact['kind'], Stuff>> = {
-  sign: steel, fallenSign: steel, plate: steel, lamppost: iron, tallLamp: iron, mast: iron, fallenPole: iron, lantern: steel,
+  sign: steel, fallenSign: steel, plate: steel, lamppost: iron, tallLamp: iron, mast: iron, fallenPole: iron, lantern: steel, tree: wood, youngTree: wood, fallenTree: wood, branch: wood,
 }
 
 // What comes out of the ground is a crash to look at, however little speed it took.

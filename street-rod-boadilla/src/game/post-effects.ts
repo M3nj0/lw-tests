@@ -1,6 +1,7 @@
 // What a sign, a lamp or a tree shows when something hits it: it quivers, leans, folds or comes out, and keeps its marks.
 // Presentation only. It watches the drive and never writes it.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { kinds, outcomeOf, type Contact, type Kind, type KindId, type Loose, type OutcomeId } from './collision.ts'
 import type { Drive } from './course.ts'
 import type { Beat } from './chase.ts'
@@ -21,10 +22,11 @@ export type PostSound = {
   tube?(level: number): void              // a thin steel tube rings
   iron?(level: number): void              // cast iron tolls
   glass?(level: number): void             // a pane breaks
+  wood?(level: number): void              // wood splits
   brush?(level: number): void             // leaves
 }
 
-const fallen = ['fallenSign', 'plate', 'fallenPole', 'lantern'] as const
+const fallen = ['fallenSign', 'plate', 'fallenPole', 'lantern', 'fallenTree', 'branch'] as const
 export type Fallen = typeof fallen[number]
 const isFallen = (kind: KindId): kind is Fallen => (fallen as readonly string[]).includes(kind)
 export const isPost = (kind: KindId) => Boolean((kinds[kind] as Kind).post) || kind === 'sign' || isFallen(kind)
@@ -36,12 +38,15 @@ const swings: Partial<Record<KindId, Swing>> = {
   lamppost: { each: .0035, most: .07, rate: 4.2, fades: .9 },
   tallLamp: { each: .004, most: .08, rate: 3.1, fades: 1.2 },
   mast: { each: .002, most: .02, rate: 2.2, fades: 1.6 },
-  tree: { each: .003, most: .06, rate: 2.4, fades: .8 },
+  tree: { each: .0045, most: .1, rate: 2.4, fades: .8 },
   youngTree: { each: .008, most: .14, rate: 2.9, fades: .9 },
 }
 
 // The light of a lamp once something has shaken it.
 type Lamp = { material: THREE.MeshLambertMaterial; tint: THREE.Color; state: 'lit' | 'flickers' | 'dead'; age: number; spills: number; next: number }
+
+// The top of a tree: its colour, its size in metres, and the leaves that it still has to shed.
+type Crown = { tint: THREE.Color; wide: number; tall: number; leaves: number; owed: number }
 
 type Post = {
   model: THREE.Object3D
@@ -57,11 +62,64 @@ type Post = {
   restore?: () => void
   bounces: number; knocks: number
   lamp?: Lamp
+  crown?: Crown
+  way?: number                            // in which a falling branch lies
   turned: number                          // radians that a piece without a rod has tumbled
   down: boolean                           // it lies, and its shadow is on the map
 }
 
 const up = new THREE.Vector3(0, 1, 0)
+
+function tinted(geometry: THREE.BufferGeometry, tint: (face: number, y: number) => THREE.Color) {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry, { position } = flat.attributes, colors = new Float32Array(position.count * 3)
+  for (let i = 0; i < position.count; i++) tint(Math.floor(i / 3), (position.getY(i - i % 3) + position.getY(i - i % 3 + 1) + position.getY(i - i % 3 + 2)) / 3).toArray(colors, 3 * i)
+  flat.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  flat.deleteAttribute('uv')
+  flat.computeVertexNormals()
+  if (flat !== geometry) geometry.dispose()
+  return flat
+}
+const bark = new THREE.Color(0x5b4130), sapwood = new THREE.Color(0xdcbc8a), heart = new THREE.Color(0xc79f68), soil = new THREE.Color(0x4a3626)
+
+function ragged() {
+  const shape = new THREE.CylinderGeometry(1, 1.04, 1, 7, 4, true, -1.15, 2.3).translate(0, .5, 0), { position } = shape.attributes
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i), column = i % 8, side = column === 0 || column === 7
+    if (y > .99 || y < .01) position.setY(i, y + (y > .5 ? -1 : 1) * (side ? .38 : .16 * Math.abs(Math.sin(column * 2.3 + (y > .5 ? 0 : 2)))))
+  }
+  return tinted(shape, face => face % 5 ? sapwood : heart)
+}
+
+// What a snapped trunk leaves: bark below, and a pale crown of splinters.
+function stub() {
+  const shape = new THREE.CylinderGeometry(1, 1.2, 1, 9, 2, false).translate(0, .5, 0), { position } = shape.attributes
+  for (let i = 0; i < position.count; i++) if (position.getY(i) > .99) position.setY(i, .85 + .32 * Math.abs(Math.sin(5.1 * position.getX(i) + 3.7 * position.getZ(i))))
+  return tinted(shape, (_, y) => y > .78 ? sapwood : bark)
+}
+
+function rootBall() {
+  const shape = new THREE.IcosahedronGeometry(1, 1), { position } = shape.attributes, spot = new THREE.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    spot.fromBufferAttribute(position, i)
+    spot.multiplyScalar(1 + .22 * Math.sin(7 * spot.x + 5 * spot.y + 9 * spot.z))
+    position.setXYZ(i, spot.x, Math.min(.12, spot.y * .8), spot.z)
+  }
+  return tinted(shape, face => face % 6 ? soil : bark)
+}
+
+// A branch along y, 2 long, with twigs and tufts of leaves towards the thin end.
+function bough(leaf: THREE.Color) {
+  const parts = [tinted(new THREE.CylinderGeometry(.03, .1, 2, 6), (_, y) => y < -.98 ? sapwood : bark)]
+  const dark = leaf.clone().multiplyScalar(.72)
+  for (const [y, turn, out, size] of [[-.1, .4, .42, .3], [.25, 2.6, .5, .36], [.5, 4.5, .4, .34], [.75, 1.3, .3, .32], [1, 3.4, .06, .34]]) {
+    const reach = new THREE.Vector3(out * Math.cos(turn), .3, out * Math.sin(turn))
+    parts.push(tinted(new THREE.CylinderGeometry(.012, .035, reach.length(), 4).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, reach.clone().normalize())).translate(reach.x / 2, y - .15, reach.z / 2), () => bark))
+    parts.push(tinted(new THREE.IcosahedronGeometry(size, 0).scale(1, .8, 1).translate(reach.x, y, reach.z), face => face % 3 ? leaf : dark))
+  }
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
 
 export function createPostEffects({ models, car, scars, particles, debris, shadows, sound, camera, refreshShadows, random }: {
   models: Pick<ReadonlyMap<number, THREE.Object3D>, 'get'>
@@ -79,6 +137,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
   const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), along = new THREE.Vector3(), foot = new THREE.Vector3()
   // Paint of the car on the pole: an uneven band that hugs it.
   const band = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true, -1.1, 2.2).translate(0, .5, 0), paint = new THREE.MeshLambertMaterial({ color: 0x13899b, side: THREE.DoubleSide })
+  // Bare wood with a ragged edge above and below, on a third of the trunk.
+  const strip = ragged(), broken = stub(), roots = rootBall(), pale = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), wooden = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })
   const spread = (reach: number) => (random() * 2 - 1) * reach
   let dragging = false, dragged = false
 
@@ -92,6 +152,60 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     }
     posts.set(id, post)
     return post
+  }
+
+  // The leaves have the colour of the tree, which one mesh draws with its trunk.
+  function crownOf(post: Post, wide: number, tall: number) {
+    if (post.crown) return post.crown
+    const tint = new THREE.Color(0x69874d), mesh = post.model.children[0] ?? post.model
+    if (mesh instanceof THREE.Mesh) {
+      const color = mesh.geometry.getAttribute('color')
+      if (color) tint.fromBufferAttribute(color, color.count - 1)
+      else if (!(mesh instanceof THREE.InstancedMesh)) tint.copy((mesh.material as THREE.MeshLambertMaterial).color)
+      if (mesh instanceof THREE.InstancedMesh && mesh.instanceColor) {
+        const own = new THREE.Color()
+        mesh.getColorAt(0, own)
+        tint.multiply(own)
+      }
+    }
+    return post.crown = { tint, wide, tall, leaves: 0, owed: 0 }
+  }
+
+  // A burst of leaves from all over the crown, and more that come down after it.
+  function leaves(post: Post, count: number, vx = 0, vz = 0) {
+    const { crown } = post
+    if (!crown) return
+    const { tint, wide, tall } = crown
+    for (let i = 0; i < count; i++) {
+      const turn = 2 * Math.PI * random(), out = .9 * wide * Math.sqrt(random()), shade = .9 + .8 * random()
+      along.set(out * Math.cos(turn), tall * (.4 + .5 * random()), out * Math.sin(turn)).applyQuaternion(post.model.quaternion).add(post.model.position)
+      particles.emit({
+        x: along.x, y: along.y, z: along.z, vx: vx + spread(1.3), vy: spread(.8), vz: vz + spread(1.3), shape: 2, r: tint.r * shade, g: tint.g * shade, b: tint.b * shade, alpha: 1,
+        size: .24 + .16 * random(), grow: .24, life: 1.9 + 1.7 * random(), drag: 1.5, lift: -3.4 - 2 * random(),
+      })
+    }
+  }
+
+  function shed(post: Post, seconds: number) {
+    const { crown } = post
+    if (!crown || crown.leaves <= 0) return
+    crown.owed += Math.min(crown.leaves, 10 + .8 * crown.leaves) * seconds
+    const count = Math.floor(crown.owed)
+    crown.owed -= count
+    crown.leaves -= count
+    leaves(post, count)
+  }
+
+  // Bare wood where the bark came off, on the side of the blow.
+  function bare(post: Post, { up: height, faceX, faceZ, seed }: Contact, radius: number, tall: number) {
+    if (post.marks.length > 5) return
+    const patch = new THREE.Mesh(strip, pale)
+    axis.set(faceX, 0, faceZ).applyQuaternion(turn.copy(post.model.quaternion).invert())
+    patch.scale.set(1.07 * radius, tall, 1.07 * radius)
+    patch.position.y = Math.max(.12, height - .45 * tall)
+    patch.rotation.y = Math.atan2(axis.x, axis.z) + .25 * (seed % 7 / 7 - .5)
+    post.model.add(patch)
+    post.marks.push(patch)
   }
 
   // Its glass gets a material of its own, because all lamps share one.
@@ -287,11 +401,84 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     }
   }
 
+  function strikeTree(drive: Drive, contact: Contact, outcome: OutcomeId, post: Post) {
+    const { closing, sliding, obstacle, faceX, faceZ, tier, seed, kind } = contact, { position: { x, y, z } } = post, { radius = .1, top = 5, crown: wide = 1 } = drive.obstacles.get(obstacle) ?? {}
+    const force = Math.min(1, (closing + .25 * sliding) / 32), young = kind === 'youngTree', crown = crownOf(post, wide, top)
+    shake(post, -faceX, -faceZ, closing)
+    sound.brush?.(.15 + .85 * force)
+    sound.wood?.(tier === 'tap' ? .12 : .35 + .65 * force)
+    if (tier === 'tap') return leaves(post, 2)
+    leaves(post, Math.round(8 + 60 * force))
+    crown.leaves += 6 + 70 * force
+    // A glancing blow strips a long piece, a square one a wide one.
+    bare(post, contact, radius, .3 + .5 * Math.min(1, sliding / 20) + .35 * force)
+    for (let i = 0; i < 2 + 5 * force; i++) debris.throw({
+      x: contact.x, y: y + contact.up + spread(.3), z: contact.z, vx: .3 * drive.vx + 2 * faceX + spread(2), vy: 1.5 + 3 * random(), vz: .3 * drive.vz + 2 * faceZ + spread(2), part: i % 3 === 2 ? 'splinter' : 'barkSlab', spin: 6 + 9 * random(), life: 16,
+    })
+    const bent = drive.leaning.find(({ id }) => id === obstacle)
+    if (outcome === 'lean' && bent) lean(post, bent.angle, bent.heading, .16)
+    if (outcome === 'break' || outcome === 'limb') {
+      const big = outcome === 'limb', half = big ? 1.25 : .8, model = new THREE.Group(), wood = new THREE.Mesh(bough(crown.tint), wooden)
+      wood.scale.setScalar(half)
+      wood.castShadow = true
+      model.add(wood)
+      post.model.parent?.add(model)
+      const body = drive.loose.find(({ id }) => id === -obstacle)
+      if (body) model.position.set(body.x, body.y, body.z)
+      model.visible = false
+      posts.set(-obstacle, { ...post, model, marks: [], parts: [], restore: () => wood.geometry.dispose(), position: model.position.clone(), quaternion: new THREE.Quaternion(), bounces: 0, knocks: 0, turned: .4, settled: true, down: false, crown: { ...crown, wide: .4 * half, tall: .6 * half, leaves: 0 } })
+      // See it come.
+      camera.direct({ look: big ? 1.4 : .9, push: big ? -1.3 : -.8, hold: big ? 1 : .8, attack: .3, release: .7 })
+    }
+    if (!young) {
+      if (closing > 14) scars.mark('crack', x, z, Math.atan2(-faceZ, -faceX), 1.2)
+      return
+    }
+    if (outcome !== 'tear' && outcome !== 'snap' && outcome !== 'carry') return
+    cast(post, false)
+    post.settled = true
+    rake(contact, outcome !== 'snap')
+    sound.wood?.(1)
+    sound.thud(.6)
+    if (outcome === 'snap') {
+      // A stump with a pale break stays.
+      const stump = new THREE.Mesh(broken, wooden)
+      stump.scale.set(1.15 * radius, .55, 1.15 * radius)
+      stump.position.copy(post.position)
+      stump.castShadow = true
+      post.model.parent?.add(stump)
+      post.marks.push(stump)
+      for (let i = 0; i < 9; i++) debris.throw({ x, y: y + .5, z, vx: .4 * drive.vx + spread(3), vy: 2 + 3 * random(), vz: .4 * drive.vz + spread(3), part: 'splinter', spin: 8 + 9 * random(), life: 16 })
+    } else {
+      // Its roots come out with a clump of soil.
+      const clump = new THREE.Mesh(roots, wooden)
+      clump.scale.setScalar(.42)
+      clump.castShadow = true
+      post.model.add(clump)
+      post.marks.push(clump)
+      scars.mark('hole', x, z, Math.atan2(drive.vz, drive.vx), 1.2)
+      puff(x, y + .15, z, 14, .2 * drive.vx, .2 * drive.vz, 1.4)
+      for (let i = 0; i < 12; i++) debris.throw({ x: x + spread(.25), y: y + .15, z: z + spread(.25), vx: .35 * drive.vx + spread(2.4), vy: 2.5 + 3 * random(), vz: .35 * drive.vz + spread(2.4), part: i % 4 ? 'clod' : 'turf', spin: 6 + 8 * random(), life: 16 })
+    }
+    camera.direct({ look: .6, push: -1, yaw: seed % 2 ? .14 : -.14, hold: outcome === 'carry' ? 1.6 : .8, attack: .15, release: .8 })
+  }
+
   function strike(drive: Drive, contact: Contact) {
     const { kind, obstacle } = contact
     if (isFallen(kind)) {
       // Something that came down on the car.
       const heavy = kind === 'fallenPole', post = posts.get(obstacle)
+      if (kind === 'fallenTree' || kind === 'branch') {
+        sound.wood?.(Math.min(1, .3 + contact.closing / 15))
+        sound.brush?.(.6)
+        if (post) leaves(post, 12, .4 * drive.vx, .4 * drive.vz)
+        if (contact.aloft && contact.zone === 'roof') {
+          sound.thud(.9)
+          camera.direct({ shake: .9, rise: -.15, hold: .15, attack: .04, release: .5 })
+          for (let i = 0; i < 4; i++) debris.throw({ x: contact.x, y: drive.bodyY + contact.up + .1, z: contact.z, vx: .8 * drive.vx + spread(2.5), vy: 1.5 + 2 * random(), vz: .8 * drive.vz + spread(2.5), part: i % 2 ? 'twig' : 'leafClump', spin: 8, life: 14 })
+        }
+        return
+      }
       if (contact.aloft && contact.zone === 'roof') {
         sound.clang(heavy ? .9 : .5)
         if (heavy || kind === 'lantern') sound.iron?.(.8)
@@ -305,6 +492,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     const post = take(obstacle, kind)
     if (!post) return
     if (kind === 'sign') return strikeSign(drive, contact, outcomeOf(contact), post)
+    if (kind === 'tree' || kind === 'youngTree') return strikeTree(drive, contact, outcomeOf(contact), post)
     if (kind === 'lamppost' || kind === 'tallLamp') return strikeLamp(drive, contact, outcomeOf(contact), post)
     shake(post, -contact.faceX, -contact.faceZ, contact.closing)
     if (contact.tier !== 'tap') smear(post, contact, drive.obstacles.get(obstacle)?.radius ?? .1)
@@ -327,7 +515,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     for (const { part } of post.parts) if (part.userData.part === 'plate' && post.swing === swings.sign) part.rotation.z = .5 * swing * Math.min(1, 12 * Math.hypot(swayX, swayZ)) * Math.cos(31 * sway)
     // A lamp that flickers keeps doing so.
     shine(post, seconds)
-    if (share < 1 || since < .9 || sway < 4 * fades || post.lamp && (post.lamp.age < 2 || post.lamp.state === 'flickers')) return
+    shed(post, seconds)
+    if (share < 1 || post.crown && post.crown.leaves > 1 || since < .9 || sway < 4 * fades || post.lamp && (post.lamp.age < 2 || post.lamp.state === 'flickers')) return
     post.settled = true
     refreshShadows()
   }
@@ -338,8 +527,15 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     if (resting && post.down) return
     if (post.down) cast(post, false), post.down = false
     const back = body.rolling || rod.ride ? 0 : (fraction - 1) / 120, lay = rod.lay + rod.twirl * back
-    let tip = rod.tip + body.spin * back, ahead = 0
-    if (rod.ride && body.age < .34) {
+    let tip = rod.tip + body.spin * back, ahead = 0, rise = 0
+    if (rod.ride && body.kind === 'fallenTree') {
+      // It goes over on to the bonnet.
+      const share = Math.min(1, body.age / .28) ** 2
+      tip *= share
+      rise = half * (Math.cos(tip) - Math.cos(rod.tip)) - .9 * (1 - share)
+      ahead = .9 * (1 - share)
+      if (random() < 12 * seconds) leaves(post, 1, .5 * drive.vx, .5 * drive.vz)
+    } else if (rod.ride && body.age < .34) {
       // Caught, it first goes over in front of the bumper and then slips under the car.
       const under = THREE.MathUtils.clamp((body.age - .14) / .2, 0, 1)
       if (under < .6) tip = -1.52 * Math.min(1, body.age / .14) ** 1.5
@@ -347,7 +543,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     }
     along.set(Math.sin(tip) * Math.cos(lay), Math.cos(tip), Math.sin(tip) * Math.sin(lay))
     foot.set(THREE.MathUtils.lerp(body.px, body.x, fraction), THREE.MathUtils.lerp(body.py, body.y, fraction), THREE.MathUtils.lerp(body.pz, body.z, fraction)).addScaledVector(along, -half)
-    if (ahead) foot.set(foot.x + ahead * Math.cos(drive.heading), foot.y + (Math.cos(tip) > .2 ? half * Math.cos(tip) : 0), foot.z + ahead * Math.sin(drive.heading))
+    if (ahead) foot.set(foot.x + ahead * Math.cos(drive.heading), foot.y + (rise || (Math.cos(tip) > .2 ? half * Math.cos(tip) : 0)), foot.z + ahead * Math.sin(drive.heading))
     post.model.position.copy(foot)
     post.model.quaternion.copy(post.quaternion).premultiply(turn.setFromAxisAngle(axis.set(Math.sin(lay), 0, -Math.cos(lay)), tip))
     if (resting) {
@@ -355,7 +551,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
       cast(post, true)
     } else if (!rod.ride) shadows.cast(foot.x + half * along.x, foot.y + half * along.y, foot.z + half * along.z, lay, radius + half * Math.abs(Math.sin(tip)), 2 * radius + .06)
     shine(post, seconds)
-    if (rod.ride) drag(drive, body, seconds)
+    if (!resting) shed(post, seconds)
+    if (rod.ride && body.kind === 'fallenSign') drag(drive, body, seconds)
   }
 
   // The end that drags along the road sheds sparks.
@@ -385,6 +582,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
   function tumble(body: Loose, post: Post, seconds: number, fraction: number) {
     const { model } = post
     if (body.resting && post.down) return
+    if (body.kind === 'branch') return drop(body, post, seconds, fraction)
     if (body.age < 0) {
       model.position.y = post.position.y - .04 * (1 + Math.sin(40 * body.age)) * Math.max(0, 1 + 2 * body.age)
       return shine(post, seconds)
@@ -399,11 +597,34 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     } else shadows.cast(body.x, body.y, body.z, 0, .22, .22)
   }
 
+  // A branch turns end over end and lies across the way it went, like its obstacle.
+  function drop(body: Loose, post: Post, seconds: number, fraction: number) {
+    const { model } = post
+    model.visible = body.age >= 0
+    if (body.age < 0) return
+    if (body.age < .05 && !post.turned) sound.wood?.(.6)
+    const way = Math.atan2(body.bz - body.az, body.bx - body.ax), from = post.way ?? way
+    post.way = from + Math.atan2(Math.sin(way - from), Math.cos(way - from)) * (1 - Math.exp(-seconds / .12))
+    const flat = (Math.floor(post.turned / Math.PI) + .5) * Math.PI
+    post.turned = body.rolling ? post.turned + (flat - post.turned) * (1 - Math.exp(-seconds / .07)) : post.turned + body.spin * seconds
+    model.position.set(THREE.MathUtils.lerp(body.px, body.x, fraction), THREE.MathUtils.lerp(body.py, body.y, fraction), THREE.MathUtils.lerp(body.pz, body.z, fraction))
+    model.quaternion.setFromAxisAngle(axis.set(Math.sin(post.way), 0, -Math.cos(post.way)), post.turned)
+    if (body.resting && Math.abs(flat - post.turned) < .01) {
+      post.down = true
+      cast(post, true)
+    } else shadows.cast(body.x, body.y, body.z, post.way, body.half * Math.abs(Math.sin(post.turned)) + .2, .3)
+  }
+
   function land(drive: Drive, body: Loose, post: Post) {
     if (body.bounces > post.bounces) {
       const near = 1 / (1 + Math.hypot(body.x - drive.point[0], body.z - drive.point[1]) / 14), force = Math.min(1, body.thud / 9)
-      const heavy = body.kind === 'fallenPole'
-      if (heavy || body.kind === 'lantern') sound.iron?.((.3 + .7 * force) * near)
+      const heavy = body.kind === 'fallenPole', wooden = body.kind === 'fallenTree' || body.kind === 'branch'
+      if (wooden) {
+        sound.wood?.((.25 + .6 * force) * near)
+        sound.brush?.((.4 + .6 * force) * near)
+        sound.thud(Math.min(1, force * near))
+        leaves(post, 6 + Math.round(24 * force), .3 * body.vx, .3 * body.vz)
+      } else if (heavy || body.kind === 'lantern') sound.iron?.((.3 + .7 * force) * near)
       else sound.tube?.((.25 + .75 * force) * near)
       if (heavy) sound.thud(Math.min(1, 1.5 * force * near))
       sound.knock(.5 * force * near)
@@ -414,10 +635,10 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
       }
       if (heavy && force > .5) scars.mark('crack', body.x, body.z, Math.atan2(body.vz, body.vx), 1.3)
       if (heavy) camera.direct({ shake: .8 * force * near })
-      for (let i = 0; i < 8 * force; i++) glint(body.x + spread(.6), body.base + .1, body.z + spread(.6), .6 * body.vx + spread(2.5), 1 + 3 * random(), .6 * body.vz + spread(2.5))
+      if (!wooden) for (let i = 0; i < 8 * force; i++) glint(body.x + spread(.6), body.base + .1, body.z + spread(.6), .6 * body.vx + spread(2.5), 1 + 3 * random(), .6 * body.vz + spread(2.5))
       if (force * near > .15) camera.direct({ shake: .3 * force * near })
     }
-    if (body.knocks > post.knocks) sound.tube?.(.5)
+    if (body.knocks > post.knocks) (body.kind === 'fallenTree' || body.kind === 'branch' ? sound.wood : body.kind === 'fallenPole' ? sound.iron : sound.tube)?.(.5)
     post.bounces = body.bounces
     post.knocks = body.knocks
   }
@@ -464,8 +685,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
       posts.clear()
     },
     dispose() {
-      band.dispose()
-      paint.dispose()
+      for (const shape of [band, strip, broken, roots]) shape.dispose()
+      for (const material of [paint, pale, wooden]) material.dispose()
     },
   }
 }
