@@ -387,7 +387,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function driveHud() {
       updateInstruments(drive.speed * 3.6, drive.rpm, {
         gear: drive.gear, damage: drive.damage, time: drive.activeTime,
-        limiter: drive.limiterCut || drive.limiterExposure > 0, failed: drive.engineFailed, misfire: drive.cylinders < 4,
+        limiter: drive.limiterCut || drive.limiterExposure > 0, failed: drive.engineFailed,
       })
       shifter.refresh()
       cue.hidden = drive.activeTime >= driveCueSeconds

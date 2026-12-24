@@ -61,7 +61,7 @@ function dial(name: string, units: string, maximum: number, step: number, diviso
   }
 }
 
-type EngineState = { gear: Gear; damage: number; limiter: boolean; failed: boolean; time: number; misfire?: boolean }
+type EngineState = { gear: Gear; damage: number; limiter: boolean; failed: boolean; time: number }
 
 export function drivingInstruments(host: HTMLElement) {
   const speedometer = dial('Speed', 'km/h', 240, 10, 1)
@@ -90,7 +90,7 @@ export function drivingInstruments(host: HTMLElement) {
   host.append(speedometer.face, tach, status)
   let previous: number | undefined
   let warningUntil = 0
-  return (kilometresPerHour: number, rpm: number, { gear, damage, limiter, failed, time, misfire }: EngineState) => {
+  return (kilometresPerHour: number, rpm: number, { gear, damage, limiter, failed, time }: EngineState) => {
     const reset = previous === undefined || time < previous
     const blend = reset ? 1 : 1 - Math.exp(-(time - previous!) / .03)
     previous = time
@@ -101,7 +101,7 @@ export function drivingInstruments(host: HTMLElement) {
     if (reset) warningUntil = 0
     if (rpm > 8000) warningUntil = time + .65
     else if (limiter) warningUntil = Math.max(warningUntil, time + .25)
-    const message = failed ? 'Engine failure' : misfire ? 'Engine misfire' : time < warningUntil ? 'Engine over-rev' : ''
+    const message = failed ? 'Engine failure' : time < warningUntil ? 'Engine over-rev' : ''
     if (status.textContent === message && !reset) return
     warning.hidden = !message
     warning.classList.toggle('is-failed', failed)
