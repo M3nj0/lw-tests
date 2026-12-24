@@ -6,8 +6,8 @@ export const mass = 1100
 export const halfBase = 1.22
 const halfTrack = .754
 const staticLoad = mass * gravity / 4
-const bump = .09
-const droop = .12
+const bump = .11
+const droop = .18
 
 export type Wheel = {
   ahead: number
@@ -68,12 +68,12 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     // Keep the last support over holes. Rejoin a new surface gradually, without
     // passing an elevation discontinuity into the damper as an impact.
     const delta = next - height
-    const smooth = .008 + travel * .033
+    const smooth = .008 + travel * .08
     if (!valid(next)) wheel.recovering = true
     else if (wheel.recovering || Math.abs(delta) > .14 + travel * .8) {
       wheel.height += Math.max(-smooth, Math.min(smooth, delta))
       wheel.recovering = Math.abs(delta) > smooth
-    } else wheel.height = next
+    } else wheel.height += Math.max(-smooth, Math.min(smooth, delta))
 
     const relative = car.verticalSpeed + car.pitchRate * ahead + car.rollRate * right
     const compression = wheel.height - (ahead > 0 ? car.frontDrop : 0) - car.bodyY - slope * ahead - bank * right
@@ -88,8 +88,8 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     const fraction = rate > 0 ? Math.min(1, (predicted + droop) / (rate * dt)) : 1
     impact = Math.max(impact, rate)
     const stop = Math.max(0, predicted - .06)
-    const spring = staticLoad + 40000 * predicted + 1500000 * stop * stop
-    const load = Math.max(0, spring + 4500 * Math.min(7, rate)) * fraction
+    const spring = staticLoad + 33000 * predicted + 1200000 * stop * stop
+    const load = Math.max(0, spring + 4000 * Math.min(7, rate)) * fraction
     wheel.load = Math.min(load, staticLoad * 15)
     force += wheel.load
     pitchTorque += wheel.load * ahead
