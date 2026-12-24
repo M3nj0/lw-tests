@@ -10,6 +10,7 @@ import { drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit, type Aloft } from './chase.ts'
 import { centre as centreHeight, createFlight } from './chassis.ts'
 import { createObstacles, lineOfSight, stepLoose } from './collision.ts'
+import { createCrashDirector } from './crash-director.ts'
 import { createCrashEffects } from './crash-effects.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
 import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
@@ -48,6 +49,7 @@ import { createSurfaceEffects } from './surface-effects.ts'
 import { createTerrainMap } from './surfaces.ts'
 import { createSuspension } from './suspension.ts'
 import { capturePose, createDrivingCar, pullOut } from './vehicle.ts'
+import { renewWreck } from './wreck.ts'
 
 const pulloutSeconds = 2.5
 const returnSeconds = .28
@@ -363,6 +365,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let clutchHeld = false
     let previous: number | undefined
     const simulation = drivingClock()
+    // Slow motion on a crash that ends the race. The game takes fewer ticks for each real second.
+    const director = createCrashDirector()
+    function setPace(rate: number) {
+      simulation.setRate(performance.now(), rate)
+      sound.slow(rate)
+    }
     let timer = 0
     let introTimer: number | undefined
     let paused = false
@@ -496,6 +504,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       wounds.reset()
       breakage.restore()
       underfoot.reset()
+      director.reset()
       selectedGear = drive.gear
       lastPose = capturePose(drive)
       const staging = sampleCar(drive)
@@ -626,6 +635,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
 
     function update(seconds: number, visibleSeconds: number) {
+      // Whatever happens on the road keeps the time of the game. The camera shakes on in slow motion, less briskly.
+      let shaking = seconds
+      if (phase === 'driving' || phase === 'finish') {
+        const rate = director.pace(drive, seconds, reducedMotion.matches)
+        setPace(rate)
+        shaking = seconds * (.4 + .6 * rate)
+        seconds *= rate
+      }
       if (phase === 'pullout' || phase === 'driving' || phase === 'finish') particles.advance(seconds)
       if (phase === 'finish') {
         effects.render(drive, seconds, reducedMotion.matches)
@@ -645,7 +662,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         wounds.render(drive, seconds)
         underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
-        followCar(coasting ? seconds : 0, seconds)
+        followCar(coasting ? seconds : 0, shaking)
       }
       if (phase === 'returning') {
         fadeTime += visibleSeconds
@@ -658,6 +675,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           wounds.reset()
           breakage.restore()
           underfoot.reset()
+          director.reset()
+          setPace(1)
           car.group.visible = false
           parked.visible = true
           starter.reset()
@@ -712,7 +731,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         crashes.render(drive, seconds, simulation.fraction)
         wounds.render(drive, seconds)
         underfoot.render(drive, seconds)
-        followCar(seconds)
+        followCar(seconds, shaking)
         driveHud()
         if (drive.finishedAt !== undefined) {
           controls.clear()
@@ -774,6 +793,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const settle = (speed: number, sideslip: number, reverse: boolean, gear: Gear) => {
         if (drive.flight.flying) rightCar()
         drive.pinned = 0
+        renewWreck(drive)
         Object.assign(drive, { speed, sideslip, forwardSpeed: (reverse ? -1 : 1) * speed * Math.cos(sideslip), yawRate: 0, steering: 0, rearSlide: 0 })
         drive.gear = selectedGear = gear
         drive.rpm = Math.max(900, lockedRpm(drive.forwardSpeed, gear))
@@ -785,6 +805,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         Object.assign(drive, createSuspension(drive.point, drive.heading, surface, terrain), {
           flight: createFlight(), pinned: 0, stun: 0, speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
         })
+        renewWreck(drive)
         lastPose = capturePose(drive)
       }
       // Stand the car still at a place, ready to go.
@@ -924,6 +945,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           car.polish()
         },
         showColliders: colliders.show,
+        direct(on) { director.enabled = on },
+        slowTo(depth) { director.depth = depth },
         rightCar,
         // Pull it back out of the wall it is stuck in.
         freeCar() {

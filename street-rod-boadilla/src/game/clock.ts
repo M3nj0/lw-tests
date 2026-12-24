@@ -10,6 +10,8 @@ export function drivingClock() {
   const queue: { time: number; command: DriveInput | Gear }[] = []
   let input = neutral
   let cursor = 0, debt = 0
+  // Real milliseconds that a tick takes. In slow motion it takes longer, and nothing else changes.
+  let step = stepMs
 
   function start(now: number, held: DriveInput = neutral) {
     cursor = now
@@ -23,8 +25,15 @@ export function drivingClock() {
     queue(time: number, command: DriveInput | Gear) {
       queue.push({ time, command })
     },
-    get behind() { return debt >= stepMs },
-    get fraction() { return Math.min(1, debt / stepMs) },
+    get behind() { return debt >= step },
+    get fraction() { return Math.min(1, debt / step) },
+    // From now on the game runs at this share of its speed. The part of a tick that has already passed stays the same.
+    setRate(now: number, rate: number) {
+      const next = stepMs / rate
+      if (next === step) return
+      cursor = now - (now - cursor) * next / step
+      step = next
+    },
     pump(now: number, tick: (input: DriveInput, gear?: Gear) => void) {
       // Round off sub-microsecond drift after summing thousands of fractional ticks.
       debt = Math.max(0, now - cursor) + .00001
@@ -33,7 +42,7 @@ export function drivingClock() {
         return 'paused'
       }
       const deadline = performance.now() + 3
-      for (let i = 0; i < 12 && debt >= stepMs; i++) {
+      for (let i = 0; i < 12 && debt >= step; i++) {
         let gear: Gear | undefined
         while (queue.length && queue[0].time <= cursor + .00001) {
           const { command } = queue.shift()!
@@ -41,8 +50,8 @@ export function drivingClock() {
           else input = command
         }
         tick(input, gear)
-        cursor += stepMs
-        debt -= stepMs
+        cursor += step
+        debt -= step
         if (performance.now() >= deadline) break
       }
     },

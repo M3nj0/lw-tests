@@ -7,6 +7,7 @@ import { postKinds, stageSpeeds, wallAngles, wallSpeeds, type PostKind } from '.
 import { surfaces, type SurfaceId } from '../surfaces.ts'
 import { lamps, panes, parts } from '../damage.ts'
 import { harmOutcomes } from '../damage-outcomes.ts'
+import { slowest } from '../crash-director.ts'
 import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
@@ -35,6 +36,8 @@ export type LabHost = {
   rightCar(): void
   freeCar(): void
   showColliders(on: boolean): void
+  direct(on: boolean): void // whether a destructive crash gets its slow motion
+  slowTo(share: number): void // of the normal speed, at the impact
   openOptions(): void
   stats(): { particles: number; debris: number; calls: number }
 }
@@ -148,6 +151,8 @@ ${[70, 100].map(kmh => `
           <button type="button" data-lab="harm" data-mask="${bit}">${rare ? 'Rare: ' : ''}${id}</button>`).join('')}
         </div>
         <button type="button" data-lab="body">Repair body</button>
+        <label><input type="checkbox" data-director checked> Crash director</label>
+        <label>Slow motion <input type="range" min="0.05" max="1" step="0.05" value="${slowest}" data-slow></label>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
         <button type="button" data-lab="repair">Repair engine</button>
@@ -195,8 +200,10 @@ ${[70, 100].map(kmh => `
     const { dentCount, noseCrush, tailCrush, roofLeft, roofRight } = drive.harm, cm = (metres: number) => (metres * 100).toFixed(0)
     const body = `\n${dentCount} dents · nose ${cm(noseCrush)} cm shorter, tail ${cm(tailCrush)} · roof ${cm(roofLeft)} | ${cm(roofRight)} cm lower${ailments(drive)}`
     const [fl, fr, rl, rr] = drive.wheels.map(({ surface }) => surfaces[surface].id)
+    const { cause, crashes, rest, live } = drive.wreck
+    const wreck = crashes && cause ? `\nCrash ${crashes}: ${cause}${rest ? ` · rests on ${rest}` : live ? ' · goes on' : ' · drives on'}` : ''
     const { particles, debris, calls } = host.stats()
-    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}${body}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
+    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}${wreck}${body}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
   }
 
   function act(button: HTMLButtonElement) {
@@ -301,22 +308,28 @@ ${[70, 100].map(kmh => `
     root.querySelector('canvas')?.focus({ preventScroll: true })
   }
 
+  // What needs the pointer or the focus for itself.
+  const untouched = (element: EventTarget | null) => element === slider || element === target || element === slow
+
   setSeverity(Number(slider.value))
   lab.addEventListener('input', summarise, { signal })
   const colliders = lab.querySelector<HTMLInputElement>('input[data-colliders]')!
   colliders.addEventListener('change', () => host.showColliders(colliders.checked), { signal })
-  slider.addEventListener('change', backToGame, { signal })
+  const directed = lab.querySelector<HTMLInputElement>('input[data-director]')!, slow = lab.querySelector<HTMLInputElement>('input[data-slow]')!
+  directed.addEventListener('change', () => host.direct(directed.checked), { signal })
+  slow.addEventListener('input', () => host.slowTo(Number(slow.value)), { signal })
+  for (const range of [slider, slow]) range.addEventListener('change', backToGame, { signal })
   lab.addEventListener('click', event => {
     const button = (event.target as Element).closest('button')
     if (button === toggle) open()
     else if (button?.dataset.lab === 'options') host.openOptions()
     else if (button) act(button)
-    if (event.target !== slider && event.target !== target && button?.dataset.lab !== 'options') backToGame()
+    if (!untouched(event.target) && button?.dataset.lab !== 'options') backToGame()
   }, { signal })
   // Keep the game from reading the panel as driving input. Key releases still
   // pass, so a pedal held while clicking here cannot stick.
   for (const type of ['pointerdown', 'keydown']) lab.addEventListener(type, event => event.stopPropagation(), { signal })
-  lab.addEventListener('mousedown', event => { if (event.target !== slider && event.target !== target) event.preventDefault() }, { signal })
+  lab.addEventListener('mousedown', event => { if (!untouched(event.target)) event.preventDefault() }, { signal })
   window.addEventListener('keydown', event => {
     if (event.code !== 'F2' || event.repeat) return
     event.preventDefault()

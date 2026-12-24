@@ -7,6 +7,7 @@ import { coughing, createHarm, suffer } from './damage.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
+import { createWreck, stepWreck } from './wreck.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 import { surfaces, type TerrainMap } from './surfaces.ts'
 
@@ -56,7 +57,7 @@ export function createMotion(point: TrackPoint, heading: number, ground: Elevati
     failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, combos: 0, comboPlan: 0, held: 0, heldFor: 0, extras: 0, extraPlan: 0, cylinders: 4, missPhase: 0,
     seized: false,
     ...createCrashState(seed, obstacles),
-    flight: createFlight(), harm: createHarm(),
+    flight: createFlight(), harm: createHarm(), wreck: createWreck(),
   }
 }
 
@@ -294,6 +295,7 @@ function struggle(car: Motion, input: DriveInput, dt: number) {
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const travel = move(car, input, dt)
   suffer(car, dt)
+  stepWreck(car, dt)
   return travel
 }
 

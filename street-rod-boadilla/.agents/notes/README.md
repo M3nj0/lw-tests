@@ -129,3 +129,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Shake the parts loose](2026-12-24-loose-parts.md)
 - [Limp on hurt wheels](2026-12-24-limping-wheels.md)
 - [Burst the radiator](2026-12-24-burst-radiator.md)
+- [Slow motion on destructive crashes](2026-12-24-crash-slow-motion.md)

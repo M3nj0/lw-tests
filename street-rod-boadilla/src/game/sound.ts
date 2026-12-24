@@ -66,6 +66,11 @@ export function boomLevels(strength: number) {
     ring: 1.2 + over, duck: 1 - .75 * level, lull: .25 + .5 * over, second: over ? .55 + .3 * over : 0 }
 }
 
+// How far slow motion pulls every pitch down, and the frequency above which it swallows the sound, at a share of the normal speed.
+export function slowLevels(rate: number) {
+  return { cents: Math.round(540 * Math.log2(rate)), open: rate >= 1 ? Infinity : 700 * 24 ** Math.max(0, (rate - .15) / .85) }
+}
+
 // Two low notes count her in. The third is an octave higher and long: the jacket comes down and the clock starts.
 export const beepNotes = { ready: { pitch: 523.25, seconds: .35 }, go: { pitch: 1046.5, seconds: .95 } }
 
@@ -83,8 +88,10 @@ export function createVoices(ctx: BaseAudioContext) {
     return node
   }
 
+  const filters: BiquadFilterNode[] = []
   function filter(type: BiquadFilterType, frequency: number, output: AudioNode) {
     const node = ctx.createBiquadFilter()
+    filters.push(node)
     node.type = type
     node.frequency.value = frequency
     node.Q.value = .7
@@ -101,7 +108,10 @@ export function createVoices(ctx: BaseAudioContext) {
   // Leave headroom for the compressor's automatic makeup gain.
   const output = gain(ctx.destination)
   output.gain.value = .58
-  master.connect(output)
+  // Closed in slow motion. Fully open it lets everything pass.
+  const veil = filter('lowpass', ctx.sampleRate / 2, output)
+  veil.Q.value = 0
+  master.connect(veil)
   const volume = gain(master)
   let outputLevel = 1
   // Everything but the explosions. It ducks under each one, as ears do.
@@ -349,6 +359,8 @@ export function createVoices(ctx: BaseAudioContext) {
   }
   const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...stone, ...pipe, ...toll, ...trunk, weight, wander, ...tones]
   for (const source of sources) source.start()
+  // What slow motion pulls down. The scream of the bodywork keeps its own wandering on top.
+  const pitches = [...sources, ...filters.filter(node => node !== veil)].map(({ detune }) => detune)
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
     clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, screech.gain, cobbles.gain, crunch.gain, turf.gain, kerb.gain, leaves.gain, tube.gain, iron.gain, glass.gain, tinkle.gain, wood.gain, ...tones.map(tone => tone.frequency),
@@ -560,6 +572,12 @@ export function createVoices(ctx: BaseAudioContext) {
       tick.gain.setTargetAtTime(0, at + .002, .02)
     },
     pop(strength: number, time?: number) { bang(popLevels(strength), time) },
+    // The voice of slow motion, at a share of the normal speed: everything sinks and goes dark, and snaps back at 1.
+    slow(rate: number, time = ctx.currentTime) {
+      const at = Math.max(time, last), { cents, open } = slowLevels(rate), quick = rate === 1 ? .025 : .04
+      for (const detune of pitches) detune.setTargetAtTime(cents, at, quick)
+      veil.frequency.setTargetAtTime(Math.min(ctx.sampleRate / 2, open), at, quick)
+    },
     fade() {
       volume.gain.setTargetAtTime(0, ctx.currentTime, .009)
     },
@@ -583,7 +601,7 @@ export function drivingSound(signal: AbortSignal) {
   let voices: ReturnType<typeof createVoices> | undefined
   let suspendTimer = 0
   let playing = false
-  let volume = 1
+  let volume = 1, pace = 1
 
   function dispose() {
     clearTimeout(suspendTimer)
@@ -603,6 +621,7 @@ export function drivingSound(signal: AbortSignal) {
           context = new AudioContext()
           voices = createVoices(context)
           voices.setVolume(volume)
+          if (pace !== 1) voices.slow(pace)
         } catch {
           dispose()
           return
@@ -623,6 +642,11 @@ export function drivingSound(signal: AbortSignal) {
     setVolume(level: number) {
       volume = Math.max(0, Math.min(1, level))
       voices?.setVolume(volume)
+    },
+    slow(rate: number) {
+      if (rate === pace) return
+      pace = rate
+      voices?.slow(rate)
     },
     bang(levels: BangLevels) {
       if (playing && context?.state === 'running') voices?.bang(levels)
