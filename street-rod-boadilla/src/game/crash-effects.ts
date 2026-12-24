@@ -9,6 +9,7 @@ import type { Particles } from './particles.ts'
 import type { StonePart } from './stone-parts.ts'
 import type { BangLevels } from './sound.ts'
 import type { GroundScars } from './ground-scars.ts'
+import type { FallShadows } from './fall-shadows.ts'
 
 const up = new THREE.Vector3(0, 1, 0)
 const streaksPerModel = 3
@@ -31,7 +32,7 @@ type Moved = {
   turn: THREE.Quaternion                  // where it stands or flies now
   target?: THREE.Quaternion; age: number  // of a leaning one, and the seconds since it was pushed over
   half: number
-  bounces: number                         // seen so far
+  bounces: number; knocks: number         // seen so far
 }
 
 export function outcomeOf({ kind, outcome }: Contact): OutcomeId {
@@ -85,20 +86,26 @@ export const impacts: Record<CrashTier, Impact> = {
   },
   scrape: {
     knock: .5, thud: 0, clang: 0, boom: 0, grate: [.3, .25],
-    beat: { shake: .42 }, puffs: 12, chips: 2, sparks: 0,
+    beat: { shake: .42 }, puffs: 18, chips: 4, sparks: 20,
   },
   hit: {
     knock: .85, thud: .35, clang: .25, boom: 0, bang: { crack: .55, thump: .5, decay: .05 }, grate: [.5, .3],
-    beat: { shake: .72, push: .5, hold: .12, attack: .04, release: .45 }, puffs: 18, chips: 5, sparks: 6,
+    beat: { shake: .72, push: .5, hold: .12, attack: .04, release: .45 }, puffs: 20, chips: 6, sparks: 20,
   },
   crash: {
     knock: 1, thud: .8, clang: .6, boom: 0, bang: { crack: 1.1, thump: 1, decay: .1, hold: .02 }, grate: [.8, .4],
-    beat: { shake: 1, push: 1, roll: .05, rise: -.15, hold: .2, attack: .04, release: .7 }, puffs: 24, chips: 9, sparks: 14,
+    beat: { shake: 1, push: 1, roll: .05, rise: -.15, hold: .2, attack: .04, release: .7 }, puffs: 24, chips: 9, sparks: 24,
   },
   wreck: {
     knock: 1, thud: 1, clang: .9, boom: .6, bang: { crack: 1.4, thump: 1.2, decay: .14, hold: .03 }, grate: [1, .55],
-    beat: { shake: 1.25, shakeHold: .12, push: 1.4, roll: .09, rise: -.3, fov: 3, hold: .28, attack: .04, release: .9 }, puffs: 30, chips: 15, sparks: 26,
+    beat: { shake: 1.25, shakeHold: .12, push: 1.4, roll: .09, rise: -.3, fov: 3, hold: .28, attack: .04, release: .9 }, puffs: 30, chips: 15, sparks: 32,
   },
+}
+
+// What comes out of the ground is a crash to look at, however little speed it took.
+export function showOf(contact: Contact): CrashTier {
+  const outcome = outcomeOf(contact)
+  return contact.tier === 'hit' && (outcome === 'tear' || outcome === 'launch' || outcome === 'overhead') ? 'crash' : contact.tier
 }
 
 // The rare flights take the eye with them: up after the stone, and back to where it lands.
@@ -108,12 +115,13 @@ const flights: Partial<Record<OutcomeId, Beat>> = {
 }
 
 // Presentation only. It watches the drive for new contacts and shows what each did. It never writes the drive.
-export function createCrashEffects({ models, scars, car, particles, debris, sound, camera, refreshShadows, random = Math.random }: {
+export function createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera, refreshShadows, random = Math.random }: {
   models: ReadonlyMap<number, THREE.Object3D>  // of the obstacles, by id
   scars: Pick<GroundScars, 'mark' | 'clear'>
   car: { scratch(mark: Scratch): unknown; polish(): void }
   particles: Pick<Particles, 'emit'>
   debris: Pick<Debris, 'throw'>
+  shadows: Pick<FallShadows, 'cast' | 'clear'>
   sound: CrashSound
   camera: { direct(beat: Beat, scale?: number): void }
   refreshShadows(): void
@@ -129,7 +137,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
     let entry = moved.get(id)
     const model = models.get(id)
     if (entry || !model) return entry
-    entry = { model, position: model.position.clone(), quaternion: model.quaternion.clone(), turn: model.quaternion.clone(), age: 0, half, bounces: 0 }
+    entry = { model, position: model.position.clone(), quaternion: model.quaternion.clone(), turn: model.quaternion.clone(), age: 0, half, bounces: 0, knocks: 0 }
     moved.set(id, entry)
     return entry
   }
@@ -162,7 +170,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
   // Everything that a blow throws about, wherever it lands on the car.
   function burst(drive: Drive, contact: Contact) {
     const { ahead, right, normalAhead, normalRight, tier, top, closing, sliding } = contact
-    const { knock, thud, clang, boom, bang, grate, beat, puffs, chips, sparks } = impacts[tier]
+    const { knock, thud, clang, boom, bang, grate, beat, puffs, chips, sparks } = impacts[showOf(contact)]
     const cos = Math.cos(drive.heading), sin = Math.sin(drive.heading)
     const x = drive.point[0] + ahead * cos - right * sin, z = drive.point[1] + ahead * sin + right * cos
     const y = drive.bodyY + Math.max(.25, Math.min(.6, top - .1))
@@ -185,16 +193,22 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
     // Dust that rises over the bonnet has to travel with the car, or it passes the camera before it shows.
     const lift = 1.2 + 2.6 * Math.min(1, closing / 30)
     // The body of the car hides a blow on either end, so most of that dust squirts out to both sides.
-    const squirt = Math.abs(normalAhead) * (5.2 + 2.4 * Math.min(1, closing / 25)), size = tier === 'tap' ? .5 : tier === 'scrape' ? .75 : 1
+    const squirt = Math.abs(normalAhead) * (tier === 'tap' ? 3 : 6 + 1.6 * Math.min(1, closing / 25)), size = tier === 'tap' ? .5 : 1
     for (let i = 0; i < puffs * force; i++) {
       const fan = (i % 2 ? 1 : -1) * squirt * (.25 + .85 * random()) - right * Math.abs(normalAhead)
       dust(x, y, z, 1, .72 * drive.vx + outX - fan * sin, .72 * drive.vz + outZ + fan * cos, lift, .7, false, size)
     }
     rubble('graniteChip', Math.floor(chips * force), x, y, z, drive.vx + 2 * outX, drive.vz + 2 * outZ, 1.6 * lift, 1.8)
-    for (let i = 0; i < sparks; i++) particles.emit({
-      x, y, z, vx: .8 * drive.vx + spread(5), vy: 1 + 4 * random(), vz: .8 * drive.vz + spread(5),
-      shape: 1, glow: 1, r: 1, g: .72, b: .35, alpha: 1, size: .03, grow: .03, life: .2 + .35 * random(), drag: .6, lift: -9.8,
-    })
+    // A slow scrape throws few sparks, so each has to show.
+    const glint = tier === 'scrape' ? .055 : .035
+    // Sparks leave along the bodywork. From a blow on either end they shoot out past both flanks, where the car does not hide them.
+    for (let i = 0; i < Math.round(sparks * force); i++) {
+      const fan = (i % 2 ? 1 : -1) * Math.abs(normalAhead) * (3 + 5 * random()), fly = tier === 'scrape' ? 1.5 : 5
+      particles.emit({
+        x, y, z, vx: .8 * drive.vx + spread(fly) - fan * sin, vy: 1 + 4 * random(), vz: .8 * drive.vz + spread(fly) + fan * cos,
+        shape: 1, glow: 1, r: 1, g: .72, b: .35, alpha: 1, size: glint, grow: glint, life: .25 + .4 * random(), drag: .6, lift: -9.8,
+      })
+    }
   }
 
   // The pit throws up soil and broken paving where the stone stood.
@@ -213,6 +227,14 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
     if (force * near > .12) camera.direct({ shake: .9 * force * near + .15 })
     dust(body.x, body.y - body.radius, body.z, 4 + Math.round(12 * force), .35 * body.vx, .35 * body.vz, .8 + 1.4 * force, 1 + force, false, .8 + .4 * force)
     if (force > .3) rubble('graniteChip', Math.round(5 * force), body.x, body.y, body.z, .5 * body.vx, .5 * body.vz, 2 + 2 * force, 1.4)
+  }
+
+  // Granite against granite.
+  function clack(drive: Drive, body: Loose) {
+    const near = 1 / (1 + Math.hypot(body.x - drive.point[0], body.z - drive.point[1]) / 14), force = Math.min(1, body.clout / 10)
+    sound.knock((.25 + .7 * force) * near)
+    dust(body.x, body.y, body.z, 2 + Math.round(8 * force), .3 * body.vx, .3 * body.vz, .8 + force, .8, false, .7)
+    rubble('graniteChip', Math.round(5 * force), body.x, body.y, body.z, .5 * body.vx, .5 * body.vz, 2, 1.6)
   }
 
   function streak(drive: Drive, { obstacle, normalAhead, normalRight }: Contact) {
@@ -250,7 +272,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
       if (!entry || !body) return
       entry.target = undefined
       entry.turn.copy(entry.model.quaternion)
-      // The shadows of the map are drawn once. A piece in flight has none, and it gets a new one where it stops.
+      // The shadows of the map are drawn once. A piece in flight has a soft spot instead, and it gets a new one where it stops.
       cast(entry.model, false)
       erupt(drive, contact, entry.position.x, entry.position.y, entry.position.z)
       const flight = flights[outcome]
@@ -261,7 +283,9 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
 
   function fly(entry: Moved, body: Loose, seconds: number, fraction: number) {
     const { model, turn, half } = entry
-    if (body.resting && model.children[0]?.castShadow) return
+    const drawn = model.children[0]?.castShadow
+    if (body.resting && drawn) return
+    if (drawn) cast(model, false)
     const pace = Math.hypot(body.vx, body.vz)
     // End over end about the level line across its way.
     if (pace > .05) axis.set(body.vz / pace, 0, -body.vx / pace)
@@ -280,7 +304,9 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
     model.position.set(
       THREE.MathUtils.lerp(body.px, body.x, fraction), THREE.MathUtils.lerp(body.py, body.y, fraction), THREE.MathUtils.lerp(body.pz, body.z, fraction),
     ).sub(centre)
-    if (body.resting && own.copy(up).applyQuaternion(turn).dot(axis) > .999) cast(model, true)
+    own.copy(up).applyQuaternion(turn)
+    if (body.resting && own.dot(axis) > .999) cast(model, true)
+    else shadows.cast(centre.x + model.position.x, centre.y + model.position.y, centre.z + model.position.z, Math.atan2(own.z, own.x), body.radius + (half - body.radius) * Math.hypot(own.x, own.z), body.radius)
   }
 
   return {
@@ -305,6 +331,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
       if (rubbing > .05 || grating) sound.grate(.8 * rubbing)
       grating = rubbing > .05
       if (!moved.size) return
+      shadows.clear()
       for (const [, entry] of moved) {
         if (!entry.target) continue
         // It gives way, swings past its new place and settles.
@@ -320,6 +347,8 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
         const entry = moved.get(body.id)
         if (!entry) continue
         fly(entry, body, seconds, fraction)
+        if (body.knocks > entry.knocks) clack(drive, body)
+        entry.knocks = body.knocks
         if (body.bounces === entry.bounces) continue
         if (body.bounces > entry.bounces) land(drive, body)
         // What falls from high up cracks the road.
@@ -338,6 +367,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
         cast(model, true)
       }
       moved.clear()
+      shadows.clear()
       for (const mesh of streaks.splice(0)) mesh.removeFromParent()
       car.polish()
       scars.clear()

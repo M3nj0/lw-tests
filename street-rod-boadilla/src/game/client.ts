@@ -18,6 +18,7 @@ import { createFireballs } from './fireball.ts'
 import { createFlash } from './flash.ts'
 import { createGroundDecals } from './ground-decals.ts'
 import { createGroundScars } from './ground-scars.ts'
+import { createFallShadows } from './fall-shadows.ts'
 import { createProps } from './props.ts'
 import { endingMask } from './failure.ts'
 import { createDrivingGround } from './ground.ts'
@@ -226,9 +227,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
     for (const { model } of map.bollards) addBollard(model)
     const scars = createGroundScars(surface)
-    map.scene.add(scars.group)
-    active.addEventListener('abort', scars.dispose, { once: true })
-    const crashes = createCrashEffects({ models: standing, scars, car, particles, debris, sound, camera: chase, refreshShadows: map.refreshShadows })
+    const shadows = createFallShadows(surface)
+    map.scene.add(scars.group, shadows.mesh)
+    for (const { dispose } of [scars, shadows]) active.addEventListener('abort', dispose, { once: true })
+    const crashes = createCrashEffects({ models: standing, scars, car, particles, debris, shadows, sound, camera: chase, refreshShadows: map.refreshShadows })
     active.addEventListener('abort', crashes.dispose, { once: true })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)

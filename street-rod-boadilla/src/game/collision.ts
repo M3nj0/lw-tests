@@ -91,6 +91,7 @@ export type Loose = Obstacle & {
   age: number
   ghost: number                           // seconds during which the car cannot touch it again
   bounces: number; thud: number           // how often it struck the ground, and how fast the last time, in m/s
+  knocks: number; clout: number           // how often it struck another obstacle, and how fast the last time, in m/s
   rolling: boolean; resting: boolean
   // A rare flight aims at a spot that keeps its distance from the car until shortly before it lands.
   flight: number; aimAhead: number; aimRight: number; aimHeading: number
@@ -363,7 +364,7 @@ function uproot(car: Body, obstacle: Obstacle, contact: Contact, id: OutcomeId, 
     vx: alongX * pace + .25 * slideX - wide * Math.sin(car.heading), vz: alongZ * pace + .25 * slideZ + wide * Math.cos(car.heading),
     vy: (2.8 + .13 * closing) * (.85 + .3 * chance(3)),
     spin: (4 + .3 * closing) * (.8 + .4 * chance(4)),
-    age: 0, ghost: .35, bounces: 0, thud: 0, rolling: false, resting: false,
+    age: 0, ghost: .35, bounces: 0, thud: 0, knocks: 0, clout: 0, rolling: false, resting: false,
     flight: 0, aimAhead: 0, aimRight: 0, aimHeading: car.heading + car.sideslip + (car.forwardSpeed < 0 ? Math.PI : 0),
   }
   if (id === 'launch') {
@@ -404,8 +405,95 @@ function place(body: Loose) {
   body.bz = z + ez
 }
 
+type Gap = { gap: number; x: number; z: number } // metres between two shapes, and the unit vector from the second to the first
+
+// The point of a segment nearest to a point, as the gap between both.
+function nearer(px: number, pz: number, shape: Shape, sign: number, out: Gap) {
+  const dx = shape.bx - shape.ax, dz = shape.bz - shape.az
+  const t = clamp(((px - shape.ax) * dx + (pz - shape.az) * dz) / (dx * dx + dz * dz || 1))
+  const x = px - shape.ax - t * dx, z = pz - shape.az - t * dz, distance = Math.hypot(x, z)
+  if (distance >= out.gap) return
+  out.gap = distance
+  out.x = sign * x / (distance || 1)
+  out.z = sign * z / (distance || 1)
+}
+
+export function gapBetween(a: Shape, b: Shape, out: Gap) {
+  const side = (s: Shape, x: number, z: number) => (s.bx - s.ax) * (z - s.az) - (s.bz - s.az) * (x - s.ax)
+  if (side(a, b.ax, b.az) * side(a, b.bx, b.bz) < 0 && side(b, a.ax, a.az) * side(b, a.bx, a.bz) < 0) {
+    // They cross. Leave the way the centres lie.
+    const x = (a.ax + a.bx - b.ax - b.bx) / 2, z = (a.az + a.bz - b.az - b.bz) / 2, distance = Math.hypot(x, z)
+    out.gap = -a.radius - b.radius
+    out.x = distance ? x / distance : 1
+    out.z = distance ? z / distance : 0
+    return out
+  }
+  out.gap = Infinity
+  nearer(a.ax, a.az, b, 1, out)
+  nearer(a.bx, a.bz, b, 1, out)
+  nearer(b.ax, b.az, a, -1, out)
+  nearer(b.bx, b.bz, a, -1, out)
+  out.gap -= a.radius + b.radius
+  return out
+}
+
+const around: Obstacle[] = []
+const between: Gap = { gap: 0, x: 0, z: 0 }
+// Granite against granite gives back a third, and the scrape takes some of the rest.
+const ring = .35, scour = .85
+
+// Whether a loose body is as high as an obstacle. A tumbling one reaches further up and down than a rolling one.
+function level(body: Loose, bottom: number, top: number) {
+  const tall = body.rolling ? body.radius : .7 * body.half
+  return body.y - tall < top && body.y + tall > bottom
+}
+
+// Stop a loose body at what stands or lies in its way. It moves up to half a metre in a tick, so the way is walked in short steps.
+function block(car: Pick<Body, 'loose' | 'obstacles' | 'gone'>, body: Loose) {
+  const wayX = body.x - body.px, wayZ = body.z - body.pz, way = Math.hypot(wayX, wayZ)
+  around.length = 0
+  car.obstacles.near(body.x, body.z, body.half + way + .3, around)
+  for (const other of car.loose) if (other !== body && Math.hypot(other.x - body.x, other.z - body.z) < 1.5 + way) around.push(other)
+  if (!around.length) return
+  const steps = Math.max(1, Math.ceil(way / .12))
+  for (let i = 1; i <= steps; i++) {
+    body.x = body.px + wayX * i / steps
+    body.z = body.pz + wayZ * i / steps
+    place(body)
+    for (const obstacle of around) {
+      const other = 'spin' in obstacle ? obstacle as Loose : undefined
+      if (!other && car.gone.includes(obstacle.id)) continue
+      if (!level(body, obstacle.base + obstacle.bottom, obstacle.base + obstacle.top) || gapBetween(body, obstacle, between).gap >= 0) continue
+      const { gap, x, z } = between
+      const vx = body.vx - (other?.vx ?? 0), vz = body.vz - (other?.vz ?? 0), closing = -(vx * x + vz * z)
+      body.x -= gap * x
+      body.z -= gap * z
+      if (closing > 0) {
+        // Two loose ones share the blow. What stands in the ground gives nothing.
+        const push = (1 + ring) * closing * (other ? .5 : 1), slide = other ? 1 : scour
+        body.vx = slide * (body.vx + closing * x) + (push - closing) * x
+        body.vz = slide * (body.vz + closing * z) + (push - closing) * z
+        body.spin *= .6
+        body.flight = 0
+        if (closing > .4) {
+          body.knocks++
+          body.clout = closing
+          if (other) {
+            other.vx -= push * x
+            other.vz -= push * z
+            other.flight = 0
+            other.resting = false
+          }
+        }
+      }
+      place(body)
+      return
+    }
+  }
+}
+
 // Move everything that is loose through one tick. At rest it costs nothing.
-export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 'vz'>, dt: number) {
+export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 'vz' | 'obstacles' | 'gone'>, dt: number) {
   for (const body of car.loose) {
     if (body.ghost > 0) body.ghost -= dt
     body.px = body.x
@@ -423,6 +511,7 @@ export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 
     body.x += body.vx * dt
     body.y += body.vy * dt
     body.z += body.vz * dt
+    block(car, body)
     const height = car.ground(body.x, body.z)
     const floor = (Number.isFinite(height) && height !== missing ? height : body.y - 1) + (body.rolling ? body.radius : 1.35 * body.radius)
     if (body.y <= floor) {

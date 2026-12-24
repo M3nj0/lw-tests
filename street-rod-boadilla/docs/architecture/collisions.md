@@ -64,7 +64,7 @@ A bollard that already leans draws as if the blow were 40% faster, so 29 km/h te
 
 ## Loose obstacles
 
-A torn-out bollard moves to `loose` on the drive, and its id goes to `gone`, so its old place is free. `stepLoose` moves it on the tick: gravity, bounces that keep 32% of the fall and 70% of the way, then rolling until it stops. It stays there for the rest of the run, at no further cost. After the finish the client keeps calling `stepLoose`, so a bollard in the air still comes down.
+A torn-out bollard moves to `loose` on the drive, and its id goes to `gone`, so its old place is free. `stepLoose` moves it on the tick: gravity, bounces that keep 32% of the fall and 70% of the way, then rolling until it stops. It stays there for the rest of the run, at no further cost, until something knocks it again. Obstacles that still stand, and other loose bodies, stop it: `block` walks its way in steps of 12 cm and looks only at the grid cells around it. It gives back 35% of the blow, two loose ones share it, and a rare flight that hits something falls from there. `knocks` and `clout` tell the presentation, which answers with a knock, dust and chips. After the finish the client keeps calling `stepLoose`, so a bollard in the air still comes down.
 
 A loose bollard is an obstacle of kind `looseBollard` with a collider that lies across its way. The car sweeps against its motion too. For a moment after each blow the car cannot touch it, so that one hit does not count several times.
 
@@ -72,7 +72,7 @@ A rare flight has to land in view at any speed. Until 0.3 s before it lands, it 
 
 ## What is shown
 
-[crash-effects.ts](../../src/game/crash-effects.ts) watches the drive for new contacts and moves the models. It never writes the drive. [ground-scars.ts](../../src/game/ground-scars.ts) holds up to 40 pits and 40 cracks in two draw calls. `reset()` puts every model back in its place for the next drive. The shadow map of the world is drawn once, so a bollard casts no shadow in flight, and a new one is drawn where it stops.
+[crash-effects.ts](../../src/game/crash-effects.ts) watches the drive for new contacts and moves the models. It never writes the drive. [ground-scars.ts](../../src/game/ground-scars.ts) holds up to 40 pits and 40 cracks in two draw calls. `reset()` puts every model back in its place for the next drive. The shadow map of the world is drawn once, so it cannot follow a bollard in flight. [fall-shadows.ts](../../src/game/fall-shadows.ts) puts a soft spot under it instead, longer or shorter with its tumbling and fainter the higher it flies, in one draw call. The shadow map is drawn again where it stops.
 
 ### Sound, camera and dust
 
@@ -81,12 +81,12 @@ A rare flight has to land in view at any speed. Until 0.3 s before it lands, it 
 | Tier | Sound | Shake | Push, roll | Puffs, chips, sparks |
 | --- | --- | --- | --- | --- |
 | `tap` | A soft knock. | 0.2 | none | 3, 0, 0 |
-| `scrape` | A dull stone knock and a short grate. | 0.42 | none | 12, 2, 0 |
-| `hit` | A louder knock, a crack and a little sheet metal. | 0.72 | 0.5 m, none | 18, 5, 6 |
-| `crash` | The same, harder, with a heavy thud. | 1 | 1 m, 0.05 rad | 24, 9, 14 |
-| `wreck` | All of it over a low boom. | 1.25 | 1.4 m, 0.09 rad | 30, 15, 26 |
+| `scrape` | A dull stone knock and a short grate. | 0.42 | none | 18, 4, 20 |
+| `hit` | A louder knock, a crack and a little sheet metal. | 0.72 | 0.5 m, none | 20, 6, 20 |
+| `crash` | The same, harder, with a heavy thud. | 1 | 1 m, 0.05 rad | 24, 9, 24 |
+| `wreck` | All of it over a low boom. | 1.25 | 1.4 m, 0.09 rad | 30, 15, 32 |
 
-The body hides a blow on the front from the chase camera. Most of that dust therefore squirts out to both sides and keeps 72% of the speed of the car, so it rolls past the flanks. A pit throws up dark soil, clods and paving shards, which pass the camera. Each landing thuds, shakes and raises dust by the force of the fall and its distance. The rare flights tilt the camera up and draw it back.
+The body hides a blow on the front from the chase camera. Most of that dust therefore squirts out to both sides and keeps 72% of the speed of the car, so it rolls past the flanks. The sparks shoot out to both sides for the same reason. A bollard that comes out gets the row of a `crash` even when the blow was only a `hit`, because `showOf` looks at the outcome too. A pit throws up dark soil, clods and paving shards, which pass the camera. Each landing thuds, shakes and raises dust by the force of the fall and its distance. The rare flights tilt the camera up and draw it back.
 
 The pieces are [stone parts](../../src/game/stone-parts.ts): granite chips, paving shards and clods. They share the [debris pool](../../src/game/debris.ts) with the engine parts and strike no sparks when they bounce. The grating lasts while the body rubs along a stone and stops when the drive stops ticking.
 

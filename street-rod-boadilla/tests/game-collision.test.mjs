@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createObstacles, crashTier, footprint, heightBand, kinds, tapSlide, tapSpeed, tiers, zoneAt, zones } from '../src/game/collision.ts'
+import { createObstacles, crashTier, footprint, gapBetween, heightBand, kinds, stepLoose, tapSlide, tapSpeed, tiers, zoneAt, zones } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { Group, Mesh, MeshBasicMaterial, BoxGeometry, Vector3 } from 'three'
 import { createRallyCar } from '../src/rally-car.ts'
-import { createCrashEffects, scratchOf } from '../src/game/crash-effects.ts'
+import { createCrashEffects, impacts, scratchOf } from '../src/game/crash-effects.ts'
 import { createDebris } from '../src/game/debris.ts'
 import { createGroundScars } from '../src/game/ground-scars.ts'
 import { approach, stageImpact, stageSpeeds } from '../src/game/dev/crash-stage.ts'
@@ -17,13 +17,13 @@ const radius = .15
 
 // Every device that a crash can use, with a note of each call.
 function stage() {
-  const calls = { knock: [], thud: [], grate: [], bang: [], clang: [], boom: [], puffs: [], chunks: [], beats: [] }
+  const calls = { knock: [], thud: [], grate: [], bang: [], clang: [], boom: [], puffs: [], chunks: [], spots: [], beats: [] }
   const note = name => (...args) => { calls[name].push(args) }
   return {
     calls,
     devices: {
       sound: Object.fromEntries(['knock', 'thud', 'grate', 'bang', 'clang', 'boom'].map(name => [name, note(name)])),
-      particles: { emit: note('puffs') }, debris: { throw: note('chunks') }, camera: { direct: note('beats') }, random: () => .5,
+      particles: { emit: note('puffs') }, debris: { throw: note('chunks') }, shadows: { cast: note('spots'), clear() {} }, camera: { direct: note('beats') }, random: () => .5,
     },
   }
 }
@@ -561,4 +561,66 @@ test('the body swings back once or twice and comes to rest', () => {
       assert.ok(Math.abs(peak(values.slice(200))) < 1, `${zone} ${kmh}: ${peak(values.slice(200))} after 1.7 s`)
     }
   }
+})
+
+test('a loose bollard cannot pass through the obstacles that still stand', () => {
+  let knocked = 0
+  for (const kmh of [44, 70, 110, 220]) for (let i = 0; i < 24; i++) {
+    const { car, at, obstacles } = staged('front', kmh, i + 1)
+    // A row across its way.
+    const wall = []
+    for (let j = -5; j <= 5; j++) wall.push([at[0] + 4, at[1] + j * .7])
+    for (const point of wall) obstacles.add({ kind: 'bollard', at: point, radius, base: 0, bottom: 0, top: 40 })
+    car.crashPlan = outcomes.tear
+    run(car, 90, coast, () => {
+      const [body] = car.loose
+      if (!body) return
+      for (const value of [body.x, body.y, body.z, body.vx, body.vz]) assert.ok(Number.isFinite(value))
+      assert.ok(body.x < at[0] + 4 + .2, `${kmh} km/h, seed ${i + 1}: ${body.x - at[0]}`)
+    })
+    knocked += car.loose[0].knocks > 0
+  }
+  assert.ok(knocked > 60, `${knocked}`)
+})
+
+test('a loose bollard that rolls into another one pushes it on, and both come to rest', () => {
+  const { car } = hit('front', 60, { plan: outcomes.tear })
+  const [still] = car.loose
+  const from = [still.x, still.z]
+  const mover = { ...still, id: 99, x: still.x - 2, z: still.z, vx: 6, vz: .1, rolling: true, resting: false }
+  car.loose.push(mover)
+  Object.assign(car, { point: [-500, 0], speed: 0, forwardSpeed: 0, vx: 0, vz: 0 })
+  for (let i = 0; i < 600; i++) {
+    stepLoose(car, dt)
+    assert.ok(gapBetween(mover, still, {}).gap > -.05)
+  }
+  assert.ok(mover.knocks > 0 && Math.hypot(still.x - from[0], still.z - from[1]) > .3)
+  assert.ok(mover.resting && still.resting)
+})
+
+test('two shapes know the gap between them, also when they cross', () => {
+  const line = (ax, az, bx, bz, r) => ({ ax, az, bx, bz, radius: r })
+  const near = (a, b, gap, x, z) => {
+    const found = gapBetween(a, b, {})
+    for (const [value, wanted] of [[found.gap, gap], [found.x, x], [found.z, z]]) assert.ok(Math.abs(value - wanted) < 1e-9, `${value}, not ${wanted}`)
+  }
+  near(line(0, 0, 0, 0, .1), line(3, 0, 3, 0, .2), 2.7, -1, 0)
+  near(line(0, 1, 4, 1, .1), line(2, -3, 2, 0, .2), .7, 0, 1)
+  near(line(-1, .2, 1, .2, .1), line(0, -1, 0, 1, .1), -.2, 0, 1)
+})
+
+test('a bollard that comes out gets the show of a crash, and a loose one drags a shadow along', () => {
+  const slow = shown(48, outcomes.tear), held = shown(32)
+  assert.equal(slow.car.contacts[0].tier, 'hit')
+  assert.deepEqual(slow.calls.bang[0], [impacts.crash.bang])
+  assert.ok(slow.calls.beats[0][0].roll)
+  assert.deepEqual(held.calls.bang[0], [impacts.hit.bang])
+  assert.equal(held.calls.spots.length, 0)
+  assert.ok(slow.calls.spots.length > 20)
+  assert.ok(slow.car.loose[0].resting && slow.calls.spots.length < 590, 'the shadow map takes over where it stops')
+})
+
+test('a scrape on the nose throws sparks out past both flanks', () => {
+  const sparks = shown(stageSpeeds.scrape, 0, 60).calls.puffs.map(([spark]) => spark).filter(({ glow }) => glow)
+  assert.ok(sparks.some(({ vz }) => vz > 2) && sparks.some(({ vz }) => vz < -2))
 })
