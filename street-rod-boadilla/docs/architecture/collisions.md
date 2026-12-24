@@ -137,7 +137,7 @@ Both regimes keep the speed in the same three numbers, `vx`, `verticalSpeed` and
 ### Taking off
 
 - A bollard that comes out under the nose or the tail throws that end up. `liftOf` gives the climb of the whole car: nothing at 40 km/h, 0.6 m/s at 50, 2.4 at 90 and 3.8 at 150. A car that already climbs gets less from the next one, so a row adds up without end. `lift` in the row of the kind scales it.
-- The struck end leaves first, with up to 1.7 rad/s. A blow under a corner also rolls the car away from that corner, a lot more from 110 km/h.
+- The struck end leaves first, with up to 1.7 rad/s. A blow under a corner also rolls the car away from that corner, a lot more from 216 km/h.
 - `takeOff` hands the car over from a climb of 1 m/s. A smaller one goes to the springs.
 - A crest or a kerb that throws the car 35 cm clear of the ground also hands it over, once it still climbs at 2 m/s or hangs at more than 23°. Smaller jumps stay with the springs, and so does every flight of an [engine failure](engine-failures.md).
 
@@ -147,7 +147,7 @@ Gravity is 9.2 m/s², a little less than on Earth, so that the eye can follow th
 
 The ground holds 20 points: the lowest point of each tyre, the bumpers, the belt line, the sills and the edges of the roof. Each touch is an impulse. A tyre rolls forwards and holds on sideways, at 1.5 times its load. Sheet metal slides at 0.58 and gives back 16%. Every blow swallows spin and speed, and none throws the car back up faster than about 2.2 m/s, because a car that bounces like a ball looks light. Nothing on the ground may add energy.
 
-`landed` gives the car back when a wheel comes down on the ground, the nose is within 30° and the sides within 24° of it, the spin is slow, and the car does not travel sideways faster than 8.5 m/s. The springs take the fall in the same tick, with weak dampers for a moment, so the car sinks in and rebounds. Otherwise the box goes on until it lies still. A car at rest off its wheels sleeps in the box and cannot drive.
+`landed` gives the car back when a wheel comes down on the ground, the nose is within 30° and the sides within 24° of it, the spin is slow, and the car does not travel sideways faster than 36 m/s. The springs take the fall in the same tick, with weak dampers for a moment, so the car sinks in and rebounds. Otherwise the box goes on until it lies still. A car at rest off its wheels sleeps in the box and cannot drive.
 
 ### Rolling over
 
@@ -155,16 +155,18 @@ A rollover needs a cause, and the sideways speed decides how far it goes.
 
 | Cause | When |
 | --- | --- |
-| A kerb | Two wheels slide into it faster than 8 m/s across its edge. |
-| Soft ground | Both leading wheels plough sideways through grass or gravel faster than 12 m/s, for 4 to 9 m. |
-| A blow on a flank | A bollard hits the side at 80 to 120 km/h or more. |
+| A kerb | Two wheels slide into it faster than 16 m/s across its edge. |
+| Soft ground | Both leading wheels plough sideways through grass or gravel faster than 30 m/s, for 4 to 9 m. |
+| A blow on a flank | A bollard hits the side at 160 to 240 km/h or more. From about 150 the blow alone can do it. |
 | A landing | The car comes down sideways, or on an edge. |
 
-`trip` stops the wheels at their height while the body goes on. That is a barrel roll once the car slides faster than 14 to 23 m/s, and otherwise the box finds out by itself whether it goes over.
+`trip` stops the wheels at their height while the body goes on. That is a barrel roll once the car slides faster than 28 to 46 m/s, and otherwise the box finds out by itself whether it goes over.
 
-`perform` starts one of the `stunts`: a barrel roll of one to four turns, end over end, or a corkscrew. The speed limits the turns. The spin builds up over 0.3 s, `guide` keeps a roll going until its turns are done, and the car then comes down on its wheels, its roof or a side. A square blow above 160 km/h throws the car end over end in 14% of cases, and one on a corner above 140 km/h turns it like a corkscrew in 22%. The hash of the seed draws these, so the same drive always ends the same way. Rest on its side and rest on its roof exist for the lab, and `flight.plan` forces any of them once.
+The car is hard to roll. Up to 150 km/h, a bollard that it hits from the air lifts it and hardly tips it, and a car that comes down more or less upright straightens out, so that its wheels take the fall. `steadiness` fades both out until 210 km/h. The blows that need more than the 220 km/h of the car, the end over end and the corkscrew, only come from the lab.
 
-Two results are rare. The `hero` rolls once in the air, turns its nose into its way, lands on its wheels and drives on. It takes a blow under a corner above 110 km/h, in 7% of cases, or a slide into a kerb between 12 m/s and the speed of a barrel roll, in 10%. A car that comes to a stop on its side balances there in 35% of cases: `balance` rocks it for 2.2 s, a little further each time, and it falls back on its wheels or over on its roof.
+`perform` starts one of the `stunts`: a barrel roll of one to four turns, end over end, or a corkscrew. The speed limits the turns. The spin builds up over 0.3 s, `guide` keeps a roll going until its turns are done, and the car then comes down on its wheels, its roof or a side. A square blow above 320 km/h throws the car end over end in 14% of cases, and one on a corner above 280 km/h turns it like a corkscrew in 22%. The hash of the seed draws these, so the same drive always ends the same way. Rest on its side and rest on its roof exist for the lab, and `flight.plan` forces any of them once.
+
+Two results are rare. The `hero` rolls once in the air, turns its nose into its way, lands on its wheels and drives on. It takes a blow under a corner above 220 km/h, in 7% of cases, or a slide into a kerb between 24 m/s and the speed of a barrel roll, in 10%. A car that comes to a stop on its side balances there in 35% of cases: `balance` rocks it for 2.2 s, a little further each time, and it falls back on its wheels or over on its roof.
 
 The [failures of the engine](engine-failures.md) never see any of this, and a car on its roof keeps its healthy engine.
 
@@ -201,4 +203,4 @@ The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangle
 
 ## Crash lab
 
-The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 60 and 100, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
+The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 100 and 150, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.

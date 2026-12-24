@@ -320,7 +320,7 @@ test('the rare flights come down in view of the camera at any speed', () => {
       }
       const [{ x, z }] = car.loose, cos = Math.cos(car.heading), sin = Math.sin(car.heading)
       const ahead = (x - car.point[0]) * cos + (z - car.point[1]) * sin, right = (z - car.point[1]) * cos - (x - car.point[0]) * sin
-      assert.ok(ahead > near && ahead < far && Math.abs(right) < 4, `${id} at ${kmh}: ${ahead}, ${right}`)
+      assert.ok(ahead > near && ahead < far && Math.abs(right) < 5, `${id} at ${kmh}: ${ahead}, ${right}`)
       assert.ok(peak > (id === 'launch' ? 7 : 3.5))
       assert.equal(car.contactCount, 1, 'it clears the car on the way')
     }

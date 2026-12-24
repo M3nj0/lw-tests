@@ -1,6 +1,6 @@
 // What the car hits, where on the car, how hard, and what that does to both. Part of the simulation:
 // it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
-import { perform, push, stepFlight, takeOff, toCar, toWay, yieldAt, centre, type Place, type Stunt, type Vehicle } from './chassis.ts'
+import { calmTilt, perform, push, steadiness, tiltOf, stepFlight, takeOff, toCar, toWay, yieldAt, centre, type Place, type Stunt, type Vehicle } from './chassis.ts'
 import { detail, scramble } from './random.ts'
 import { shake } from './suspension.ts'
 
@@ -586,11 +586,11 @@ const toss = { up: 0, pitch: 0, roll: 0, seed: 0, stunt: undefined as Stunt | un
 // Pushed sideways hard enough, it always rolls.
 function drawStunt({ closing, right, normalAhead, seed }: Contact): Stunt | undefined {
   const chance = detail(seed, 0, 21), kmh = closing * 3.6
-  if (Math.abs(normalAhead) < .7) return kmh > 80 + 40 * chance ? 'barrel' : undefined
-  if (Math.abs(right) < .55) return kmh > 160 && chance < .14 ? 'flip' : undefined
-  if (kmh > 140 && chance < .22) return 'corkscrew'
+  if (Math.abs(normalAhead) < .7) return kmh > 160 + 80 * chance ? 'barrel' : undefined
+  if (Math.abs(right) < .55) return kmh > 320 && chance < .14 ? 'flip' : undefined
+  if (kmh > 280 && chance < .22) return 'corkscrew'
   // The rarest one rolls once and drives on.
-  return kmh > 110 && chance > .93 ? 'hero' : undefined
+  return kmh > 220 && chance > .93 ? 'hero' : undefined
 }
 
 function throwUp(car: Body, contact: Contact, lift: number) {
@@ -604,9 +604,9 @@ function throwUp(car: Body, contact: Contact, lift: number) {
   // The struck end leaves first, and the car turns about the other one.
   toss.pitch += Math.sign(ahead) * 1.7 * (1 - Math.exp(-up / 1.3))
   // A blow under a corner also rolls the car away from it.
-  toss.roll += corner * (.22 * up + .11 * Math.max(0, closing - 30)) * (.85 + .3 * detail(seed, 0, 20))
+  toss.roll += corner * (.22 * up + .11 * Math.max(0, closing - 60)) * (.85 + .3 * detail(seed, 0, 20))
   // A car that is pushed sideways into something low trips over it.
-  const over = lift * Math.abs(normalRight) * Math.max(0, closing - 14)
+  const over = lift * Math.abs(normalRight) * Math.max(0, closing - 36)
   if (!over) return
   toss.up += raise(car, .5 + .07 * over)
   toss.roll -= Math.sign(normalRight) * Math.min(5, 1.5 + .13 * over) * (.85 + .3 * detail(seed, 0, 20))
@@ -817,11 +817,18 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
   const rub = sliding > 0 ? Math.min(friction * blow, sliding) / sliding : 0
   // The stone goes away under the car. It must not work like a ramp.
   const pace = Math.hypot(vx, vz), rise = -blow * ny - rub * slideY, light = gives || moving
+  const { pitch, roll } = tiltOf(car, tilt)
   push(car, rx, ry, rz, -blow * nx - rub * slideX, light ? Math.min(rise, liftOf(.8 * pace)) : rise, -blow * nz - rub * slideZ, light ? .25 : 1)
   if (!again && light) {
     // Coming out of the ground it heaves up whatever is above it.
     const up = raise(car, kind.lift * liftOf(Math.max(closing, .6 * pace))) * (ry < .2 ? 1 : .3)
     push(car, rx, ry, rz, 0, up, 0, .16 * (.8 + .4 * detail(seed, 0, 20)))
+  }
+  // Below the speed of a rollover, a stone under an upright car lifts it and hardly tips it.
+  if (!flight.stunt && Math.cos(car.pitch) * Math.cos(car.roll) > .7) {
+    const share = steadiness(pace)
+    tiltOf(car, tilt)
+    calmTilt(car, share * (tilt.pitch - pitch), share * (tilt.roll - roll))
   }
   if (moving) knock(car, moving, blow * hatchMass / kind.mass, nx, nz, x, ox, closing, seed)
   // What holds pushes the car out.
@@ -833,6 +840,7 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
 }
 
 const aside: Place = { x: 0, y: 0, z: 0 }
+const tilt = { pitch: 0, roll: 0 }
 // A direction in the world as the car sees it.
 function toCarWay(car: Body, x: number, y: number, z: number) {
   const { flight } = car

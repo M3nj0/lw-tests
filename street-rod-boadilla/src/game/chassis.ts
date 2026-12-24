@@ -247,6 +247,19 @@ function balance(car: Vehicle, dt: number) {
 // Radians from the heading to the way it goes.
 const wayOff = ({ vx, vz, heading }: Vehicle) => Math.atan2(vz * Math.cos(heading) - vx * Math.sin(heading), vx * Math.cos(heading) + vz * Math.sin(heading))
 
+// How much of the tipping a car is spared at a speed in m/s: all of it up to 150 km/h, and none from 210.
+export const steadiness = (pace: number) => Math.max(0, Math.min(1, (210 - pace * 3.6) / 60))
+
+// A car that comes down more or less upright straightens out, so that its wheels take the fall. One that is rolling goes on.
+function straighten(car: Vehicle, dt: number) {
+  const { flight, pitch, roll } = car
+  if (flight.touching || flight.stunt || car.verticalSpeed > 0 || Math.cos(pitch) * Math.cos(roll) < .6 || Math.abs(car.rollRate) > 1 || Math.abs(car.pitchRate) > 2) return
+  const share = steadiness(Math.hypot(car.vx, car.vz)) * (1 - Math.exp(-4 * dt))
+  // The nose may stay up a little: a vault comes down on its rear wheels first.
+  const nose = Math.max(-.05, Math.min(.2, pitch)) - pitch
+  setRates(car, car.pitchRate + share * (1.5 * nose - car.pitchRate), car.rollRate - share * (1.5 * roll + car.rollRate), car.yawRate)
+}
+
 // Turn a guided roll so that it is through when the car comes down, faster at first.
 function guide(car: Vehicle, dt: number, below: number) {
   const { flight } = car
@@ -286,7 +299,7 @@ function guide(car: Vehicle, dt: number, below: number) {
     if (flight.stunt === 'side' || flight.stunt === 'roof') setRates(car, car.pitchRate, car.rollRate * Math.exp(-7 * dt), car.yawRate * Math.exp(-1.5 * dt))
     flight.left = 0
   }
-  if (!flight.left) return
+  if (!flight.left) return straighten(car, dt)
   // The centre of a car on its side or its roof lies higher.
   const drop = flight.y - below - .9, rest = Math.max(.05, (car.verticalSpeed + Math.sqrt(Math.max(0, car.verticalSpeed ** 2 + 2 * flightGravity * drop))) / flightGravity)
   const rate = 1.35 * flight.left / rest
@@ -297,12 +310,12 @@ function guide(car: Vehicle, dt: number, below: number) {
 }
 
 // m/s sideways from which a wheel that catches on something throws the car over it.
-const tripping = { kerb: 8, soft: 12 }
+const tripping = { kerb: 16, soft: 30 }
 
 // The low outer edge of a car that slides sideways stops, and the rest goes on over it. `aside` is its speed to the right.
 function trip(car: Vehicle, aside: number, share: number, seed: number) {
   const { flight } = car, { plan } = flight, side = Math.sign(aside), sin = Math.sin(car.heading), cos = Math.cos(car.heading)
-  const stunt = plan ?? (Math.abs(aside) > 14 + 9 * detail(seed, 0, 45) ? 'barrel' : Math.abs(aside) > 12 && detail(seed, 0, 46) < .1 ? 'hero' : undefined)
+  const stunt = plan ?? (Math.abs(aside) > 28 + 18 * detail(seed, 0, 45) ? 'barrel' : Math.abs(aside) > 24 && detail(seed, 0, 46) < .1 ? 'hero' : undefined)
   takeOff(car)
   const stop = (stunt ? .5 : 1) * share * aside, reach = .8 * side
   push(car, -sin * reach, -.42, cos * reach, sin * stop, 0, -cos * stop)
@@ -375,6 +388,24 @@ export function push(car: Vehicle, rx: number, ry: number, rz: number, jx: numbe
 }
 // rad/s. Faster than this a car looks like a toy.
 const fastestSpin = 7
+
+// How fast the car turns about its width and about its length, in rad/s. Its turn about the upright axis is left out.
+export function tiltOf(car: Vehicle, out: { pitch: number; roll: number }) {
+  const { flight } = car
+  turn(flight)
+  out.pitch = m[0] * flight.wx + m[3] * flight.wy + m[6] * flight.wz
+  out.roll = m[2] * flight.wx + m[5] * flight.wy + m[8] * flight.wz
+  return out
+}
+
+// Take some of that away.
+export function calmTilt(car: Vehicle, pitch: number, roll: number) {
+  const { flight } = car
+  turn(flight)
+  flight.wx -= pitch * m[0] + roll * m[2]
+  flight.wy -= pitch * m[3] + roll * m[5]
+  flight.wz -= pitch * m[6] + roll * m[8]
+}
 
 // How easily a push along a direction moves a point of the car, compared with its centre of mass, which gives 1.
 export function yieldAt(car: Vehicle, rx: number, ry: number, rz: number, nx: number, ny: number, nz: number) {
@@ -577,7 +608,7 @@ function advance(car: Vehicle, dt: number) {
 }
 
 // Radians from the slope of the ground within which the springs can take the car back, and the rates and the sideways speed that they stand.
-const upright = { pitch: .5, roll: .42, spin: 3.2, turn: 5, aside: 8.5 }
+const upright = { pitch: .5, roll: .42, spin: 3.2, turn: 5, aside: 36 }
 const droop = .12, bump = .09
 
 // Whether the car stands, or is about to land, on its wheels.

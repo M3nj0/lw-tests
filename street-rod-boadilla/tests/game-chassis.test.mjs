@@ -150,9 +150,9 @@ test('every bollard of a row adds to the climb, and one under a corner rolls the
   const one = peak(row.slice(0, 1)), all = peak(row)
   assert.ok(all.hits > 1 && all.height > 1.3 * one.height, `${one.height}, ${all.height}`)
   for (const [zone, side] of [['front-left', -1], ['front-right', 1]]) {
-    const car = rolling(150, [stageImpact(zone, 150, radius)])
-    run(car, .6)
-    assert.ok(side * car.roll > .3, `${zone}: ${car.roll}`)
+    const car = rolling(230, [stageImpact(zone, 230, radius)])
+    run(car, .5)
+    assert.ok(side * car.roll > .1, `${zone}: ${car.roll}`)
   }
 })
 
@@ -215,30 +215,48 @@ function sliding(kmh, slip, terrain) {
 
 test('a fast slide into a kerb trips the car, and a slow one or a straight climb does not', () => {
   const terrain = createTerrainMap([], kerb)
-  for (const kmh of [60, 100]) {
+  for (const kmh of [100, 150]) {
     const car = sliding(kmh, 1.2, terrain)
     let most = 0
     run(car, 6, () => { most = Math.max(most, -car.roll) })
     assert.ok(car.flight.launches > 0 && most > 1, `${kmh}: ${most}`)
   }
-  for (const [kmh, slip] of [[25, 1.2], [120, .15], [60, 0]]) assert.equal(run(sliding(kmh, slip, terrain), 4).flight.launches, 0, `${kmh}, ${slip}`)
+  for (const [kmh, slip] of [[25, 1.2], [60, 1.2], [120, .15], [60, 0]]) assert.equal(run(sliding(kmh, slip, terrain), 4).flight.launches, 0, `${kmh}, ${slip}`)
 })
 
 test('wheels that plough sideways through grass dig in and roll the car', () => {
   const lawn = { liftAt(_a, _b, _c, _d, out) { out.height = 0 }, surfaceAt: () => surfaceNumber.grass }
-  assert.ok(run(sliding(90, 1.25, lawn), 3).flight.launches > 0)
-  assert.equal(run(sliding(40, 1.25, lawn), 3).flight.launches, 0)
-  assert.equal(run(sliding(90, 1.25, { ...lawn, surfaceAt: () => surfaceNumber.asphalt }), 3).flight.launches, 0)
+  assert.ok(run(sliding(160, 1.25, lawn), 3).flight.launches > 0)
+  assert.equal(run(sliding(90, 1.25, lawn), 3).flight.launches, 0)
+  assert.equal(run(sliding(160, 1.25, { ...lawn, surfaceAt: () => surfaceNumber.asphalt }), 3).flight.launches, 0)
 })
 
 test('a violent blow on a flank rolls the car over what it hit', () => {
   for (const [zone, side] of [['left', 1], ['right', -1]]) {
-    const stage = stageImpact(zone, 120, radius)
+    const stage = stageImpact(zone, 200, radius)
     let turned = 0
     const car = rolling(0, [stage])
     Object.assign(car, { speed: stage.speed, sideslip: stage.sideslip, forwardSpeed: stage.speed * Math.cos(stage.sideslip) })
     run(car, 8, () => { if (car.flight.flying) turned += car.rollRate * dt })
     assert.ok(side * turned > 1.5 * Math.PI, `${zone}: ${turned}`)
+  }
+})
+
+test('below the speed of a rollover the car stays on its wheels, whatever it hits', () => {
+  const over = (car, seconds = 8) => {
+    let tipped = false
+    run(car, seconds, () => { tipped ||= upright(car) < 0 })
+    return tipped
+  }
+  for (let seed = 1; seed <= 8; seed++) {
+    for (const kmh of [90, 130, 150]) {
+      assert.ok(!over(rolling(kmh, stageRow(kmh, radius), seed)), `a row at ${kmh}, seed ${seed}`)
+      for (const zone of ['front', 'front-left', 'front-right']) assert.ok(!over(rolling(kmh, [stageImpact(zone, kmh, radius)], seed)), `${zone} at ${kmh}, seed ${seed}`)
+    }
+    const stage = stageImpact('left', 120, radius), car = rolling(0, [stage], seed)
+    Object.assign(car, { speed: stage.speed, sideslip: stage.sideslip, forwardSpeed: stage.speed * Math.cos(stage.sideslip) })
+    assert.ok(!over(car), `a flank at 120, seed ${seed}`)
+    assert.ok(over(rolling(230, [stageImpact('front-left', 230, radius)], seed)), `a corner at 230, seed ${seed}`)
   }
 })
 

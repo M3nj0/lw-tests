@@ -108,3 +108,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Hit things from the air](2026-12-24-air-impacts.md)
 - [Roll the car over](2026-12-24-rollovers.md)
 - [Throw the car up and let it fly](2026-12-24-chassis-flight.md)
+- [Make the car harder to roll](2026-12-24-harder-rollovers.md)
