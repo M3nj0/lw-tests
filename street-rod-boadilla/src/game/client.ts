@@ -389,7 +389,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         requestShift(drive, gear)
         if (gear === selectedGear) selectedGear = drive.gear
       }
+      const waiting = drive.startedAt === undefined
       stepDrive(course, drive, input, tickSeconds)
+      if (waiting && drive.startedAt !== undefined) sound.beep()
       exhaust.observe(drive, tickSeconds)
       effects.observe(drive)
       marks.update(drive)

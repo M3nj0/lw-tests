@@ -90,3 +90,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Start the clock when the jacket comes down](2026-12-24-start-signal.md)
 - [Pamela, the first character](2026-12-24-pamela.md)
 - [Pamela gives the start](2026-12-24-pamela-start.md)
+- [Beep when the jacket comes down](2026-12-24-start-beep.md)

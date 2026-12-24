@@ -100,7 +100,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const scrub = gain(bed), squeal = gain(bed), impact = gain(bed)
   const crack = gain(bed), thump = gain(bed), grind = gain(bed)
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
-  const drag = gain(bed), fire = gain(bed)
+  const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
   const exhaust = filter('lowpass', 240, miss)
@@ -167,6 +167,15 @@ export function createVoices(ctx: BaseAudioContext) {
     partial.connect(clang)
     return partial
   })
+  // The start signal: a clear note with its octave.
+  const tones = [[1046.5, 1], [2093, .35]].map(([frequency, level]) => {
+    const tone = ctx.createOscillator(), share = ctx.createGain()
+    tone.frequency.value = frequency
+    share.gain.value = level
+    tone.connect(share)
+    share.connect(beep)
+    return tone
+  })
   // An explosion: a falling sub, a blast of noise that closes down, crackling
   // debris, and echoes from the buildings on both sides. Soft clipping makes it dense.
   const explosion = ctx.createWaveShaper()
@@ -202,11 +211,11 @@ export function createVoices(ctx: BaseAudioContext) {
     again.connect(delay)
     delay.connect(wall)
   }
-  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet]
+  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...tones]
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain,
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain,
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
   let ringing: Required<BangLevels> & { at: number } = { at: -1, crack: 0, thump: 0, decay: 0, hold: 0 }
@@ -235,7 +244,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       ringing.at = -1
@@ -327,6 +336,12 @@ export function createVoices(ctx: BaseAudioContext) {
       whistle.gain.setTargetAtTime(.12 * level, at, .02)
       whistle.gain.setTargetAtTime(0, at + 2.2, .3)
     },
+    // The jacket comes down and the clock starts.
+    beep(time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      beep.gain.setTargetAtTime(.3, at, .004)
+      beep.gain.setTargetAtTime(0, at + .42, .03)
+    },
     // A loose part touching the road.
     tick(level: number, time = ctx.currentTime) {
       const at = Math.max(time, last)
@@ -411,6 +426,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     tick(level: number) {
       if (playing && context?.state === 'running') voices?.tick(level)
+    },
+    beep() {
+      if (playing && context?.state === 'running') voices?.beep()
     },
     pop(strength: number) {
       if (playing && context?.state === 'running') voices?.pop(strength)

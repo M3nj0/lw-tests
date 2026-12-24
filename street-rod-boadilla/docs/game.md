@@ -2,7 +2,7 @@
 
 Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. The camera circles the parked hatch before the menu opens at the top. Click the driving view during the intro to finish the remaining camera movement within one second. The [game serving guide](game-serving.md) covers the separate game build and map cache.
 
-Choose **Calentar** to practice or **Competir** to race. Select **track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down, and the clock starts at that moment. The route crosses the Nacedero bridge, follows one of the two branches at Mártires and finishes by the Palace.
+Choose **Calentar** to practice or **Competir** to race. Select **track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down. A beep sounds and the clock starts at that moment. The route crosses the Nacedero bridge, follows one of the two branches at Mártires and finishes by the Palace.
 
 | Input | Action |
 | --- | --- |

@@ -38,7 +38,7 @@ Every character is original, never the likeness of a real person. The maintainer
 | The car pulls out | Waves it in with her free hand |
 | 0 to 2.2 s of driving | Raises the jacket, waves it, dances on the spot and laughs |
 | 2.2 to 2.9 s | Stretches up and holds still |
-| 3 s | Brings the jacket down, and the clock starts |
+| 3 s | Brings the jacket down, a beep sounds and the clock starts |
 | After | Jumps, turns after the car and waves goodbye |
 
 The start pose depends only on the time of the drive, so it matches the clock at any frame rate and stops when the game pauses. `signalAt` in the [drive](../../src/game/course.ts) is what starts the clock. She only shows it. The signal does not hold the car: the maintainer chose to leave the player free to go early. She is not drawn or updated beyond 150 m from the camera.
