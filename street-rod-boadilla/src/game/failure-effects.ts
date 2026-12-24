@@ -12,6 +12,7 @@ import type { BangLevels } from './sound.ts'
 
 type FailureSound = {
   bang(levels: BangLevels): void
+  boom(strength: number): void
   pop(strength: number): void
   clang(level: number): void
   steam(level: number): void
@@ -43,6 +44,7 @@ export type ShowContext = {
   reduced: boolean
   random(): number
   beat(beat: Beat): void                 // move the camera, by an amount that grows with the severity
+  shake(amount: number): void            // shake the camera, 0 to 1, whatever the severity
   side: -1 | 1                           // fixed direction for lateral moves of this outcome
 }
 
@@ -97,6 +99,14 @@ function smokeBall(context: ShowContext) {
   }
 }
 
+// Every outcome that blows something up goes through here, so none goes off without
+// its boom and a shake of the camera. `move` adds the outcome's own camera move.
+function explode({ sound, beat, shake }: ShowContext, strength: number, move: Omit<Beat, 'shake'> = {}) {
+  sound.boom(strength)
+  shake(.7 + .3 * strength)
+  beat(move)
+}
+
 const puff: Show = {
   start({ sound, beat }) {
     sound.bang({ crack: 0, thump: .5, decay: .09 })
@@ -116,16 +126,17 @@ const limp: Show = {
   start(context) {
     const { drive, sound, particles, outlets, backward, random } = context
     sound.bang({ crack: .6, thump: .5, decay: .06 })
-    context.beat({ shake: .12, rise: -.15, hold: .4, release: .8 })
+    explode(context, .45, { rise: -.15, hold: .4, release: .8 })
     smokeBall(context)
     for (const outlet of outlets) emitSparks(particles, random, outlet, backward, drive.vx, drive.vz, 8)
   },
 }
 
 const backfireBlast: Show = {
-  start({ drive, sound, car, particles, outlets, backward, reduced, random, beat }) {
+  start(context) {
+    const { drive, sound, car, particles, outlets, backward, reduced, random } = context
     sound.bang({ crack: 1.1, thump: .9, decay: .12, hold: .03 })
-    beat({ shake: .3, push: -.5, fov: 2, hold: .15, attack: .04, release: .5 })
+    explode(context, .8, { push: -.5, fov: 2, hold: .15, attack: .04, release: .5 })
     car.setExhaustHeat(1)
     for (const outlet of outlets) {
       emitSparks(particles, random, outlet, backward, drive.vx, drive.vz, 15)
@@ -191,9 +202,10 @@ function sparks(drive: Drive, particles: ShowContext['particles'], random: () =>
 
 // The front tyres smoke for as long as they stay locked. The marks and the squeal follow from the drive itself.
 const seize: Show = {
-  start({ drive, sound, car, particles, random, beat }) {
+  start(context) {
+    const { drive, sound, car, particles, random } = context
     sound.bang({ crack: .3, thump: 1, decay: .1 })
-    beat({ shake: .3, push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 })
+    explode(context, .5, { push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 })
     const { x, y, z } = car.anchor(anchors.sump, spot)
     sparks(drive, particles, random, { x, y, z }, 20)
   },
@@ -216,11 +228,12 @@ const seize: Show = {
 }
 
 const bonnetPop: Show = {
-  start({ drive, severity, sound, car, particles, debris, random, beat, side }) {
+  start(context) {
+    const { drive, severity, sound, car, particles, debris, random, side } = context
     sound.bang({ crack: .9, thump: .8, decay: .1 })
     sound.clang(1)
     sound.steam(1)
-    beat({ shake: .35, push: .8, look: .4, roll: .03 * side, hold: .3, release: .9 })
+    explode(context, 1, { push: .8, look: .4, roll: .03 * side, hold: .3, release: .9 })
     const { x, y, z } = car.anchor(anchors.engine, spot)
     const spread = (reach: number) => (random() * 2 - 1) * reach
     for (const part of looseParts.slice(0, Math.round(10 + 14 * severity))) debris.throw({
@@ -286,10 +299,11 @@ const smokeScreen: Show = {
 }
 
 const geyser: Show = {
-  start({ sound, beat }) {
+  start(context) {
+    const { sound } = context
     sound.bang({ crack: .5, thump: .4, decay: .05 })
     sound.whistle(1)
-    beat({ shake: .1, push: -1, look: 1.2, attack: .3, hold: 2.5, release: 1.5 })
+    explode(context, .5, { push: -1, look: 1.2, attack: .3, hold: 2.5, release: 1.5 })
   },
   frame({ drive, car, particles, random }, age, seconds) {
     const spread = (reach: number) => (random() * 2 - 1) * reach
@@ -339,9 +353,10 @@ function drip({ drive, car, oil, ground }: ShowContext, age: number, seconds: nu
 const rodParts = ['rod', 'piston', 'valve', 'rod', 'valve', 'piston', 'valve', 'valve'] as const
 
 const rodThrow: Show = {
-  start({ drive, severity, sound, car, particles, debris, random, beat, side }) {
+  start(context) {
+    const { drive, severity, sound, car, particles, debris, random, side } = context
     sound.bang({ crack: 1, thump: .7, decay: .07 })
-    beat({ shake: .3, roll: .05 * side, rise: -.3, hold: 1.5, release: 1.2 })
+    explode(context, .9, { roll: .05 * side, rise: -.3, hold: 1.5, release: 1.2 })
     const { x, y, z } = car.anchor(anchors.sump, spot)
     for (const part of rodParts.slice(0, Math.round(4 + 4 * severity))) {
       const aside = (3 + 3 * random()) * (random() < .5 ? -1 : 1)
@@ -405,6 +420,7 @@ export function createFailureEffects({ particles, debris, oil, ground, sound, ca
       drive, severity, param: slot => failureParam(seed, index, slot),
       particles, debris, oil, ground, sound, car, outlets, backward, reduced: reducedMotion, random,
       beat: beat => camera.direct(beat, .5 + .5 * severity),
+      shake: amount => camera.direct({ shake: amount }),
       side: failureParam(seed, index, 7) < .5 ? -1 : 1,
     }
     show.start?.(context)

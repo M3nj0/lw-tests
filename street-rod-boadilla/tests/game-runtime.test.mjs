@@ -5,7 +5,7 @@ import { drivingClock, tickSeconds } from '../src/game/clock.ts'
 import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { chaseCamera, introOrbit } from '../src/game/chase.ts'
 import { createDrivingCar, capturePose } from '../src/game/vehicle.ts'
-import { audioLevels, drivingSound, misfireLevels, popLevels } from '../src/game/sound.ts'
+import { audioLevels, boomLevels, drivingSound, misfireLevels, popLevels } from '../src/game/sound.ts'
 
 const gas = { throttle: true, brake: false, steer: 0 }
 
@@ -210,12 +210,12 @@ test('camera moves are limited, scaled and won by the stronger beat', () => {
   }
 })
 
-test('a camera shake is small, short and leaves nothing behind', () => {
+test('a camera shake is strong, short and leaves nothing behind', () => {
   const { plain, moved, play, chase, settled } = film()
   let peak = 0
   chase.direct({ shake: 1 })
   play(1, () => { peak = Math.max(peak, moved.position.distanceTo(plain.position)) })
-  assert.ok(peak > .1 && peak < .4, `${peak} m`)
+  assert.ok(peak > .25 && peak < .6, `${peak} m`)
   settled()
 })
 
@@ -275,6 +275,14 @@ test('engine follows firing order, skid requires contact and combustion stops af
   assert.equal(audioLevels({ ...drive, airborne: true }).skid, 0)
   assert.equal(audioLevels({ ...drive, limiterCut: true }).engine, 0)
   assert.equal(audioLevels({ ...drive, engineFailed: true }).engine, 0)
+})
+
+test('a stronger explosion is louder, deeper and longer, and quiets everything else more', () => {
+  const small = boomLevels(.45), big = boomLevels(1)
+  for (const key of ['sub', 'blast', 'debris', 'echo', 'body', 'tail']) assert.ok(big[key] > small[key], key)
+  assert.ok(big.pitch < small.pitch && big.duck < small.duck && big.duck > 0)
+  assert.deepEqual(boomLevels(2), big)
+  assert.equal(boomLevels(0).duck, 1)
 })
 
 test('a seized engine grinds louder with road speed', () => {

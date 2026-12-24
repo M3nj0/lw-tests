@@ -71,7 +71,7 @@ function cameraDirector() {
     },
     advance(seconds: number) {
       time += seconds
-      trauma = Math.max(0, trauma - 1.6 * seconds)
+      trauma = Math.max(0, trauma - 1.2 * seconds)
       for (const name of channelNames) {
         const channel = channels[name]
         if (channel.hold > 0) {
@@ -83,23 +83,25 @@ function cameraDirector() {
         }
       }
     },
-    // The offsets of this frame. The shake is part of the slide, the rise and the roll.
+    // The offsets of this frame. The shake is part of the slide, the rise and the roll, and turns the lens by `pan` and `tilt`.
     get pose() {
-      const k = trauma ** 2
+      const k = trauma ** 1.5
       return {
         push: channels.push.value,
         yaw: channels.yaw.value,
         look: channels.look.value,
         fov: channels.fov.value,
-        slide: channels.slide.value + .35 * k * wave(17 * time),
-        rise: channels.rise.value + .25 * k * wave(23 * time + 5),
-        roll: channels.roll.value + .045 * k * wave(19 * time + 9),
+        slide: channels.slide.value + .5 * k * wave(26 * time),
+        rise: channels.rise.value + .4 * k * wave(34 * time + 5),
+        roll: channels.roll.value + .06 * k * wave(29 * time + 9),
+        pan: .07 * k * wave(31 * time + 2),
+        tilt: .06 * k * wave(37 * time + 4),
       }
     },
   }
 }
 
-const plain: Record<ChannelName, number> = { push: 0, rise: 0, slide: 0, yaw: 0, roll: 0, look: 0, fov: 0 }
+const plain = { push: 0, rise: 0, slide: 0, yaw: 0, roll: 0, look: 0, fov: 0, pan: 0, tilt: 0 }
 
 export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: number) => number) {
   let heading = 0, speed = 0
@@ -153,6 +155,8 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       const floor = ground(x, z)
       camera.position.set(x, Number.isFinite(floor) ? Math.max(floor + .85, y) : y, z)
       camera.lookAt(position.x + dx * ahead, baseY + .87 + move.look, position.z + dz * ahead)
+      if (move.pan) camera.rotateY(move.pan)
+      if (move.tilt) camera.rotateX(move.tilt)
       if (move.roll) camera.rotateZ(move.roll)
     },
   }

@@ -42,6 +42,13 @@ export function popLevels(strength: number): BangLevels {
   return { crack: .5 * strength, thump: .35 * strength, decay: .028 + .03 * strength }
 }
 
+// A bigger explosion starts lower and rolls on for longer.
+export function boomLevels(strength: number) {
+  const level = Math.max(0, Math.min(1, strength))
+  return { sub: 1.1 * level, blast: 1.2 * level, debris: .9 * level, echo: .55 * level,
+    pitch: 95 - 25 * level, body: .16 + .16 * level, tail: .25 + .35 * level, duck: 1 - .75 * level }
+}
+
 // All sources run continuously. This also lets an OfflineAudioContext render the
 // exact same graph as the client, including fast changes between video frames.
 export function createVoices(ctx: BaseAudioContext) {
@@ -72,10 +79,13 @@ export function createVoices(ctx: BaseAudioContext) {
   output.gain.value = .58
   master.connect(output)
   const volume = gain(master)
-  const motor = gain(volume), mechanical = gain(volume), intake = gain(volume)
-  const scrub = gain(volume), squeal = gain(volume), impact = gain(volume)
-  const crack = gain(volume), thump = gain(volume), grind = gain(volume)
-  const clang = gain(volume), hot = gain(volume), tick = gain(volume), whistle = gain(volume)
+  // Everything but the explosions. It ducks under each one, as ears do.
+  const bed = gain(volume)
+  bed.gain.value = 1
+  const motor = gain(bed), mechanical = gain(bed), intake = gain(bed)
+  const scrub = gain(bed), squeal = gain(bed), impact = gain(bed)
+  const crack = gain(bed), thump = gain(bed), grind = gain(bed)
+  const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
   const miss = gain(motor)
   miss.gain.value = 1
   const exhaust = filter('lowpass', 240, miss)
@@ -132,13 +142,49 @@ export function createVoices(ctx: BaseAudioContext) {
     partial.connect(clang)
     return partial
   })
-  const sources = [pulse, rumble, skip, noise, ...sheet]
+  // An explosion: a falling sub, a blast of noise that closes down, crackling
+  // debris, and echoes from the buildings on both sides. Soft clipping makes it dense.
+  const explosion = ctx.createWaveShaper()
+  explosion.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(2.4 * (i / 512 - 1)))
+  const loud = gain(volume)
+  loud.gain.value = 1.4
+  explosion.connect(loud)
+  const subGain = gain(explosion), blast = gain(explosion), debris = gain(explosion), echo = gain(volume)
+  const sub = ctx.createOscillator()
+  sub.frequency.value = 70
+  sub.connect(subGain)
+  const roar = filter('lowpass', 180, blast)
+  noise.connect(roar)
+  const crackle = ctx.createBufferSource()
+  crackle.buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+  const grains = crackle.buffer.getChannelData(0)
+  for (let i = 0; i < grains.length; i++) {
+    // About 90 grains a second, each a click that dies within a millisecond or two.
+    const born = Math.random() < 90 / ctx.sampleRate
+    grains[i] = born ? (Math.random() < .5 ? -1 : 1) * (.4 + .6 * Math.random()) : (grains[i - 1] ?? 0) * -.94
+  }
+  crackle.loop = true
+  crackle.connect(filter('lowpass', 5200, debris))
+  for (const [seconds, side] of [[.17, -.8], [.29, .8]]) {
+    const delay = ctx.createDelay(.5), again = ctx.createGain(), pan = ctx.createStereoPanner()
+    delay.delayTime.value = seconds
+    again.gain.value = .42
+    pan.pan.value = side
+    pan.connect(echo)
+    const wall = filter('lowpass', 900, pan)
+    explosion.connect(delay)
+    delay.connect(again)
+    again.connect(delay)
+    delay.connect(wall)
+  }
+  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet]
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
     clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency,
-    skip.frequency, missDepth.gain]
-  let landings = 0, last = 0
+    skip.frequency, missDepth.gain,
+    sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
+  let landings = 0, last = 0, boomed = { at: -1, strength: 0 }
 
   function bang(levels: BangLevels, time = ctx.currentTime) {
     const { decay, hold = 0 } = levels
@@ -158,7 +204,9 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      bed.gain.setValueAtTime(1, last)
+      boomed = { at: -1, strength: 0 }
       volume.gain.setTargetAtTime(1, last, .018)
     },
     update(frame: SoundFrame, time = ctx.currentTime) {
@@ -188,6 +236,30 @@ export function createVoices(ctx: BaseAudioContext) {
       landings = frame.landingCount
     },
     bang,
+    boom(strength: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      // Of two explosions at the same moment, the stronger one is heard.
+      if (at - boomed.at < .25 && strength <= boomed.strength) return
+      boomed = { at, strength }
+      const levels = boomLevels(strength)
+      for (const { gain: param } of [subGain, blast, debris, echo, bed]) param.cancelScheduledValues(at)
+      for (const param of [sub.frequency, roar.frequency]) param.cancelScheduledValues(at)
+      sub.frequency.setValueAtTime(levels.pitch, at)
+      sub.frequency.exponentialRampToValueAtTime(28, at + .7)
+      roar.frequency.setValueAtTime(7000, at)
+      roar.frequency.exponentialRampToValueAtTime(900, at + .18)
+      roar.frequency.exponentialRampToValueAtTime(140, at + 1.6)
+      subGain.gain.setTargetAtTime(levels.sub, at, .004)
+      subGain.gain.setTargetAtTime(0, at + .09, levels.body)
+      blast.gain.setTargetAtTime(levels.blast, at, .002)
+      blast.gain.setTargetAtTime(0, at + .08, levels.tail)
+      debris.gain.setTargetAtTime(levels.debris, at + .06, .04)
+      debris.gain.setTargetAtTime(0, at + .3, .8 * levels.tail)
+      echo.gain.setTargetAtTime(levels.echo, at, .01)
+      echo.gain.setTargetAtTime(0, at + 1.2, .5)
+      bed.gain.setTargetAtTime(levels.duck, at, .008)
+      bed.gain.setTargetAtTime(1, at + .25, .35)
+    },
     // A steel panel hitting its stops.
     clang(level: number, time = ctx.currentTime) {
       const at = Math.max(time, last)
@@ -268,6 +340,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     bang(levels: BangLevels) {
       if (playing && context?.state === 'running') voices?.bang(levels)
+    },
+    boom(strength: number) {
+      if (playing && context?.state === 'running') voices?.boom(strength)
     },
     clang(level: number) {
       if (playing && context?.state === 'running') voices?.clang(level)
