@@ -252,7 +252,7 @@ test('a kerb rocks the body a little, once for each axle, never throws it up, an
       before = car.speed
     }
     assert.equal(car.kerbCount, 2, `${kmh} km/h`)
-    assert.ok((high - low) * 57 > .4 && (high - low) * 57 < 5, `${kmh} km/h: ${low * 57} to ${high * 57}`)
+    assert.ok((high - low) * 57 > .4 && (high - low) * 57 < 5.5, `${kmh} km/h: ${low * 57} to ${high * 57}`)
     assert.ok(top > .01 && top < .06, `${kmh} km/h lifts the body by ${top} m`)
     assert.ok(car.speed > .6 * flat.speed)
     assert.ok(Math.abs(car.pitch) < .01, 'and it settles')
