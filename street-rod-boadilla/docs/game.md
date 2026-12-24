@@ -60,6 +60,7 @@ Some failures react to each other, and then you see something that neither does 
 - **Machine gun.** A limping engine with a loose exhaust fires a volley of shots every time you lift off the throttle.
 - **Smoke rings.** The backfire blows white rings out of the pipes, and the camera flies through them.
 - **Pressure cooker.** The bonnet rattles and hisses until the steam blows it open.
+- **Fuse (rare).** The tank leaks a line of fuel, and the flame races up the road until it reaches the car.
 
 After a failure, steer and brake while the car coasts, or return to the menu and select the track again.
 

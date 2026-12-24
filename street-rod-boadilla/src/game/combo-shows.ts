@@ -1,6 +1,7 @@
 import { anchors } from '../rally-car.ts'
 import { oilFlood, ringsEnd, type ComboId } from './combos.ts'
 import { emitSparks } from './exhaust.ts'
+import { failureMoment } from './failure.ts'
 import { exhale, explode, flameJet, geyserFlow, launch, paint, reached, shows, sparks, spot, type Show, type ShowContext } from './failure-shows.ts'
 
 // A line of fuel or oil behind the car. It lights where a front of flame passes over it.
@@ -235,9 +236,53 @@ const pressureCooker: Show = {
   },
 }
 
+// Fuel dribbles from the tank, lights far behind and burns up the road until it reaches the car.
+const fuseRun = 1
+function fuse(): Show {
+  const line = fuelLine(4, .22)
+  let front = 0
+  return {
+    start({ beat }) { beat({ rise: 1.2, push: -2.5, attack: .3, hold: 1.2, release: .3 }) },
+    frame(context, age, seconds) {
+      const { drive, oil, ground, car, sound, beat } = context
+      const blast = failureMoment(drive.failures, drive.failureSeed, 'tankBlast'), lights = blast - fuseRun
+      if (age < blast) {
+        const before = line.length
+        line.pour(context, anchors.tank, seconds)
+        const { x, z } = car.anchor(anchors.tank, spot)
+        if (line.length > before) {
+          const steps = Math.max(1, Math.ceil(drive.speed * seconds / .6))
+          for (let i = steps - 1; i >= 0; i--) {
+            const past = seconds * i / steps
+            paint(oil, 2, ground, Math.atan2(drive.vz, drive.vx), x - drive.vx * past, z - drive.vz * past, .1, .8)
+          }
+        }
+      }
+      if (age < lights) return true
+      if (reached(lights, age, seconds)) {
+        front = Math.max(0, line.length - 16)
+        beat({ rise: 1.2, push: -2.5, look: 0, attack: .25, hold: fuseRun, release: .3 })
+      }
+      if (age < blast) {
+        // It gains on the car at a steady pace, however fast the car goes.
+        const next = Math.max(front, line.length - Math.min(16, line.length) * (blast - age) / fuseRun)
+        line.light(context, front, next, age)
+        front = next
+        line.head(context, front, .45)
+        const along = 1 - (blast - age) / fuseRun
+        sound.fire(.3 + .5 * along)
+        sound.steam(.3 + .7 * along)
+      } else line.light(context, front, line.length, age)
+      line.burn(context, age, seconds, 120, 20)
+      return age < blast + 5
+    },
+  }
+}
+
 export const comboShows: Record<ComboId, Show> = {
   smokeRings, pressureCooker,
   // These remember what they did, so every failure gets its own.
   get oilFire() { return oilFire() },
   get machineGun() { return machineGun() },
+  get fuse() { return fuse() },
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { combos, combosIn, comboBit, pickCombos } from '../src/game/combos.ts'
 import { blowEngine, createDrive, stepDrive } from '../src/game/course.ts'
-import { bit, catalogue, drawFailure } from '../src/game/failure.ts'
+import { bit, catalogue, drawFailure, failureMoment } from '../src/game/failure.ts'
 import { createFailureEffects } from '../src/game/failure-effects.ts'
 import { tickSeconds } from '../src/game/clock.ts'
 
@@ -151,6 +151,20 @@ test('the pressure cooker rattles the bonnet, blows it open once and doubles the
   assert.deepEqual(of('boom').map(({ age, args }) => [Math.round(age * 10) / 10, args[0]]), [[1.5, 1]])
   assert.ok(Math.max(...of('particle').map(({ args: [p] }) => p.shape ? 0 : p.vy)) > 13)
   assert.ok(play('pressureCooker', 1, { reduced: true }).of('bonnet').length === 0)
+})
+
+test('the fuse burns up the road and reaches the car when the tank goes off', () => {
+  for (const kmh of [0, 40, 200]) {
+    const { drive, of } = play('fuse', 4, { kmh })
+    const blast = failureMoment(drive.failures, drive.failureSeed, 'tankBlast')
+    assert.ok(of('boom').some(({ age, args }) => args[0] === 2 && Math.abs(age - blast) < .04))
+    if (!kmh) continue
+    const lit = of('fire').filter(({ args }) => args.length > 1)
+    assert.ok(Math.abs(lit[0].age - (blast - 1)) < .06, `${lit[0].age} against ${blast}`)
+    // The tank is 1.75 m behind the middle of the car.
+    const last = lit.filter(({ age }) => age < blast).at(-1), car = kmh / 3.6 * last.age
+    assert.ok(car - 1.75 - last.args[1] < 2.5, `${car} against ${last.args[1]}`)
+  }
 })
 
 test('every combo ends clean after a reset and stays inside the pools', () => {

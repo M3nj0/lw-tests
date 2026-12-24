@@ -795,6 +795,8 @@ const tankBlast: Show = {
     const { drive, severity, sound, car, particles, fireballs, decals, flash, random, side } = context
     const blast = failureMoment(drive.failures, drive.failureSeed, 'tankBlast')
     if (age < blast) {
+      // As a combo, the fire comes up the road instead.
+      if (drive.combos & comboBit.fuse && drive.speed > 3) return true
       const along = age / blast
       const [, low, front] = anchors.sump, [, high, back] = anchors.tank
       burn(context, .2, seconds, [[0, low + (high - low) * along, front + (back - front) * along]])
