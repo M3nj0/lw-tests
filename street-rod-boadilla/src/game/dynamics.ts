@@ -139,7 +139,8 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
     // tall gear the engine bogs close to idle until road speed catches up.
     const leverage = clamp((ratio - ratios[5]) / (ratios[1] - ratios[5]))
     const launch = 900 + 1900 * leverage * car.throttle
-    car.clutch = bite * clamp(wheelRpm / launch + car.throttle * .4)
+    const revReserve = clamp((car.rpm - launch) / 4000)
+    car.clutch = bite * clamp(wheelRpm / launch + car.throttle * (.4 + .35 * revReserve))
     const load = car.throttle * clamp((ratios[2] - ratio) / (ratios[2] - ratios[5]))
       * clamp((2200 - wheelRpm) / 1100)
     // Alternate strong and weak combustion cycles. Use the same oscillation
@@ -148,7 +149,7 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
     car.shudder = load * Math.sin(2 * Math.PI * car.firingPhase)
     torqueFactor = 1 - .6 * load + 1.25 * car.shudder
     const target = Math.max(launch - 150 * load, wheelRpm) + 230 * car.shudder
-    const response = wheelRpm < launch || bite < 1 ? .055 : .012
+    const response = wheelRpm < launch || bite < 1 ? .18 : .012
     car.rpm += (target - car.rpm) * (1 - Math.exp(-dt / response))
   } else car.rpm = Math.max(900, car.rpm - dt * 3500)
 
