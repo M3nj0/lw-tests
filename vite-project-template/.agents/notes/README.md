@@ -7,3 +7,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 ## Entries
 
 - [Establish the Vite project template](2026-12-23-vite-project-template.md)
+- [Clarify where required attribution belongs](2026-12-24-attribution-placement.md)

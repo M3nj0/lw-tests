@@ -7,7 +7,7 @@ Follow these rules for Boadilla 28660. They adapt [LittleWhale's project rules](
 - Keep each change focused on one behavior. Leave unrelated refactors, file moves and formatting for separate work.
 - Write a test that demonstrates the behavior first. Confirm the failure, make the smallest change that passes, run the focused test and then the full suite. Never weaken or remove a test to make the suite pass.
 - Write code, comments, documentation, development records and commit messages in English. Use Spanish for the visitor interface and preserve local place names.
-- Preserve upstream licenses, notices and data attribution. Regenerate derived maps with their source scripts. Keep generated output and its inputs in agreement.
+- Preserve upstream licenses, notices and data attribution. Keep data attribution in the [asset index](public/README.md) and the on-demand credits dialog, never as a label over the map or game view. Regenerate derived maps with their source scripts. Keep generated output and its inputs in agreement.
 - Keep one change per commit and per pull request. Use a short imperative title and the Problem, Change, Tests and Notes sections described in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Documentation
