@@ -62,3 +62,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Add fire trails, the broadside and the tank blast](2026-12-24-rare-finale.md)
 - [Balance the engine failures and check their budget](2026-12-24-failure-balance.md)
 - [Let a forced over-rev blow a dying engine](2026-12-24-dying-engine-over-rev.md)
+- [Give a limping engine exactly half and a fifth of its power](2026-12-24-limp-power.md)

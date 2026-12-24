@@ -315,6 +315,27 @@ test('lost cylinders cost half and then four fifths of the pull', () => {
   assert.ok(two > .12 && two < .28, `${two}`)
 })
 
+test('three cylinders give half of the healthy pull and two give a fifth', () => {
+  function gain(cylinders, kmh, gear) {
+    const car = rolling(kmh)
+    car.gear = gear
+    car.rpm = lockedRpm(car.speed, gear)
+    Object.assign(car, cylinders === 4 ? {} : { cylinders, damage: cylinders === 3 ? .6 : .8 })
+    for (let i = 0; i < 60; i++) stepDrive(course, car, gas, tickSeconds)
+    return car.speed - kmh / 3.6
+  }
+  const three = gain(3, 50, 2) / gain(4, 50, 2), two = gain(2, 15, 1) / gain(4, 15, 1)
+  assert.ok(three > .475 && three < .52, `${three}`)
+  assert.ok(two > .19 && two < .24, `${two}`)
+  // The lab can ask for a third loss. It never gives a cylinder back.
+  for (let seed = 1; seed <= 50; seed++) {
+    const car = rolling(50, seed)
+    car.cylinders = 2
+    blowEngine(car, bit.limp, .1)
+    assert.equal(car.cylinders, 2)
+  }
+})
+
 test('a limping engine can lose another cylinder, and on two cylinders it dies', () => {
   const car = limping(3)
   car.failurePlan = bit.limp

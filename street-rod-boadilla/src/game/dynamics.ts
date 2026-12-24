@@ -71,7 +71,7 @@ export function blowEngine(car: Motion, mask: number, severity: number) {
   car.damage = 1
   car.engineFailed = outcomesIn(mask).some(outcome => outcome.ends === 'now')
   if (mask & bit.limp) {
-    const two = car.cylinders === 3 || failureParam(car.failureSeed, 1, 0) < clamp((severity - .12) / .5)
+    const two = car.cylinders < 4 || failureParam(car.failureSeed, 1, 0) < clamp((severity - .12) / .5)
     car.cylinders = two ? 2 : 3
     car.damage = two ? .8 : .6
     car.limiterExposure = 0
@@ -157,7 +157,9 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
   if (!roadCoupled) return 0
   if (forced) return -5
   if (car.limiterCut || !pedal) return -(.4 + 1.6 * car.rpm / maxRpm) * car.clutch
-  const health = 1 - .6 * Math.max(0, car.damage - .5)
+  // A limping engine starts from the damage of its lost cylinders. Only further abuse costs more.
+  const worn = car.cylinders === 4 ? .5 : car.cylinders === 3 ? .6 : .8
+  const health = 1 - .6 * Math.max(0, car.damage - worn)
   // Meter torque in the short reverse gear so keyboard taps permit parking.
   const throttleLimit = car.gear === -1 ? .3 : 1
   // Lost cylinders cost power and top speed. The pull fades out below the limit and never brakes.
