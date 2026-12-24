@@ -399,6 +399,7 @@ test('a seizure throws sparks once and smokes only while the wheels are locked a
 test('the bonnet springs open while parts, steam and oil fly', () => {
   const { effects, particles, chunks, clangs, bangs, bonnet, play } = stage(bit.bonnetPop)
   assert.equal(chunks.length, 17)
+  assert.ok(['piston', 'rod', 'carburettor', 'airFilter'].every(part => chunks.some(chunk => chunk.part === part)))
   assert.equal(bangs.length, 1)
   assert.equal(clangs.length, 1)
   assert.equal(particles.filter(p => p.shape === 1 && !p.glow).length, 40)

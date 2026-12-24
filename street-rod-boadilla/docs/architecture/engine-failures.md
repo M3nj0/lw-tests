@@ -137,7 +137,9 @@ Smoke and steam at speed have to keep most of the car's speed. Otherwise they pa
 
 The [hatch](../../src/rally-car.ts) has a separate bonnet, hinged under the windscreen, over an engine bay cut out of the shell. The engine is its own mesh and stays hidden while the bonnet is shut. `bonnetPop` swings the bonnet to 72°, so that it stands above the roof line from the chase camera, and throws parts, steam and oil. `restore()` in [vehicle.ts](../../src/game/vehicle.ts) puts every part back.
 
-Loose parts live in the [debris pool](../../src/game/debris.ts): one instanced mesh of 96 pieces that fall, bounce on the driving ground, rest and shrink away. A full pool reuses its oldest piece. Debris is presentation and never touches the drive.
+Loose parts live in the [debris pool](../../src/game/debris.ts): one batch of 96 pieces that fall, bounce on the driving ground, come to rest lying flat and shrink away. A full pool reuses its oldest piece. Debris is presentation and never touches the drive.
+
+The pieces are recognisable [low-poly engine parts](../../src/game/engine-parts.ts): pistons, connecting rods, a carburettor, an air filter, a rocker cover, a camshaft, spark plugs and valves. They are a little larger than life, so that they read from the chase camera. `looseParts` lists what a four-cylinder engine can lose, with the best-known parts first, so a mild failure throws those. Throw these parts in new failures too, never plain shapes.
 
 ## Camera direction
 

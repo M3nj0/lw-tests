@@ -3,6 +3,7 @@ import { anchors } from '../rally-car.ts'
 import type { Beat } from './chase.ts'
 import type { Debris } from './debris.ts'
 import type { Drive } from './course.ts'
+import { looseParts } from './engine-parts.ts'
 import { emitSparks } from './exhaust.ts'
 import { bit, catalogue, engineLife, failureParam, outcomesIn, type Outcome, type OutcomeId } from './failure.ts'
 import type { GroundRibbon } from './ground-ribbon.ts'
@@ -214,8 +215,6 @@ const seize: Show = {
   },
 }
 
-const metals = [0x989baa, 0x303443, 0xffa634, 0xb8322a].map(hex => new THREE.Color(hex))
-
 const bonnetPop: Show = {
   start({ drive, severity, sound, car, particles, debris, random, beat, side }) {
     sound.bang({ crack: .9, thump: .8, decay: .1 })
@@ -224,13 +223,9 @@ const bonnetPop: Show = {
     beat({ shake: .35, push: .8, look: .4, roll: .03 * side, hold: .3, release: .9 })
     const { x, y, z } = car.anchor(anchors.engine, spot)
     const spread = (reach: number) => (random() * 2 - 1) * reach
-    for (let i = Math.round(10 + 14 * severity); i > 0; i--) {
-      const { r, g, b } = metals[Math.min(metals.length - 1, Math.floor(random() * metals.length))]
-      debris.throw({
-        x, y, z, ...launch(drive, .85, spread(2.5), 6 + 5 * random(), spread(1.5)), r, g, b,
-        size: .05 + .09 * random(), stretch: 1 + 1.5 * random(), spin: 6 + 14 * random(),
-      })
-    }
+    for (const part of looseParts.slice(0, Math.round(10 + 14 * severity))) debris.throw({
+      x, y, z, ...launch(drive, .85, spread(2.5), 6 + 5 * random(), spread(1.5)), part, spin: 5 + 7 * random(),
+    })
     for (let i = 0; i < 20; i++) particles.emit({
       x, y, z, ...launch(drive, .85, spread(1.5), 3 + 3 * random() + spread(1.5), spread(1.5)),
       r: .9, g: .9, b: .9, alpha: .5, size: .4, grow: 2.2, life: 1.6 + .8 * random(), drag: 1.5, lift: .6,
@@ -340,15 +335,17 @@ function drip({ drive, car, oil, ground }: ShowContext, age: number, seconds: nu
   }
 }
 
+// What falls through the hole in the block.
+const rodParts = ['rod', 'piston', 'valve', 'rod', 'valve', 'piston', 'valve', 'valve'] as const
+
 const rodThrow: Show = {
   start({ drive, severity, sound, car, particles, debris, random, beat, side }) {
     sound.bang({ crack: 1, thump: .7, decay: .07 })
     beat({ shake: .3, roll: .05 * side, rise: -.3, hold: 1.5, release: 1.2 })
     const { x, y, z } = car.anchor(anchors.sump, spot)
-    for (let i = Math.round(4 + 4 * severity); i > 0; i--) {
-      const { r, g, b } = metals[random() < .5 ? 0 : 1]
+    for (const part of rodParts.slice(0, Math.round(4 + 4 * severity))) {
       const aside = (3 + 3 * random()) * (random() < .5 ? -1 : 1)
-      debris.throw({ x, y, z, ...launch(drive, .9, aside, 1.5 * random(), 0), r, g, b, size: .06 + .06 * random() })
+      debris.throw({ x, y, z, ...launch(drive, .9, aside, 1.5 * random(), 0), part })
     }
     sparks(drive, particles, random, { x, y, z }, 15)
   },

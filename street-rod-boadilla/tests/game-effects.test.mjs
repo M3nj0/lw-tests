@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createParticles } from '../src/game/particles.ts'
+import { Matrix4, Vector3 } from 'three'
+import { enginePartShapes, looseParts } from '../src/game/engine-parts.ts'
 import { createDebris } from '../src/game/debris.ts'
 import { createGroundRibbon, createOilTrail } from '../src/game/ground-ribbon.ts'
 import { createExhaust, exhaustLevels } from '../src/game/exhaust.ts'
@@ -77,20 +79,46 @@ test('the pool uploads only the instances born since the last draw until the cur
   assert.deepEqual(data.updateRanges, [{ start: 0, count: 8 * 20 }])
 })
 
-const chunk = { x: 0, y: 14, z: 0, vx: 1, vy: 0, vz: 0, size: .1, r: 1, g: 1, b: 1 }
+const chunk = { x: 0, y: 14, z: 0, vx: 1, vy: 0, vz: 0, part: 'piston' }
+
+function placeOf(debris) {
+  return new Vector3().setFromMatrixPosition(debris.mesh.getMatrixAt(0, new Matrix4()))
+}
+
+function partSizes() {
+  return Object.fromEntries(enginePartShapes().map(([name, geometry]) => {
+    geometry.computeBoundingBox()
+    const size = geometry.boundingBox.getSize(new Vector3())
+    return [name, { rest: -geometry.boundingBox.min.y, longest: Math.max(...size.toArray()), triangles: geometry.attributes.position.count / 3 }]
+  }))
+}
+
+test('the loose parts are light models of recognisable size, with the big ones first', () => {
+  const sizes = partSizes()
+  assert.ok(Object.values(sizes).every(({ longest, triangles }) => longest > .15 && longest < .7 && triangles < 700))
+  const mild = looseParts.slice(0, 10)
+  for (const part of ['piston', 'rod', 'carburettor', 'airFilter']) assert.ok(mild.includes(part))
+  assert.equal(looseParts.length, 24)
+  assert.equal(looseParts.filter(part => part === 'piston').length, 4)
+  assert.ok(looseParts.every(part => sizes[part]))
+})
 
 test('debris bounces on a slope and comes to rest on it', () => {
   const ground = (x, z) => 12 + .03 * x + .08 * z
   const debris = createDebris(ground, 1)
   const bounces = []
   debris.throw(chunk)
-  const at = i => debris.mesh.instanceMatrix.array[i]
+  const { rest } = partSizes().piston
   for (let i = 0; i < 60 * 5; i++) {
     debris.update(1 / 60, (x, y, z, speed) => bounces.push(speed))
-    assert.ok(at(13) >= ground(at(12), at(14)) + .05 - 1e-4)
+    const { x, y, z } = placeOf(debris)
+    assert.ok(y >= ground(x, z) + rest - 1e-4)
   }
   assert.ok(bounces.length >= 1 && bounces[0] > 5)
-  assert.ok(Math.abs(at(13) - ground(at(12), at(14)) - .05) < .01)
+  const { x, y, z } = placeOf(debris)
+  assert.ok(Math.abs(y - ground(x, z) - rest) < .01)
+  const { elements } = debris.mesh.getMatrixAt(0, new Matrix4())
+  assert.ok(elements[5] > .99, 'it lies flat')
 })
 
 test('debris keeps its last floor when the ground is missing', () => {
@@ -99,7 +127,7 @@ test('debris keeps its last floor when the ground is missing', () => {
     const debris = createDebris(() => samples++ ? hole : 12, 1)
     debris.throw(chunk)
     for (let i = 0; i < 120; i++) debris.update(1 / 60)
-    assert.ok(Math.abs(debris.mesh.instanceMatrix.array[13] - 12.05) < .01)
+    assert.ok(Math.abs(placeOf(debris).y - 12 - partSizes().piston.rest) < .01)
   }
 })
 

@@ -20,7 +20,7 @@ export const anchors = {
 export const tailpipes: readonly Point[] = [[-.42, .205, 2.14], [.42, .205, 2.14]]
 
 // Bake rigid pieces together. The shell and each spinning wheel need one draw apiece.
-function assembly() {
+export function assembly() {
   const parts: THREE.BufferGeometry[] = []
   function add(shape: THREE.BufferGeometry, color: number) {
     const part = shape.index ? shape.toNonIndexed() : shape
@@ -36,11 +36,15 @@ function assembly() {
     const part = bevel ? new RoundedBoxGeometry(...size, 1, bevel) : new THREE.BoxGeometry(...size)
     add(part, color).rotateX(tilt).translate(...center)
   }
-  function disc(color: number, center: Point, r: number, depth: number, sideways = false) {
-    const part = new THREE.CylinderGeometry(r, r, depth, 24)
-    if (sideways) part.rotateZ(Math.PI / 2)
-    else part.rotateX(Math.PI / 2)
+  function disc(color: number, center: Point, r: number, depth: number, axis: 'x' | 'y' | 'z' = 'z', sides = 24) {
+    const part = new THREE.CylinderGeometry(r, r, depth, sides)
+    if (axis === 'x') part.rotateZ(Math.PI / 2)
+    else if (axis === 'z') part.rotateX(Math.PI / 2)
     add(part, color).translate(...center)
+  }
+  // Lies flat.
+  function ring(color: number, center: Point, r: number, thickness: number) {
+    add(new THREE.TorusGeometry(r, thickness, 5, 12).rotateX(Math.PI / 2), color).translate(...center)
   }
   function panel(color: number, a: Point, b: Point, c: Point, d: Point) {
     const shape = new THREE.BufferGeometry()
@@ -53,24 +57,24 @@ function assembly() {
       vertexColors: true, flatShading: true, side: THREE.DoubleSide,
     }))
   }
-  return { box, disc, panel, finish }
+  return { box, disc, ring, panel, finish }
 }
 
 function wheel() {
   const { box, disc, finish } = assembly()
-  disc(rubber, [0, 0, 0], radius - .012, .235, true)
+  disc(rubber, [0, 0, 0], radius - .012, .235, 'x')
   for (let i = 0; i < 32; i++) {
     const a = i * Math.PI / 16
     box(0x292931, [0, .33 * Math.cos(a), .33 * Math.sin(a)], [.217, .02, .052], 0, a)
   }
   for (const side of [-1, 1]) {
-    disc(cream, [.12 * side, 0, 0], .213, .013, true)
-    disc(trim, [.13 * side, 0, 0], .181, .011, true)
+    disc(cream, [.12 * side, 0, 0], .213, .013, 'x')
+    disc(trim, [.13 * side, 0, 0], .181, .011, 'x')
     for (let i = 0; i < 5; i++) {
       box(cream, [.139 * side, 0, 0], [.016, .39, .041], 0, i * Math.PI / 5)
     }
-    disc(steel, [.15 * side, 0, 0], .073, .021, true)
-    disc(gold, [.162 * side, 0, 0], .042, .01, true)
+    disc(steel, [.15 * side, 0, 0], .073, .021, 'x')
+    disc(gold, [.162 * side, 0, 0], .042, .01, 'x')
   }
   return finish()
 }
