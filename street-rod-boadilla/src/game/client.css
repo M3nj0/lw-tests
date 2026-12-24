@@ -56,6 +56,9 @@
 .srb-game-volume { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 3rem; align-items: center; gap: .55rem; margin: .65rem 0; }
 .srb-game-volume input { width: 100%; accent-color: var(--game-accent); }
 .srb-game-volume output { text-align: right; font-variant-numeric: tabular-nums; }
+.srb-game-sensitivity { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 3rem; align-items: center; gap: .55rem; margin: .65rem 0; }
+.srb-game-sensitivity input { width: 100%; accent-color: var(--game-accent); }
+.srb-game-sensitivity output { text-align: right; font-variant-numeric: tabular-nums; }
 .srb-game-options-back { display: block; margin-left: auto; padding: .5rem .8rem !important; }
 
 .srb-game button {

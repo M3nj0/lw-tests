@@ -69,7 +69,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         <label class="srb-game-volume">Music <input type="range" min="0" max="100" value="100" data-volume="music"><output>100%</output></label>
         <label class="srb-game-volume">Sound effects <input type="range" min="0" max="100" value="100" data-volume="effects"><output>100%</output></label>
       </div>
-      <div class="srb-game-option-content" data-panel="gameplay" hidden><h1>Gameplay</h1></div>
+      <div class="srb-game-option-content" data-panel="gameplay" hidden>
+        <h1>Gameplay</h1>
+        <label class="srb-game-sensitivity">Gearbox sensitivity
+          <input type="range" min="50" max="200" step="5" value="100" data-sensitivity>
+          <output>100%</output>
+        </label>
+      </div>
       <button type="button" class="srb-game-options-back">Back</button>
     </section>
     <div class="srb-game-panel srb-game-tracks" hidden>
@@ -124,6 +130,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const sound = drivingSound(active)
     const music = raceMusic(raceMusicUrl, active)
     const volumes = { master: 1, music: 1, effects: 1 }
+    let shiftSensitivity = 1
     function updateVolumes() {
       sound.setVolume(volumes.master * volumes.effects)
       music.setVolume(volumes.master * volumes.music)
@@ -157,6 +164,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         updateVolumes()
       }, { signal: active })
     }
+    const sensitivitySlider = options.querySelector<HTMLInputElement>('[data-sensitivity]')!
+    const sensitivityOutput = sensitivitySlider.nextElementSibling!
+    sensitivitySlider.addEventListener('input', () => {
+      shiftSensitivity = Number(sensitivitySlider.value) / 100
+      sensitivityOutput.textContent = `${sensitivitySlider.value}%`
+    }, { signal: active })
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
     const view = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     renderer = view
@@ -358,6 +371,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       canvas,
       acceptsShift: driving,
       canEngage: gear => canShift(drive, gear),
+      sensitivity: () => shiftSensitivity,
       gear: () => selectedGear,
       clutch: held => {
         clutchHeld = held
