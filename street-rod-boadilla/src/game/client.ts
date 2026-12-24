@@ -21,6 +21,7 @@ import { createExhaust } from './exhaust.ts'
 import { createFailureEffects } from './failure-effects.ts'
 import { createFireballs } from './fireball.ts'
 import { createFlash } from './flash.ts'
+import { createGlassPebbles } from './glass-pebbles.ts'
 import { createGroundDecals } from './ground-decals.ts'
 import { createGroundScars } from './ground-scars.ts'
 import { createFallShadows } from './fall-shadows.ts'
@@ -336,7 +337,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     map.scene.add(wallMarks.group)
     const crashes = createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera: chase, refreshShadows: map.refreshShadows, walls: skins, marks: wallMarks, breakOff })
     active.addEventListener('abort', crashes.dispose, { once: true })
-    const wounds = createDamageEffects({ car })
+    const pebbles = createGlassPebbles(surface)
+    map.scene.add(pebbles.mesh)
+    active.addEventListener('abort', pebbles.dispose, { once: true })
+    const wounds = createDamageEffects({ car, particles, debris, pebbles, sound })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })
@@ -631,6 +635,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         }
         if (coasting) showCar(settling / tickSeconds)
         crashes.render(drive, seconds, settling / tickSeconds)
+        wounds.render(drive, seconds)
         underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
         followCar(coasting ? seconds : 0, seconds)
@@ -698,6 +703,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         emitExhaust(drive.vx, drive.vz, seconds)
         effects.render(drive, seconds, reducedMotion.matches)
         crashes.render(drive, seconds, simulation.fraction)
+        wounds.render(drive, seconds)
         underfoot.render(drive, seconds)
         followCar(seconds)
         driveHud()

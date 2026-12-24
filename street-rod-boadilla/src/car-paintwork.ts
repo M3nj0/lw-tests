@@ -35,10 +35,11 @@ const lid = (y: number, z: number) => y > 1.2 || y > .86 && z < -.98
 // Cut the lower outside of the car and everything on top of it finely enough for a scratch to be drawn on its vertices.
 // Everything else keeps its few triangles, and the shape does not change.
 export function refine(geometry: THREE.BufferGeometry, home = new THREE.Vector3()) {
-  const names = ['position', 'normal', 'color'] as const
+  // All of them have three numbers per vertex.
+  const names = ['position', 'normal', 'color', 'tag'].filter(name => geometry.attributes[name])
   const source = names.map(name => geometry.attributes[name].array)
-  const out: number[][] = [[], [], []]
-  type Corner = number[]                  // position, normal and colour in a row
+  const out: number[][] = names.map(() => [])
+  type Corner = number[]                  // position, normal, colour and the rest in a row
   const outside = (corners: Corner[]) => {
     const x = corners.map(c => c[0] + home.x), y = corners.map(c => c[1] + home.y), z = corners.map(c => c[2] + home.z)
     if (corners[0][4] > .7 && lid(Math.max(...y), Math.max(...z))) return true

@@ -288,7 +288,7 @@ function struggle(car: Motion, input: DriveInput, dt: number) {
 
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const travel = move(car, input, dt)
-  suffer(car)
+  suffer(car, dt)
   return travel
 }
 

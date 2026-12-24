@@ -206,7 +206,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   return {
-    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, polish: car.polish, dent: car.dent, crush, beat, restore, carryEngine, setBonnet: car.setBonnet,
+    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, polish: car.polish, skin: car.skin!, dent: car.dent, crush, beat, restore, carryEngine, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)

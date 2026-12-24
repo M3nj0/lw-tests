@@ -2,13 +2,14 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bodywork, restOf } from './car-bodywork.ts'
+import { pieceIndex, pieceMaterial, sortPieces, type Piece } from './car-parts.ts'
 import { paintwork, refine } from './car-paintwork.ts'
 
 export type { Graze, Scratch, SootArea } from './car-paintwork.ts'
 
 const radius = .34
 const paint = 0x13899b, highlight = 0x35afb7, cream = 0xffedc4, gold = 0xffa634
-const rubber = 0x20212a, trim = 0x303443, glass = 0x365568, steel = 0x989baa
+const rubber = 0x20212a, trim = 0x303443, glass = 0x365568, cabin = 0x0b0c11, steel = 0x989baa
 type Point = [number, number, number]
 
 // Places on the car where failure effects start.
@@ -30,8 +31,9 @@ export const anchors = {
 export const tailpipes: readonly Point[] = [[-.42, .205, 2.14], [.42, .205, 2.14]]
 
 // Bake rigid pieces together. The shell and each spinning wheel need one draw apiece.
-export function assembly() {
+export function assembly(tagged = false) {
   const parts: THREE.BufferGeometry[] = []
+  let piece: Piece = 'body'
   function add(shape: THREE.BufferGeometry, color: number) {
     const part = shape.index ? shape.toNonIndexed() : shape
     part.deleteAttribute('uv')
@@ -39,6 +41,12 @@ export function assembly() {
     const colors = new THREE.BufferAttribute(new Float32Array(part.attributes.position.count * 3), 3)
     for (let i = 0; i < colors.count; i++) colors.setXYZ(i, rgb.r, rgb.g, rgb.b)
     part.setAttribute('color', colors)
+    if (tagged) {
+      // Where a corner lies on a pane, and the piece that it belongs to.
+      const tags = new THREE.BufferAttribute(new Float32Array(3 * colors.count), 3)
+      for (let i = 0; i < colors.count; i++) tags.setXYZ(i, [0, 1, 1, 1, 0, 0][i % 6], [0, 0, 1, 1, 1, 0][i % 6], pieceIndex[piece])
+      part.setAttribute('tag', tags)
+    }
     parts.push(part)
     return part
   }
@@ -67,7 +75,13 @@ export function assembly() {
       vertexColors: true, flatShading: true, side: THREE.DoubleSide,
     }))
   }
-  return { box, disc, ring, panel, finish }
+  // Everything that `draw` adds belongs to a piece that can move on its own.
+  function as(name: Piece, draw: () => void) {
+    piece = name
+    draw()
+    piece = 'body'
+  }
+  return { box, disc, ring, panel, finish, as }
 }
 
 function wheel() {
@@ -106,7 +120,7 @@ function rearBumperBar() {
 }
 
 function body() {
-  const { box, disc, panel, finish } = assembly()
+  const { box, disc, panel, finish, as } = assembly(true)
   box(rubber, [0, .44, 0], [1.29, .45, 3.73], .07)
   // The shell stays open above the engine, between the wing tops. The bonnet covers it.
   box(paint, [0, .814, .42], [1.74, .216, 3.08], .092)
@@ -122,15 +136,24 @@ function body() {
   box(highlight, [0, 1.432, .47], [1.394, .102, 1.762], .048)
   for (const [bottom, top, direction] of [[-1.12, -.38, -1], [1.817, 1.3, 1]]) {
     panel(trim, [-.826, .88, bottom], [.826, .88, bottom], [.672, 1.43, top], [-.672, 1.43, top])
-    const edge = (fraction: number) => THREE.MathUtils.lerp(bottom, top, fraction) + direction * .009
-    panel(glass, [-.75, .935, edge(.1)], [.75, .935, edge(.1)],
-      [.622, 1.375, edge(.9)], [-.622, 1.375, edge(.9)])
+    const edge = (fraction: number, out = .009) => THREE.MathUtils.lerp(bottom, top, fraction) + direction * out
+    // The dark cabin, which shows once the glass is gone.
+    panel(cabin, [-.75, .935, edge(.1, .004)], [.75, .935, edge(.1, .004)], [.622, 1.375, edge(.9, .004)], [-.622, 1.375, edge(.9, .004)])
+    as(direction < 0 ? 'windscreen' : 'rearWindow', () => panel(glass, [-.75, .935, edge(.1)], [.75, .935, edge(.1)],
+      [.622, 1.375, edge(.9)], [-.622, 1.375, edge(.9)]))
   }
   for (const s of [-1, 1]) {
     const side = (y: number, z: number, offset = 0): Point => [s * (.82 - (y - .9) * .28 + offset), y, z]
     panel(trim, side(.88, -1.12), side(1.43, -.38), side(1.43, 1.3), side(.88, 1.817))
-    panel(glass, side(.95, -.958, .008), side(1.37, -.357, .008), side(1.37, .426, .008), side(.95, .426, .008))
-    panel(glass, side(.95, .507, .008), side(1.37, .507, .008), side(1.37, 1.256, .008), side(.95, 1.632, .008))
+    const windows = [[[.95, -.958], [1.37, -.357], [1.37, .426], [.95, .426]], [[.95, .507], [1.37, .507], [1.37, 1.256], [.95, 1.632]]]
+    windows.forEach((corners, i) => {
+      const pane = (color: number, out: number) => {
+        const [a, b, c, d] = corners.map(([y, z]) => side(y, z, out))
+        panel(color, a, b, c, d)
+      }
+      pane(cabin, .004)
+      as(`${s < 0 ? 'left' : 'right'}${i ? 'Rear' : 'Front'}`, () => pane(glass, .008))
+    })
     box(trim, [s * .848, .997, -.741], [.202, .065, .088])
     box(paint, [s * .929, 1.021, -.739], [.174, .124, .169], .047)
     box(steel, [s * .929, 1.021, -.654], [.139, .079, .013])
@@ -154,13 +177,21 @@ function body() {
     box(paint, [s * .775, .814, -1.54], [.19, .216, .84], .06)
     box(cream, [s * .46, 1.486, .47], [.118, .013, 1.686])
     box(trim, [s * .58, .724, -1.958], [.461, .203, .055], .026)
-    box(cream, [s * .521, .73, -1.988], [.284, .144, .033], .016)
-    box(gold, [s * .732, .73, -1.988], [.097, .144, .032], .013)
+    const lit = s < 0 ? 'Left' : 'Right'
+    // Each unit has its wire behind it, hidden until it comes out.
+    as(`head${lit}`, () => {
+      box(cream, [s * .521, .73, -1.988], [.284, .144, .033], .016)
+      box(gold, [s * .732, .73, -1.988], [.097, .144, .032], .013)
+      box(cabin, [s * .56, .73, -1.86], [.016, .016, .23])
+    })
     disc(trim, [s * .235, .594, -2.03], .144, .126)
-    disc(0xffda7c, [s * .235, .594, -2.098], .113, .018)
+    as(`spot${lit}`, () => disc(0xffda7c, [s * .235, .594, -2.098], .113, .018))
     box(trim, [s * .589, .722, 1.953], [.455, .21, .061], .025)
-    box(0xe63c26, [s * .539, .734, 1.986], [.294, .139, .031], .013)
-    box(gold, [s * .743, .734, 1.986], [.088, .139, .031])
+    as(`tail${lit}`, () => {
+      box(0xe63c26, [s * .539, .734, 1.986], [.294, .139, .031], .013)
+      box(gold, [s * .743, .734, 1.986], [.088, .139, .031])
+      box(cabin, [s * .58, .734, 1.86], [.016, .016, .23])
+    })
     box(trim, [s * .546, 1.053, 1.834], [.065, .383, .117], .016, .19)
     box(paint, [s * .792, 1.249, 1.847], [.041, .154, .342], .017, -.12)
   }
@@ -234,6 +265,7 @@ export function createRallyCar(fine = false) {
   pipes.add(muffler)
   const bonnet = bonnetPanel(), engine = engineBlock(), rearBumper = rearBumperBar()
   if (fine) for (const mesh of [shell, bonnet, rearBumper]) mesh.geometry = refine(mesh.geometry, mesh.position)
+  const ranges = sortPieces(shell.geometry), skin = fine ? pieceMaterial(shell.material) : undefined
   group.add(shell, pipes, bonnet, engine, rearBumper)
   const tyre = wheel()
   const wheels = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => {
@@ -246,7 +278,7 @@ export function createRallyCar(fine = false) {
   }))
   const panels = [shell, bonnet, rearBumper], rests = panels.map(restOf), colours = paintwork(panels, rests), { dent, crush, beat } = bodywork(panels, rests, colours.shade)
   return {
-    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, ...colours, dent, crush, beat,
+    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, ...colours, dent, crush, beat, skin, ranges,
     // Radians from shut. The engine only shows while something uncovers it.
     setBonnet(angle: number) {
       bonnet.rotation.x = angle

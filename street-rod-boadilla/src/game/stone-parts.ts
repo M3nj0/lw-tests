@@ -62,6 +62,8 @@ const builders = {
   }),
   splinter: () => chunk(new THREE.CylinderGeometry(.004, .03, .42, 4).rotateX(Math.PI / 2), 0xd8b98a, 0xe9d2a8, (p, i) => { p.x += .02 * Math.sin(i * 3.3) }),
   glassShard: () => chunk(new THREE.CylinderGeometry(.075, .075, .012, 3), 0xe9f0e4, 0xf6ecc4, (p, i) => { p.x *= 1 + .5 * Math.sin(i * 2.7) }),
+  // Of a tail light.
+  redShard: () => chunk(new THREE.CylinderGeometry(.06, .06, .014, 3), 0xe63c26, 0xff6a4a, (p, i) => { p.x *= 1 + .5 * Math.sin(i * 2.7) }),
   plasterChip: () => chunk(new THREE.CylinderGeometry(.08, .09, .03, 5), 0xd9c7a8, 0xeadfca, (p, i) => { p.x *= 1 + .4 * Math.sin(i * 2.1) }),
 }
 

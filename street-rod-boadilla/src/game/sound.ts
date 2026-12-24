@@ -105,7 +105,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const crack = gain(bed), thump = gain(bed), grind = gain(bed)
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
   const knock = gain(bed), thud = gain(bed), grate = gain(bed), screech = gain(bed)
-  const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), kerb = gain(bed), leaves = gain(bed), tube = gain(bed), iron = gain(bed), glass = gain(bed), wood = gain(bed)
+  const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), kerb = gain(bed), leaves = gain(bed), tube = gain(bed), iron = gain(bed), glass = gain(bed), tinkle = gain(bed), wood = gain(bed)
   const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
@@ -293,6 +293,12 @@ export function createVoices(ctx: BaseAudioContext) {
   const pane = filter('bandpass', 6800, glass)
   pane.Q.value = 9
   noise.connect(pane)
+  // Lumps of glass that rain on the road, each with a note of its own.
+  for (const [pitch, sharp] of [[3900, 26], [5300, 34], [7400, 38]]) {
+    const note = filter('bandpass', pitch, tinkle)
+    note.Q.value = sharp
+    crackle.connect(note)
+  }
   // Gravel is the same grains, denser, over a hiss.
   const grit = ctx.createGain()
   grit.gain.value = 1.5
@@ -315,7 +321,7 @@ export function createVoices(ctx: BaseAudioContext) {
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, screech.gain, cobbles.gain, crunch.gain, turf.gain, kerb.gain, leaves.gain, tube.gain, iron.gain, glass.gain, wood.gain, ...tones.map(tone => tone.frequency),
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, screech.gain, cobbles.gain, crunch.gain, turf.gain, kerb.gain, leaves.gain, tube.gain, iron.gain, glass.gain, tinkle.gain, wood.gain, ...tones.map(tone => tone.frequency),
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
   let ringing: Required<BangLevels> & { at: number } = { at: -1, crack: 0, thump: 0, decay: 0, hold: 0 }
@@ -344,7 +350,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, screech, cobbles, crunch, turf, kerb, leaves, tube, iron, glass, wood, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, screech, cobbles, crunch, turf, kerb, leaves, tube, iron, glass, tinkle, wood, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       ringing.at = -1
@@ -464,6 +470,17 @@ export function createVoices(ctx: BaseAudioContext) {
       const at = Math.max(time, last)
       glass.gain.setTargetAtTime(1.1 * level, at, .001)
       glass.gain.setTargetAtTime(0, at + .03, .13)
+    },
+    // A whole window: a sharp crash, and lumps that go on falling for a second and more.
+    shatter(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      crack.gain.setTargetAtTime(.7 * level, at, .001)
+      crack.gain.setTargetAtTime(0, at + .012, .03)
+      glass.gain.setTargetAtTime(2.4 * level, at, .001)
+      glass.gain.setTargetAtTime(.5 * level, at + .04, .05)
+      glass.gain.setTargetAtTime(0, at + .3, .25)
+      tinkle.gain.setTargetAtTime(6 * level, at + .06, .05)
+      tinkle.gain.setTargetAtTime(0, at + .4, .55)
     },
     // The harder it is, the longer it goes on splitting.
     wood(level: number, time = ctx.currentTime) {
@@ -609,6 +626,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     glass(level: number) {
       if (playing && context?.state === 'running') voices?.glass(level)
+    },
+    shatter(level: number) {
+      if (playing && context?.state === 'running') voices?.shatter(level)
     },
     wood(level: number) {
       if (playing && context?.state === 'running') voices?.wood(level)

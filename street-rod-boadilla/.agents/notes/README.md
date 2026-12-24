@@ -125,3 +125,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Strip, snap and uproot the trees](2026-12-24-breaking-trees.md)
 - [Hit signs, lamps and trees from the air](2026-12-24-posts-from-the-air.md)
 - [Dent the car](2026-12-24-dents.md)
+- [Break the lights and the glass](2026-12-24-glass-and-lamps.md)

@@ -52,7 +52,7 @@ What happens to the car depends on where it hits the lamppost.
 
 The structure, the outcomes and the 1 in 10 come from the maintainer.
 
-**Status:** the lamppost does all of it. It shakes and leans below 80 km/h and comes out above, a figure for the maintainer to judge. [Lamps](architecture/collisions.md#lamps) has the details. The dent, the broken headlight, the hanging bulb and the driver are still to come.
+**Status:** the lamppost does all of it. It shakes and leans below 80 km/h and comes out above, a figure for the maintainer to judge. [Lamps](architecture/collisions.md#lamps) has the details. The car keeps the dent and the broken headlight, and now and then the lamp hangs on its wire. [Car damage](architecture/car-damage.md) has the details. The driver is still to come.
 
 ### First part: engine failures
 

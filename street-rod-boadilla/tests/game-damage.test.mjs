@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createObstacles, kinds } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
-import { biteOf, limits } from '../src/game/damage.ts'
+import { biteOf, inflict, limits, suffer } from '../src/game/damage.ts'
+import { drawHarm, harmBit, harmsIn } from '../src/game/damage-outcomes.ts'
+import { pieceIndex } from '../src/car-parts.ts'
 import { createDamageEffects } from '../src/game/damage-effects.ts'
 import { stageImpact, stageSpeeds } from '../src/game/dev/crash-stage.ts'
 import { createDrivingCar } from '../src/game/vehicle.ts'
@@ -81,12 +83,19 @@ test('the same drive takes the same damage', () => {
   assert.equal(a, b)
 })
 
+// Every device that the damage can use, with a note of each call.
+function devices() {
+  const calls = {}, note = name => (...args) => { (calls[name] ??= []).push(args) }
+  const kit = names => Object.fromEntries(names.map(name => [name, note(name)]))
+  return { calls, particles: kit(['emit']), debris: { throw: note('chunks') }, pebbles: { throw: note('pebbles'), update() {}, clear: note('swept') }, sound: kit(['glass', 'shatter', 'tick']), random: () => .5 }
+}
+
 const bodies = car => ['Bonnet', 'RearBumper'].map(name => car.group.getObjectByName(name)).concat(car.group.children[0])
 const shapes = car => bodies(car).map(({ geometry }) => geometry.attributes.position.array.slice())
 const colors = car => bodies(car).map(({ geometry }) => geometry.attributes.color.array.slice())
 
 test('the panels follow the dents, stay outside in, and come back exactly', () => {
-  const car = createDrivingCar(() => 0, () => 0), effects = createDamageEffects({ car })
+  const car = createDrivingCar(() => 0, () => 0), effects = createDamageEffects({ car, ...devices() })
   const first = shapes(car), paint = colors(car)
   let moved = 0
   const drive = struck('rear-right', 150, { each: drive => effects.observe(drive) })
@@ -116,5 +125,82 @@ test('a scratch still finds a panel that a dent has moved', () => {
   const mark = { x: .91, z: .9, normalX: 1, normalZ: 0, from: 0, to: .4, low: .3, high: .6, spread: .2, depth: .9, seed: 3 }
   car.dent({ x: .91, y: .5, z: .9, inX: -1, inY: 0, inZ: 0, depth: .4, wide: .8, tall: .8, seed: 1 })
   assert.ok(car.scratch(mark) > 40)
+  car.dispose()
+})
+
+const blow = (over = {}) => ({ ahead: 0, right: .9, up: .5, tier: 'wreck', seed: 7, ...over })
+const parked = () => createDrive(course)
+
+test('a tap does nothing, a scrape cracks at most a lens, and harder blows break more', () => {
+  const zones = ['front', 'front-left', 'left', 'rear-right', 'rear'], counts = {}
+  for (const tier of ['tap', 'scrape', 'hit', 'crash', 'wreck']) {
+    const seen = counts[tier] = {}
+    for (const zone of zones) for (let seed = 1; seed <= 400; seed++) {
+      for (const { id } of harmsIn(drawHarm({ zone, band: 'bumper', top: 3, tier, seed: seed * 7919 }))) seen[id] = (seen[id] ?? 0) + 1
+    }
+  }
+  assert.deepEqual(counts.tap, {})
+  assert.deepEqual(Object.keys(counts.scrape), ['lensCracked'])
+  assert.ok(counts.hit.lensCracked > counts.hit.lampHanging)
+  assert.ok(counts.crash.sideBurst > 2 * counts.hit.sideBurst && counts.wreck.sideBurst > counts.crash.sideBurst)
+  assert.ok(counts.wreck.endBurst > counts.crash.endBurst && !counts.hit.endBurst)
+})
+
+test('a violent blow on a flank bursts its windows at that moment', () => {
+  let whole = 0
+  for (let seed = 1; seed <= 20; seed++) {
+    const { harm: { panes } } = struck('right', 150, { seed, ticks: 40 })
+    if (!panes[4].burst && !panes[5].burst) whole++
+  }
+  assert.ok(whole <= 2, `${whole} of 20 kept both`)
+  const car = parked()
+  inflict(car, harmBit.sideBurst, blow())
+  assert.deepEqual(car.harm.panes.map(({ burst }) => burst), [false, false, false, false, true, false], 'the struck one goes first')
+  for (let i = 0; i < 40; i++) suffer(car, dt)
+  assert.ok(car.harm.panes[5].burst, 'the other one of the flank goes with it')
+})
+
+test('a cracked window keeps its first crack, and the next blows burst it', () => {
+  const car = parked(), strike = blow({ ahead: 2, right: .2, tier: 'hit' })
+  inflict(car, harmBit.endCracked, strike)
+  const { crack, right } = car.harm.panes[0]
+  assert.ok(crack > .4 && crack <= 1 && right === .2 && !car.harm.panes[0].burst)
+  for (let i = 0; i < 2; i++) inflict(car, harmBit.endCracked, { ...strike, right: -.4 })
+  assert.ok(car.harm.panes[0].burst && car.harm.panes[0].right === .2)
+})
+
+test('the windows of a rolling car go one after another', () => {
+  const times = [], car = struck('front', 5, { ticks: 1 })
+  Object.assign(car.flight, { flying: true, x: 0, y: 2.2, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 7 })
+  Object.assign(car, { point: [-60, 0], vx: 22, vz: 0, speed: 22, verticalSpeed: 2 })
+  let gone = 0
+  for (let i = 0; i < 600; i++) {
+    stepDrive(course, car, coast, dt)
+    const now = car.harm.panes.filter(({ burst }) => burst).length
+    if (now > gone) times.push(i)
+    gone = now
+  }
+  assert.ok(gone >= 2 && times.length >= 2, `${gone} windows at ${times}`)
+})
+
+test('lamps go dark or hang on their wire, windows leave as pebbles, and a repair puts everything back', () => {
+  const car = createDrivingCar(() => 0, () => 0), kit = devices(), effects = createDamageEffects({ car, ...kit }), drive = parked()
+  effects.observe(drive)
+  assert.deepEqual(kit.calls, {})
+  inflict(drive, harmBit.lampHanging, blow({ ahead: -2, right: .8 }))
+  inflict(drive, harmBit.lensBroken, blow({ ahead: 2, right: -.8, tier: 'crash' }))
+  inflict(drive, harmBit.sideBurst, blow({ tier: 'crash' }))
+  assert.deepEqual(drive.harm.lamps, ['broken', 'whole', 'whole', 'hanging'])
+  effects.observe(drive)
+  effects.render(drive, 1 / 60)
+  const { poses, looks } = car.skin
+  assert.equal(looks[pieceIndex.headLeft].y, 1)
+  assert.equal(looks[pieceIndex.tailRight].y, 0, 'the one that hangs is still lit')
+  assert.notDeepEqual(poses[pieceIndex.tailRight].elements, poses[0].elements)
+  assert.equal(looks[pieceIndex.rightFront].x, 2)
+  assert.ok(kit.calls.pebbles.length > 50 && kit.calls.shatter.length === 1)
+  effects.reset()
+  assert.ok(looks.every(look => look.lengthSq() === 0) && poses.every(pose => pose.equals(poses[0])))
+  assert.equal(kit.calls.swept.length, 1)
   car.dispose()
 })

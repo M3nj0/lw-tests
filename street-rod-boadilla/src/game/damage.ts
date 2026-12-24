@@ -1,7 +1,8 @@
 // What a blow does to the car, for the rest of the run. Part of the simulation: it runs on the 120 Hz tick after the crash
 // has moved the car, reads no clock and no Math.random, and knows nothing about three.js. The presentation reads it and never writes it.
 import type { Vehicle } from './chassis.ts'
-import { gave, kinds, outcomeOf, type Contact, type CrashState, type Kind } from './collision.ts'
+import { gave, kinds, outcomeOf, zoneAt, type Contact, type CrashTier, type CrashState, type Kind } from './collision.ts'
+import { drawHarm, harmOutcomes, type HarmId } from './damage-outcomes.ts'
 import { detail } from './random.ts'
 
 // Bodywork pushed in, in the space of the model: x to the right, y up from the road and the nose along -z.
@@ -13,7 +14,23 @@ export type Dent = {
   seed: number
 }
 
+// Whole, with a crack, dark, or out of its place and hanging on its wire.
+export type LampState = 'whole' | 'cracked' | 'broken' | 'hanging'
+export const lamps = ['headLeft', 'headRight', 'tailLeft', 'tailRight'] as const
+export const panes = ['windscreen', 'rearWindow', 'leftFront', 'leftRear', 'rightFront', 'rightRear'] as const
+export type Pane = {
+  crack: number                           // 0 whole, 1 cracked all over
+  burst: boolean
+  fuse: number                            // seconds until it bursts, 0 when nothing is on its way
+  ahead: number; right: number; up: number // where on the car the cracks start
+}
+
 export type Harm = {
+  outcomes: number                        // bits of every outcome so far
+  plan: number                            // bits to force on the next blow, for the lab and the tests
+  lamps: LampState[]
+  panes: Pane[]
+  pending: boolean                        // some pane has a fuse
   dents: Dent[]                           // the last ones, oldest first
   dentCount: number                       // of the whole run
   noseCrush: number; tailCrush: number    // metres by which each end is shorter
@@ -22,7 +39,10 @@ export type Harm = {
 }
 
 export function createHarm(): Harm {
-  return { dents: [], dentCount: 0, noseCrush: 0, tailCrush: 0, roofLeft: 0, roofRight: 0, contacts: 0, slams: 0 }
+  return {
+    outcomes: 0, plan: 0, lamps: lamps.map(() => 'whole'), panes: panes.map(() => ({ crack: 0, burst: false, fuse: 0, ahead: 0, right: 0, up: 0 })), pending: false,
+    dents: [], dentCount: 0, noseCrush: 0, tailCrush: 0, roofLeft: 0, roofRight: 0, contacts: 0, slams: 0,
+  }
 }
 
 export type Damaged = Vehicle & CrashState & { harm: Harm }
@@ -88,19 +108,124 @@ function dentFromFall({ flight: { slam, slamX, slamY, slamZ, qx, qy, qz, qw } }:
   })
 }
 
-// Take in the blows of this tick.
-export function suffer(car: Damaged) {
+const tierOf = (bite: number): CrashTier => bite < 20 ? 'scrape' : bite < 60 ? 'hit' : bite < 120 ? 'crash' : 'wreck'
+
+// Where a blow landed, how hard, and the number behind its details.
+export type Blow = { ahead: number; right: number; up: number; tier: CrashTier; seed: number }
+
+function crackPane(harm: Harm, index: number, by: number, { ahead, right, up }: Blow) {
+  const pane = harm.panes[index]
+  if (pane.burst) return
+  if (!pane.crack) Object.assign(pane, { ahead, right, up })
+  pane.crack += by
+  // A pane that is cracked all over does not stand the next blow.
+  if (pane.crack > 1.05) burstPane(harm, index)
+  pane.crack = Math.min(1, pane.crack)
+}
+
+function burstPane(harm: Harm, index: number, wait = 0) {
+  const pane = harm.panes[index]
+  if (pane.burst) return
+  if (wait) {
+    pane.fuse = pane.fuse ? Math.min(pane.fuse, wait) : wait
+    harm.pending = true
+  } else {
+    pane.burst = true
+    pane.crack = 1
+    pane.fuse = 0
+  }
+}
+
+// What each outcome does to the car, at the place of the blow.
+const deeds: Record<HarmId, (car: Damaged, blow: Blow, chance: (slot: number) => number) => void> = {
+  lensCracked: (car, blow, chance) => breakLamp(car.harm, blow, 'cracked', chance),
+  lensBroken: (car, blow, chance) => breakLamp(car.harm, blow, 'broken', chance),
+  lampHanging: (car, blow, chance) => breakLamp(car.harm, blow, 'hanging', chance),
+  endCracked: ({ harm }, blow, chance) => crackPane(harm, blow.ahead > 0 ? 0 : 1, .5 + .4 * chance(0), blow),
+  endBurst: ({ harm }, { ahead }) => burstPane(harm, ahead > 0 ? 0 : 1),
+  sideCracked: ({ harm }, blow, chance) => crackPane(harm, paneOf(blow), .5 + .4 * chance(0), blow),
+  sideBurst({ harm }, blow, chance) {
+    const struck = paneOf(blow), hard = blow.tier === 'wreck' ? 2 : blow.tier === 'crash' ? 1 : 0
+    burstPane(harm, struck)
+    // The other window of the flank goes with it, and after a wreck the shock reaches the other side of the car.
+    if (chance(1) < [.1, .75, 1][hard]) burstPane(harm, struck ^ 1, .04 + .08 * chance(2))
+    if (hard < 2) return
+    if (chance(3) < .6) for (const [i, pane] of [0, 1].entries()) if (chance(4 + i) < .8) burstPane(harm, (struck < 4 ? 4 : 2) + pane, .1 + .14 * chance(6 + i))
+    crackPane(harm, blow.ahead > -.2 ? 0 : 1, .4 + .3 * chance(8), blow)
+  },
+}
+
+// The window of the struck flank nearest to a blow. Each flank has a front one with an even index and a rear one after it.
+const paneOf = ({ ahead, right }: Blow) => (right > 0 ? 4 : 2) + (ahead > -.45 ? 0 : 1)
+
+function breakLamp({ lamps }: Harm, { ahead, right, tier }: Blow, state: LampState, chance: (slot: number) => number) {
+  const end = ahead > 0 ? 0 : 2, side = Math.abs(right) < .2 ? chance(0) < .5 ? 0 : 1 : right > 0 ? 1 : 0
+  const change = (lamp: number, state: LampState) => {
+    const now = lamps[lamp]
+    if (now === 'broken' || now === state || state === 'cracked' && now !== 'whole') return
+    // One that already hangs falls off with the next blow.
+    lamps[lamp] = now === 'hanging' ? 'broken' : state
+  }
+  change(end + side, state)
+  // A wreck in the middle takes both.
+  if (tier === 'wreck' && Math.abs(right) < .6 || tier === 'crash' && Math.abs(right) < .2) change(end + 1 - side, 'broken')
+}
+
+// Do the outcomes of a mask to the car, in the order of the catalogue.
+export function inflict(car: Damaged, mask: number, blow: Blow) {
+  for (const { id, bit, index } of harmOutcomes) if (mask & bit) deeds[id](car, blow, slot => detail(blow.seed, 20 + index, slot))
+  car.harm.outcomes |= mask
+}
+
+function takeContact(car: Damaged, contact: Contact) {
+  const { harm } = car, bite = biteOf(contact), tier = tierOf(bite)
+  dentFrom(harm, contact, bite)
+  const { zone, band, top, seed, ahead, right, up } = contact
+  inflict(car, harm.plan || drawHarm({ zone, band, top, tier, seed }), { ahead, right, up, tier, seed })
+  harm.plan = 0
+}
+
+// Bodywork strikes the road. The windows go one after another, as each side of a rolling car comes down.
+function takeFall(car: Damaged) {
+  const { harm, flight: { slam, slamX, slamY, slamZ, slams } } = car, bite = slamBite(slam)
+  const seed = Math.floor(detail(car.seed, slams, 80) * 4294967296)
+  dentFromFall(car, harm, seed)
+  if (bite < 20) return
+  const blow: Blow = { ahead: -slamZ, right: slamX, up: slamY, tier: tierOf(bite), seed }, chance = (slot: number) => detail(seed, 1, slot)
+  if (slamY > .8) {
+    const side = slamY > 1.2 ? .85 : .35, both = Math.min(1, bite / 45)
+    if (chance(0) < side * both) burstPane(harm, paneOf(blow), .03 + .05 * chance(1))
+    else crackPane(harm, paneOf(blow), .4 + .4 * chance(2), blow)
+    // The edge of the roof carries the windscreen and the rear window too.
+    if (slamY > 1.2 && chance(3) < .5 * both) burstPane(harm, slamZ < 0 ? 0 : 1, .08 + .1 * chance(4))
+  } else inflict(car, drawHarm({ zone: zoneAt(-slamZ, slamX), band: 'bumper', top: slamY, tier: blow.tier, seed }, ['lamps']), blow)
+}
+
+// Take in the blows of this tick, and let what they set off run its time.
+export function suffer(car: Damaged, dt: number) {
   const { harm, flight } = car
+  if (harm.pending) {
+    harm.pending = false
+    for (let i = 0; i < harm.panes.length; i++) {
+      const pane = harm.panes[i]
+      if (!pane.fuse) continue
+      if (pane.fuse <= dt) burstPane(harm, i)
+      else {
+        pane.fuse -= dt
+        harm.pending = true
+      }
+    }
+  }
   if (car.contactCount !== harm.contacts) {
     for (const contact of car.contacts) {
       if (contact.serial <= harm.contacts || contact.tier === 'tap') continue
-      dentFrom(harm, contact, biteOf(contact))
+      takeContact(car, contact)
     }
     harm.contacts = car.contactCount
   }
   if (flight.slams !== harm.slams) {
     harm.slams = flight.slams
     // Tyres take their own falls.
-    if (flight.slamY > .2) dentFromFall(car, harm, Math.floor(detail(car.seed, flight.slams, 80) * 4294967296))
+    if (flight.slamY > .2) takeFall(car)
   }
 }
