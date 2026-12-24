@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, maxRpm } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
-import { createFailureEffects, shows, fireIntensity } from '../src/game/failure-effects.ts'
+import { createFailureEffects, shows, explode, fireIntensity } from '../src/game/failure-effects.ts'
 import { blastParts } from '../src/game/engine-parts.ts'
 import { createProps } from '../src/game/props.ts'
 import { createDebris } from '../src/game/debris.ts'
@@ -398,6 +398,16 @@ test('every explosion booms and shakes the camera, and nothing else booms', () =
   }
 })
 
+test('a stronger explosion shakes harder and holds it for longer', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9)
+  for (const [strength, amount, hold] of [[.45, .835, 0], [1, 1, 0], [1.5, 1.15, .125], [2, 1.3, .25]]) {
+    let sent
+    explode({ sound: { boom() {} }, beat() {}, shake: (...args) => { sent = args } }, strength)
+    near(sent[0], amount)
+    near(sent[1], hold)
+  }
+})
+
 test('a failure leans to one side, fixed by its seed', t => {
   const sides = []
   t.mock.method(shows.puff, 'start', ({ side }) => sides.push(side))
@@ -629,7 +639,7 @@ test('the Hollywood blast plays each step once and in order, however long the fr
   for (const frame of [1 / 60, .4]) {
     const { effects, drive, booms, balls, stamps, flashes, launches, soots, chunks, particles } = stage(bit.hollywood)
     for (let age = 0; age < 22; age += frame) effects.render(drive, frame, false)
-    assert.deepEqual(booms, [1, .5])
+    assert.deepEqual(booms, [2, .5])
     assert.deepEqual(flashes, [1])
     assert.deepEqual(balls.map(({ radius }) => radius), [2.5, 1.4])
     assert.deepEqual(stamps, ['scorch', 'glow', 'ring'])

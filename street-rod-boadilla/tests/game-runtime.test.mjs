@@ -282,7 +282,6 @@ test('a stronger explosion is louder, deeper and longer, and quiets everything e
   const small = boomLevels(.45), big = boomLevels(1)
   for (const key of ['sub', 'blast', 'debris', 'echo', 'body', 'tail']) assert.ok(big[key] > small[key], key)
   assert.ok(big.pitch < small.pitch && big.duck < small.duck && big.duck > 0)
-  assert.deepEqual(boomLevels(2), big)
   assert.equal(boomLevels(0).duck, 1)
 })
 
@@ -292,6 +291,32 @@ test('a dropped exhaust makes a running engine louder and raspier', () => {
   assert.ok(Math.abs(open.engine / whole.engine - 1.35) < 1e-9)
   assert.ok(open.rasp > whole.rasp)
   assert.equal(audioLevels({ ...drive, failures: bit.exhaustDrop, engineFailed: true }).engine, 0)
+})
+
+test('above strength 1 an explosion gets deeper and longer, not louder, and has a second report', () => {
+  const one = boomLevels(1), two = boomLevels(2)
+  const { floor, drop, roll, ring, lull, second } = one
+  assert.deepEqual([floor, drop, roll, ring, lull, second], [28, .7, 1.6, 1.2, .25, 0])
+  for (const key of ['sub', 'blast', 'debris', 'echo', 'duck']) assert.equal(two[key], one[key], key)
+  for (const key of ['drop', 'body', 'tail', 'roll', 'ring', 'lull', 'second']) assert.ok(two[key] > one[key], key)
+  for (const key of ['pitch', 'floor']) assert.ok(two[key] < one[key], key)
+  assert.deepEqual(boomLevels(3), two)
+  for (let i = 1; i <= 20; i++) {
+    const [less, more] = [boomLevels((i - 1) / 10), boomLevels(i / 10)]
+    assert.ok(more.tail >= less.tail && more.body >= less.body && more.pitch <= less.pitch)
+  }
+})
+
+test('the hardest shake is capped, holds and then stops', () => {
+  const { plain, moved, play, chase, settled } = film()
+  let peak = 0
+  chase.direct({ shake: 5, shakeHold: .25 })
+  const watch = () => { peak = Math.max(peak, moved.position.distanceTo(plain.position)) }
+  play(.25, watch)
+  play(1, watch)
+  assert.ok(peak > .5 && peak < .9, `${peak} m`)
+  play(.2)
+  settled()
 })
 
 test('a seized engine grinds louder with road speed', () => {

@@ -26,7 +26,8 @@ export function angleBetween(from: number, to: number) {
 
 // A camera move that dramatises an event. Every amount is optional.
 export type Beat = {
-  shake?: number     // trauma added, 0 to 1
+  shake?: number     // trauma added, up to 1.3 in all
+  shakeHold?: number // seconds before the shake starts to fade
   push?: number      // metres towards the car, or away from it when negative
   rise?: number      // metres up
   slide?: number     // metres to the camera's right
@@ -48,17 +49,18 @@ const channelNames = Object.keys(limits) as ChannelName[]
 function cameraDirector() {
   const still = () => ({ value: 0, target: 0, hold: 0, attack: .08, release: .6 })
   const channels = Object.fromEntries(channelNames.map(name => [name, still()])) as Record<ChannelName, ReturnType<typeof still>>
-  let trauma = 0, time = 0
+  let trauma = 0, shakeHold = 0, time = 0
   const wave = (x: number) => Math.sin(x) * .6 + Math.sin(2.3 * x + 1.7) * .4
 
   return {
     clear() {
       for (const name of channelNames) channels[name] = still()
-      trauma = time = 0
+      trauma = shakeHold = time = 0
     },
     // While a move holds, only an equal or stronger one replaces it.
     direct(beat: Beat, scale: number) {
-      trauma = Math.min(1, trauma + (beat.shake ?? 0) * scale)
+      trauma = Math.min(1.3, trauma + (beat.shake ?? 0) * scale)
+      shakeHold = Math.max(shakeHold, beat.shakeHold ?? 0)
       const { attack = .08, hold = .4, release = .6 } = beat
       for (const name of channelNames) {
         const amount = beat[name]
@@ -71,7 +73,8 @@ function cameraDirector() {
     },
     advance(seconds: number) {
       time += seconds
-      trauma = Math.max(0, trauma - 1.2 * seconds)
+      if (shakeHold > 0) shakeHold -= seconds
+      else trauma = Math.max(0, trauma - 1.2 * seconds)
       for (const name of channelNames) {
         const channel = channels[name]
         if (channel.hold > 0) {

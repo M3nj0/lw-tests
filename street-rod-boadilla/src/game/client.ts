@@ -554,6 +554,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           drive.engagementPending = false
         },
         repair,
+        boom: effects.boom,
       })
     }
 

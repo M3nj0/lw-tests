@@ -167,6 +167,8 @@ Every outcome that blows something up calls `explode(context, strength, move)` i
 
 The boom in [sound.ts](../../src/game/sound.ts) adds four layers: a falling sub, a blast of noise that closes down into a roar, crackling debris, and echoes from both sides. The engine and the tyres duck under it for a moment. A smaller explosion during a bigger one only adds its crack.
 
+Strengths go from 0 to 2. The normal outcomes use up to 1 and the rare ones more. Above 1 the boom gets no louder. It starts lower, lasts about twice as long and has a second report 0.22 s after the first. The shake goes further and holds for up to 0.25 s before it fades. The lab's **Boom** buttons play four strengths without a failure.
+
 ## Camera direction
 
 Each show can move the [chase camera](../../src/game/chase.ts) with a beat: a shake plus any of seven channels, `push`, `rise`, `slide`, `yaw`, `roll`, `look` and `fov`. A channel eases to its amount, holds it and releases it. While it holds, only an equal or stronger beat replaces it, so two outcomes at once give the stronger move.

@@ -58,7 +58,7 @@ export type ShowContext = {
   reduced: boolean
   random(): number
   beat(beat: Beat): void                 // move the camera, by an amount that grows with the severity
-  shake(amount: number): void            // shake the camera, 0 to 1, whatever the severity
+  shake(amount: number, hold?: number): void // shake the camera, whatever the severity
   side: -1 | 1                           // fixed direction for lateral moves of this outcome
 }
 
@@ -115,9 +115,9 @@ function smokeBall(context: ShowContext) {
 
 // Every outcome that blows something up goes through here, so none goes off without
 // its boom and a shake of the camera. `move` adds the outcome's own camera move.
-function explode({ sound, beat, shake }: ShowContext, strength: number, move: Omit<Beat, 'shake'> = {}) {
+export function explode({ sound, beat, shake }: Pick<ShowContext, 'sound' | 'beat' | 'shake'>, strength: number, move: Omit<Beat, 'shake' | 'shakeHold'> = {}) {
   sound.boom(strength)
-  shake(.7 + .3 * strength)
+  shake(.7 + .3 * strength, .25 * Math.max(0, strength - 1))
   beat(move)
 }
 
@@ -535,7 +535,7 @@ const hollywood: Show = {
       })
     }
     if (now(blast)) {
-      explode(context, 1, { fov: 5, push: -2, look: 1.5, roll: .08 * side, attack: .05, hold: 1.2, release: 1.5 })
+      explode(context, 2, { fov: 5, push: -2, look: 1.5, roll: .08 * side, attack: .05, hold: 1.2, release: 1.5 })
       // Ahead of the engine, so the flying car shows in front of the fire.
       const ahead = { x: x + Math.cos(drive.heading), z: z + Math.sin(drive.heading) }
       fireballs.ignite({ ...ahead, y, radius: 2 + severity, vx: drive.vx, vz: drive.vz })
@@ -606,7 +606,7 @@ export function createFailureEffects({
       drive, severity, param: slot => failureParam(seed, index, slot),
       particles, debris, props, oil, fireballs, decals, flash, scene, ground, sound, car, outlets, backward, reduced: reducedMotion, random,
       beat: beat => camera.direct(beat, .5 + .5 * severity),
-      shake: amount => camera.direct({ shake: amount }),
+      shake: (shake, shakeHold = 0) => camera.direct({ shake, shakeHold }),
       side: failureParam(seed, index, 7) < .5 ? -1 : 1,
     }
     show.start?.(context)
@@ -630,6 +630,10 @@ export function createFailureEffects({
   }
 
   return {
+    // An explosion without a failure, to compare the strengths in the lab.
+    boom(strength: number) {
+      explode({ sound, beat: camera.direct, shake: (shake, shakeHold) => camera.direct({ shake, shakeHold }) }, strength)
+    },
     observe(drive: Drive) {
       let fresh = drive.failures & ~seen
       // A limping engine can lose another cylinder. The outcome is the same one again.

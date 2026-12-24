@@ -57,3 +57,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Blow the car into the air](2026-12-24-hollywood-blast.md)
 - [Record the HUD rule and the latest requests](2026-12-24-hud-rule.md)
 - [Keep the rare failures for extreme over-revs](2026-12-24-rare-failures.md)
+- [Give the biggest explosions a longer boom and a harder shake](2026-12-24-bigger-booms.md)

@@ -45,11 +45,14 @@ export function popLevels(strength: number): BangLevels {
   return { crack: .5 * strength, thump: .35 * strength, decay: .028 + .03 * strength }
 }
 
-// A bigger explosion starts lower and rolls on for longer.
+// A bigger explosion starts lower and rolls on for longer. Above 1 it does not get louder:
+// it gets deeper and longer, and a second report follows the first.
 export function boomLevels(strength: number) {
-  const level = Math.max(0, Math.min(1, strength))
+  const level = Math.max(0, Math.min(1, strength)), over = Math.max(0, Math.min(1, strength - 1))
   return { sub: 1.1 * level, blast: 1.2 * level, debris: .9 * level, echo: .55 * level,
-    pitch: 95 - 25 * level, body: .16 + .16 * level, tail: .25 + .35 * level, duck: 1 - .75 * level }
+    pitch: 95 - 25 * level - 14 * over, floor: 28 - 6 * over, drop: .7 + .6 * over,
+    body: .16 + .16 * level + .3 * over, tail: .25 + .35 * level + .7 * over, roll: 1.6 + 1.2 * over,
+    ring: 1.2 + over, duck: 1 - .75 * level, lull: .25 + .5 * over, second: over ? .55 + .3 * over : 0 }
 }
 
 // All sources run continuously. This also lets an OfflineAudioContext render the
@@ -262,20 +265,28 @@ export function createVoices(ctx: BaseAudioContext) {
       for (const { gain: param } of [subGain, blast, debris, echo, bed]) param.cancelScheduledValues(at)
       for (const param of [sub.frequency, roar.frequency]) param.cancelScheduledValues(at)
       sub.frequency.setValueAtTime(levels.pitch, at)
-      sub.frequency.exponentialRampToValueAtTime(28, at + .7)
+      sub.frequency.exponentialRampToValueAtTime(levels.floor, at + levels.drop)
       roar.frequency.setValueAtTime(7000, at)
       roar.frequency.exponentialRampToValueAtTime(900, at + .18)
-      roar.frequency.exponentialRampToValueAtTime(140, at + 1.6)
+      if (levels.second) {
+        roar.frequency.setValueAtTime(900, at + .21)
+        roar.frequency.exponentialRampToValueAtTime(3500, at + .22)
+      }
+      roar.frequency.exponentialRampToValueAtTime(140, at + levels.roll)
       subGain.gain.setTargetAtTime(levels.sub, at, .004)
       subGain.gain.setTargetAtTime(0, at + .09, levels.body)
       blast.gain.setTargetAtTime(levels.blast, at, .002)
       blast.gain.setTargetAtTime(0, at + .08, levels.tail)
       debris.gain.setTargetAtTime(levels.debris, at + .06, .04)
-      debris.gain.setTargetAtTime(0, at + .3, .8 * levels.tail)
+      debris.gain.setTargetAtTime(0, at + (levels.second ? .62 : .3), .8 * levels.tail)
+      if (levels.second) {
+        blast.gain.setTargetAtTime(levels.second * levels.blast, at + .22, .003)
+        blast.gain.setTargetAtTime(0, at + .3, levels.tail)
+      }
       echo.gain.setTargetAtTime(levels.echo, at, .01)
-      echo.gain.setTargetAtTime(0, at + 1.2, .5)
+      echo.gain.setTargetAtTime(0, at + levels.ring, .5)
       bed.gain.setTargetAtTime(levels.duck, at, .008)
-      bed.gain.setTargetAtTime(1, at + .25, .35)
+      bed.gain.setTargetAtTime(1, at + levels.lull, .35)
     },
     // A steel panel hitting its stops.
     clang(level: number, time = ctx.currentTime) {

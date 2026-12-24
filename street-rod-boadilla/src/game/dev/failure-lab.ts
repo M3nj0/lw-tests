@@ -9,6 +9,7 @@ export type LabHost = {
   arm(mask: number): void
   place(kmh: number, gear: Gear): void
   repair(): void
+  boom(strength: number): void
 }
 
 const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['220 into 1st', 1]] as const
@@ -30,6 +31,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
       <button type="button" data-lab="arm">Arm selected for next failure</button>
       <div class="srb-failure-lab-presets">${presets.map(([name, severity]) => `
         <button type="button" data-lab="preset" data-severity="${severity}">${name}</button>`).join('')}
+      </div>
+      <div class="srb-failure-lab-presets">Boom ${[.5, 1, 1.5, 2].map(strength => `
+        <button type="button" data-lab="boom" data-strength="${strength}">${strength}</button>`).join('')}
       </div>
       <button type="button" data-lab="place">Place at 220 in 5th</button>
       <button type="button" data-lab="repair">Repair engine</button>
@@ -90,6 +94,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         break
       case 'repair':
         host.repair()
+        break
+      case 'boom':
+        host.boom(Number(button.dataset.strength))
     }
     refresh()
   }
