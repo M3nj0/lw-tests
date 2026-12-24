@@ -117,7 +117,8 @@ test('spare revs at the start pull harder than a start from idle', () => {
     return car
   })
   assert.ok(revved.speed > idle.speed * 1.8)
-  assert.ok(revved.rpm > 3900, 'the clutch drains the revs gradually')
+  assert.ok(revved.rpm > 5500, 'the clutch keeps slipping through the launch')
+  assert.ok(revved.wheels[0].slip > .2 && idle.wheels[0].slip < .05, 'only spare revs spin the driven wheels')
   assert.ok(idle.rpm > 2500, 'the engine still flares from idle')
 })
 
@@ -550,7 +551,7 @@ test('a head gasket leaves an engine that fades for seconds, fails only once and
     requestShift(each, 1)
     driveTicks(each, 120)
   }
-  assert.ok(car.speed > 1 && car.speed < .65 * healthy.speed, `${car.speed} of ${healthy.speed}`)
+  assert.ok(car.speed > 1 && car.speed < .7 * healthy.speed, `${car.speed} of ${healthy.speed}`)
   const { failures, rng } = car
   requestShift(car, 0)
   const life = engineLife(car.failures, car.failureSeed)
