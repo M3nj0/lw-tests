@@ -706,6 +706,35 @@ test('the tank blast kicks the tail up at its moment and the car lands on its wh
   }
 })
 
+test('all six rare failures at once stay finite and end on the wheels', () => {
+  const works = bit.hollywood | bit.bonnetBlast | bit.engineEject | bit.fireTrails | bit.broadside | bit.tankBlast
+  for (const kmh of [60, 140, 220]) for (let seed = 1; seed <= 50; seed++) {
+    const car = rolling(kmh)
+    car.rng = seed
+    blowEngine(car, works, 1)
+    for (let i = 0; i < 1200; i++) {
+      driveTicks(car, 1, coast)
+      assert.ok(Math.abs(car.sideslip) < 1.5, `${kmh} km/h, seed ${seed}: ${car.sideslip}`)
+      assert.ok([car.bodyY, car.pitch, car.roll, car.speed, car.heading, car.yawRate, ...car.point].every(Number.isFinite))
+    }
+    assert.ok(!car.airborne && Math.abs(car.pitch) < .2 && Math.abs(car.roll) < .2)
+    assert.ok(car.speed < .1 || Math.abs(car.sideslip) < .1)
+  }
+})
+
+test('the same seed and input repeat a whole failure, field by field', () => {
+  const [one, other] = [7, 7].map(seed => {
+    const car = rolling(220)
+    car.rng = car.seed = seed
+    requestShift(car, 1)
+    driveTicks(car, 1200, { ...coast, steer: .3 })
+    return car
+  })
+  assert.ok(one.failures)
+  const plain = ({ ground: _, ...state }) => JSON.stringify(state)
+  assert.equal(plain(one), plain(other))
+})
+
 test('oil from a thrown rod loosens the tail under steering until it wears off', () => {
   function slip(mask, wait, steer = 1) {
     const car = rolling(80)

@@ -24,4 +24,4 @@ The [tyre suite](game-tyres.test.mjs) checks the skid audio response, contact an
 
 The [effects suite](game-effects.test.mjs) checks the particle pool, exhaust smoke, every backfire trigger, the flash limit and the particle budget of one frame.
 
-The [failure suite](game-failure.test.mjs) checks the severity of each cause, the pinned generator, the draw rules over thousands of seeds, repeatable failures, driving on lost cylinders, and the show and camera move of each outcome.
+The [failure suite](game-failure.test.mjs) checks the severity of each cause, the pinned generator, the draw rules over thousands of seeds, repeatable failures, driving on lost cylinders, how often each outcome is drawn, the show, explosion, camera move and parts of each one, and all six rare ones at once.

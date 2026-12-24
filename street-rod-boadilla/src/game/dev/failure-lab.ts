@@ -10,6 +10,7 @@ export type LabHost = {
   place(kmh: number, gear: Gear): void
   repair(): void
   boom(strength: number): void
+  stats(): { particles: number; debris: number; calls: number }
 }
 
 const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['220 into 1st', 1]] as const
@@ -28,6 +29,7 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         <input type="range" min="0" max="1" step="0.01" value="0.45"></label>
       <button type="button" data-lab="blow">Blow selected</button>
       <button type="button" data-lab="random">Blow random at severity</button>
+      <button type="button" data-lab="works">The works</button>
       <button type="button" data-lab="arm">Arm selected for next failure</button>
       <div class="srb-failure-lab-presets">${presets.map(([name, severity]) => `
         <button type="button" data-lab="preset" data-severity="${severity}">${name}</button>`).join('')}
@@ -63,7 +65,8 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
     const names = outcomesIn(drive.failures).map(({ id }) => id).join(', ')
     const event = names && `\n${drive.failureSeverity.toFixed(2)} · ${failureTier(drive.failureSeverity)} · ${names}`
     const armed = drive.failurePlan && `\nArmed: ${outcomesIn(drive.failurePlan).map(({ id }) => id).join(', ')}`
-    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${notice && `\n${notice}`}`
+    const { particles, debris, calls } = host.stats()
+    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
   }
 
   function act(button: HTMLButtonElement) {
@@ -79,6 +82,10 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
           if (button.dataset.lab === 'blow') host.blow(mask, severity)
           else host.arm(mask)
         }
+        break
+      case 'works':
+        setSeverity(1)
+        host.blow(catalogue.reduce((mask, { rare, bit }) => rare ? mask | bit : mask, 0), 1)
         break
       case 'random':
         host.blow(drawFailure(host.drive(), severity), severity)

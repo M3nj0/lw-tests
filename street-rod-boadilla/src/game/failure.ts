@@ -23,7 +23,6 @@ export type Outcome = {
 
 // The top of the engine's working range, where the limiter cuts in.
 export const maxRpm = 7700
-const mild = 0, serious = 1, extreme = 2
 
 export const bit = Object.fromEntries(ids.map((id, i) => [id, 1 << i])) as Record<OutcomeId, number>
 
@@ -51,7 +50,7 @@ function outcome(id: OutcomeId, weights: Outcome['weights'], ends: Outcome['ends
   return { id, index: ids.indexOf(id), bit: bit[id], rare: rares.includes(id), addOn, weights, ends, excludes: excluded(id) }
 }
 
-// The outcomes that exist so far, in index order.
+// In index order.
 export const catalogue: readonly Outcome[] = [
   outcome('puff', [30, 6, 0], 'now'),
   outcome('limp', [25, 10, 0], 'never'),
@@ -145,33 +144,34 @@ export function outcomesIn(mask: number) {
   return catalogue.filter(entry => mask & entry.bit)
 }
 
+// Weighted choice among the outcomes that can still join `mask`. Returns its bit, or 0 when none can.
+export function pickOutcome(state: { rng: number; cylinders: number }, mask: number, tier: Tier, allowAddOn: boolean, rare: boolean) {
+  const column = tier === 'mild' ? 0 : tier === 'serious' ? 1 : 2
+  const entries = catalogue.filter(entry => entry.rare === rare && entry.weights[column] > 0
+    && !(mask & (entry.bit | entry.excludes)) && (allowAddOn || !entry.addOn)
+    && (entry.id !== 'limp' || state.cylinders > 2))
+  if (!entries.length) return 0
+  let left = nextRandom(state) * entries.reduce((sum, entry) => sum + entry.weights[column], 0)
+  return (entries.find(entry => (left -= entry.weights[column]) < 0) ?? entries[entries.length - 1]).bit
+}
+
 export function drawFailure(state: { rng: number; cylinders: number }, severity: number) {
-  let mask = 0
-
-  function pick(column: number, allowAddOn: boolean, rare: boolean) {
-    const entries = catalogue.filter(entry => entry.rare === rare && entry.weights[column] > 0
-      && !(mask & (entry.bit | entry.excludes)) && (allowAddOn || !entry.addOn)
-      && (entry.id !== 'limp' || state.cylinders > 2))
-    if (!entries.length) return
-    let left = nextRandom(state) * entries.reduce((sum, entry) => sum + entry.weights[column], 0)
-    const chosen = entries.find(entry => (left -= entry.weights[column]) < 0) ?? entries[entries.length - 1]
-    mask |= chosen.bit
-  }
-
   const tier = failureTier(severity)
+  let mask = 0
+  const pick = (allowAddOn: boolean, rare: boolean) => { mask |= pickOutcome(state, mask, tier, allowAddOn, rare) }
   if (tier === 'extreme') {
     const r = nextRandom(state)
     const count = severity >= .95 ? (r < 1 / 8 ? 6 : 3) : r < (severity - .7) / .25 ? 2 : 1
-    for (let i = 0; i < count; i++) pick(extreme, false, true)
-    pick(extreme, mask !== 0, false)
-    if (nextRandom(state) < .5) pick(extreme, true, false)
+    for (let i = 0; i < count; i++) pick(false, true)
+    pick(mask !== 0, false)
+    if (nextRandom(state) < .5) pick(true, false)
   } else if (tier === 'serious') {
-    pick(serious, false, false)
-    if (nextRandom(state) < .6) pick(serious, true, false)
-    if (nextRandom(state) < .2) pick(serious, true, false)
+    pick(false, false)
+    if (nextRandom(state) < .6) pick(true, false)
+    if (nextRandom(state) < .2) pick(true, false)
   } else {
-    pick(mild, false, false)
-    if (nextRandom(state) < .25) pick(mild, true, false)
+    pick(false, false)
+    if (nextRandom(state) < .25) pick(true, false)
   }
   return mask || bit.puff
 }

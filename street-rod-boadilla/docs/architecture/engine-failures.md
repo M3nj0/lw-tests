@@ -63,7 +63,7 @@ Tiers: **mild** `s < 0.35`, **serious** `0.35 ≤ s < 0.70`, **extreme** `s ≥ 
 
 ## Draw
 
-`pick(column)` is a weighted choice over the catalogue in index order, using the weights of one tier column, skipping entries with weight 0, entries already in the mask and entries incompatible with the mask. If nothing is eligible it returns nothing. Every random number comes from `rng`.
+`pickOutcome` is a weighted choice over the catalogue in index order, using the weights of one tier column, skipping entries with weight 0, entries already in the mask and entries incompatible with the mask. If nothing is eligible it returns nothing. Every random number comes from `rng`.
 
 | Tier | Draw |
 | --- | --- |
@@ -167,6 +167,39 @@ Big explosions share four building blocks:
 
 Several shows can ask for the hiss, the scraping or the crackle of fire at once. The loudest request of each frame wins. Soot at both ends adds up to a black car.
 
+## Several failures at once
+
+| Time | Outcome | What the car does |
+| --- | --- | --- |
+| 0 s | `broadside`, `bonnetBlast`, `fireTrails` | The front wheels lock and fold, the slide starts and the car hops. |
+| 0.15 s | `engineEject` | The engine leaves and pushes the car down and back. |
+| 0.45 s | `hollywood` | The blast lifts the car. |
+| 1.2 to 2.5 s | `tankBlast` | The tail is kicked up. |
+
+- The first show that wants the bonnet takes it.
+- `hollywood` throws only `lowerParts` when another outcome has already thrown the top of the engine.
+- Fires that start from the same place burn like the strongest one, not like the sum.
+- A car thrown up in mid-slide has no grip to stop its spin. The driving model stops it before the car would travel backwards.
+
+Lasting smoke and fire go through `stream`, and bursts through `particles`. Above 1,100 live particles `stream` drops part of what it gets, down to a quarter of it at 1,625, so bursts always find room. Use `stream` for anything that keeps emitting.
+
+## Size of each outcome
+
+| Outcome | Explosion | Engine parts thrown |
+| --- | --- | --- |
+| `puff`, `smokeScreen`, `exhaustDrop` | none | none |
+| `limp` | 0.45 | none |
+| `seize`, `geyser`, `broadside` | 0.5 | none |
+| `engineFire` | 0.6 | none |
+| `backfireBlast` | 0.8 | none |
+| `rodThrow` | 0.9 | 4 to 8 |
+| `bonnetPop` | 1 | 10 to 24 |
+| `fireTrails` | 1.2 | none |
+| `bonnetBlast` | 1.4 | 15 |
+| `engineEject` | 1.5 | 15 |
+| `hollywood` | 2, then 0.5 | 30 |
+| `tankBlast` | 2 | none, but the rear bumper flies |
+
 ## Bonnet and debris
 
 The [hatch](../../src/rally-car.ts) has a separate bonnet, hinged under the windscreen, over an engine bay cut out of the shell. The engine is its own mesh and stays hidden while the bonnet is shut. `bonnetPop` swings the bonnet to 72°, so that it stands above the roof line from the chase camera, and throws parts, steam and oil. `restore()` in [vehicle.ts](../../src/game/vehicle.ts) puts every part back.
@@ -191,6 +224,6 @@ Beats are written for severity 1 and `context.beat` scales their amounts by `0.5
 
 ## Failure lab
 
-`npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, arms them for the next real failure, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
+`npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, arms them for the next real failure, plays all six rare ones with **The works**, shows live particles, loose parts and draw calls, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
 
 A failure forced from the lab is not part of the recorded input. The production build leaves the lab out.

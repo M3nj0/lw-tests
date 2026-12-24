@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, maxRpm, broadsideThrow, failureMoment } from '../src/game/failure.ts'
+import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, maxRpm, broadsideThrow, failureMoment, pickOutcome } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects, shows, explode, fireIntensity } from '../src/game/failure-effects.ts'
-import { blastParts, topParts } from '../src/game/engine-parts.ts'
+import { blastParts, enginePartShapes, lowerParts, topParts } from '../src/game/engine-parts.ts'
 import { createProps } from '../src/game/props.ts'
 import { createDebris } from '../src/game/debris.ts'
 import { createParticles } from '../src/game/particles.ts'
@@ -58,6 +58,84 @@ test('any gear forced past twice the maximum revs is extreme, and nothing below 
     for (const [kmh, extreme] of [[below, false], [above, true]]) {
       const car = moneyShift(rolling(kmh), gear)
       assert.equal(failureTier(car.failureSeverity) === 'extreme', extreme, `${kmh} into ${gear}`)
+    }
+  }
+})
+
+test('only first gear reaches the top band, from 191 km/h', () => {
+  for (const gear of [1, 2, 3, 4, 5]) {
+    let last = 0
+    for (let kmh = 0; kmh <= 220; kmh++) {
+      const rpm = lockedRpm(kmh / 3.6, gear), severity = failureSeverity('forced', rpm, kmh / 3.6)
+      assert.equal(severity >= .7, rpm > 15400, `${kmh} km/h into ${gear}`)
+      assert.equal(severity >= .95, gear === 1 && kmh >= 191, `${kmh} km/h into ${gear}`)
+      if (severity >= .7) {
+        assert.ok(severity >= last)
+        last = severity
+      }
+    }
+  }
+})
+
+const rares = catalogue.reduce((mask, { rare, bit: one }) => rare ? mask | one : mask, 0)
+const headliners = mask => outcomesIn(mask & rares).length
+
+test('the top band gives three rare outcomes, or all six one time in eight', () => {
+  const seen = new Map(outcomesIn(rares).map(({ id }) => [id, 0]))
+  let all = 0
+  for (let seed = 1; seed <= 4000; seed++) {
+    const mask = drawFailure({ rng: seed, cylinders: 4 }, 1)
+    assert.ok([3, 6].includes(headliners(mask)))
+    if (headliners(mask) === 6) all++
+    for (const { id } of outcomesIn(mask & rares)) seen.set(id, seen.get(id) + 1)
+  }
+  assert.ok(all / 4000 > .09 && all / 4000 < .16, `${all}`)
+  for (const [id, count] of seen) assert.ok(count / 4000 >= .4, `${id}: ${count}`)
+})
+
+test('below the top band an extreme failure gives one or two rare outcomes, more often two as it grows', () => {
+  for (const severity of [.7, .77, .83, .89, .94]) {
+    let two = 0
+    for (let seed = 1; seed <= 4000; seed++) {
+      const count = headliners(drawFailure({ rng: seed, cylinders: 4 }, severity))
+      assert.ok(count === 1 || count === 2)
+      if (count === 2) two++
+    }
+    assert.ok(Math.abs(two / 4000 - (severity - .7) / .25) < .04, `${severity}: ${two}`)
+  }
+})
+
+test('each outcome is picked as often as its weight says', () => {
+  const state = { rng: 5, cylinders: 4 }
+  for (const [tier, rare, shares] of [
+    ['mild', false, { puff: 29, limp: 25, backfireBlast: 25, smokeScreen: 12, geyser: 5, seize: 5 }],
+    ['extreme', true, { hollywood: 20, bonnetBlast: 20, engineEject: 13, fireTrails: 17, broadside: 17, tankBlast: 13 }],
+  ]) {
+    const counts = {}
+    for (let i = 0; i < 4000; i++) {
+      const [{ id }] = outcomesIn(pickOutcome(state, 0, tier, false, rare))
+      counts[id] = (counts[id] ?? 0) + 1
+    }
+    assert.deepEqual(Object.keys(counts).sort(), Object.keys(shares).sort())
+    for (const [id, share] of Object.entries(shares)) assert.ok(Math.abs(counts[id] / 40 - share) < 3, `${id}: ${counts[id]}`)
+  }
+  const before = state.rng
+  assert.equal(pickOutcome(state, rares, 'extreme', false, true), 0)
+  assert.equal(state.rng, before)
+})
+
+test('real shifts give rare outcomes past twice the maximum revs and never below', () => {
+  function shift(kmh, gear, seed) { return moneyShift(rolling(kmh, seed), gear) }
+  for (let seed = 1; seed <= 200; seed++) {
+    const worst = shift(220, 1, seed)
+    assert.ok(worst.failureSeverity >= .99 && headliners(worst.failures) >= 3)
+    for (const [kmh, gear] of [[135, 1], [200, 2]]) {
+      const { failureSeverity: severity, failures } = shift(kmh, gear, seed)
+      assert.ok(severity >= .7 && headliners(failures) >= 1, `${kmh} into ${gear}`)
+    }
+    for (const [kmh, gear] of [[150, 2], [220, 3]]) {
+      const { failureSeverity: severity, failures } = shift(kmh, gear, seed)
+      assert.ok(severity < .7 && headliners(failures) === 0, `${kmh} into ${gear}`)
     }
   }
 })
@@ -287,10 +365,10 @@ function silentBlast() {
   }
 }
 
-function stage(mask, reduced = false) {
+function stage(mask, reduced = false, live = 0) {
   const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], drops = [], scrapes = [], fires = [], soots = [], balls = [], stamps = [], flashes = [], launches = [], pops = [], heat = [], burning = [], pieces = {}
   const effects = createFailureEffects({
-    particles: { emit: particle => particles.push({ ...particle }) },
+    particles: { emit: particle => particles.push({ ...particle }), stats: () => ({ live }) },
     debris: { throw: chunk => chunks.push(chunk), update() {}, clear() { chunks.length = 0 } },
     oil: { lay: (...strip) => laid.push(strip), lift() {}, advance() {}, clear() { laid.length = 0 } },
     fire: { lay: (...strip) => burning.push(strip), lift() {}, advance() {}, clear() { burning.length = 0 } },
@@ -403,6 +481,80 @@ test('every explosion booms and shakes the camera, and nothing else booms', () =
   }
 })
 
+test('all 16 failures have a show, a camera move, a felt shake and an explosion of their own size', () => {
+  const sizes = {
+    limp: .45, seize: .5, geyser: .5, broadside: .5, engineFire: .6, backfireBlast: .8, rodThrow: .9, bonnetPop: 1,
+    fireTrails: 1.2, bonnetBlast: 1.4, engineEject: 1.5, hollywood: 2, tankBlast: 2,
+  }
+  const parts = new Set(enginePartShapes().map(([name]) => name))
+  const throwers = []
+  assert.deepEqual(catalogue.map(({ index }) => index), Array.from({ length: 16 }, (_, i) => i))
+  assert.equal(outcomesIn(rares).length, 6)
+  for (const { id, rare, bit: mask } of catalogue) {
+    assert.ok(shows[id], id)
+    const { drive, beats, booms, chunks, play } = stage(mask)
+    drive.speed = drive.vx = 20
+    play(5)
+    // The second, smaller blast of Hollywood belongs to its show.
+    assert.equal(booms[0], sizes[id], id)
+    assert.equal(booms.length, id === 'hollywood' ? 2 : id in sizes ? 1 : 0, id)
+    assert.ok(beats.some(([beat]) => !beat.shake), id)
+    assert.ok(beats.every(([{ shake }]) => !shake || shake >= .5), id)
+    if (rare && id !== 'broadside') assert.ok(sizes[id] > 1)
+    if (!rare) assert.ok(!(sizes[id] > 1))
+    assert.ok(chunks.every(({ part }) => parts.has(part)), id)
+    if (chunks.length) throwers.push(id)
+  }
+  assert.deepEqual(throwers, ['bonnetPop', 'rodThrow', 'hollywood', 'bonnetBlast', 'engineEject'])
+})
+
+test('all six rare failures at once play in order and throw no part twice', () => {
+  const { effects, drive, booms, flashes, launches, chunks, balls, pieces, play } = stage(rares)
+  Object.assign(drive, { speed: 40, vx: 40, frontDrop: .113, sideslip: .8 })
+  play(3)
+  assert.deepEqual(booms.filter(strength => strength > .5), [1.4, 1.2, 1.5, 2, 2])
+  assert.deepEqual(flashes, [1, 1])
+  assert.deepEqual(launches.map(([part]) => part), ['bonnet', 'engine', 'rearBumper'])
+  assert.equal(balls.length, 5)
+  const thrown = name => chunks.filter(({ part }) => part === name).length
+  for (const name of ['airFilter', 'carburettor', 'rockerCover', 'camshaft']) assert.equal(thrown(name), 1, name)
+  assert.equal(chunks.length, topParts.length + lowerParts.length + 8)
+  assert.equal(topParts.length + lowerParts.length, blastParts.length)
+  pieces.engine.landed = true
+  play(.1)
+  assert.ok(chunks.length <= 42)
+  effects.reset()
+  assert.equal(effects.running, 0)
+})
+
+test('lasting smoke thins out in a crowded picture and bursts do not', () => {
+  const count = (mask, live) => {
+    const { drive, particles, play } = stage(mask, false, live)
+    Object.assign(drive, { speed: 20, vx: 20, seized: true })
+    const burst = particles.length
+    play(2)
+    return { burst, steady: particles.length - burst }
+  }
+  for (const id of ['seize', 'bonnetPop', 'engineFire', 'smokeScreen']) {
+    const free = count(bit[id], 1000), full = count(bit[id], 1500)
+    assert.equal(full.burst, free.burst, id)
+    assert.ok(full.steady < .5 * free.steady, `${id}: ${full.steady} of ${free.steady}`)
+  }
+})
+
+test('two fires in the same place burn like the stronger one', () => {
+  const flames = mask => {
+    const { drive, particles, play } = stage(mask)
+    drive.failureSeed = 1
+    play(6)
+    const before = particles.length
+    play(2)
+    return particles.slice(before).filter(p => p.glow && !p.shape).length
+  }
+  const one = flames(bit.engineFire), both = flames(bit.engineFire | bit.hollywood)
+  assert.ok(both < 1.25 * one, `${both} against ${one}`)
+})
+
 test('a stronger explosion shakes harder and holds it for longer', () => {
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9)
   for (const [strength, amount, hold] of [[.45, .835, 0], [1, 1, 0], [1.5, 1.15, .125], [2, 1.3, .25]]) {
@@ -479,7 +631,7 @@ test('restore gives back the car as it was before every failure', () => {
   const quiet = () => {}
   for (const outcome of catalogue) {
     const effects = createFailureEffects({
-      ...silentBlast(), props: createProps(() => 0), particles: { emit: quiet }, debris: createDebris(() => 0), ground: () => 0,
+      ...silentBlast(), props: createProps(() => 0), particles: { emit: quiet, stats: () => ({ live: 0 }) }, debris: createDebris(() => 0), ground: () => 0,
       oil: { lay: quiet, lift: quiet, advance: quiet, clear: quiet }, camera: { direct: quiet }, car,
       sound: { bang: quiet, boom: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet, whistle: quiet, scrape: quiet, fire: quiet },
     })
@@ -622,7 +774,6 @@ test('the engine fire builds, burns, smoulders and blackens the nose once', () =
 
 test('only an extreme failure can draw a rare outcome', () => {
   for (const { rare, weights } of catalogue) if (rare) assert.deepEqual(weights.slice(0, 2), [0, 0])
-  const rares = catalogue.reduce((mask, { rare, bit: one }) => rare ? mask | one : mask, 0)
   for (const severity of [.1, .35, .5, .6, .69]) for (let seed = 1; seed <= 4000; seed++) {
     assert.equal(drawFailure({ rng: seed, cylinders: 4 }, severity) & rares, 0)
   }

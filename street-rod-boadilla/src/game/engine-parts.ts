@@ -115,3 +115,9 @@ export const topParts: readonly EnginePart[] = [
 
 // All of it, with a few more valves as shrapnel.
 export const blastParts: readonly EnginePart[] = [...looseParts, 'valve', 'valve', 'valve', 'valve', 'valve', 'valve']
+
+// What a blast can still throw once the top of the engine has gone.
+export const lowerParts = topParts.reduce<EnginePart[]>((left, part) => {
+  left.splice(left.indexOf(part), 1)
+  return left
+}, [...blastParts])

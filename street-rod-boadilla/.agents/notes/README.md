@@ -60,3 +60,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Give the biggest explosions a longer boom and a harder shake](2026-12-24-bigger-booms.md)
 - [Launch the bonnet, splay the wheels and eject the engine](2026-12-24-bonnet-blast.md)
 - [Add fire trails, the broadside and the tank blast](2026-12-24-rare-finale.md)
+- [Balance the engine failures and check their budget](2026-12-24-failure-balance.md)

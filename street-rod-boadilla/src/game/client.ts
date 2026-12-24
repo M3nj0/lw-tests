@@ -558,6 +558,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         },
         repair,
         boom: effects.boom,
+        stats: () => ({ particles: particles.stats().live, debris: debris.stats().live, calls: view.info.render.calls }),
       })
     }
 

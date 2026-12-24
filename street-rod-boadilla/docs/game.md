@@ -29,9 +29,32 @@ Brake to a stop before changing direction. Select **R** in the bottom-right slot
 
 The outer tachometer follows engine RPM and the inner speedometer shows kilometres per hour. As the clutch engages, the revs follow wheel speed through the selected ratio. At low revs under load, the engine shudders and loses pull. Shift down to bring the revs back up. The tuned hatch can reach 220 km/h in fifth on a long straight.
 
-Throttle can rev the engine without driving the wheels while in neutral or while you hold the shifter open. Sustained rev limiter use in either state can damage the engine, as can downshifts that force it above its safe speed. The engine can die with a soft puff of black smoke or with a bang and long flames from both pipes. It can also survive on three cylinders, with half the power and 110 km/h at most, or on two, with a fifth of the power and 44 km/h. It can also seize and lock the front wheels: the car skids, smokes and leaves two black lines, and it barely steers. Hold the clutch or select neutral to free the wheels. The bonnet can also burst open and throw pistons, rods, the carburettor, the air filter and other parts over the roof, with steam and oil. A blown head gasket pours white smoke from the pipes while the engine fades away over several seconds. A burst radiator shoots a column of steam from the nose, and the engine stops shortly after. A thrown rod leaves oil on the road and on the rear tyres, so steer gently for the next few seconds. The exhaust can also fall and drag along the road behind the car in a fan of sparks, and an engine that still runs then sounds louder. The engine can catch fire too: flames rise from the bonnet and the front wheels, black smoke trails behind and the nose turns black. Violent failures can end in a film-style explosion: a fireball bursts under the car and throws it into the air, the bonnet flies off, and the car lands blackened and burning. An explosion under the bonnet can throw it high into the air and fold both front wheels outward, so the car scrapes to a halt and hardly steers. The engine itself can also shoot out of the car in flames and crash onto the road behind you. Burning fuel can leave two lines of fire behind the rear tyres. The drivetrain can lock and throw the car sideways across the road. Fire can also creep back to the fuel tank, which explodes a moment later, kicks the tail up and throws the rear bumper at the camera. A limping engine stumbles, smokes and pops, and abusing it again brings another failure. A more violent cause leads to a more violent failure. The most extreme ones come from engaging any gear that forces the engine past twice its maximum revs. If the engine fails, steer and brake while the car coasts, or return to the menu and select the track again.
+Throttle can rev the engine without driving the wheels while in neutral or while you hold the shifter open. Sustained rev limiter use in either state can damage the engine, as can downshifts that force it above its safe speed. See [when the engine blows](#when-the-engine-blows).
 
 The two exhaust pipes show what the engine is doing. They give off a light haze at idle, a dark puff when you open the throttle at low revs and black smoke while the engine lugs. They spit flames on the rev limiter, on a hard upshift and when you lift off at high revs. A downshift that over-revs the engine makes them fire almost continuously. A damaged engine trails blue-grey oil smoke that thickens as the damage grows.
+
+### When the engine blows
+
+How bad it gets depends on what you did to the engine. A long stay on the rev limiter gives one or two mild failures. A downshift that forces the revs too high gives worse ones, and speed adds to it. Engaging any gear that forces the engine past twice its maximum revs, such as first gear above 127 km/h or second above 191 km/h, always brings at least one of the rare failures. From about 191 km/h into first gear you get three of them, and sometimes all six.
+
+- **Puff.** Three balls of black smoke and silence.
+- **Limping.** The engine survives on three cylinders, with half the power and 110 km/h at most, or on two, with a fifth of the power and 44 km/h. More abuse brings another failure.
+- **Backfire.** A bang and long flames from both pipes.
+- **Head gasket.** White smoke pours from the pipes while the power fades over several seconds.
+- **Burst radiator.** A column of steam shoots from the nose, and the engine stops shortly after.
+- **Open bonnet.** The bonnet bursts open and throws pistons, rods, the carburettor, the air filter and other parts over the roof, with steam and oil.
+- **Seizure.** The front wheels lock, and the car skids and barely steers. Hold the clutch or select neutral to free the wheels.
+- **Thrown rod.** Oil covers the road and the rear tyres. Steer gently for the next few seconds.
+- **Dragging exhaust.** The pipes scrape along the road in a fan of sparks. It always comes with another failure.
+- **Engine fire.** Flames rise from the bonnet and the front wheels, black smoke trails behind and the nose turns black.
+- **Film-style explosion (rare).** A fireball bursts under the car and throws it into the air.
+- **Flying bonnet (rare).** An explosion throws the bonnet high into the air and folds both front wheels outward. The car scrapes to a halt and hardly steers.
+- **Ejected engine (rare).** The engine shoots out of the car in flames and crashes onto the road behind you.
+- **Fire trails (rare).** Two lines of fire follow the rear tyres.
+- **Broadside (rare).** The drivetrain locks and throws the car sideways across the road.
+- **Tank blast (rare).** Fire creeps back to the fuel tank. It explodes a moment later, kicks the tail up and throws the rear bumper at the camera.
+
+After a failure, steer and brake while the car coasts, or return to the menu and select the track again.
 
 The camera pulls back as the car builds speed. When the engine fails, the camera reacts too: it leans in, jumps back or tilts, and it moves further for a more violent failure. Every explosion goes off with a deep, rolling boom and a hard shake. It stays calm when your system asks for reduced motion. The suspension follows the terrain and the car can leave the ground over a crest. With a gear engaged, transmission and wheel inertia slow the rise in RPM in the air. The engine note follows throttle and RPM. The tyres scrub and leave fading rubber traces when they slip against the ground. The car follows your steering, including beyond the road edge.
 
