@@ -1,12 +1,13 @@
 // What the car hits, where on the car, how hard, and what that does to both. Part of the simulation:
 // it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
 import { detail, scramble } from './random.ts'
+import { shake } from './suspension.ts'
 
 // Changing the generator, a threshold, a weight or the draw order changes what a recorded drive does and needs a new id.
 export const generator = 'srb-crash-1'
 
-export type CrashTier = 'scrape' | 'hit' | 'crash' | 'wreck'
-export const tiers: readonly CrashTier[] = ['scrape', 'hit', 'crash', 'wreck']
+export type CrashTier = 'tap' | 'scrape' | 'hit' | 'crash' | 'wreck'
+export const tiers: readonly CrashTier[] = ['tap', 'scrape', 'hit', 'crash', 'wreck']
 export type Zone = 'front' | 'front-left' | 'front-right' | 'left' | 'right' | 'rear-left' | 'rear-right' | 'rear'
 export const zones: readonly Zone[] = ['front-left', 'front', 'front-right', 'left', 'right', 'rear-left', 'rear', 'rear-right']
 export type HeightBand = 'under' | 'bumper' | 'body' | 'above'
@@ -192,8 +193,14 @@ export function createCrashState(seed: number, obstacles: Obstacles = nothing): 
   return { obstacles, crashRng: (seed ^ 0x5C7A54ED) >>> 0, crashPlan: 0, contacts: [], contactCount: 0, gone: [], leaning: [], loose: [], touching: 0, touchAge: Infinity }
 }
 
-export function crashTier(closing: number): CrashTier {
+// km/h. A touch that closes slower than this is a tap. It knocks and rocks, and it marks neither the car nor the obstacle.
+export const tapSpeed = 6
+// km/h along the bodywork. A faster brush scratches, however softly it presses.
+export const tapSlide = 15
+
+export function crashTier(closing: number, sliding = 0): CrashTier {
   const kmh = closing * 3.6
+  if (kmh < tapSpeed && sliding * 3.6 < tapSlide) return 'tap'
   return kmh < 20 ? 'scrape' : kmh < 60 ? 'hit' : kmh < 120 ? 'crash' : 'wreck'
 }
 
@@ -272,7 +279,8 @@ export type Body = CrashState & {
   heading: number; sideslip: number; yawRate: number
   speed: number; forwardSpeed: number; vx: number; vz: number
   ground(x: number, z: number): number
-  bodyY: number; pitch: number; roll: number; pitchRate: number; rollRate: number; grip: number
+  bodyY: number; pitch: number; roll: number; grip: number
+  shovePitch: number; shoveRoll: number; shoveUp: number; sway: number
 }
 
 const near: Obstacle[] = []
@@ -453,14 +461,16 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const normal = vx * nx + vz * nz, closing = Math.max(0, -normal)
   const slideX = vx - normal * nx, slideZ = vz - normal * nz, sliding = Math.hypot(slideX, slideZ)
   const kind: Kind = kinds[obstacle.kind]
-  const tier = crashTier(closing)
+  const tier = crashTier(closing, sliding)
 
   let done: OutcomeId = 'hold', contact: Contact
-  const again = !moving && car.touching === obstacle.id && car.touchAge < separate && tier === 'scrape'
+  const last = car.contacts[car.contacts.length - 1]
+  // The same touch goes on. Only a tap that turns into something harder starts anew, or it would leave no mark.
+  const again = !moving && car.touching === obstacle.id && car.touchAge < separate && (tier === 'tap' || tier === 'scrape' && last.tier !== 'tap')
   car.touching = obstacle.id
   car.touchAge = 0
   if (again) {
-    contact = car.contacts[car.contacts.length - 1]
+    contact = last
     contact.toAhead = ahead
     contact.toRight = right
     contact.sliding = sliding
@@ -500,7 +510,11 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const twist = gives ? 2.6 : 1
   car.yawRate = clamp(car.yawRate + twist * impulse * lever / (hatchMass * gyration), -fastestTurn, fastestTurn)
   setVelocity(car, car.vx + impulse * nx / hatchMass - rub * slideX, car.vz + impulse * nz / hatchMass - rub * slideZ, before, -normalAhead)
-  if (closing > 1 && !again) jolt(car, normalAhead, normalRight, impulse / hatchMass)
+  if (!again && closing > .25) {
+    shake(car, contact, moving ? .4 : 1)
+    // The tyres lose their hold for a moment.
+    if (closing > 1) car.grip = Math.min(car.grip, 1 - .75 * Math.min(1, impulse / hatchMass / 8))
+  }
 
   if (gives) uproot(car, obstacle, contact, done, -nx, -nz, slideX, slideZ)
   else if (done === 'lean') {
@@ -520,13 +534,6 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     moving.age = moving.flight = 0
     moving.resting = moving.rolling = false
   }
-}
-
-// The body nods towards what it hit and the tyres lose their hold for a moment.
-function jolt(car: Body, normalAhead: number, normalRight: number, change: number) {
-  car.pitchRate -= normalAhead * Math.min(1.1, .11 * change)
-  car.rollRate -= normalRight * Math.min(1.1, .11 * change)
-  car.grip = Math.min(car.grip, 1 - .75 * Math.min(1, change / 8))
 }
 
 // An obstacle that this very tick has torn out or knocked away.

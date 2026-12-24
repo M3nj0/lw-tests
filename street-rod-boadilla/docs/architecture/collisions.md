@@ -20,7 +20,7 @@ At 220 km/h the car covers 0.51 m in a tick, more than the width of a bollard. `
 
 ## The contact record
 
-Every touch adds a `Contact` to `contacts` on the drive, up to the last 200. Contacts with the same obstacle within 0.3 s extend the same record, unless they hit at 20 km/h or more.
+Every touch adds a `Contact` to `contacts` on the drive, up to the last 200. Contacts with the same obstacle within 0.3 s extend the same record, unless they hit at 20 km/h or more, or a tap turns into something harder.
 
 | Field | Meaning |
 | --- | --- |
@@ -37,12 +37,13 @@ Every touch adds a `Contact` to `contacts` on the drive, up to the last 200. Con
 
 | Tier | Closing speed |
 | --- | --- |
+| `tap` | below 6 km/h, while the car slides along the obstacle at less than 15 km/h |
 | `scrape` | below 20 km/h |
 | `hit` | 20 to 60 km/h |
 | `crash` | 60 to 120 km/h |
 | `wreck` | from 120 km/h |
 
-The closing speed is the speed along the contact normal, including the turn of the car. A car that brushes a stone at 200 km/h can close at 5 km/h, and that is a scrape.
+The closing speed is the speed along the contact normal, including the turn of the car. A car that brushes a stone at 200 km/h can close at 5 km/h, and that is a scrape. A tap leaves no mark on either side. `tapSpeed` and `tapSlide` hold its limits.
 
 ## Kinds and outcomes
 
@@ -75,10 +76,11 @@ A rare flight has to land in view at any speed. Until 0.3 s before it lands, it 
 
 ### Sound, camera and dust
 
-`impacts` in the same file has one row for each tier. The camera amounts below are those of a head-on blow. A blow on a flank pushes less, slides the picture sideways and rolls it. A scrape scales with its speed, down to 15%. Reduced motion turns the camera moves off, as in the rest of the game.
+`impacts` in the same file has one row for each tier. The camera amounts below are those of a head-on blow. A blow on a flank pushes less, slides the picture sideways and rolls it. A tap and a scrape scale with their speed. Reduced motion turns the camera moves off, as in the rest of the game.
 
 | Tier | Sound | Shake | Push, roll | Puffs, chips, sparks |
 | --- | --- | --- | --- | --- |
+| `tap` | A soft knock. | 0.2 | none | 3, 0, 0 |
 | `scrape` | A dull stone knock and a short grate. | 0.42 | none | 12, 2, 0 |
 | `hit` | A louder knock, a crack and a little sheet metal. | 0.72 | 0.5 m, none | 18, 5, 6 |
 | `crash` | The same, harder, with a heavy thud. | 1 | 1 m, 0.05 rad | 24, 9, 14 |
@@ -95,12 +97,32 @@ The driving model keeps a speed, a heading, a turn rate and an angle of slip. Th
 - The car counts as 1,000 kg. An obstacle that holds gives back 20% of the closing speed. Below 2 km/h it gives back nothing, so a car that leans on a stone lies still.
 - A bollard that comes out counts as 150 kg. It takes about 12% of the closing speed at 40 km/h and 6% from 160 km/h, because a harder blow throws it off the bumper sooner. Its turning kick is 2.6 times what the lever gives, or the tyres would hide it.
 - The lever of the contact point turns the car, up to 6 rad/s. Rubbing along the obstacle takes up to 18% of the impulse.
-- The body nods towards the blow, and the tyres lose part of their hold for a tenth of a second. The driving model then gathers the car.
+- The body rocks on its springs, below. The tyres lose part of their hold for a tenth of a second, and the driving model then gathers the car.
 - The speed after a contact is never above the speed before it.
+
+### How the body rocks
+
+`shake` in [suspension.ts](../../src/game/suspension.ts) takes the closing speed, the normal and the place of a contact, and nothing about what was hit. A new kind of obstacle gets the reaction for free.
+
+- The blow turns into a turn rate, `0.175 × (1 − e^(−closing / 25 m/s))` times 21 for pitch and 27 for roll. It reaches the body over 25 ms, not in one tick. The share of a hard blow shrinks, because a wheel in the air no longer holds the body back.
+- A blow on an end dips that end and lifts the other. A blow on a flank lifts the struck side. A blow off the centre does a little of both.
+- For up to 1.5 s the dampers keep as little as 18% of their force, so that the body swings back once or twice before it rests. Meanwhile the tyres lean it less.
+- Past 0.17 rad from the slope of the ground the body stops leaning further. Without that, a crest would double the swing. Meeting a kerb brings the dampers back.
+
+| Closing speed | Front or rear, pitch | Flank, roll and the swing back |
+| --- | --- | --- |
+| 4 km/h | 0.3° | 0.5° |
+| 14 km/h | 1.2° | 1.5°, 0.2° |
+| 32 km/h | 2.8° | 3.1°, 0.6° |
+| 90 km/h | 6.6°, the other end in the air | 6.4°, 3.9° |
+| 150 km/h | 7.5° | 7.6°, 4.3° |
+| 220 km/h | 7.9° | 7.9°, 4.7° |
+
+These are peaks on level ground. On the map the slope adds to them. A car that is knocked sideways over a kerb at 60 km/h leans further and leaves the ground.
 
 ## Marks on the car
 
-Every contact scratches the car where it happened. `scratchOf` turns a contact into a mark on the outline: its place, its height, how far it runs and how deep it goes. A lasting contact adds to its line as the stone slides along the car. The stone keeps up to three smears of paint.
+Every contact from a scrape up scratches the car where it happened. `scratchOf` turns a contact into a mark on the outline: its place, its height, how far it runs and how deep it goes. A lasting contact adds to its line as the stone slides along the car. The stone keeps up to three smears of paint.
 
 | Tier | Height of the mark | What shows |
 | --- | --- | --- |

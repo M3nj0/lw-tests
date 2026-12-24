@@ -2,7 +2,7 @@ import { footprint, type CrashTier, type Zone } from '../collision.ts'
 import type { TrackPoint } from '../../track.ts'
 
 // Closing speeds in km/h that stand for each tier.
-export const stageSpeeds: Record<CrashTier, number> = { scrape: 14, hit: 32, crash: 90, wreck: 150 }
+export const stageSpeeds: Record<CrashTier, number> = { tap: 4, scrape: 14, hit: 32, crash: 90, wreck: 150 }
 
 const slide = 1.1
 

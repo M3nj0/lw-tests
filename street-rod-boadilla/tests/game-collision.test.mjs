@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createObstacles, crashTier, footprint, heightBand, kinds, tiers, zoneAt, zones } from '../src/game/collision.ts'
+import { createObstacles, crashTier, footprint, heightBand, kinds, tapSlide, tapSpeed, tiers, zoneAt, zones } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { Group, Mesh, MeshBasicMaterial, BoxGeometry, Vector3 } from 'three'
 import { createRallyCar } from '../src/rally-car.ts'
@@ -93,8 +93,10 @@ test('a contact names the zone of the car, the height and the tier', () => {
 
 test('the tiers, zones and height bands change where the plan says', () => {
   const at = kmh => crashTier(kmh / 3.6)
-  assert.deepEqual([0, 19.9, 20.1, 59.9, 60.1, 119.9, 120.1, 300].map(at),
-    ['scrape', 'scrape', 'hit', 'hit', 'crash', 'crash', 'wreck', 'wreck'])
+  assert.deepEqual([0, tapSpeed - .1, tapSpeed + .1, 19.9, 20.1, 59.9, 60.1, 119.9, 120.1, 300].map(at),
+    ['tap', 'tap', 'scrape', 'scrape', 'hit', 'hit', 'crash', 'crash', 'wreck', 'wreck'])
+  // A fast brush scratches, however softly it presses.
+  assert.deepEqual([tapSlide - 1, tapSlide + 1].map(kmh => crashTier(.2, kmh / 3.6)), ['tap', 'scrape'])
   assert.deepEqual([[2, 0], [2, .8], [2, -.8], [0, .9], [0, -.9], [-2, .8], [-2, -.8], [-2, 0]].map(([a, r]) => zoneAt(a, r)),
     ['front', 'front-right', 'front-left', 'right', 'left', 'rear-right', 'rear-left', 'rear'])
   assert.deepEqual([[0, .2], [0, .64], [0, 4], [.9, 1.1], [1.9, 2.4]].map(([a, b]) => heightBand(a, b)),
@@ -385,10 +387,10 @@ function scratched(zone, kmh) {
   return { contact, points, car, meshes, clean }
 }
 
-test('every contact marks the car where it happened, more the harder it was', () => {
+test('every contact from a scrape up marks the car where it happened, more the harder it was', () => {
   for (const zone of zones) {
     let area = 0
-    for (const tier of tiers) {
+    for (const tier of tiers.slice(1)) {
       const { contact: { ahead, right, normalAhead, normalRight, slideAhead, slideRight }, points } = scratched(zone, stageSpeeds[tier])
       assert.ok(points.length > 40, `${zone} ${tier}: ${points.length}`)
       assert.ok(points.length > area, `${zone} ${tier}`)
@@ -443,12 +445,13 @@ test('every tier sounds, shakes the camera and raises dust, each more than the l
   let last = 0
   for (const tier of tiers) {
     const { calls } = shown(stageSpeeds[tier], 0, 60)
-    assert.ok(calls.knock.length && calls.grate.length && calls.puffs.length, tier)
+    assert.ok(calls.knock.length && calls.puffs.length, tier)
+    assert.equal(calls.grate.length > 0, tier !== 'tap')
     const [beat, scale] = calls.beats[0]
     assert.ok(beat.shake * scale > last, tier)
     last = beat.shake * scale
     assert.equal(Boolean(beat.push && beat.roll), tier === 'crash' || tier === 'wreck')
-    assert.equal(calls.bang.length > 0, tier !== 'scrape')
+    assert.equal(calls.bang.length > 0, tier !== 'scrape' && tier !== 'tap')
   }
 })
 
@@ -492,4 +495,70 @@ test('stone falls without striking sparks', () => {
   }
   assert.ok(heard('piston') > 0)
   assert.deepEqual(['graniteChip', 'pavingShard', 'clod'].map(heard), [0, 0, 0])
+})
+
+test('a tap knocks and rocks the car, and marks neither the car nor the stone', () => {
+  const { calls, car, model, scratches } = shown(stageSpeeds.tap, 0, 240)
+  assert.deepEqual(car.contacts.map(({ tier }) => tier), car.contacts.map(() => 'tap'))
+  assert.ok(car.contactCount >= 1 && car.speed < .3)
+  assert.equal(scratches.length, 0)
+  assert.equal(model.children.length, 1)
+  assert.ok(calls.knock.length > 0 && calls.puffs.length <= 6)
+  assert.equal(calls.chunks.length + calls.grate.length + calls.bang.length + calls.boom.length, 0)
+})
+
+test('a tap that turns into something harder starts a contact of its own', () => {
+  const { car } = staged('front', stageSpeeds.tap)
+  run(car, 60)
+  assert.equal(car.contacts.at(-1).tier, 'tap')
+  const count = car.contactCount
+  car.touchAge = 0
+  car.speed = car.forwardSpeed = 12 / 3.6
+  run(car, 30)
+  assert.equal(car.contacts[count]?.tier, 'scrape')
+})
+
+// How the body moves on level ground after a staged impact, in degrees from the moment of the contact.
+function rocking(zone, kmh) {
+  const { car } = staged(zone, kmh), pitch = [], roll = []
+  let lifted = 0
+  run(car, 420, coast, () => {
+    // The car may catch up with the stone and run into it again.
+    if (!car.contactCount || car.contacts.some(({ kind }) => kind === 'looseBollard')) return
+    pitch.push(car.pitch * 180 / Math.PI)
+    roll.push(car.roll * 180 / Math.PI)
+    lifted += car.wheels.filter(({ contact }) => !contact).length
+  })
+  return { pitch, roll, lifted }
+}
+const peak = values => values.reduce((most, value) => Math.abs(value) > Math.abs(most) ? value : most, 0)
+
+test('the body dives into a blow, or lifts the side that took it, more the harder it was', () => {
+  // Nose down is a negative pitch. The right side up is a positive roll.
+  for (const [zone, angle, sign] of [['front', 'pitch', -1], ['rear', 'pitch', 1], ['right', 'roll', 1], ['left', 'roll', -1]]) {
+    let last = 0
+    for (const [kmh, low, high] of [[4, .15, .8], [14, .8, 2], [32, 2, 4], [90, 5, 9], [150, 6, 10], [220, 6, 10]]) {
+      const values = rocking(zone, kmh)[angle], first = sign * peak(values.slice(0, 40))
+      assert.ok(first > low && first < high, `${zone} ${kmh}: ${first}`)
+      assert.ok(first > last)
+      last = first
+    }
+  }
+  assert.ok(rocking('front', 150).lifted > 0, 'the rear wheels leave the ground')
+})
+
+test('the body swings back once or twice and comes to rest', () => {
+  for (const zone of zones) for (const kmh of [4, 14, 32, 55, 90, 150, 220]) {
+    const { pitch, roll } = rocking(zone, kmh)
+    for (const values of [pitch, roll]) {
+      assert.ok(Math.abs(peak(values)) < 10, `${zone} ${kmh}: ${peak(values)}`)
+      let swings = 0, side = 0
+      for (const value of values) if (Math.abs(value) > .5 && Math.sign(value) !== side) {
+        side = Math.sign(value)
+        swings++
+      }
+      assert.ok(swings <= 3, `${zone} ${kmh}: ${swings} swings`)
+      assert.ok(Math.abs(peak(values.slice(200))) < 1, `${zone} ${kmh}: ${peak(values.slice(200))} after 1.7 s`)
+    }
+  }
 })

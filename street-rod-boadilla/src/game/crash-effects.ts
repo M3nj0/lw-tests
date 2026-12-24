@@ -39,13 +39,14 @@ export function outcomeOf({ kind, outcome }: Contact): OutcomeId {
 }
 
 // How deep and how high up a contact marks the car. `slid` metres of the slide are still unknown when it begins.
-const wounds: Record<CrashTier, { depth: number; height: number }> = {
+// A tap leaves none.
+const wounds: Record<Exclude<CrashTier, 'tap'>, { depth: number; height: number }> = {
   scrape: { depth: .62, height: .17 }, hit: { depth: .78, height: .3 }, crash: { depth: .95, height: .48 }, wreck: { depth: 1.1, height: .58 },
 }
 
 export function scratchOf(contact: Contact, ahead: number, right: number, toAhead: number, toRight: number, slid = 0): Scratch {
   const { normalAhead, normalRight, slideAhead, slideRight, tier, top, seed } = contact
-  const { depth, height } = wounds[tier]
+  const { depth, height } = wounds[tier === 'tap' ? 'scrape' : tier]
   // Car space of the model: x to the right and the nose along -z.
   const normalX = normalRight, normalZ = -normalAhead
   const along = (a: number, r: number) => -a * normalX - r * normalZ
@@ -77,6 +78,11 @@ type Impact = {
   puffs: number; chips: number; sparks: number
 }
 export const impacts: Record<CrashTier, Impact> = {
+  // Bodywork that leans on a stone: a dull knock and a breath of dust.
+  tap: {
+    knock: .28, thud: .12, clang: 0, boom: 0, grate: [0, 0],
+    beat: { shake: .2 }, puffs: 3, chips: 0, sparks: 0,
+  },
   scrape: {
     knock: .5, thud: 0, clang: 0, boom: 0, grate: [.3, .25],
     beat: { shake: .42 }, puffs: 12, chips: 2, sparks: 0,
@@ -163,14 +169,14 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
     const outX = normalAhead * cos - normalRight * sin, outZ = normalAhead * sin + normalRight * cos
 
     // The gentlest touches only tick.
-    const force = tier === 'scrape' ? Math.max(.15, Math.min(1, (closing + .5 * sliding) / 3)) : 1
+    const force = tier === 'tap' ? Math.max(.12, Math.min(1, closing / 1.4)) : tier === 'scrape' ? Math.max(.5, Math.min(1, (closing + .5 * sliding) / 3)) : 1
 
     sound.knock(knock * force)
-    if (thud) sound.thud(thud)
+    if (thud) sound.thud(thud * force)
     if (clang) sound.clang(clang)
     if (bang) sound.bang(bang)
     if (boom) sound.boom(boom)
-    sound.grate(grate[0] * force, grate[1])
+    if (grate[0]) sound.grate(grate[0] * force, grate[1])
 
     // A blow on one side tips and pushes the picture to the other.
     const side = Math.abs(right) > .3 ? Math.sign(right) : contact.seed % 2 ? 1 : -1, flank = Math.abs(normalRight)
@@ -179,7 +185,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
     // Dust that rises over the bonnet has to travel with the car, or it passes the camera before it shows.
     const lift = 1.2 + 2.6 * Math.min(1, closing / 30)
     // The body of the car hides a blow on either end, so most of that dust squirts out to both sides.
-    const squirt = Math.abs(normalAhead) * (5.2 + 2.4 * Math.min(1, closing / 25)), size = tier === 'scrape' ? .75 : 1
+    const squirt = Math.abs(normalAhead) * (5.2 + 2.4 * Math.min(1, closing / 25)), size = tier === 'tap' ? .5 : tier === 'scrape' ? .75 : 1
     for (let i = 0; i < puffs * force; i++) {
       const fan = (i % 2 ? 1 : -1) * squirt * (.25 + .85 * random()) - right * Math.abs(normalAhead)
       dust(x, y, z, 1, .72 * drive.vx + outX - fan * sin, .72 * drive.vz + outZ + fan * cos, lift, .7, false, size)
@@ -222,8 +228,9 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
   }
 
   function show(drive: Drive, contact: Contact) {
-    streak(drive, contact)
     burst(drive, contact)
+    if (contact.tier === 'tap') return
+    streak(drive, contact)
     const { ahead, right, sliding } = contact
     // One tick is too short to see how far the stone slid, so a glancing blow leaves a line that grows with its speed.
     car.scratch(scratchOf(contact, ahead, right, ahead, right, Math.min(1.1, .035 * sliding)))
@@ -282,7 +289,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, soun
       if (drive.contactCount === seen) {
         // A lasting contact draws its line as it goes.
         const contact = drive.contacts[drive.contacts.length - 1]
-        if (!contact || Math.hypot(contact.toAhead - lineAhead, contact.toRight - lineRight) < .06) return
+        if (!contact || contact.tier === 'tap' || Math.hypot(contact.toAhead - lineAhead, contact.toRight - lineRight) < .06) return
         car.scratch(scratchOf(contact, lineAhead, lineRight, contact.toAhead, contact.toRight))
         lineAhead = contact.toAhead
         lineRight = contact.toRight

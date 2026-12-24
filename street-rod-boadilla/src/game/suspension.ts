@@ -58,10 +58,53 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
     frontDrop: 0,
     // The wheels that have started to climb a kerb, how fast the last one met it in m/s, and the push of the edges on the car in N and Nm.
     kerbCount: 0, kerbSpeed: 0, kerbX: 0, kerbZ: 0, kerbTurn: 0,
+    // What an impact still has to give to the body, in rad/s and m/s, and how loose it has left the dampers, 0 to 1.
+    shovePitch: 0, shoveRoll: 0, shoveUp: 0, sway: 0,
   }
 }
 
 type Suspension = ReturnType<typeof createSuspension>
+
+// What the suspension wants to know of an impact. A contact of a collision has all of it.
+export type Blow = {
+  closing: number                         // m/s
+  normalAhead: number; normalRight: number // unit vector out of the car, towards what it hit
+  ahead: number; right: number            // where, from the centre
+}
+type Shaken = Pick<Suspension, 'shovePitch' | 'shoveRoll' | 'shoveUp' | 'sway'>
+
+// How hard a blow leans the body, in radians before the springs and the ground have their say.
+// On level ground that gives about 3 degrees at 30 km/h and 8 at any higher speed.
+export function leanOf(closing: number) { return .175 * (1 - Math.exp(-closing / 25)) }
+
+// Rad/s that the springs need to reach a radian of lean, and the seconds in which the blow gives them.
+const kick = { pitch: 21, roll: 27, up: 5, seconds: .025 }
+
+// Throw the body about on its springs. The nose dives into what it hits, the tail squats, and a blow on a flank lifts that side.
+// `heft` is how solid the thing was: 1 for a wall, less for something that gives way at once.
+export function shake(car: Shaken, { closing, normalAhead, normalRight, ahead, right }: Blow, heft = 1) {
+  const lean = leanOf(closing * heft)
+  // A blow off the centre also dips the corner that took it, so no two hits rock the car alike.
+  const corner = Math.abs(normalAhead) * Math.max(-1, Math.min(1, right / .9)), end = Math.abs(normalRight) * Math.max(-1, Math.min(1, ahead / 2))
+  // Once wheels leave the ground only the weight of the car holds it back, so a hard blow needs less than its share.
+  const spent = 1 - 3.4 * Math.max(0, lean - .07)
+  car.shovePitch = -kick.pitch * spent * lean * (normalAhead * (1 - .13 * Math.abs(corner)) + .2 * end)
+  car.shoveRoll = kick.roll * spent * lean * (normalRight - .52 * corner)
+  car.shoveUp = kick.up * lean * lean
+  car.sway = Math.max(car.sway, Math.min(1, .6 + 4 * lean))
+}
+
+// Radians from the ground at which the body stops leaning further.
+const furthest = .17
+
+// On a slope or over a crest nothing but the weight of the car would stop a lifted end, and the same blow would throw it twice as far.
+function restrain(car: Suspension, dt: number) {
+  const [frontLeft, frontRight, rearLeft, rearRight] = car.wheels
+  const pitch = car.pitch - (frontLeft.height + frontRight.height - rearLeft.height - rearRight.height) / (2 * (frontLeft.ahead - rearLeft.ahead))
+  const roll = car.roll - (frontRight.height + rearRight.height - frontLeft.height - rearLeft.height) / (2 * (frontRight.right - frontLeft.right))
+  if (pitch * car.pitchRate > 0) car.pitchRate *= Math.exp(-40 * (pitch / furthest) ** 4 * dt)
+  if (roll * car.rollRate > 0) car.rollRate *= Math.exp(-40 * (roll / furthest) ** 4 * dt)
+}
 
 const lift: Lift = { height: 0, x: 0, z: 0 }
 // The share of the load on a climbing wheel that the edge of the kerb turns against the car.
@@ -77,9 +120,26 @@ function soften(terrain: TerrainMap, wheel: Wheel, x: number, z: number, travel:
   return -wheel.sink * softness(x, z)
 }
 
+function absorb(car: Suspension, dt: number) {
+  const share = 1 - Math.exp(-dt / kick.seconds)
+  car.pitchRate += share * car.shovePitch
+  car.rollRate += share * car.shoveRoll
+  car.verticalSpeed += share * car.shoveUp
+  car.shovePitch -= share * car.shovePitch
+  car.shoveRoll -= share * car.shoveRoll
+  car.shoveUp -= share * car.shoveUp
+  car.sway = Math.max(0, car.sway - dt / 1.5)
+  if (!car.sway) car.shovePitch = car.shoveRoll = car.shoveUp = 0
+}
+
 export function stepSuspension(car: Suspension, point: TrackPoint, heading: number, travel: number,
   acceleration: number, lateral: number, dt: number) {
   const dx = Math.cos(heading), dz = Math.sin(heading)
+  // For a second after an impact the body rocks on its springs before the dampers gather it.
+  const damper = 4500 * (1 - .82 * car.sway)
+  // The tyres slide after it, so the turn that it forces on the car leans the body less.
+  const leaning = lateral * (1 - .7 * car.sway)
+  if (car.sway) absorb(car, dt)
   let force = 0, pitchTorque = 0, rollTorque = 0, impact = 0
   let grounded = false
   let penetration = 0, met = false
@@ -134,7 +194,7 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     impact = Math.max(impact, rate)
     const stop = Math.max(0, predicted - .06)
     const spring = staticLoad + 40000 * predicted + 1500000 * stop * stop
-    const load = Math.max(0, spring + 4500 * Math.min(7, rate)) * fraction
+    const load = Math.max(0, spring + damper * Math.min(7, rate)) * fraction
     wheel.load = Math.min(load, staticLoad * 15)
     force += wheel.load
     if (climbing) {
@@ -148,7 +208,11 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     penetration = Math.max(penetration, predicted - bump)
   }
 
-  if (met) car.kerbCount++
+  if (met) {
+    car.kerbCount++
+    // Springs without dampers would throw the car off the kerb.
+    car.sway *= .15
+  }
   if (!grounded) {
     car.flightTime += dt
     car.grip = 0
@@ -165,7 +229,8 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
   car.bodyY += car.verticalSpeed * dt + penetration
   const lever = grounded ? mass * .34 : 0
   car.pitchRate += ((pitchTorque + acceleration * lever) / 1500 - car.pitchRate) * dt
-  car.rollRate += ((rollTorque + lateral * lever) / 650 - car.rollRate) * dt
+  car.rollRate += ((rollTorque + leaning * lever) / 650 - car.rollRate) * dt
+  if (car.sway) restrain(car, dt)
   car.pitch = Math.max(-.55, Math.min(.55, car.pitch + car.pitchRate * dt))
   car.roll = Math.max(-.55, Math.min(.55, car.roll + car.rollRate * dt))
 }

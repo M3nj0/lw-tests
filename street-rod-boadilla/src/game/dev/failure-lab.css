@@ -35,5 +35,5 @@
 .srb-failure-lab-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; }
 .srb-game .srb-failure-lab-buttons button { padding: .3rem .2rem; font-size: .7rem; }
 .srb-failure-lab-readout { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-.srb-failure-lab-crashes { display: grid; grid-template-columns: 1.5fr repeat(4, 1fr); gap: .2rem; align-items: center; font-size: .7rem; }
+.srb-failure-lab-crashes { display: grid; grid-template-columns: 1.5fr repeat(5, 1fr); gap: .2rem; align-items: center; font-size: .7rem; }
 .srb-game .srb-failure-lab-crashes button { padding: .25rem .1rem; font-size: .7rem; }
