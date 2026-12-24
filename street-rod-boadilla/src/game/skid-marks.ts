@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Drive } from './course.ts'
+import { foldedDrop, foldedReach } from './dynamics.ts'
 
 // Enough for all four wheels at 120 Hz throughout the eight-second fade.
 const capacity = 4096
@@ -64,7 +65,10 @@ export function createSkidMarks() {
     if (mesh.visible && now.value - lastMark >= lifetime) clear()
     const dx = Math.cos(car.heading), dz = Math.sin(car.heading)
     for (let i = 0; i < car.wheels.length; i++) {
-      const { ahead, right, skid, contact, recovering, load } = car.wheels[i]
+      const { ahead, skid, contact, recovering, load } = car.wheels[i]
+      // A folded front wheel lies outside its usual track.
+      const reach = ahead > 0 ? foldedReach * car.frontDrop / foldedDrop : 0
+      const right = car.wheels[i].right + Math.sign(car.wheels[i].right) * reach
       const pair = previous[i]
       if (car.airborne || !contact || recovering || !load || skid < .08) {
         pair[5] = 0

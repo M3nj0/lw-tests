@@ -48,6 +48,8 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
   return {
     ground, wheels, bodyY, pitch, roll, verticalSpeed: 0, pitchRate: 0, rollRate: 0,
     airborne: false, flightTime: 0, landingSpeed: 0, landingCount: 0, grip: 1,
+    // Metres that a broken front end sits lower. The front wheels then reach the road later.
+    frontDrop: 0,
   }
 }
 
@@ -74,7 +76,7 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     } else wheel.height = next
 
     const relative = car.verticalSpeed + car.pitchRate * ahead + car.rollRate * right
-    const compression = wheel.height - car.bodyY - slope * ahead - bank * right
+    const compression = wheel.height - (ahead > 0 ? car.frontDrop : 0) - car.bodyY - slope * ahead - bank * right
     const rate = (wheel.height - height) / dt - relative
     const predicted = compression - relative * dt
     wheel.offset = Math.max(-droop, Math.min(bump, predicted))

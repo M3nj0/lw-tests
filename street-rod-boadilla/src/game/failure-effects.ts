@@ -3,7 +3,7 @@ import { anchors, type SootArea } from '../rally-car.ts'
 import type { Beat } from './chase.ts'
 import type { Debris } from './debris.ts'
 import type { Drive } from './course.ts'
-import { blastParts, looseParts, type EnginePart } from './engine-parts.ts'
+import { blastParts, looseParts, topParts, type EnginePart } from './engine-parts.ts'
 import { emitSparks } from './exhaust.ts'
 import { bit, catalogue, engineLife, failureMoment, failureParam, outcomesIn, type Outcome, type OutcomeId } from './failure.ts'
 import type { Fireballs } from './fireball.ts'
@@ -11,7 +11,7 @@ import type { Flash } from './flash.ts'
 import type { GroundDecals } from './ground-decals.ts'
 import type { GroundRibbon } from './ground-ribbon.ts'
 import type { Particle, Particles } from './particles.ts'
-import type { Props } from './props.ts'
+import type { Flight, Flying, Props } from './props.ts'
 import type { BangLevels } from './sound.ts'
 
 type FailureSound = {
@@ -30,7 +30,7 @@ type FailureCar = {
   anchor(point: readonly [number, number, number], target: THREE.Vector3): THREE.Vector3
   setExhaustHeat(level: number): void
   setBonnet(angle: number): void
-  detach(part: 'bonnet' | 'engine'): THREE.Mesh
+  detach(part: 'bonnet' | 'engine'): THREE.Mesh | undefined
   setExhaustDrop(angle: number): void
   setSoot(area: SootArea): void
   restore(): void
@@ -88,6 +88,7 @@ function thinning(first: number, last: number, duration: number, age: number, se
   return count(age) - count(age - seconds)
 }
 
+type Vec = { x: number; y: number; z: number }
 type Puff = Omit<Particle, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz'>
 
 // Send a particle out of a pipe. `carried` is the share of the car's speed it keeps.
@@ -402,6 +403,18 @@ const rodThrow: Show = {
   },
 }
 
+// A steady fan of sparks from metal that drags along the road.
+function grind({ drive, particles, random }: ShowContext, { x, y, z }: Vec, rate: number, seconds: number) {
+  for (let i = Math.floor(rate * seconds + random()); i > 0; i--) {
+    const past = random() * seconds
+    particles.emit({
+      x: x - drive.vx * past, y, z: z - drive.vz * past, age: past,
+      ...launch(drive, .8, (random() * 2 - 1) * 3, 1 + 3.5 * random(), 0),
+      shape: 1, glow: 1, r: 1, g: .75, b: .35, alpha: 1, size: .035, grow: .035, life: .35 + .5 * random(), drag: .5, lift: -9.8,
+    })
+  }
+}
+
 const exhaustDrop: Show = {
   start({ sound, beat, shake }) {
     sound.clang(.7)
@@ -409,21 +422,15 @@ const exhaustDrop: Show = {
     shake(.5)
     beat({ rise: -.5, push: .6, attack: .25, hold: 1.2, release: 1.5 })
   },
-  frame({ drive, car, sound, particles, outlets, reduced, random }, age, seconds) {
+  frame(context, age, seconds) {
+    const { drive, car, sound, particles, outlets, reduced } = context
     const bounce = .43 * (1 - Math.exp(-age / .06) * Math.cos(18 * age))
     car.setExhaustDrop(Math.min(.47, bounce + .03 * Math.sin(40 * age) * Math.min(1, drive.speed / 20)))
     const dragging = drive.speed > 3 && !drive.airborne
     sound.scrape(dragging ? Math.min(1, drive.speed / 25) : 0)
     if (!dragging) return true
     for (const { x, y, z } of outlets) {
-      for (let i = Math.floor((40 + 110 * Math.min(1, drive.speed / 30)) * seconds + random()); i > 0; i--) {
-        const past = random() * seconds
-        particles.emit({
-          x: x - drive.vx * past, y, z: z - drive.vz * past, age: past,
-          ...launch(drive, .8, (random() * 2 - 1) * 3, 1 + 3.5 * random(), 0),
-          shape: 1, glow: 1, r: 1, g: .75, b: .35, alpha: 1, size: .035, grow: .035, life: .35 + .5 * random(), drag: .5, lift: -9.8,
-        })
-      }
+      grind(context, { x, y, z }, 40 + 110 * Math.min(1, drive.speed / 30), seconds)
       // A steady light where the metal touches the road.
       if (!reduced) particles.emit({
         x, y, z, vx: drive.vx, vy: 0, vz: drive.vz,
@@ -488,7 +495,7 @@ const engineFire: Show = {
 }
 
 // Parts, sparks and shreds of fire in every upward direction.
-function shower({ drive, particles, debris, random }: ShowContext, { x, y, z }: { x: number; y: number; z: number },
+function shower({ drive, particles, debris, random }: ShowContext, { x, y, z }: Vec,
   parts: readonly EnginePart[], sparkCount: number, fireCount: number) {
   const angle = () => random() * 2 * Math.PI
   parts.forEach((part, i) => {
@@ -514,7 +521,7 @@ function shower({ drive, particles, debris, random }: ShowContext, { x, y, z }: 
 }
 
 // A black column that keeps climbing out of an explosion.
-function mushroom({ drive, particles, random }: ShowContext, { x, y, z }: { x: number; y: number; z: number }, count: number) {
+function mushroom({ drive, particles, random }: ShowContext, { x, y, z }: Vec, count: number) {
   for (let i = 0; i < count; i++) particles.emit({
     x: x + random() - .5, y, z: z + random() - .5, ...launch(drive, .8, random() - .5, 2 + 1.5 * random(), random() - .5),
     r: .025, g: .025, b: .025, alpha: .75, size: 1, grow: 4, life: 3 + 1.5 * random(), drag: 1, lift: .9,
@@ -523,7 +530,7 @@ function mushroom({ drive, particles, random }: ShowContext, { x, y, z }: { x: n
 
 const hollywood: Show = {
   frame(context, age, seconds) {
-    const { drive, severity, car, particles, fireballs, decals, flash, props, scene, sound, random, side } = context
+    const { drive, severity, car, particles, fireballs, decals, flash, sound, random, side } = context
     const start = failureMoment(drive.failures, drive.failureSeed, 'hollywood'), blast = start + .05
     const { x, z } = car.anchor(anchors.sump, spot), y = spot.y + .3
     const now = (moment: number) => reached(moment, age, seconds)
@@ -545,10 +552,7 @@ const hollywood: Show = {
       decals.stamp('ring', x, z, 9, .35)
       car.setSoot('front')
       shower(context, { x, y, z }, blastParts, 60, 30)
-      props.launch(car.detach('bonnet'), scene, {
-        vy: 9, spin: [7, 1, 2], radius: .4,
-        guide: { back: 5, side: 1.5 * side, carrier: () => ({ x: context.drive.point[0], z: context.drive.point[1], ...headed(context.drive) }) },
-      })
+      fling(context, 'bonnet', { vy: 9, spin: [7, 1, 2], radius: .4 }, 5, 1.5 * side)
     }
     if (now(start + .17)) {
       const { x, z } = car.anchor([anchors.sump[0], anchors.sump[1], anchors.sump[2] - 1], spot)
@@ -565,10 +569,130 @@ const hollywood: Show = {
   },
 }
 
-function headed({ heading, vx, vz }: Drive) { return { heading, vx, vz } }
+// The bonnet goes straight up with the top of the engine, and the front wheels fold outward.
+const bonnetBlast: Show = {
+  start(context) {
+    const { drive, sound, car, particles, debris, fireballs, decals, random, side, param } = context
+    sound.clang(1)
+    explode(context, 1.4, { look: 2, push: -1, roll: .05 * side, attack: .15, hold: .8, release: 1.8 })
+    const { x, y, z } = car.anchor(anchors.engine, spot)
+    fireballs.ignite({ x, y: y + .4, z, radius: 1.4, life: .9, vx: drive.vx, vz: drive.vz })
+    decals.stamp('glow', x, z, 5, .2)
+    const spread = (reach: number) => (random() * 2 - 1) * reach
+    topParts.forEach((part, i) => debris.throw({
+      x, y, z, ...launch(drive, .9, spread(2.5), i < 3 ? 9 + 3 * random() : 6 + 5 * random(), spread(1.5)), part, spin: 5 + 7 * random(),
+    }))
+    for (let i = 0; i < 30; i++) particles.emit({
+      x, y, z, ...launch(drive, .85, spread(6), 4 + 8 * random(), spread(4)),
+      shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: 1, size: .04, grow: .04, life: .5 + .5 * random(), drag: .6, lift: -9.8,
+    })
+    fling(context, 'bonnet', { vy: 12 + 4 * param(0), spin: [9, 1, 2], radius: .4 }, 3.4, .8 * side)
+  },
+  frame(context, age, seconds) {
+    const { drive, sound, car, particles, random } = context
+    const thicker = 1 + drive.speed / 12
+    const { x, y, z } = car.anchor(anchors.engine, spot)
+    for (let i = born(10 * thicker, 0, 12, age, seconds); i > 0; i--) {
+      const past = random() * seconds
+      particles.emit({
+        x: x - drive.vx * past, y, z: z - drive.vz * past, age: past, ...launch(drive, .9, 0, 2 + drive.speed / 12, 0),
+        r: .025, g: .025, b: .025, alpha: .5, size: .4, grow: 2, life: 2, drag: 1.2, lift: .6,
+      })
+    }
+    const dragging = drive.frontDrop > 0 && drive.speed > 2 && !drive.airborne
+    sound.scrape(dragging ? Math.min(1, drive.speed / 25) : 0)
+    // The car hides its own nose, so the sparks come from the folded wheels on both sides.
+    if (dragging) for (const across of [-1.6, 1.6]) grind(context, car.anchor([across, .05, -1.3], spot), 60, seconds)
+    return true
+  },
+}
+
+// Fire and smoke on a piece that has left the car.
+function torch({ particles, random }: ShowContext, { at, velocity, landed }: Flying, flames: number, smoke: number, seconds: number) {
+  const births = (rate: number) => Math.floor(rate * seconds + random())
+  const spread = (reach: number) => (random() * 2 - 1) * reach
+  const place = () => {
+    const past = random() * seconds
+    return { x: at.x + spread(.2) - velocity.x * past, y: at.y + spread(.15) - velocity.y * past, z: at.z + spread(.2) - velocity.z * past, age: past }
+  }
+  const carried = landed ? 0 : .8
+  for (let i = births(flames); i > 0; i--) particles.emit({
+    ...place(), vx: carried * velocity.x + spread(.4), vy: carried * velocity.y + 1.5 + random(), vz: carried * velocity.z + spread(.4),
+    glow: 1, r: 1, g: .25 + .3 * random(), b: .04, alpha: .8, size: .35, grow: .9, life: .3 + .4 * random(), drag: 1.2, lift: 3,
+  })
+  for (let i = births(smoke); i > 0; i--) particles.emit({
+    ...place(), vx: carried * velocity.x, vy: carried * velocity.y + 1.5, vz: carried * velocity.z,
+    r: .025, g: .025, b: .025, alpha: .7, size: .4, grow: 2, life: 1.8 + random(), drag: 1.2, lift: .8,
+  })
+}
+
+// The engine leaves the car, burning, and sheds its top on the way.
+function engineEject(): Show {
+  let engine: Flying | undefined, landedAt = Infinity
+  return {
+    frame(context, age, seconds) {
+      const { drive, sound, car, particles, debris, decals, random, side, param, beat, shake } = context
+      const start = failureMoment(drive.failures, drive.failureSeed, 'engineEject')
+      const now = (moment: number) => reached(moment, age, seconds)
+      const spread = (reach: number) => (random() * 2 - 1) * reach
+      if (now(start)) {
+        explode(context, 1.5, { push: -1.5, look: 2.5, attack: .2, hold: 1.5, release: 1.5 })
+        const { x, y, z } = car.anchor(anchors.engine, spot)
+        context.fireballs.ignite({ x, y: y + .3, z, radius: 1.1, life: .8, vx: drive.vx, vz: drive.vz })
+        sparks(drive, particles, random, { x, y, z }, 20)
+        for (const part of ['sparkPlug', 'valve', 'sparkPlug', 'valve', 'sparkPlug', 'valve', 'sparkPlug', 'valve'] as const) debris.throw({
+          x, y, z, ...launch(drive, .9, spread(4), 4 + 5 * random(), spread(3)), part, spin: 8 + 8 * random(),
+        })
+        fling(context, 'bonnet', { vy: 7, spin: [5, 2, 3], radius: .4 }, 3, 2 * side)
+        engine = fling(context, 'engine', { vy: 10 + 2 * param(0), spin: [3, 4, 1], radius: .3 }, 3.6, -.8 * side)
+      }
+      if (engine) {
+        if (engine.landed && landedAt === Infinity) {
+          landedAt = age
+          const { x, y, z } = engine.at
+          decals.stamp('scorch', x, z, 1, 600)
+          shake(.5)
+          beat({ rise: -.3, hold: .3, release: .8 })
+          for (const part of ['piston', 'rod', 'piston', 'rod'] as const) debris.throw({
+            x, y, z, vx: .9 * engine.velocity.x + spread(3), vy: 2 + 2 * random(), vz: .9 * engine.velocity.z + spread(3), part,
+          })
+        }
+        if (!engine.landed) {
+          torch(context, engine, 160, 35, seconds)
+          // The explosion under the bonnet would already have taken these.
+          if (!(drive.failures & bit.bonnetBlast)) (['rockerCover', 'carburettor', 'airFilter'] as const).forEach((part, i) => {
+            if (!now(start + .4 * (i + 1))) return
+            const { at: { x, y, z }, velocity } = engine!
+            const aside = (2 + random()) * (i % 2 ? -1 : 1)
+            debris.throw({ x, y, z, ...launch(drive, .9, aside, velocity.y, 0), part })
+          })
+        } else if (age < landedAt + 15) torch(context, engine, 40, 14, seconds)
+      }
+      if (age > start + .2) {
+        const heat = age < start + 10 ? .3 : .08
+        burn(context, heat, seconds, [anchors.engine])
+        sound.fire(heat)
+      }
+      return true
+    },
+  }
+}
+
+// Send a part of the car flying. It comes down behind the car, in view. Nothing happens if the car has already lost it.
+function fling(context: ShowContext, part: 'bonnet' | 'engine', flight: Omit<Flight, 'guide'>, back: number, side: number) {
+  const mesh = context.car.detach(part)
+  return mesh && context.props.launch(mesh, context.scene, {
+    ...flight, guide: { back, side, carrier: () => {
+      const { point: [x, z], heading, vx, vz } = context.drive
+      return { x, z, heading, vx, vz }
+    } },
+  })
+}
 
 export const shows: Partial<Record<OutcomeId, Show>> = {
-  puff, limp, backfireBlast, smokeScreen, geyser, bonnetPop, seize, rodThrow, exhaustDrop, engineFire, hollywood,
+  puff, limp, backfireBlast, smokeScreen, geyser, bonnetPop, seize, rodThrow, exhaustDrop, engineFire, hollywood, bonnetBlast,
+  // It has to remember its engine, so every failure gets its own.
+  get engineEject() { return engineEject() },
 }
 
 // Presentation only. It watches the drive for new outcomes and plays one show for each.

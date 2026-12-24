@@ -2,7 +2,7 @@
 
 When engine `damage` reaches 1, the simulation measures how violent the cause was and draws one or more outcomes from a seeded catalogue. [failure.ts](../../src/game/failure.ts) holds the catalogue, the severity and the draw. [dynamics.ts](../../src/game/dynamics.ts) applies them on the 120 Hz tick. [failure-effects.ts](../../src/game/failure-effects.ts) plays one show per outcome.
 
-`puff`, `limp`, `backfireBlast`, `smokeScreen`, `geyser`, `bonnetPop`, `seize` and `rodThrow` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
+The ten normal outcomes and `hollywood`, `bonnetBlast` and `engineEject` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
 
 ## Simulation and presentation
 
@@ -151,7 +151,11 @@ Big explosions share four building blocks:
 - The [flash](../../src/game/flash.ts) lights the whole picture for 0.18 s. It is drawn in the scene and is not part of the HUD. It never exceeds 35%, never repeats within a second and is off under reduced motion.
 - [Props](../../src/game/props.ts) are pieces of the car itself in flight. A guided prop lands a set distance behind the car, whatever its speed, so the player sees it come down.
 
-`detach` in [vehicle.ts](../../src/game/vehicle.ts) hands over a part of the car, and `restore()` takes it back.
+`detach` in [vehicle.ts](../../src/game/vehicle.ts) hands over a part of the car, and `restore()` takes it back. It returns nothing when the part has already left, so two outcomes at once throw the bonnet only once.
+
+`bonnetBlast` folds the front wheels outward. `frontDrop` in the [suspension](../../src/game/suspension.ts) lowers the front wheel contacts until the nose sits 0.113 m lower. The [driving model](../../src/game/dynamics.ts) then cuts the front grip and steering and drags the nose along the road at about 3.5 m/s². On screen the wheels also move 0.7 m outward, because the body would hide them from the chase camera otherwise. The tyre marks follow them there. The contacts of the simulation keep their usual track.
+
+`engineEject` launches the engine block as a prop. The block burns in flight and on the road, and sheds its top on the way unless `bonnetBlast` has already thrown it. When both happen, the engine leaves 0.15 s after the bonnet.
 
 ## Bonnet and debris
 

@@ -244,6 +244,25 @@ test('reversing straight keeps the camera centered behind the hatch', () => {
   assert.ok(Math.abs(camera.position.z) < .001 && camera.position.x < 0)
 })
 
+test('folded front wheels lean out by 70 degrees and stand up again on restore', () => {
+  const car = createDrivingCar(() => 0, () => 0)
+  const drive = {
+    point: [0, 0], bodyY: 0, heading: 0, pitch: 0, roll: 0, steering: 0, frontDrop: .113,
+    wheels: Array.from({ length: 4 }, () => ({ offset: 0, spin: 0 })),
+  }
+  const fronts = () => car.group.children.filter(({ children, position }) => children.length && position.y < .4 && position.z < 0)
+  const before = fronts().map(({ position }) => position.x)
+  assert.equal(before.length, 2)
+  car.render(capturePose(drive), drive, 1)
+  fronts().forEach(({ position, rotation }, i) => {
+    const side = Math.sign(before[i])
+    assert.ok(Math.abs(rotation.z - side * 1.22) < 1e-9)
+    assert.ok(Math.abs(position.x - before[i] - side * .7) < 1e-9)
+  })
+  car.restore()
+  fronts().forEach(({ position, rotation }, i) => assert.ok(position.x === before[i] && rotation.z === 0))
+})
+
 test('airborne transforms interpolate shortest heading, droop, wheel spin and shadow on the road', () => {
   const car = createDrivingCar(() => 0, () => 0)
   const drive = {

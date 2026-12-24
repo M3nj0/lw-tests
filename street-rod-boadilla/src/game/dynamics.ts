@@ -12,6 +12,10 @@ const torque = [[900, 145], [1800, 250], [3000, 380], [4200, 445], [5600, 440],
 const steering = [[0, 32], [30, 25], [60, 14]]
 const radians = Math.PI / 180
 const topSpeed = 220 / 3.6
+// How much lower the centre of a front wheel sits once it lies out at 70 degrees.
+export const foldedDrop = .113
+// How far it also moves outward, so the chase camera sees it beside the car.
+export const foldedReach = .7
 
 function clamp(value: number, min = 0, max = 1) {
   return Math.max(min, Math.min(max, value))
@@ -171,7 +175,7 @@ function misfire(car: Motion, dt: number) {
 }
 
 // Whether the blow of an outcome lands on this tick. A moment of 0 is the tick after the failure.
-function struck({ failures, failureSeed, failureAge }: Motion, id: 'hollywood', dt: number) {
+function struck({ failures, failureSeed, failureAge }: Motion, id: 'hollywood' | 'bonnetBlast' | 'engineEject', dt: number) {
   return (failures & bit[id]) !== 0 && Math.round(failureAge / dt) === Math.round(failureMoment(failures, failureSeed, id) / dt) + 1
 }
 
@@ -184,6 +188,19 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
     car.rollRate += failureParam(car.failureSeed, 10, 1) < .5 ? -.3 : .3
     car.speed *= .9
   }
+  if (car.failures & bit.bonnetBlast) {
+    // The front wheels fold outward over a quarter of a second, so the springs get no step.
+    car.frontDrop = foldedDrop * clamp(car.failureAge / .25)
+    if (struck(car, 'bonnetBlast', dt)) {
+      car.verticalSpeed += 1.5
+      car.pitchRate += .4
+    }
+  }
+  if (struck(car, 'engineEject', dt)) {
+    car.pitchRate -= .8
+    car.speed = Math.max(0, car.speed - 1.5)
+  }
+  const splayed = car.frontDrop > 0
   const { speed, heading, sideslip } = car
   if (!car.engineFailed && car.failures & endingMask && car.failureAge >= engineLife(car.failures, car.failureSeed)) {
     car.engineFailed = true
@@ -208,8 +225,8 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   // budget. The bicycle radius then grows with speed even at full throttle.
   const lock = Math.min(radians * curve(steering, speed * 3.6), Math.atan2(2 * halfBase * 22, speed ** 2))
   car.steering += (-input.steer * lock - car.steering) * (1 - Math.exp(-dt / (input.steer ? .075 : .055)))
-  // Locked front tyres barely steer.
-  const steer = clamp(-car.steering / lock, -1, 1) * (car.seized ? .35 : 1)
+  // Folded or locked front wheels barely steer.
+  const steer = clamp(-car.steering / lock, -1, 1) * (splayed ? .3 : car.seized ? .35 : 1)
   const sliding = input.handbrake && car.wheels.some(w => w.ahead < 0 && w.load > 0)
   // A thrown rod sprays oil on the rear tyres. The tail steps out under steering until it wears off.
   const oiled = (car.failures & bit.rodThrow) !== 0 && car.failureAge < 2.5 + 1.5 * failureParam(car.failureSeed, 7, 0)
@@ -229,19 +246,22 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
     }
     const front = wheel.ahead > 0
     const locked = front ? car.seized : input.handbrake
-    const traction = 1.55 * gravity * grip * wheel.load / load
+    const folded = front && splayed
+    const traction = 1.55 * gravity * grip * wheel.load / load * (folded ? .45 : 1)
     const demand = locked ? -traction : (input.brake ? -14 : effort) * wheel.load / load
     const push = clamp(demand, -traction, traction)
     const angle = (front ? -car.steering : 0) - Math.atan2(side + sign * car.yawRate * wheel.ahead, Math.max(4, forward))
     longitudinal += push
-    const excess = locked ? -1 : input.brake ? -.15 * clamp(-demand / traction) ** 4
+    const excess = locked ? -1 : folded ? -.6 : input.brake ? -.15 * clamp(-demand / traction) ** 4
       : .12 * clamp((drive - 11.6) / 3) * clamp((14 - speed) / 6) * (1 - steer ** 2)
     wheel.slip += (excess - wheel.slip) * (1 - Math.exp(-dt / .065))
     wheel.spin -= sign * forward * (1 + wheel.slip) * dt / radius
     const scrub = clamp((Math.abs(wheel.slip) - .08) / .17)
     const squeal = clamp((Math.abs(angle) / radians - 5) / 13)
-    wheel.skid = Math.max(scrub, squeal) * skidScale
+    wheel.skid = Math.max(scrub, squeal, folded ? .7 : 0) * skidScale
   }
+  // The nose drags along the road.
+  if (splayed && speed > .3) longitudinal -= 3.5 * support
   // When the rear steps out the nose leads the path. On release the tyres
   // pull the path back towards the nose, with little rotation in reverse.
   const rollingSlip = input.brake ? 15 : 4

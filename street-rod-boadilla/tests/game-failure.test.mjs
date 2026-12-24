@@ -4,7 +4,7 @@ import test from 'node:test'
 import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, maxRpm } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects, shows, explode, fireIntensity } from '../src/game/failure-effects.ts'
-import { blastParts } from '../src/game/engine-parts.ts'
+import { blastParts, topParts } from '../src/game/engine-parts.ts'
 import { createProps } from '../src/game/props.ts'
 import { createDebris } from '../src/game/debris.ts'
 import { createParticles } from '../src/game/particles.ts'
@@ -288,12 +288,15 @@ function silentBlast() {
 }
 
 function stage(mask, reduced = false) {
-  const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], drops = [], scrapes = [], fires = [], soots = [], balls = [], stamps = [], flashes = [], launches = [], pops = [], heat = []
+  const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], drops = [], scrapes = [], fires = [], soots = [], balls = [], stamps = [], flashes = [], launches = [], pops = [], heat = [], pieces = {}
   const effects = createFailureEffects({
     particles: { emit: particle => particles.push({ ...particle }) },
     debris: { throw: chunk => chunks.push(chunk), update() {}, clear() { chunks.length = 0 } },
     oil: { lay: (...strip) => laid.push(strip), lift() {}, advance() {}, clear() { laid.length = 0 } },
-    props: { launch: (part, _, flight) => launches.push([part, flight]), update() {}, clear() {} },
+    props: { launch: (part, _, flight) => {
+      launches.push([part, flight])
+      return pieces[part] = { at: { x: 0, y: 2, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, landed: false }
+    }, update() {}, clear() {} },
     fireballs: { ignite: ball => balls.push(ball), advance() {}, clear() {} },
     decals: { stamp: kind => stamps.push(kind), advance() {}, clear() {} },
     flash: { flash: strength => flashes.push(strength), advance() {}, clear() {} },
@@ -313,7 +316,7 @@ function stage(mask, reduced = false) {
       setBonnet: angle => bonnet.push(angle),
       setExhaustDrop: angle => drops.push(angle),
       setSoot: area => soots.push(area),
-      detach: part => part,
+      detach: part => pieces[part] ? undefined : part,
       restore() {
         heat.push(0)
         bonnet.push(0)
@@ -331,7 +334,7 @@ function stage(mask, reduced = false) {
   effects.observe(drive)
   effects.observe(drive)
   return {
-    effects, drive, beats, laid, ticks, whistles, chunks, clangs, bonnet, particles, bangs, booms, drops, scrapes, fires, soots, balls, stamps, flashes, launches, pops, heat,
+    effects, drive, beats, laid, ticks, whistles, chunks, clangs, bonnet, particles, bangs, booms, drops, scrapes, fires, soots, balls, stamps, flashes, launches, pops, heat, pieces,
     play(seconds) { for (let i = 0; i < Math.round(seconds * 60); i++) effects.render(drive, 1 / 60, reduced) },
   }
 }
@@ -654,6 +657,57 @@ test('the Hollywood blast plays each step once and in order, however long the fr
   assert.equal(waiting.flashes.length, 0)
   waiting.play(.2)
   assert.equal(waiting.flashes.length, 1)
+})
+
+test('the bonnet blast throws the bonnet once with the top of the engine', () => {
+  const { booms, launches, chunks, beats, drive, scrapes, particles, play } = stage(bit.bonnetBlast)
+  play(3)
+  assert.deepEqual(booms, [1.4])
+  assert.deepEqual(launches.map(([part, { guide }]) => [part, guide.back, Math.abs(guide.side)]), [['bonnet', 3.4, .8]])
+  assert.deepEqual(chunks.map(({ part }) => part), topParts)
+  assert.equal(beats.filter(([{ shake }]) => !shake).length, 1)
+  assert.ok(scrapes.every(level => level === 0))
+  Object.assign(drive, { frontDrop: .113, speed: 25 })
+  const before = particles.length
+  play(1)
+  assert.equal(scrapes.at(-1), 1)
+  assert.ok(particles.slice(before).filter(p => p.shape === 1).length > 100)
+})
+
+test('the engine leaves after the bonnet, sheds its top and burns where it lands', () => {
+  const small = ['sparkPlug', 'valve', 'sparkPlug', 'valve', 'sparkPlug', 'valve', 'sparkPlug', 'valve']
+  for (const [mask, launched, thrown, shed] of [
+    [bit.engineEject, ['bonnet', 'engine'], [], ['rockerCover', 'carburettor', 'airFilter']],
+    [bit.engineEject | bit.bonnetBlast, ['bonnet', 'engine'], topParts, []],
+  ]) for (let round = 0; round < 2; round++) {
+    const { effects, drive, booms, launches, chunks, beats, stamps, pieces, particles, play } = stage(mask)
+    // The same show can run again in a later failure.
+    if (round) {
+      effects.reset()
+      for (const list of [booms, launches, beats, stamps, chunks]) list.length = 0
+      delete pieces.bonnet
+      delete pieces.engine
+      drive.failureAge = 0
+      effects.observe(drive)
+    }
+    play(2)
+    assert.deepEqual(booms, thrown.length ? [1.4, 1.5] : [1.5])
+    assert.deepEqual(launches.map(([part]) => part), launched)
+    assert.deepEqual(chunks.map(({ part }) => part), [...thrown, ...small, ...shed])
+    const moves = beats.filter(([{ shake }]) => !shake).length
+    assert.ok(!stamps.includes('scorch'))
+    pieces.engine.landed = true
+    play(1)
+    assert.equal(beats.filter(([{ shake }]) => !shake).length, moves + 1)
+    assert.equal(beats.filter(([{ shake }]) => shake === .5).length, 1)
+    assert.equal(stamps.filter(kind => kind === 'scorch').length, 1)
+    assert.deepEqual(chunks.slice(-4).map(({ part }) => part), ['piston', 'rod', 'piston', 'rod'])
+    assert.equal(booms.length, thrown.length ? 2 : 1)
+    const onBlock = () => particles.filter(({ x, y }) => y > 1.5 && Math.abs(x) < 1).length
+    const burning = onBlock()
+    play(1)
+    assert.ok(onBlock() > burning + 20)
+  }
 })
 
 test('a blast throws the whole top of the engine', () => {

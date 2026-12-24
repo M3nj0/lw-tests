@@ -10,11 +10,14 @@ export type Flight = {
 }
 export type Bounce = (x: number, y: number, z: number, speed: number, heavy?: boolean) => void
 
+// A piece in flight, as the outside sees it. Its values follow the piece.
+export type Flying = { readonly at: THREE.Vector3; readonly velocity: THREE.Vector3; readonly landed: boolean }
+
 type Prop = Flight & {
   mesh: THREE.Mesh
   centre: THREE.Vector3; half: number                           // of the mesh, in its own space
   at: THREE.Vector3; velocity: THREE.Vector3; turn: THREE.Quaternion
-  floor: number; age: number; from?: { ahead: number; right: number }; resting: boolean
+  floor: number; age: number; landed: boolean; from?: { ahead: number; right: number }; resting: boolean
 }
 
 const gravity = 9.81
@@ -63,6 +66,7 @@ export function createProps(ground: (x: number, z: number) => number) {
     if (velocity.y >= 0) return
     const speed = -velocity.y
     prop.from = undefined
+    prop.landed = true
     velocity.set(velocity.x * .7, .3 * speed, velocity.z * .7)
     prop.spin = [spin[0] * .6, spin[1] * .6, spin[2] * .6]
     if (speed > 1.2) onBounce?.(at.x, prop.floor + .05, at.z, speed, true)
@@ -70,7 +74,7 @@ export function createProps(ground: (x: number, z: number) => number) {
   }
 
   return {
-    launch(mesh: THREE.Mesh, scene: THREE.Object3D, flight: Flight) {
+    launch(mesh: THREE.Mesh, scene: THREE.Object3D, flight: Flight): Flying {
       if (props.length >= limit) props.shift()
       scene.attach(mesh)
       mesh.geometry.computeBoundingBox()
@@ -83,10 +87,12 @@ export function createProps(ground: (x: number, z: number) => number) {
         const dx = Math.cos(heading), dz = Math.sin(heading), ex = at.x - x, ez = at.z - z
         from = { ahead: ex * dx + ez * dz, right: ez * dx - ex * dz }
       }
-      props.push({
-        ...flight, mesh, centre, half: (box.max.y - box.min.y) / 2, at, from, age: 0, resting: false, floor: -Infinity,
+      const prop: Prop = {
+        ...flight, landed: false, mesh, centre, half: (box.max.y - box.min.y) / 2, at, from, age: 0, resting: false, floor: -Infinity,
         velocity: new THREE.Vector3(flight.vx ?? 0, flight.vy, flight.vz ?? 0), turn: mesh.quaternion.clone(),
-      })
+      }
+      props.push(prop)
+      return prop
     },
     update(seconds: number, onBounce?: Bounce) {
       const steps = Math.ceil(seconds * 60)

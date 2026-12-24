@@ -3,13 +3,14 @@ import { createRallyCar, tailpipes, type SootArea } from '../rally-car.ts'
 import type { TrackPoint } from '../track.ts'
 import { angleBetween } from './chase.ts'
 import type { Drive } from './course.ts'
+import { foldedDrop, foldedReach } from './dynamics.ts'
 
 type Ground = (x: number, z: number) => number
 
 export function capturePose(drive: Drive) {
   const { point, bodyY, pitch, roll, heading, steering, wheels } = drive
   return {
-    x: point[0], z: point[1], bodyY, pitch, roll, heading, steering, shudder: drive.shudder,
+    x: point[0], z: point[1], bodyY, pitch, roll, heading, steering, shudder: drive.shudder, frontDrop: drive.frontDrop ?? 0,
     wheels: wheels.map(({ offset, spin }) => ({ offset, spin })),
   }
 }
@@ -73,10 +74,24 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   const order = [...car.group.children]
   const homes = Object.values(car.parts).map(part => ({ part, position: part.position.clone(), rotation: part.rotation.clone() }))
 
-  // Hand over a part of the car that is about to fly off.
+  const tracks = car.wheels.map(({ pivot }) => pivot.position.x)
+
+  // Fold the front wheels outward, from 0 upright to 1 lying out at 70 degrees.
+  function splay(amount: number) {
+    car.wheels.forEach(({ pivot }, i) => {
+      if (pivot.position.z > 0) return
+      const side = Math.sign(tracks[i])
+      pivot.rotation.z = amount && side * 1.22 * amount
+      pivot.position.x = tracks[i] + side * foldedReach * amount
+    })
+  }
+
+  // Hand over a part that is about to fly off, or nothing if the car has already lost it.
   function detach(part: 'bonnet' | 'engine') {
-    if (part === 'bonnet') car.parts.engine.visible = true
-    return car.parts[part]
+    const mesh = car.parts[part]
+    if (mesh.parent !== car.group) return
+    car.parts.engine.visible = true
+    return mesh
   }
 
   // Radians that the pipes hang down from their front hanger. At .43 the tips almost touch the road.
@@ -101,6 +116,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     setExhaustHeat(0)
     car.setBonnet(0)
     setExhaustDrop(0)
+    splay(0)
     setSoot('none')
   }
 
@@ -137,6 +153,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
       group.rotation.set(blend(previous.pitch, drive.pitch) + rock, -Math.PI / 2 - heading, blend(previous.roll, drive.roll), 'YXZ')
       group.up.set(0, 1, 0).applyQuaternion(group.quaternion)
       car.setSteering(blend(previous.steering, drive.steering))
+      splay(blend(previous.frontDrop ?? 0, drive.frontDrop ?? 0) / foldedDrop)
       wheels.forEach(({ pivot, axle }, i) => {
         const from = previous.wheels[i], to = drive.wheels[i]
         // The extra engine vibration moves only the sprung body.

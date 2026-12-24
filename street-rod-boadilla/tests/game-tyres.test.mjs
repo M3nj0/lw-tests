@@ -136,3 +136,16 @@ test('marks break across missing contacts, expire, reuse bounded geometry and re
   marks.dispose()
   assert.equal(disposed.length, 2)
 })
+
+test('folded front wheels leave rubber on both sides', () => {
+  const marks = createSkidMarks()
+  const car = rolling()
+  blowEngine(car, bit.bonnetBlast, .8)
+  for (let i = 0; i < 90; i++) {
+    stepDrive(course, car, coast, tickSeconds)
+    marks.update(car)
+  }
+  const { drawRange, index, attributes: { position } } = marks.mesh.geometry
+  const sides = new Set(Array.from({ length: drawRange.count }, (_, i) => Math.sign(position.getZ(index ? index.getX(i) : i))))
+  assert.ok(sides.has(1) && sides.has(-1))
+})

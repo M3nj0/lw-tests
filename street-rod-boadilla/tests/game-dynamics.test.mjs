@@ -593,6 +593,67 @@ test('the blast waits for the smaller explosions', () => {
   assert.ok(car.verticalSpeed > 4)
 })
 
+test('folded front wheels drop the nose, hop briefly and settle', () => {
+  const still = rolling(0, 0), rears = still.wheels.slice(2).map(w => w.offset)
+  blowEngine(still, bit.bonnetBlast, .8)
+  driveTicks(still, 240, coast)
+  assert.equal(still.frontDrop, .113)
+  const down = Math.atan(.113 / 2.44)
+  assert.ok(Math.abs(Math.abs(still.pitch) - down) < .2 * down, `${still.pitch}`)
+  // An ejected engine pushes the nose down too, so it gives the sign.
+  const pushed = rolling(0, 0)
+  blowEngine(pushed, bit.engineEject, .8)
+  driveTicks(pushed, 6, coast)
+  assert.equal(Math.sign(still.pitch), Math.sign(pushed.pitch))
+  still.wheels.slice(2).forEach((w, i) => assert.ok(Math.abs(w.offset - rears[i]) < .01))
+  for (let seed = 1; seed <= 50; seed++) {
+    const car = rolling(100)
+    car.rng = seed
+    blowEngine(car, bit.bonnetBlast, .8)
+    let airborne = 0
+    for (let i = 0; i < 240; i++) {
+      driveTicks(car, 1, coast)
+      airborne += car.airborne ? dt : 0
+    }
+    assert.ok(airborne < .5, `${airborne} s in the air`)
+    assert.ok(!car.airborne && Math.abs(car.verticalSpeed) < .1 && Math.abs(car.pitchRate) < .1)
+  }
+})
+
+test('folded front wheels drag, hardly steer and scrub the road', () => {
+  function broken(mask, input) {
+    const car = rolling(100)
+    blowEngine(car, mask, .8)
+    requestShift(car, 0)
+    driveTicks(car, 120, coast)
+    const { speed, heading } = car
+    driveTicks(car, 60, input)
+    return { car, slowed: (speed - car.speed) * 2, turned: Math.abs(car.heading - heading) }
+  }
+  const folded = broken(bit.bonnetBlast, coast), dead = broken(bit.puff, coast)
+  const extra = folded.slowed - dead.slowed
+  assert.ok(extra > 2.5 && extra < 5, `${extra}`)
+  const [skidFront, , rear] = folded.car.wheels.map(w => w.skid)
+  assert.ok(skidFront >= .7 && rear === 0)
+  const steer = { ...coast, steer: 1 }
+  assert.ok(broken(bit.bonnetBlast, steer).turned < .4 * broken(bit.puff, steer).turned)
+})
+
+test('the leaving engine pushes the car down and back at its moment', () => {
+  for (const [mask, moment] of [[bit.engineEject, 0], [bit.engineEject | bit.bonnetBlast, .15]]) {
+    const car = rolling(100)
+    blowEngine(car, mask, .8)
+    let speed = car.speed, dropped = []
+    for (let i = 0; i < 60; i++) {
+      driveTicks(car, 1, coast)
+      if (speed - car.speed > 1.4) dropped.push(car.failureAge)
+      speed = car.speed
+    }
+    assert.equal(dropped.length, 1)
+    assert.ok(Math.abs(dropped[0] - moment) <= 1.5 * dt, `${dropped[0]}`)
+  }
+})
+
 test('oil from a thrown rod loosens the tail under steering until it wears off', () => {
   function slip(mask, wait, steer = 1) {
     const car = rolling(80)

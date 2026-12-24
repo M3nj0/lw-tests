@@ -64,6 +64,8 @@ export const catalogue: readonly Outcome[] = [
   outcome('exhaustDrop', [10, 14, 12], 'never', true),
   outcome('engineFire', [0, 10, 12], 'now'),
   outcome('hollywood', [0, 0, 12], 'now'),
+  outcome('bonnetBlast', [0, 0, 12], 'now'),
+  outcome('engineEject', [0, 0, 8], 'now'),
 ]
 
 // Outcomes that end the engine sooner or later. A drive gets only one such failure.
@@ -91,7 +93,8 @@ export function failureParam(seed: number, index: number, slot: number) {
 
 // Seconds after the failure at which an outcome's blow lands. The simulation and the show both follow it.
 export function failureMoment(mask: number, _seed: number, id: OutcomeId) {
-  // The big explosion waits for the smaller ones.
+  // The engine follows the bonnet out, and the big explosion waits for both.
+  if (id === 'engineEject' && mask & bit.bonnetBlast) return .15
   return id === 'hollywood' && mask & (bit.bonnetBlast | bit.engineEject) ? .45 : 0
 }
 

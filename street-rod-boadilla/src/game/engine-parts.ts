@@ -107,5 +107,11 @@ export const looseParts: readonly EnginePart[] = [
   'sparkPlug', 'valve', 'valve', 'sparkPlug', 'valve', 'valve', 'sparkPlug', 'valve', 'valve', 'sparkPlug', 'valve', 'valve',
 ]
 
+// What sits on top of the engine, right under the bonnet.
+export const topParts: readonly EnginePart[] = [
+  'airFilter', 'carburettor', 'rockerCover', 'sparkPlug', 'valve', 'valve', 'sparkPlug', 'valve', 'valve',
+  'sparkPlug', 'valve', 'valve', 'sparkPlug', 'valve', 'valve',
+]
+
 // All of it, with a few more valves as shrapnel.
 export const blastParts: readonly EnginePart[] = [...looseParts, 'valve', 'valve', 'valve', 'valve', 'valve', 'valve']
