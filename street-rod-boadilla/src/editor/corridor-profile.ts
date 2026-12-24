@@ -1,5 +1,8 @@
 import type { Point } from './roads.ts'
 
+// Metres across a kerb and above the ground on both sides of it.
+export const kerbSize = { width: .21, height: .105 }
+export type Kerb = readonly [Point, Point]
 export type Elevation = (x: number, z: number) => number
 export type RoadVertex = { point: Point; width: number; street?: string | null }
 export type BridgeSurvey = {

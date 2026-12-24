@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { streetBands } from './corridor-catalog.ts'
 import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks } from './corridor-frontage.ts'
 import { createCorridorMesh, createStreetDetails } from './corridor-mesh.ts'
-import type { CorridorSurvey, Frontage } from './corridor-profile.ts'
+import type { CorridorSurvey, Frontage, Kerb } from './corridor-profile.ts'
 import { removeOverlappingRoadFurniture, type Bollard, type FixtureAnimation } from './corridor-furniture.ts'
 import { applyCorridorSurfaceLayers, corridorSurfaceAt, createCorridorSurfaceLayer, isCorridorTreeZone, remainingRoadPaint, surfaceOverlapsTile, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createTreeLayer, type PlantedTree } from './features.ts'
@@ -164,14 +164,15 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const streetSurface = createCorridorSurfaceLayer(nacederoSurfaces, corridorSurvey.bridge, [endX - startX, endZ - startZ], Math.min(8, anisotropy), maxTextureSize)
   const surfaceLayers = [streetSurface, ...bands.map(band => band.layer)]
   const terrain = createTerrain(elevations, catalog.terrain, groundImage, corridorSurvey.bridge, surfaceLayers)
+  const kerbs: Kerb[] = []
   const corridor = createCorridorMesh(corridorSurvey, terrain.ground, nacederoSurfaces, streetSurface,
-    bands.flatMap(band => band.surfaces.oldKerbClear ?? []))
+    bands.flatMap(band => band.surfaces.oldKerbClear ?? []), kerbs)
   const frontage = createCorridorFrontage('Nacedero blocks', corridorSurvey.fronts, blocks, terrain.ground)
   const fixtureAnimations: FixtureAnimation[] = []
   const bollards: Bollard[] = []
   const streetDetails = bands.flatMap(({ name, surfaces, frontage }) => {
     const posts: Omit<Bollard, 'corridor'>[] = []
-    const details = createStreetDetails(name, surfaces, terrain.ground, fixtureAnimations, posts)
+    const details = createStreetDetails(name, surfaces, terrain.ground, fixtureAnimations, posts, kerbs)
     for (const post of posts) bollards.push({ corridor: name, ...post })
     return [createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground), details]
   })
@@ -393,5 +394,5 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   // Every traced surface, in the order in which one covers another.
   const surfaces = [corridorSurfaces, ...bands.map(band => band.surfaces)]
 
-  return { scene, bollards, surfaces, refreshShadows, ground: corridor.surface, rallyCar, roads, locate, highlight: highlight.show, terrainAt, readJson, update, whenReady, dispose }
+  return { scene, bollards, surfaces, kerbs, refreshShadows, ground: corridor.surface, rallyCar, roads, locate, highlight: highlight.show, terrainAt, readJson, update, whenReady, dispose }
 }

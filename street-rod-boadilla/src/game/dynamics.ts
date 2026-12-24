@@ -1,7 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { collide, createCrashState, stepLoose, type Obstacles } from './collision.ts'
+import { collide, createCrashState, gyration, setVelocity, stepLoose, type Obstacles } from './collision.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
@@ -24,6 +24,8 @@ const pull = { push: 1, drag: 3 }
 export const foldedDrop = .113
 // How far it also moves outward, so the chase camera sees it beside the car.
 export const foldedReach = .7
+// The tyres gather the car within a tenth of a second, so the turn from a kerb has to be sharper than its lever to show.
+const kerbKick = 3.6
 
 function clamp(value: number, min = 0, max = 1) {
   return Math.max(min, Math.min(max, value))
@@ -226,6 +228,16 @@ function wheelspin(effort: number, loose: boolean, speed: number) {
   return effort > 0 ? .35 * clamp(effort - 1) * clamp((40 - speed) / 20) + (loose ? .12 * clamp(2 * effort) * clamp((30 - speed) / 15) : 0) : 0
 }
 
+// The edge of a kerb holds the car back, turns it and unsettles the tyres. Met at a shallow angle, most of that goes into the turn.
+function mountKerb(car: Motion, dt: number) {
+  const push = Math.hypot(car.kerbX, car.kerbZ), nx = car.kerbX / push, nz = car.kerbZ / push
+  // It can stop the car, and it never throws it back.
+  const change = Math.min(push * dt / mass, Math.max(0, -(car.vx * nx + car.vz * nz)))
+  setVelocity(car, car.vx + change * nx, car.vz + change * nz, car.speed, 0)
+  car.yawRate = clamp(car.yawRate + kerbKick * car.kerbTurn * dt / (mass * gyration), -3, 3)
+  car.grip = Math.min(car.grip, 1 - .5 * clamp(push / 40000))
+}
+
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   if (car.held && (car.heldFor -= dt) <= 0) blowEngine(car, car.held, car.failureSeverity)
   if (car.failures) car.failureAge += dt
@@ -384,6 +396,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const travel = Math.hypot(car.point[0] - fromX, car.point[1] - fromZ)
   // Keep the arcade cornering boost out of the body's roll torque.
   stepSuspension(car, car.point, car.heading, travel, sign * gained / dt, clamp(lateral, -14, 14), dt)
+  if (car.kerbX || car.kerbZ) mountKerb(car, dt)
   car.skid = 0
   for (const wheel of car.wheels) {
     if (!wheel.contact || !wheel.load || wheel.recovering) wheel.skid = 0

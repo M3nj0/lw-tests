@@ -74,7 +74,7 @@ After a failure, steer and brake while the car coasts, or return to the menu and
 
 ### Leaving the asphalt
 
-Each wheel feels its own ground. The stone of the palace avenue holds a little less than asphalt, and the pavements less again. Gravel lets the tail slide out. Grass has half the grip, slows you down and answers the steering late. Stones, dust and torn turf fly from the wheels, and your tracks stay for the whole run. With two wheels off the road, the car pulls to that side when you brake or accelerate.
+Each wheel feels its own ground. The stone of the palace avenue holds a little less than asphalt, and the pavements less again. Gravel lets the tail slide out. Grass has half the grip, slows you down and answers the steering late. Stones, dust and torn turf fly from the wheels, and your tracks stay for the whole run. A kerb kicks the car, and one that you catch at a shallow angle at speed turns it. With two wheels off the road, the car pulls to that side when you brake or accelerate.
 
 ### Hitting things
 

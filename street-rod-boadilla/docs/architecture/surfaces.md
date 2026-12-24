@@ -32,6 +32,18 @@ Each wheel stores the row of its surface, and [dynamics.ts](../../src/game/dynam
 
 The tyres squeal and leave rubber only on firm ground.
 
+## Kerbs
+
+The kerbs of the map are 21 cm wide and rise 10.5 cm above the ground on both sides. Their 1,440 pieces go into a grid of 4 m cells of their own, next to the raster, because only the wheels feel them and a kerb is never a contact. The [map](../../src/editor/map.ts) hands over exactly the pieces that it draws. `liftAt` looks into the one cell that holds the wheel.
+
+A tyre of 34 cm climbs the edge in a curve that starts 25 cm before it, and rolls down on the other side. A wheel that would pass a whole kerb within a tick is still lifted.
+
+- The spring and the damper take the step, so the body pitches, or rolls when only one side climbs. A kerb met square at 50 km/h pitches the car by 4°, and one at 180 km/h by 6° and throws it into the air for a moment. Above 8 m/s part of the step goes straight into the body, because the wheel is over the kerb before the spring answers.
+- 60% of the load on a climbing wheel pushes back against the car. A kerb met square costs 3 to 4 km/h. The push stops a car that crawls, and never pushes the car on or back.
+- That push acts at the wheel, so a kerb met at a shallow angle turns the car. The turn is 3.6 times what the lever gives, or the tyres would hide it, and the tyres lose up to half of their hold for a tenth of a second.
+
+`kerbCount` and `kerbSpeed` on the drive tell the presentation when a wheel met a kerb and how fast. The [surface effects](../../src/game/surface-effects.ts) answer with a thump and a small tick of the camera, harder and sharper with speed. A kerb leaves no damage and no mark.
+
 ## What is shown
 
 [surface-effects.ts](../../src/game/surface-effects.ts) watches the wheels and never writes the drive. Asphalt and ground without data show nothing.
@@ -51,4 +63,4 @@ Reduced motion turns the vibration off.
 
 ## Lab
 
-The **Crashes** section of the [lab](engine-failures.md#failure-lab) has a button for each surface. It places the car on the road next to a stretch of it, or 20 m before it when the road itself is made of it. The readout names the surface under each wheel.
+The **Crashes** section of the [lab](engine-failures.md#failure-lab) has a button for each surface. It places the car on the road next to a stretch of it, or 20 m before it when the road itself is made of it. **Face a kerb** and **Kerb at 15°** place it 22 m before the nearest kerb with open asphalt before it. The readout names the surface under each wheel.

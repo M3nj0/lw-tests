@@ -1,4 +1,5 @@
 // What lies under each wheel. Part of the simulation: it reads no clock and no Math.random, and knows nothing about three.js.
+import { kerbSize, type Kerb } from '../editor/corridor-profile.ts'
 import type { CorridorSurfaces } from '../editor/corridor-surfaces.ts'
 import type { Point } from '../editor/roads.ts'
 
@@ -36,8 +37,38 @@ const key = (col: number, row: number) => (col + 32768) * 65536 + row + 32768
 
 type Rings = readonly (readonly Point[])[] | undefined
 
+// How high a kerb holds a wheel, and the unit vector out of the kerb towards the side from which the wheel came.
+export type Lift = { height: number; x: number; z: number }
+
+const tyre = .34
+// The tyre touches the edge of the kerb this far from its centre line, before the axle is over it.
+export const kerbReach = kerbSize.width / 2 + Math.sqrt(tyre ** 2 - (tyre - kerbSize.height) ** 2)
+const kerbCell = 4
+
+// The kerbs in cells of 4 m. Each cell knows every kerb that a wheel inside it can touch, or can have crossed within a tick.
+function kerbGrid(kerbs: readonly Kerb[]) {
+  const cells = new Map<number, Kerb[]>(), margin = kerbReach + .6
+  for (const kerb of kerbs) {
+    const [[ax, az], [bx, bz]] = kerb, dx = bx - ax, dz = bz - az
+    for (let col = Math.floor((Math.min(ax, bx) - margin) / kerbCell); col <= Math.floor((Math.max(ax, bx) + margin) / kerbCell); col++) {
+      for (let row = Math.floor((Math.min(az, bz) - margin) / kerbCell); row <= Math.floor((Math.max(az, bz) + margin) / kerbCell); row++) {
+        // A long slanted kerb skips the empty corners of its box.
+        const x = (col + .5) * kerbCell - ax, z = (row + .5) * kerbCell - az
+        const t = clamp((x * dx + z * dz) / (dx * dx + dz * dz || 1))
+        if (Math.hypot(x - t * dx, z - t * dz) > margin + kerbCell * Math.SQRT1_2) continue
+        const at = key(col, row), list = cells.get(at)
+        if (list) list.push(kerb)
+        else cells.set(at, [kerb])
+      }
+    }
+  }
+  return cells
+}
+
+const clamp = (value: number) => Math.max(0, Math.min(1, value))
+
 // Where the wheels stand, painted once into a raster of cells of 25 cm. Each lookup reads one byte.
-export function createTerrainMap(corridors: readonly CorridorSurfaces[]) {
+export function createTerrainMap(corridors: readonly CorridorSurfaces[], kerbs: readonly Kerb[] = []) {
   const chunks = new Map<number, Uint8Array>()
 
   // The cells `from` to `to` of a row, one chunk after the other.
@@ -94,7 +125,31 @@ export function createTerrainMap(corridors: readonly CorridorSurfaces[]) {
     fill(layers.islands, () => grass)
   }
 
+  const steps = kerbGrid(kerbs)
+
   return {
+    // How a kerb lifts a wheel that has rolled from `fromX`, `fromZ` to `x`, `z`. A round tyre climbs its edge in a curve.
+    liftAt(fromX: number, fromZ: number, x: number, z: number, out: Lift) {
+      out.height = 0
+      const list = steps.get(key(Math.floor(x / kerbCell), Math.floor(z / kerbCell)))
+      if (!list) return
+      for (const [[ax, az], [bx, bz]] of list) {
+        const dx = bx - ax, dz = bz - az, long = dx * dx + dz * dz
+        if (!long) continue
+        const along = ((x - ax) * dx + (z - az) * dz) / long, t = clamp(along)
+        let away = Math.hypot(x - ax - t * dx, z - az - t * dz)
+        const from = (fromZ - az) * dx - (fromX - ax) * dz, to = (z - az) * dx - (x - ax) * dz
+        // A fast wheel can pass the whole kerb within a tick. It still has to go over it.
+        if (from * to < 0 && along === t) away = 0
+        if (away >= kerbReach) continue
+        const height = Math.sqrt(tyre ** 2 - Math.max(0, away - kerbSize.width / 2) ** 2) - tyre + kerbSize.height
+        if (height <= out.height) continue
+        const side = (from < 0 ? -1 : 1) / Math.sqrt(long)
+        out.height = height
+        out.x = -dz * side
+        out.z = dx * side
+      }
+    },
     // The number of the surface at a point.
     surfaceAt(x: number, z: number) {
       const col = Math.floor(x / cellSize), row = Math.floor(z / cellSize)

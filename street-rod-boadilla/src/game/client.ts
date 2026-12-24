@@ -215,7 +215,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       particles, debris, props: createProps(surface), oil, fire, fireballs, decals, flash, scene: map.scene,
       ground: surface, sound, car, camera: chase,
     })
-    const obstacles = createObstacles(), terrain = createTerrainMap(map.surfaces)
+    const obstacles = createObstacles(), terrain = createTerrainMap(map.surfaces, map.kerbs)
     // The model of everything that a crash can move, by the id of its obstacle.
     const standing = new Map<number, THREE.Group>()
     function addBollard(model: THREE.Group) {
@@ -603,7 +603,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         car.restore()
         effects.reset()
       }
-      const [{ mountFailureLab }, { approach, stageImpact }, { createColliderView }, { besideSurface }] = await Promise.all([
+      const [{ mountFailureLab }, { approach, stageImpact }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
         import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'),
       ])
       active.throwIfAborted()
@@ -657,6 +657,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         },
         visitSurface(id) {
           const spot = besideSurface(track.legs, terrain, id)
+          if (spot) setDown(spot)
+        },
+        visitKerb(angle) {
+          const spot = facingKerb(map.kerbs, terrain, angle, drive.point)
           if (spot) setDown(spot)
         },
         impact(zone, kmh, plan = 0) {

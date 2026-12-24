@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Beat } from './chase.ts'
 import type { Drive } from './course.ts'
 import type { Debris } from './debris.ts'
 import { createGroundRibbon, type GroundRibbon } from './ground-ribbon.ts'
@@ -44,6 +45,8 @@ function grassTracks() {
 export type SurfaceSound = {
   roll(stone: number, gravel: number, grass: number): void  // lasting levels, 0 to 1
   joint(level: number): void
+  thud(level: number): void
+  knock(level: number): void
 }
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
@@ -53,7 +56,7 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
   particles: Pick<Particles, 'emit'>
   debris: Pick<Debris, 'throw' | 'stats'>
   sound: SurfaceSound
-  camera: { tremble(level: number): void }
+  camera: { tremble(level: number): void; direct(beat: Beat, scale?: number): void }
   random?: () => number
 }) {
   const group = new THREE.Group()
@@ -62,7 +65,7 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
   for (const ribbon of Object.values(tracks)) group.add(ribbon.mesh)
   // What each wheel still has to throw: fine stuff and lumps.
   const fine = [0, 0, 0, 0], lumps = [0, 0, 0, 0]
-  let rolled = 0, sounding = false
+  let rolled = 0, sounding = false, mounted = 0
   const spread = (reach: number) => (random() * 2 - 1) * reach
 
   function lay(drive: Drive, i: number, cos: number, sin: number) {
@@ -128,12 +131,25 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
     })
   }
 
+  // An axle, or one wheel, meets a kerb. Harder and sharper the faster it comes at it.
+  function thump({ kerbSpeed, speed }: Drive) {
+    const force = clamp(.1 + kerbSpeed / 18 + speed / 90)
+    if (speed < .5) return
+    sound.thud(.55 * force)
+    sound.knock(.7 * force ** 2)
+    camera.direct({ shake: .2 + .4 * force, rise: .12 * force, attack: .03, hold: .05, release: .18 })
+  }
+
   return {
     group,
     // Once a tick, so that no track has a gap and no joint goes missing.
     observe(drive: Drive, seconds: number) {
       const cos = Math.cos(drive.heading), sin = Math.sin(drive.heading), before = rolled
       rolled += drive.speed * seconds
+      if (drive.kerbCount !== mounted) {
+        mounted = drive.kerbCount
+        thump(drive)
+      }
       for (let i = 0; i < 4; i++) {
         lay(drive, i, cos, sin)
         const { ahead, right, surface, contact } = drive.wheels[i]
@@ -163,7 +179,7 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
       for (const ribbon of Object.values(tracks)) ribbon.clear()
       fine.fill(0)
       lumps.fill(0)
-      rolled = 0
+      rolled = mounted = 0
       if (sounding) sound.roll(0, 0, 0)
       sounding = false
       camera.tremble(0)

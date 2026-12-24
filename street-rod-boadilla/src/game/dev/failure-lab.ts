@@ -17,6 +17,7 @@ export type LabHost = {
   boom(strength: number): void
   visitBollards(): void
   visitSurface(id: SurfaceId): void
+  visitKerb(angle: number): void // degrees between the car and the kerb
   impact(zone: Zone, kmh: number, plan?: number): void // plant a bollard and drive into it. `plan` forces its outcome
   showColliders(on: boolean): void
   stats(): { particles: number; debris: number; calls: number }
@@ -65,6 +66,8 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         <button type="button" data-lab="bollards">Go to the bollards</button>
         <div class="srb-failure-lab-buttons">${surfaces.slice(1).map(({ id }) => `
           <button type="button" data-lab="surface" data-surface="${id}">Go to ${id}</button>`).join('')}
+          <button type="button" data-lab="kerb" data-angle="70">Face a kerb</button>
+          <button type="button" data-lab="kerb" data-angle="15">Kerb at 15°</button>
         </div>
         <div class="srb-failure-lab-crashes"><span></span>${tiers.map(tier => `<span>${tier}</span>`).join('')}${zones.map(zone => `
           <span>${zone}</span>${tiers.map(tier => `<button type="button" data-lab="impact" data-zone="${zone}" data-kmh="${stageSpeeds[tier]}"
@@ -166,6 +169,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         break
       case 'surface':
         host.visitSurface(button.dataset.surface as SurfaceId)
+        break
+      case 'kerb':
+        host.visitKerb(Number(button.dataset.angle))
         break
       case 'impact':
         host.impact(button.dataset.zone as Zone, Number(button.dataset.kmh), Number(button.dataset.plan ?? 0))

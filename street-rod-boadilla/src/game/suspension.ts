@@ -1,6 +1,6 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
-import { softness, surfaces, type TerrainMap } from './surfaces.ts'
+import { softness, surfaces, type Lift, type TerrainMap } from './surfaces.ts'
 
 export const gravity = 9.81
 export const mass = 1100
@@ -23,6 +23,8 @@ export type Wheel = {
   recovering: boolean
   surface: number                         // its row in `surfaces`
   sink: number                            // metres that the ground may give way here. It changes over the distance rolled, without a step
+  x: number; z: number                    // where it stood after the last tick
+  kerb: number                            // metres that a kerb lifts it
 }
 
 function heightAt(ground: Elevation, [x, z]: TrackPoint, dx: number, dz: number, ahead: number, right: number) {
@@ -41,7 +43,7 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
     return {
       ahead, right, height: valid(height) ? height : valid(center) ? center : 0,
       offset: 0, contact: true, load: staticLoad, spin: 0, slip: 0, skid: 0, recovering: !valid(height),
-      surface: terrain ? terrain.surfaceAt(point[0] + ahead * dx - right * dz, point[1] + ahead * dz + right * dx) : 0, sink: 0,
+      surface: terrain ? terrain.surfaceAt(point[0] + ahead * dx - right * dz, point[1] + ahead * dz + right * dx) : 0, sink: 0, x: NaN, z: NaN, kerb: 0,
     }
   }))
   const [fl, fr, rl, rr] = wheels.map(wheel => wheel.height)
@@ -54,13 +56,19 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
     airborne: false, flightTime: 0, landingSpeed: 0, landingCount: 0, grip: 1,
     // Metres that a broken front end sits lower. The front wheels then reach the road later.
     frontDrop: 0,
+    // The wheels that have started to climb a kerb, how fast the last one met it in m/s, and the push of the edges on the car in N and Nm.
+    kerbCount: 0, kerbSpeed: 0, kerbX: 0, kerbZ: 0, kerbTurn: 0,
   }
 }
 
 type Suspension = ReturnType<typeof createSuspension>
 
-// What the ground under a wheel adds to the height of the map.
-function relief(terrain: TerrainMap, wheel: Wheel, x: number, z: number, travel: number) {
+const lift: Lift = { height: 0, x: 0, z: 0 }
+// The share of the load on a climbing wheel that the edge of the kerb turns against the car.
+const steep = .6
+
+// How the ground gives way under a wheel.
+function soften(terrain: TerrainMap, wheel: Wheel, x: number, z: number, travel: number) {
   wheel.surface = terrain.surfaceAt(x, z)
   const { sink } = surfaces[wheel.surface]
   if (!sink && !wheel.sink) return 0
@@ -74,12 +82,34 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
   const dx = Math.cos(heading), dz = Math.sin(heading)
   let force = 0, pitchTorque = 0, rollTorque = 0, impact = 0
   let grounded = false
-  let penetration = 0
+  let penetration = 0, met = false
+  car.kerbX = car.kerbZ = car.kerbTurn = 0
   const slope = Math.tan(car.pitch), bank = Math.tan(car.roll)
   for (const wheel of car.wheels) {
     const { ahead, right, height } = wheel
     let next = heightAt(car.ground, point, dx, dz, ahead, right)
-    if (car.terrain) next += relief(car.terrain, wheel, point[0] + ahead * dx - right * dz, point[1] + ahead * dz + right * dx, travel)
+    let climbing = false
+    if (car.terrain) {
+      const x = point[0] + ahead * dx - right * dz, z = point[1] + ahead * dz + right * dx
+      // A wheel that was put somewhere else has not rolled there.
+      const rolled = Math.abs(x - wheel.x) + Math.abs(z - wheel.z) < 2, fromX = rolled ? wheel.x : x, fromZ = rolled ? wheel.z : z
+      car.terrain.liftAt(fromX, fromZ, x, z, lift)
+      climbing = lift.height > wheel.kerb
+      if (climbing && !wheel.kerb) {
+        const pace = Math.abs((x - fromX) * lift.x + (z - fromZ) * lift.z) / dt
+        car.kerbSpeed = Math.max(met ? car.kerbSpeed : 0, pace)
+        met = true
+        // A fast wheel is over the kerb before the spring answers. What it takes then goes straight into the body.
+        const shock = Math.min(1, Math.max(0, pace - 8) / 25)
+        car.verticalSpeed += .25 * shock
+        car.pitchRate += .4 * shock * Math.sign(ahead)
+        car.rollRate += .4 * shock * Math.sign(right)
+      }
+      wheel.kerb = lift.height
+      wheel.x = x
+      wheel.z = z
+      next += lift.height + soften(car.terrain, wheel, x, z, travel)
+    }
     // Keep the last support over holes. Rejoin a new surface gradually, without
     // passing an elevation discontinuity into the damper as an impact.
     const delta = next - height
@@ -107,11 +137,18 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     const load = Math.max(0, spring + 4500 * Math.min(7, rate)) * fraction
     wheel.load = Math.min(load, staticLoad * 15)
     force += wheel.load
+    if (climbing) {
+      const push = steep * wheel.load, rx = wheel.x - point[0], rz = wheel.z - point[1]
+      car.kerbX += push * lift.x
+      car.kerbZ += push * lift.z
+      car.kerbTurn += push * (rx * lift.z - rz * lift.x)
+    }
     pitchTorque += wheel.load * ahead
     rollTorque += wheel.load * right
     penetration = Math.max(penetration, predicted - bump)
   }
 
+  if (met) car.kerbCount++
   if (!grounded) {
     car.flightTime += dt
     car.grip = 0

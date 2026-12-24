@@ -16,7 +16,7 @@ export const footprint = { length: 2.05, width: .91, bottom: .18, top: 1.5 } // 
 
 const hatchMass = 1000
 // The square of the radius of gyration about the vertical axis.
-const gyration = (footprint.length ** 2 + footprint.width ** 2) / 3
+export const gyration = (footprint.length ** 2 + footprint.width ** 2) / 3
 const reach = Math.hypot(footprint.length, footprint.width)
 // The gap that a contact leaves, so that the next tick does not start inside the obstacle.
 const slop = .002
@@ -313,7 +313,7 @@ function floorAt(car: Body, ahead: number, right: number) {
 
 // Give the car a new velocity. The driving model keeps a speed and an angle, and runs backwards on a negative forward speed.
 // `away` is the way ahead or back that leaves the obstacle.
-function setVelocity(car: Body, vx: number, vz: number, limit: number, away: number) {
+export function setVelocity(car: Body, vx: number, vz: number, limit: number, away: number) {
   const cos = Math.cos(car.heading), sin = Math.sin(car.heading)
   const ahead = vx * cos + vz * sin, right = vz * cos - vx * sin
   let sign = ahead < 0 ? -1 : 1

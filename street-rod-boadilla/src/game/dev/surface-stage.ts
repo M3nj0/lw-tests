@@ -1,4 +1,5 @@
 import { surfaceNumber, type SurfaceId, type TerrainMap } from '../surfaces.ts'
+import type { Kerb } from '../../editor/corridor-profile.ts'
 import type { TrackPoint } from '../../track.ts'
 
 type Leg = { lengthMeters: number; sample(distance: number): { point: TrackPoint; direction: TrackPoint } }
@@ -21,4 +22,28 @@ export function besideSurface(legs: readonly Leg[], terrain: Pick<TerrainMap, 's
       return { point: [x - right * direction[1], z + right * direction[0]] as TrackPoint, direction }
     }
   }
+}
+
+// A place on the asphalt `before` metres from a kerb with firm ground behind it, facing it at an angle in degrees.
+export function facingKerb(kerbs: readonly Kerb[], terrain: Pick<TerrainMap, 'surfaceAt'>, angle: number, near: TrackPoint, before = 22) {
+  const { asphalt, paving, grass } = surfaceNumber
+  let best: { point: TrackPoint; direction: TrackPoint } | undefined, closest = Infinity
+  for (const [[ax, az], [bx, bz]] of kerbs) {
+    const dx = bx - ax, dz = bz - az, long = Math.hypot(dx, dz), x = (ax + bx) / 2, z = (az + bz) / 2
+    const distance = Math.hypot(x - near[0], z - near[1])
+    if (long < 1 || distance > closest) continue
+    for (const side of [1, -1]) {
+      const cos = Math.cos(angle * Math.PI / 180) / long, sin = side * Math.sin(angle * Math.PI / 180) / long
+      const direction: TrackPoint = [dx * cos - dz * sin, dz * cos + dx * sin]
+      const at = (ahead: number) => terrain.surfaceAt(x + ahead * direction[0], z + ahead * direction[1])
+      const clear = (from: number, to: number, wanted: number[]) => {
+        for (let ahead = from; ahead <= to; ahead++) if (!wanted.includes(at(ahead))) return false
+        return true
+      }
+      if (!clear(-before - 3, -2, [asphalt]) || !clear(2, 5, [paving, grass])) continue
+      closest = distance
+      best = { point: [x - before * direction[0], z - before * direction[1]], direction }
+    }
+  }
+  return best
 }

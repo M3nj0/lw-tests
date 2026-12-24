@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createJunctionFixtures, createRoundaboutFurniture, type Bollard, type FixtureAnimation } from './corridor-furniture.ts'
-import { bridgeCoordinates, correctedRoadElevation, type CorridorSurvey, type Elevation, type RoadVertex } from './corridor-profile.ts'
+import { bridgeCoordinates, correctedRoadElevation, kerbSize, type CorridorSurvey, type Elevation, type Kerb, type RoadVertex } from './corridor-profile.ts'
 import { applyCorridorSurfaceLayers, remainingKerbSpans, type CorridorSurfaceLayer, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createPavementMaterial } from './pavement.ts'
 import type { Point } from './roads.ts'
@@ -149,10 +149,11 @@ function wall(batch: CorridorMeshes, material: THREE.Material, a: Point, b: Poin
   batch.quad(material, top[0], top[1], top[2], top[3])
 }
 
-function addKerb(batch: CorridorMeshes, material: THREE.Material, a: Point, b: Point, ground: Elevation) {
+function addKerb(batch: CorridorMeshes, material: THREE.Material, a: Point, b: Point, ground: Elevation, kerbs?: Kerb[]) {
+  kerbs?.push([a, b])
   const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5)
   const point = (t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-  for (let i = 0; i < steps; i++) wall(batch, material, point(i / steps), point((i + 1) / steps), .21, ground, .105)
+  for (let i = 0; i < steps; i++) wall(batch, material, point(i / steps), point((i + 1) / steps), kerbSize.width, ground, kerbSize.height)
 }
 
 function clipPaint(polygon: Point[], distance: (point: Point) => number) {
@@ -213,7 +214,7 @@ function roadMarkings(polygons: Point[][], ground: Elevation, color = 0xeee9da) 
   return markings
 }
 
-export function createStreetDetails(name: string, surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[]) {
+export function createStreetDetails(name: string, surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[], kerbs?: Kerb[]) {
   const group = new THREE.Group()
   group.name = name + ' street details'
   group.add(roadMarkings(surfaces.paint, ground), createJunctionFixtures(surfaces, ground, animations, bollards))
@@ -223,7 +224,7 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
   const border = lit(0xa19277)
   const foliage = [0x5d7342, 0x667845, 0x71834d].map(color => lit(color))
   for (const kerbRun of surfaces.kerbs ?? []) {
-    for (const [a, b] of segments(kerbRun)) addKerb(batch, kerb, a, b, ground)
+    for (const [a, b] of segments(kerbRun)) addKerb(batch, kerb, a, b, ground, kerbs)
   }
   if (surfaces.brickWalls?.length) {
     const brick = lit(0xc78665, brickTexture())
@@ -237,8 +238,8 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
     const dark = lit(0x515354)
     for (const [a, b] of segments([...roundabout, roundabout[0]])) {
       const center: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-      addKerb(batch, pale, a, center, ground)
-      addKerb(batch, dark, center, b, ground)
+      addKerb(batch, pale, a, center, ground, kerbs)
+      addKerb(batch, dark, center, b, ground, kerbs)
     }
   }
   for (const [run, hedge] of (surfaces.hedges ?? []).entries()) {
@@ -259,7 +260,7 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
   return group
 }
 
-export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, surfaces: CorridorSurfaces, streetSurface: CorridorSurfaceLayer, kerbClearings: Point[][]) {
+export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, surfaces: CorridorSurfaces, streetSurface: CorridorSurfaceLayer, kerbClearings: Point[][], kerbs?: Kerb[]) {
   const group = new THREE.Group()
   group.name = 'Nacedero streets and bridge'
   const batch = new CorridorMeshes()
@@ -301,7 +302,7 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
       if (Math.abs(frame.project(x, z).distance - frame.length / 2) < 13 ||
         x > 1006 || z < -295 || (x > 760 && z < -255) || (x < 793 && z > 0) ||
         (x < 687 && z > -125 && z < -90) || (x > 857 && z < 12)) continue
-      for (const [from, to] of remainingKerbSpans(a, b, kerbClearings)) addKerb(batch, stoneCap, from, to, ground)
+      for (const [from, to] of remainingKerbSpans(a, b, kerbClearings)) addKerb(batch, stoneCap, from, to, ground, kerbs)
     }
   }
 

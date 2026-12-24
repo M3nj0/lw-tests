@@ -97,3 +97,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Give every blow its sound, camera and dust](2026-12-24-crash-sound-camera-dust.md)
 - [Give each ground its own grip](2026-12-24-surface-grip.md)
 - [Show and hear each ground](2026-12-24-surface-effects.md)
+- [Turn the kerbs into steps](2026-12-24-kerb-steps.md)
