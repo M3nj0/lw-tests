@@ -15,8 +15,8 @@ type Point = { x: number, y: number }
 
 // Mouse distances are CSS pixels. The board layout uses percentages independently.
 const columnStep = 32
-const slotDepth = 20
-const halfway = slotDepth / 2
+const slotDepth = 24
+const halfway = 14
 const centreCapture = 22
 const centreRelease = 26
 type Lever = { x: number, y: number, column: number, seated: boolean }
