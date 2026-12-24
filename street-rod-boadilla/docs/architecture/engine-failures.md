@@ -222,17 +222,17 @@ A combo is what happens when outcomes of the same failure react to each other: s
 
 | Combo | Outcomes | Chance | What is new |
 | --- | --- | --- | --- |
-| `oilFire` | `rodThrow` with any spark or fire | 60% | The sump pours for 4.5 s and the trail lights at 0.8 s. One front runs back under the camera, the other gains on the car at 8 m/s and sets fire to its underside. |
-| `machineGun` | `limp` and `exhaustDrop` | 60% | A volley of shots in the loose pipes at 0.45 s, and one of 5 to 9 at every lift of the throttle while the engine lives. The pipes hop and glow. |
-| `smokeRings` | `backfireBlast` and `smokeScreen` | 60% | Three to five white rings that grow and pass around the camera. The smoke screen waits 1.9 s for them. |
-| `pressureCooker` | `geyser` and `bonnetPop` | 60% | Steam hisses from the seams and the bonnet rattles for 1.5 s. Then it bursts open under a column of steam almost twice as tall. |
-| `fuse` | `tankBlast` with `fireTrails` or `exhaustDrop` | 25% | The tank dribbles a line of fuel. The flame races up it during the last second and reaches the car as the tank goes off. |
-| `torch` | `bonnetPop` and `engineFire` | 60% | The open bonnet scoops wind into the fire, and one long flame streams over the roof. The bonnet tears off after 3.6 s and flies back burning. |
-| `exhaustCannon` | `backfireBlast` and `exhaustDrop` | 60% | The bang shoots the exhaust off at 0.3 s. It passes beside the camera and bounces down the road, and the car goes on without it. |
-| `fireOut` | `engineFire` and `geyser` | 60% | The fire bursts the radiator after 3.6 s and a white cloud puts it out. Half of the times it flares up again at 7 s with a small fireball. |
-| `pistonShot` | `rodThrow` and `bonnetPop` | 60% | One piston climbs 15 m with a white trail. The camera looks up after it, and it rings on the road 3.5 s later. |
+| `oilFire` | `rodThrow` with any spark or fire | 85% | The sump pours for 4.5 s and the trail lights at 0.8 s. One front runs back under the camera, the other gains on the car at 8 m/s and sets fire to its underside. |
+| `machineGun` | `limp` and `exhaustDrop` | 85% | A volley of shots in the loose pipes at 0.45 s, and one of 5 to 9 at every lift of the throttle while the engine lives. The pipes hop and glow. |
+| `smokeRings` | `backfireBlast` and `smokeScreen` | 85% | Three to five white rings that grow and pass around the camera. The smoke screen waits 1.9 s for them. |
+| `pressureCooker` | `geyser` and `bonnetPop` | 85% | Steam hisses from the seams and the bonnet rattles for 1.5 s. Then it bursts open under a column of steam almost twice as tall. |
+| `fuse` | `tankBlast` with `fireTrails` or `exhaustDrop` | 50% | The tank dribbles a line of fuel. The flame races up it during the last second and reaches the car as the tank goes off. |
+| `torch` | `bonnetPop` and `engineFire` | 85% | The open bonnet scoops wind into the fire, and one long flame streams over the roof. The bonnet tears off after 3.6 s and flies back burning. |
+| `exhaustCannon` | `backfireBlast` and `exhaustDrop` | 85% | The bang shoots the exhaust off at 0.3 s. It passes beside the camera and bounces down the road, and the car goes on without it. |
+| `fireOut` | `engineFire` and `geyser` | 85% | The fire bursts the radiator after 3.6 s and a white cloud puts it out. Half of the times it flares up again at 7 s with a small fireball. |
+| `pistonShot` | `rodThrow` and `bonnetPop` | 85% | One piston climbs 15 m with a white trail. The camera looks up after it, and it rings on the road 3.5 s later. |
 | `falseAlarm` | any first serious or extreme failure, except `limp` | 10% | A puff and a dead engine, 2.2 s of silence while the camera leans in, and then the real failure. |
-| `returnToSender` | `engineEject` with `bonnetBlast`, `broadside` or `seize` | 25% | The engine goes straight up and comes down on the roof of its own car about 2 s later. The car sags, and the engine rides there burning. |
+| `returnToSender` | `engineEject` with `bonnetBlast`, `broadside` or `seize` | 50% | The engine goes straight up and comes down on the roof of its own car about 2 s later. The car sags, and the engine rides there burning. |
 
 `engineEject` plays `returnToSender` itself, because it holds the engine. Every other combo has a show. A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. A show can also step aside for a combo, as `smokeScreen`, `tankBlast` and the oil of `rodThrow` do. Give a new combo the next free bit and never move the old ones.
 

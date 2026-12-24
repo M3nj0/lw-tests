@@ -31,17 +31,17 @@ function combo(id: ComboId, chance: number, needs: number, { spark = 0, replaces
 
 // In index order.
 export const combos: readonly Combo[] = [
-  combo('oilFire', .6, bit.rodThrow, { spark: fires }),
-  combo('machineGun', .6, bit.limp | bit.exhaustDrop),
-  combo('smokeRings', .6, bit.backfireBlast | bit.smokeScreen),
-  combo('pressureCooker', .6, bit.geyser | bit.bonnetPop, { replaces: bit.geyser | bit.bonnetPop }),
-  combo('fuse', .25, bit.tankBlast, { spark: bit.fireTrails | bit.exhaustDrop }),
-  combo('torch', .6, bit.bonnetPop | bit.engineFire, { replaces: bit.bonnetPop }),
-  combo('exhaustCannon', .6, bit.backfireBlast | bit.exhaustDrop, { replaces: bit.exhaustDrop }),
-  combo('fireOut', .6, bit.engineFire | bit.geyser, { replaces: bit.engineFire | bit.geyser }),
-  combo('pistonShot', .6, bit.rodThrow | bit.bonnetPop),
+  combo('oilFire', .85, bit.rodThrow, { spark: fires }),
+  combo('machineGun', .85, bit.limp | bit.exhaustDrop),
+  combo('smokeRings', .85, bit.backfireBlast | bit.smokeScreen),
+  combo('pressureCooker', .85, bit.geyser | bit.bonnetPop, { replaces: bit.geyser | bit.bonnetPop }),
+  combo('fuse', .5, bit.tankBlast, { spark: bit.fireTrails | bit.exhaustDrop }),
+  combo('torch', .85, bit.bonnetPop | bit.engineFire, { replaces: bit.bonnetPop }),
+  combo('exhaustCannon', .85, bit.backfireBlast | bit.exhaustDrop, { replaces: bit.exhaustDrop }),
+  combo('fireOut', .85, bit.engineFire | bit.geyser, { replaces: bit.engineFire | bit.geyser }),
+  combo('pistonShot', .85, bit.rodThrow | bit.bonnetPop),
   combo('falseAlarm', .1, 0),
-  combo('returnToSender', .25, bit.engineEject, { spark: bit.bonnetBlast | bit.broadside | bit.seize }),
+  combo('returnToSender', .5, bit.engineEject, { spark: bit.bonnetBlast | bit.broadside | bit.seize }),
 ]
 
 export function combosIn(mask: number) {

@@ -83,3 +83,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Hide a failure behind a false alarm](2026-12-24-combo-false-alarm.md)
 - [Drop the engine back on its own car](2026-12-24-combo-return-to-sender.md)
 - [Vary every failure with small touches](2026-12-24-small-touches.md)
+- [Play the combos more often](2026-12-24-combo-chances.md)
