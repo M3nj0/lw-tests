@@ -123,7 +123,8 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
     while (!next && tried.length < angleIds.length) {
       let sum = 0
       const weigh = (id: AngleId) => {
-        if (tried.includes(id) || id === last) return 0
+        // What was hidden may do from the other side.
+        if (tried.includes(id) || id === last && blind <= hidden) return 0
         const { fits, later } = angles[id]
         // From above, the smoke of a fire hides everything.
         const smoky = id === 'overhead' && (drive.wreck.blasts || drive.wreck.fuse) ? .15 : 1
@@ -155,22 +156,26 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
     left.radius = Math.hypot(eye.x - subject.x, eye.z - subject.z)
     left.height = eye.y - subject.y
     const start = Math.atan2(eye.z - subject.z, eye.x - subject.x), turn = angleBetween(start, Math.atan2(chase.z - subject.z, chase.x - subject.x))
-    let best = Infinity
+    let best = Infinity, leaves = 0
     for (const [way, high] of [[turn, 0], [turn, 3], [turn - Math.sign(turn) * 2 * Math.PI, 0], [turn, 7]]) {
-      let shut = 0
+      let shut = 0, under = 0
       left.angle = way
       left.high = high
       for (let i = 1; i < 6; i++) {
         travel(i / 6, chase, trial)
+        if (buried(trial)) under++
         if (buried(trial) || !clearView(scene, trial, subject.x, subject.y + .4, subject.z, subject.run)) shut++
       }
       if (shut >= best) continue
       best = shut
+      leaves = under
       wayHome.angle = way
       wayHome.high = high
       if (!shut) break
     }
     Object.assign(left, wayHome)
+    // Every way leads through the crown of a fallen tree, or it is already around the camera. Cut to the chase.
+    if (leaves || buried(eye)) home = 1
   }
   const wayHome = { angle: 0, high: 0 }
 
