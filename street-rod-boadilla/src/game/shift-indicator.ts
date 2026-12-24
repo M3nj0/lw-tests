@@ -76,6 +76,7 @@ export function shiftIndicator(host: HTMLElement, signal: AbortSignal, options: 
   forecastRpm: (gear: Gear) => number
   acceptsShift: () => boolean
   canEngage: (gear: Gear) => boolean
+  sensitivity?: () => number
 }) {
   const { canvas } = options
   const frame = document.createElement('div')
@@ -164,7 +165,8 @@ export function shiftIndicator(host: HTMLElement, signal: AbortSignal, options: 
 
   function preview(held: NonNullable<typeof grab>, event: MouseEvent) {
     const mouse = { x: event.clientX, y: event.clientY }
-    const next = moveOnGate(held.lever, mouse.x - held.mouse.x, mouse.y - held.mouse.y)
+    const sensitivity = options.sensitivity?.() ?? 1
+    const next = moveOnGate(held.lever, (mouse.x - held.mouse.x) * sensitivity, (mouse.y - held.mouse.y) * sensitivity)
     held.mouse = mouse
     if (next === 0) {
       const { x, y, column } = held.lever

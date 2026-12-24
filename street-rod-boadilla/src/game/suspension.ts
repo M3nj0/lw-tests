@@ -7,8 +7,8 @@ export const mass = 1100
 export const halfBase = 1.22
 const halfTrack = .754
 const staticLoad = mass * gravity / 4
-const bump = .09
-const droop = .12
+const bump = .11
+const droop = .18
 
 export type Wheel = {
   ahead: number
@@ -138,7 +138,7 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
   acceleration: number, lateral: number, dt: number) {
   const dx = Math.cos(heading), dz = Math.sin(heading)
   // For a second after an impact the body rocks on its springs before the dampers gather it.
-  const damper = 4500 * (1 - .82 * car.sway)
+  const damper = 4000 * (1 - .82 * car.sway)
   // The tyres slide after it, so the turn that it forces on the car leans the body less.
   const leaning = lateral * (1 - .7 * car.sway)
   if (car.sway) absorb(car, dt)
@@ -172,12 +172,12 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     // Keep the last support over holes. Rejoin a new surface gradually, without
     // passing an elevation discontinuity into the damper as an impact.
     const delta = next - height
-    const smooth = .008 + travel * .033
+    const smooth = .008 + travel * .08
     if (!valid(next)) wheel.recovering = true
     else if (wheel.recovering || Math.abs(delta) > .14 + travel * .8) {
       wheel.height += Math.max(-smooth, Math.min(smooth, delta))
       wheel.recovering = Math.abs(delta) > smooth
-    } else wheel.height = next
+    } else wheel.height += Math.max(-smooth, Math.min(smooth, delta))
 
     const relative = car.verticalSpeed + car.pitchRate * ahead + car.rollRate * right
     const compression = wheel.height - (ahead > 0 ? car.frontDrop : 0) - car.bodyY - slope * ahead - bank * right
@@ -192,7 +192,7 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     const fraction = rate > 0 ? Math.min(1, (predicted + droop) / (rate * dt)) : 1
     impact = Math.max(impact, rate)
     const stop = Math.max(0, predicted - .06)
-    const spring = staticLoad + 40000 * predicted + 1500000 * stop * stop
+    const spring = staticLoad + 33000 * predicted + 1200000 * stop * stop
     const loadAt = (pace: number) => Math.min(staticLoad * 15, Math.max(0, spring + damper * pace) * fraction)
     wheel.load = loadAt(over ? Math.max(-cushion, Math.min(cushion, rate)) : Math.min(7, rate))
     force += wheel.load

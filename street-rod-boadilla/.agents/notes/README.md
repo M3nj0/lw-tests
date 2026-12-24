@@ -104,3 +104,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Let the pavement rumble](2026-12-24-pavement-rumble.md)
 - [Raise the chase camera with speed](2026-12-24-camera-speed-rise.md)
 - [Raise the chase camera further at speed](2026-12-24-camera-higher.md)
+- [Add temporary options to the driving lab](2026-12-24-lab-options.md)
+- [Tune suspension travel and damping](2026-12-24-suspension-travel.md)
