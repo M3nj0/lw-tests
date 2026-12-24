@@ -177,7 +177,11 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     else if (wheel.recovering || Math.abs(delta) > .14 + travel * .8) {
       wheel.height += Math.max(-smooth, Math.min(smooth, delta))
       wheel.recovering = Math.abs(delta) > smooth
-    } else wheel.height += Math.max(-smooth, Math.min(smooth, delta))
+    } else {
+      // Rolling over sound ground, the wheel must keep up with the steepest ramps of the map, or the car sinks into them.
+      const climb = .008 + travel * .2
+      wheel.height += Math.max(-climb, Math.min(climb, delta))
+    }
 
     const relative = car.verticalSpeed + car.pitchRate * ahead + car.rollRate * right
     const compression = wheel.height - (ahead > 0 ? car.frontDrop : 0) - car.bodyY - slope * ahead - bank * right
