@@ -9,6 +9,7 @@ import type { GroundDecals } from './ground-decals.ts'
 import { createHubcap } from './hubcap.ts'
 import type { Particles } from './particles.ts'
 import { detail } from './random.ts'
+import type { createSetPieces } from './set-pieces.ts'
 import type { createWreckFire } from './wreck-fire.ts'
 
 export type WreckedCar = {
@@ -30,7 +31,7 @@ const blares = [3.2, 3], dying = 1.1, flickers = [2.2, 2], cools = 16
 // What runs out stays for the rest of the run.
 const forever = 1e5
 
-export function createWreckEffects({ car, scene, view, ground, particles, decals, fire, sound, random = Math.random }: {
+export function createWreckEffects({ car, scene, view, ground, particles, decals, fire, pieces, sound, random = Math.random }: {
   car: WreckedCar
   scene: THREE.Object3D
   view: THREE.Vector3                     // where the camera is
@@ -38,6 +39,7 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
   particles: Pick<Particles, 'emit'>
   decals: Pick<GroundDecals, 'stamp' | 'advance' | 'clear'>
   fire: Pick<ReturnType<typeof createWreckFire>, 'observe' | 'render' | 'reset' | 'dispose'>
+  pieces: Pick<ReturnType<typeof createSetPieces>, 'render' | 'reset' | 'dispose'>
   sound: WreckSound
   random?: () => number
 }) {
@@ -115,6 +117,7 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
   return {
     reset() {
       fire.reset()
+      pieces.reset()
       if (!shown) return
       hush()
       hubcap.clear()
@@ -124,6 +127,7 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
     dispose() {
       hubcap.dispose()
       fire.dispose()
+      pieces.dispose()
     },
     // Once per tick.
     observe(drive: Drive) {
@@ -138,6 +142,7 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
       hubcap.update(seconds)
       decals.advance(seconds)
       fire.render(drive, seconds)
+      pieces.render(drive, seconds)
       if (drive.wreck.blasts) hush()
       else show(drive, seconds)
     },

@@ -110,7 +110,9 @@ A crash after which your car will not race on plays like a stunt in a film. The 
 
 A wreck has a last word. A wheel in the air spins until it stops. A hubcap rolls away, circles and rings flat on the road. Hot metal ticks and steams, the horn sticks until the battery dies, or the lights flicker and go out. A door drops open, one more part falls off after a pause, or something runs out under the car. Several of them can follow each other.
 
-Some wrecks burn. A small fire under the bonnet grows, or fuel runs out behind the car until a spark sends the flames back to the tank. Then it goes up: a ball of fire, a boom, the car in the air, and its doors, its bonnet, its seats and a wheel all over the road. Once in a while the crash does that at once, or the car explodes again just when the fire seems to be over. What is left is a black shell that smokes for the rest of the run, and it does not drive again. The scene stays until you press Escape.
+Some wrecks burn. A small fire under the bonnet grows, or fuel runs out behind the car until a spark sends the flames back to the tank. Then it goes up: a ball of fire, a boom, the car in the air, and its doors, its bonnet, its seats and a wheel all over the road. Once in a while the crash does that at once, or the car explodes again just when the fire seems to be over. What is left is a black shell that smokes for the rest of the run, and it does not drive again.
+
+And now and then a wreck puts on a show. The car stays wrapped round a tree, which cracks and comes down across it. The wall over the hole buries its nose. It turns on its roof like a top, or stands on its nose, rocks and falls over. Or it sits there as if nothing had happened, until all four wheels fold out and the bumpers drop off. The scene stays until you press Escape.
 
 A hard frontal crash can burst the radiator. Steam pours out, the engine dies a few seconds later and the car rolls to a stop. Press Escape to leave.
 

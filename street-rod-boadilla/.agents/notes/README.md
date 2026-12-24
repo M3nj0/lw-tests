@@ -133,3 +133,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Show a crash from several angles](2026-12-24-crash-angles.md)
 - [Give a wreck its last word](2026-12-24-quiet-endings.md)
 - [Burn and blow up the wreck](2026-12-24-wreck-fires.md)
+- [Give the wreck its big moments](2026-12-24-wreck-set-pieces.md)

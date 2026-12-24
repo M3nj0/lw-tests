@@ -14,9 +14,12 @@ export type Rest = 'roof' | 'side' | 'wheels' | 'embedded'
 // bonnetFire: a small fire under the bonnet that grows. fuelFire: fuel drips, a spark, the flames run to the car and the tank goes.
 // blowUp: the crash itself sets the tank off. lateBlast: another explosion, when the fire seems to be over.
 // rollingFire: it burns while it rolls to a stop. burntShell: what is left, and it smokes for the rest of the run.
+// wrapAround: the car stays wrapped round a tree or a pole, which snaps and comes down across it. buried: the wall over the hole comes down on its nose.
+// roofSpin: it turns on its roof like a top. teeterOver: it stands on its nose, rocks and goes over. splay: it sits there, then its wheels fold out.
 export type EndingId = 'wheelSpin' | 'hubcap' | 'ticking' | 'horn' | 'flicker' | 'dropOpen' | 'lastPart' | 'puddle'
   | 'bonnetFire' | 'fuelFire' | 'blowUp' | 'lateBlast' | 'rollingFire' | 'burntShell'
-export type EndingGroup = 'quiet' | 'fire' | 'blast' | 'shell'
+  | 'wrapAround' | 'buried' | 'roofSpin' | 'teeterOver' | 'splay'
+export type EndingGroup = 'quiet' | 'fire' | 'blast' | 'shell' | 'set'
 // What the car must still have.
 export type Need = 'lamp' | 'flap' | 'part'
 
@@ -33,7 +36,8 @@ export type Ending = {
   only?: boolean
   wait: readonly [number, number]         // seconds until it begins, from the moment the wreck lies still or from the ending that it follows
   then: number                            // the chance that another one follows it
-  begins?: 'blow' | 'rolling'             // it does not wait for the wreck to lie still. It comes with the blow of the crash, or while the car rolls with a dead engine
+  // It does not wait for the wreck to lie still. It comes with the blow of the crash, while the car rolls with a dead engine, or when it slides on its roof.
+  begins?: 'blow' | 'rolling' | 'roof'
   chance?: number                         // how often it does so then
   blast?: readonly [number, number]       // seconds from its beginning until something explodes
   rare?: boolean
@@ -41,10 +45,13 @@ export type Ending = {
 
 const anywhere: readonly Rest[] = ['roof', 'side', 'wheels', 'embedded']
 const quiet = (index: number, id: EndingId, weight: number, rests: readonly Rest[], more: Partial<Ending> = {}): Ending =>
-  ({ id, index, bit: 1 << index, group: 'quiet', weight, rests, after: ['quiet'], wait: [.3, 1], then: .6, ...more })
+  ({ id, index, bit: 1 << index, group: 'quiet', weight, rests, after: ['quiet', 'set'], wait: [.3, 1], then: .6, ...more })
 
 const burning = (index: number, id: EndingId, group: EndingGroup, weight: number, more: Partial<Ending> = {}): Ending =>
   ({ id, index, bit: 1 << index, group, weight, rests: anywhere, after: ['fire', 'blast'], wait: [0, 0], then: 1, ...more })
+
+const big = (index: number, id: EndingId, weight: number, rests: readonly Rest[], more: Partial<Ending>): Ending =>
+  ({ id, index, bit: 1 << index, group: 'set', weight, rests, after: ['quiet'], wait: [1, 1.8], then: .6, rare: true, ...more })
 
 export const endings: readonly Ending[] = [
   quiet(0, 'wheelSpin', 6, ['roof', 'side'], { wait: [0, 0], then: .85 }),
@@ -55,12 +62,17 @@ export const endings: readonly Ending[] = [
   quiet(5, 'dropOpen', 3, ['roof', 'side', 'wheels'], { needs: 'flap', wait: [.8, 1.8] }),
   quiet(6, 'lastPart', 4, anywhere, { needs: 'part', wait: [1.4, 3] }),
   quiet(7, 'puddle', 3, anywhere),
-  burning(8, 'bonnetFire', 'fire', 2.4, { after: ['quiet'], wait: [.8, 2] }),
-  burning(9, 'fuelFire', 'fire', 1.6, { after: ['quiet'], wait: [.4, 1.2], blast: [4.6, 5.6] }),
+  burning(8, 'bonnetFire', 'fire', 2.4, { after: ['quiet', 'set'], wait: [.8, 2] }),
+  burning(9, 'fuelFire', 'fire', 1.6, { after: ['quiet', 'set'], wait: [.4, 1.2], blast: [4.6, 5.6] }),
   burning(10, 'blowUp', 'blast', 0, { causes: ['square', 'embed'], begins: 'blow', chance: .07, blast: [.1, .2], rare: true }),
   burning(11, 'lateBlast', 'blast', 1, { only: true, wait: [12.5, 16], blast: [0, 0], rare: true }),
   burning(12, 'rollingFire', 'fire', 0, { begins: 'rolling', chance: .35 }),
   burning(13, 'burntShell', 'shell', 3, { only: true, wait: [7, 9], then: 0 }),
+  big(14, 'wrapAround', 0, ['embedded'], { causes: ['square'], begins: 'blow', chance: .12 }),
+  big(15, 'buried', 0, ['embedded'], { causes: ['embed'], begins: 'blow', chance: .35 }),
+  big(16, 'roofSpin', 0, ['roof'], { begins: 'roof', chance: .16 }),
+  big(17, 'teeterOver', 0, ['side', 'roof'], { causes: ['square'], begins: 'blow', chance: .06 }),
+  big(18, 'splay', 1.4, ['wheels'], {}),
 ]
 export const endingBit = Object.fromEntries(endings.map(({ id, bit }) => [id, bit])) as Record<EndingId, number>
 export const endingsIn = (mask: number) => endings.filter(({ bit }) => mask & bit)

@@ -45,6 +45,7 @@ import type { Piece, Skin } from './wall-effects.ts'
 import { createWallMarks } from './wall-marks.ts'
 import { addPosts } from './posts.ts'
 import { addBarriers, addBuildings, blockAt, centreline, createBreakage, sourceFootprints, tilesAlong, type SourceBuilding } from './walls.ts'
+import { createSetPieces } from './set-pieces.ts'
 import { createSootMarks } from './soot-marks.ts'
 import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
 import { createSurfaceEffects } from './surface-effects.ts'
@@ -363,6 +364,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const finale = createWreckEffects({
       car, scene: map.scene, view: camera.position, ground: surface, particles, decals: stains, sound,
       fire: createWreckFire({ car, scene: map.scene, view: camera.position, ground: surface, particles, decals: stains, lights: decals, fireballs: blaze, flash, debris, soot: createSootMarks(), front: id => faceOf(faces.get(id)), sound, camera: chase }),
+      pieces: createSetPieces({ car, scene: map.scene, models, ground: surface, particles, debris, sound, camera: chase, refreshShadows: map.refreshShadows }),
     })
     for (const { dispose } of [stains, blaze, finale]) active.addEventListener('abort', dispose, { once: true })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })

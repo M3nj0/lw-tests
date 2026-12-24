@@ -1,8 +1,8 @@
 // Which crashes end the race of this car, where the wreck comes to rest, and what happens to it then. Part of the simulation: it runs on the 120 Hz tick
 // after the damage, reads no clock and no Math.random, and knows nothing about three.js. The presentation reads it and never writes it.
-import { setAttitude, setRates, takeOff } from './chassis.ts'
+import { setAttitude, setRates, takeOff, toWay } from './chassis.ts'
 import { kinds, outcomeOf, type Contact, type Kind } from './collision.ts'
-import { blowApart, drop, loosenOne, type Damaged, type PartId } from './damage.ts'
+import { blowApart, drop, foldWheel, loosenOne, squash, type Damaged, type PartId } from './damage.ts'
 import { drawEnding, endingBit, endings, type Cause, type Ending, type Need, type Rest, type Scene } from './endings.ts'
 import { detail, scramble } from './random.ts'
 
@@ -29,11 +29,15 @@ export type Wreck = {
   blasts: number                          // how often something exploded
   fuse: number                            // seconds until the next time, 0 when nothing is on its way
   rolled: boolean                         // it has been settled what happens while it rolls out with a dead engine
+  whirled: boolean                        // and what happens as it slides on its roof
+  whirl: number                           // rad/s at which it began to turn there
+  felled: number                          // radians by which what it struck has come down across it, 0 while it stands
+  fellWay: number                         // the way of its top on the map, in radians
   contacts: number; launches: number; lost: number // blows, flights and lost wheels that were judged so far
 }
 
 export function createWreck(): Wreck {
-  return { crashes: 0, live: false, age: 0, force: 0, seed: 0, obstacle: 0, x: 0, z: 0, wayX: 1, wayZ: 0, rested: 0, endings: 0, coming: 0, ages: endings.map(() => 0), plan: 0, drawn: false, wheel: 0, fling: 1, blasts: 0, fuse: 0, rolled: false, contacts: 0, launches: 0, lost: 0 }
+  return { crashes: 0, live: false, age: 0, force: 0, seed: 0, obstacle: 0, x: 0, z: 0, wayX: 1, wayZ: 0, rested: 0, endings: 0, coming: 0, ages: endings.map(() => 0), plan: 0, drawn: false, wheel: 0, fling: 1, blasts: 0, fuse: 0, rolled: false, whirled: false, whirl: 0, felled: 0, fellWay: 0, contacts: 0, launches: 0, lost: 0 }
 }
 
 export type Wrecked = Damaged & { wreck: Wreck }
@@ -179,20 +183,151 @@ const deeds: Partial<Record<Ending['id'], (car: Wrecked, chance: (slot: number) 
   fuelFire({ harm }) { harm.dead = true },
   rollingFire({ harm }) { harm.dead = true },
   burntShell({ harm }) { harm.dead = true },
+  // The slide turns into a spin, and no energy comes from nowhere. The lab may start one from a stop.
+  roofSpin(car, chance) {
+    const { wreck, speed } = car
+    wreck.whirl = wreck.plan ? whirl.rate : Math.min(whirl.rate, .7 * speed)
+    const keep = Math.sqrt(Math.max(0, 1 - 2 * (wreck.whirl / Math.max(speed, 1)) ** 2))
+    car.vx *= keep
+    car.vz *= keep
+    courses.roofSpin!(car, 0, 0, chance)
+  },
+}
+
+// Whether the blow leaves room for a set piece.
+function suits({ harm, gone }: Wrecked, id: Ending['id']) {
+  if (id === 'wrapAround') return struck !== undefined && Boolean((kinds[struck.kind] as Kind).post) && !struck.aloft && struck.normalAhead > .7 && !gone.includes(struck.obstacle) && !harm.limbs.some(({ lost }) => lost)
+  if (id === 'teeterOver') return struck !== undefined && !struck.aloft && struck.normalAhead > square.ahead
+  return true
+}
+
+const smooth = (t: number) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)
+// Seconds after the blow. The trunk holds, cracks and comes down until the roof stops it, at this many radians.
+export const felling = { cracks: 1.3, seconds: .85, rests: 1.2 }
+// The masonry comes in two lots.
+export const falls = [.55, 1.05] as const
+// The fastest that a top turns, in rad/s, the seconds that it does, and the speeds in m/s from which a slide turns into it.
+const whirl = { rate: 8.4, seconds: 4.6, from: 13, to: 7.5 }
+// Seconds in which it stands up on its nose and rocks there, and the radians at which it does.
+const nose = { up: .75, rocks: 1.9, stands: 1.32, back: 2.1 }
+const folds = [0, .16, .3, .52] as const, foldTime = .14, bumpers = [.75, 1.1] as const
+
+const spot = { x: 0, y: 0, z: 0 }
+
+// What a set piece does to the car on every tick, `age` seconds after it began.
+const courses: Partial<Record<Ending['id'], (car: Wrecked, age: number, dt: number, chance: (slot: number) => number) => void>> = {
+  wrapAround(car, age, dt, chance) {
+    const { wreck, harm, flight } = car, down = age - felling.cracks, reached = (at: number) => age >= at && age < at + dt
+    if (reached(0)) {
+      squash(harm, 1.75, 0, .4, .42, wreck.seed % 997)
+      harm.noseCrush = Math.max(harm.noseCrush, .34)
+      harm.dead = true
+      car.vx = car.vz = 0
+      if (flight.flying) {
+        // No tumble. The tail comes up a little, and falls back.
+        Object.assign(flight, { rears: 0, left: 0, toRoll: 0, stunt: undefined, teeter: -1 })
+        setRates(car, -1.5, 0, 0)
+        car.verticalSpeed = Math.min(car.verticalSpeed, 1.2)
+      }
+    }
+    // It stays where it is. A tail that has come up falls back.
+    if (flight.flying) {
+      car.vx *= Math.exp(-9 * dt)
+      car.vz *= Math.exp(-9 * dt)
+    } else if (!car.pinned) car.pinned = dt
+    if (down < 0) return
+    if (!car.gone.includes(wreck.obstacle)) {
+      car.gone.push(wreck.obstacle)
+      // Across the car from one side, so that the crown lies beside it and does not cover it.
+      const { ax, az } = car.obstacles.get(wreck.obstacle)!
+      wreck.fellWay = Math.atan2(car.point[1] - az, car.point[0] - ax) + (chance(2) < .5 ? -1 : 1) * (.86 + .14 * chance(3))
+    }
+    const share = Math.min(1, down / felling.seconds)
+    wreck.felled = felling.rests * share ** 2.2
+    if (!reached(felling.cracks + felling.seconds)) return
+    squash(harm, -.1, .5 * (chance(0) - .5), .34, .5, wreck.seed % 991)
+    car.verticalSpeed -= 1.7
+    car.pitchRate -= .5
+    car.rollRate += .8 * (chance(1) - .5)
+  },
+  buried(car, age, dt, chance) {
+    falls.forEach((at, i) => {
+      if (age < at || age >= at + dt) return
+      squash(car.harm, i ? .55 : 1.35, .5 * (chance(i) - .5), .34, .6, (car.wreck.seed + i) % 997)
+      car.harm.dead = true
+      car.verticalSpeed -= 1.5
+      car.pitchRate -= .55
+    })
+  },
+  roofSpin(car, age, dt, chance) {
+    const { flight } = car, left = 1 - age / whirl.seconds
+    if (left < 0 || !flight.flying) return
+    // It rests on the top of its roof, and slides on a little.
+    const { x, z } = toWay(car, 0, 1, 0, spot)
+    Object.assign(flight, { asleep: false, still: 0, stunt: undefined, left: 0, teeter: -1, wx: 4 * z, wy: (chance(0) < .5 ? -1 : 1) * car.wreck.whirl * left ** 1.15, wz: -4 * x })
+    car.vx *= Math.exp(-5 * dt)
+    car.vz *= Math.exp(-5 * dt)
+    car.verticalSpeed = Math.min(car.verticalSpeed, .3)
+  },
+  teeterOver(car, age, dt, chance) {
+    const { flight, wreck } = car, side = chance(0) < .5 ? -1 : 1
+    if (age < dt) {
+      takeOff(car)
+      Object.assign(flight, { rears: 0, left: 0, toRoll: 0, stunt: undefined, teeter: -1 })
+      car.vx = -nose.back * wreck.wayX
+      car.vz = -nose.back * wreck.wayZ
+      car.verticalSpeed = 3
+    }
+    // On the way up its wheels may touch the road again.
+    if (age < nose.up) takeOff(car)
+    if (!flight.flying) return
+    if (age > nose.up + nose.rocks) {
+      // Down on its flank it stays there.
+      if (Math.abs(car.pitch) < .8 && age < nose.up + nose.rocks + 2) setRates(car, car.pitchRate, 4.5 * (Math.sign(car.roll) * 1.55 - car.roll), car.yawRate)
+      return
+    }
+    flight.still = 0
+    flight.teeter = -1
+    const t = age - nose.up, slow = Math.exp(-(t > 0 ? 6 : 1.2) * dt)
+    car.vx *= slow
+    car.vz *= slow
+    // Every swing goes a little further, and the last one goes too far.
+    const swing = t > 0 ? .13 * (.4 + t / nose.rocks) * Math.sin(5.2 * t) : 0
+    if (t < nose.rocks - .3) setRates(car, 11 * (-nose.stands * smooth(age / nose.up) + swing - car.pitch), side * swing * 1.5, 0)
+    else {
+      // Over its corner, about the way that it came.
+      const push = side * (.6 + 5 * (t - nose.rocks + .3))
+      Object.assign(flight, { wx: push * wreck.wayX, wy: 0, wz: push * wreck.wayZ })
+    }
+  },
+  splay(car, age, dt, chance) {
+    const { harm } = car, first = Math.floor(4 * chance(0))
+    harm.dead = true
+    folds.forEach((at, n) => {
+      if (age >= at && age < at + foldTime + dt) foldWheel(harm, (first + n * 3) % 4, Math.min(1, (age - at + dt) / foldTime))
+    })
+    bumpers.forEach((at, n) => {
+      if (age < at || age >= at + dt) return
+      car.wreck.fling = .3
+      drop(harm, n ? 'rearBumper' : 'frontBumper')
+    })
+  },
 }
 
 // An ending that does not wait for the wreck to lie still.
 function startAtOnce(car: Wrecked, moment: Ending['begins']) {
   const { wreck } = car
-  // A piece of the wall or a branch that is on its way down has its own moment.
-  if (moment === 'blow' && !wreck.plan && car.loose.some(({ drop }) => drop)) return
+  // A piece of the wall that is on its way down has its own moment.
+  if (moment === 'blow' && !wreck.plan && car.loose.some(({ drop, kind }) => drop && kind === 'masonry')) return
   for (const ending of endings) {
     const { bit, begins, causes, chance = 0, index } = ending
     if (begins !== moment || causes && !causes.includes(wreck.cause!)) continue
     if (wreck.plan ? !(wreck.plan & bit) : detail(wreck.seed, 75, index) >= chance) continue
-    // It takes the place of the one that the wreck would have drawn.
-    wreck.drawn = true
+    if (!suits(car, ending.id)) continue
+    // A fire takes the place of the one that the wreck would have drawn. A set piece ends, and then the wreck has its last word.
+    wreck.drawn ||= ending.group !== 'set'
     start(car, ending)
+    return
   }
 }
 
@@ -230,10 +365,11 @@ function explode(car: Wrecked) {
 }
 
 function start(car: Wrecked, ending: Ending) {
-  const { wreck } = car, { id, index, bit, then, group } = ending
+  const { wreck } = car, { id, index, bit, then, group, begins } = ending
   wreck.coming &= ~bit
   wreck.endings |= bit
   deeds[id]?.(car, slot => detail(wreck.seed, 80 + index, slot))
+  if (group === 'set' && begins) return
   if (wreck.plan || group === 'quiet' && count(wreck.endings | wreck.coming) >= most || detail(wreck.seed, 72, index) >= then) return
   const next = drawEnding(sceneOf(car), wreck.seed, 1 + index, wreck.endings | wreck.coming, ending)
   if (next) schedule(car, next)
@@ -271,6 +407,8 @@ function goOn(car: Wrecked, dt: number) {
     const before = wreck.ages[index], blast = blastOf(ending, wreck.seed, index)
     wreck.ages[index] += dt
     if (wreck.coming & bit && wreck.ages[index] >= 0) start(car, ending)
+    // An explosion ends them all.
+    if (!wreck.blasts && wreck.endings & bit) courses[ending.id]?.(car, wreck.ages[index] - dt, dt, slot => detail(wreck.seed, 80 + index, slot))
     if (wreck.ages[index] < blast) next = Math.min(next, blast - wreck.ages[index])
     else if (before < blast) explode(car)
   }
@@ -283,6 +421,10 @@ export function stepWreck(car: Wrecked, dt: number) {
   else if (wreck.live) wreck.age += dt
   if (wreck.endings | wreck.coming) goOn(car, dt)
   if (wreck.rest) return dwell(car, dt)
+  if (!wreck.whirled && wreck.live && car.flight.flying && car.flight.touching && upOf(car) < -.8 && car.speed < whirl.from && (wreck.plan || car.speed > whirl.to)) {
+    wreck.whirled = true
+    startAtOnce(car, 'roof')
+  }
   // It has got away from the crash, and its engine has died since.
   if (car.harm.dead && wreck.crashes && !wreck.live && !wreck.rolled && !car.flight.flying && !car.pinned && car.speed > 2) {
     wreck.rolled = true

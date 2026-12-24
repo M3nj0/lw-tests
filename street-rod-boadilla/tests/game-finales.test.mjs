@@ -12,6 +12,7 @@ import { stageImpact, stuntStages } from '../src/game/dev/crash-stage.ts'
 import { endingBit, endings, endingsIn } from '../src/game/endings.ts'
 import { requestShift } from '../src/game/dynamics.ts'
 import { slowLevels } from '../src/game/sound.ts'
+import { createSetPieces } from '../src/game/set-pieces.ts'
 import { createSootMarks } from '../src/game/soot-marks.ts'
 import { createWreckEffects } from '../src/game/wreck-effects.ts'
 import { createWreckFire } from '../src/game/wreck-fire.ts'
@@ -345,7 +346,7 @@ test('each quiet ending can be seen or heard, ends by itself and leaves nothing 
     group.updateMatrixWorld(true)
     const show = createWreckEffects({
       car: { group, skin: { looks }, anchor: (point, target) => group.localToWorld(target.fromArray(point)) }, scene, view: new Vector3(-6, 3, 0), ground: () => 0,
-      particles: { emit: () => puffs++ }, fire: { observe() {}, render() {}, reset() {}, dispose() {} }, decals: { stamp: (...stamp) => stains.push(stamp), advance() {}, clear() { stains.length = 0 } }, sound,
+      particles: { emit: () => puffs++ }, fire: { observe() {}, render() {}, reset() {}, dispose() {} }, pieces: { render() {}, reset() {}, dispose() {} }, decals: { stamp: (...stamp) => stains.push(stamp), advance() {}, clear() { stains.length = 0 } }, sound,
     })
     let moved = 0, dark = 0
     const hubcap = scene.children[0], start = new Vector3()
@@ -475,4 +476,81 @@ test('the director is there before an explosion, and slows down for it', () => {
     else least = Math.min(least, rate)
   })
   assert.ok(before < .02 && least < .35 && director.rate === 1, `${before} ${least}`)
+})
+
+// A real crash that is asked for a set piece.
+const staged = (thing, id, { seed = 2, crashPlan = 0 } = {}) => {
+  const drive = Object.assign(car([thing], 150, { seed }), { crashPlan })
+  drive.wreck.plan = endingBit[id]
+  return drive
+}
+
+test('a tree snaps and comes down across the car that is wrapped round it, and stands again after a reset', () => {
+  const drive = staged(post('tree', 8), 'wrapAround'), model = new Group(), group = new Group(), noted = [], thrown = []
+  model.position.set(8, 0, .12)
+  const show = createSetPieces({
+    car: { group, anchor: (point, target) => group.localToWorld(target.fromArray(point)) }, scene: new Group(), models: new Map([[1, model]]), ground: () => 0,
+    particles: { emit() {} }, debris: { throw: ({ part }) => thrown.push(part) }, sound: new Proxy({}, { get: (_, name) => () => noted.push(name) }), camera: { direct: beat => noted.push(beat.shake) },
+  })
+  const top = new Vector3()
+  run(drive, 6, i => {
+    group.position.set(drive.point[0], 0, drive.point[1])
+    group.updateMatrixWorld(true)
+    if (i % 2) show.render(drive, 1 / 60)
+    if (i === 120) assert.equal(drive.wreck.felled, 0, 'it holds for a moment')
+  })
+  assert.equal(drive.wreck.rest, 'embedded')
+  assert.ok(drive.point[0] > 5.4 && Math.cos(drive.roll) > .95, 'the car stays at the trunk')
+  assert.ok(drive.harm.dead && drive.harm.roofLeft + drive.harm.roofRight > .05 && drive.harm.panes[0].burst && drive.gone.includes(1))
+  top.set(0, 6, 0).applyQuaternion(model.quaternion).add(model.position)
+  assert.ok(top.y < 3.4 && top.x < 6, `its top lies over the car: ${top.toArray()}`)
+  assert.ok(noted.includes('thud') && noted.some(level => level > .8) && thrown.includes('splinter'))
+  show.reset()
+  assert.ok(model.position.equals(new Vector3(8, 0, .12)) && model.quaternion.w === 1)
+  // A pole or a tree that comes out holds nobody, and no other cause has it.
+  const wall = run(staged(wallAt(8), 'wrapAround'), 3)
+  assert.ok(!wall.wreck.felled && !(wall.wreck.endings & endingBit.wrapAround))
+})
+
+test('the wall buries the nose, the car goes over from its nose, turns on its roof and folds its wheels', () => {
+  const embed = outcome('wall', 'embed')
+  const buried = run(staged(wallAt(8), 'buried', { crashPlan: embed }), 3)
+  assert.ok(buried.wreck.rest === 'embedded' && buried.harm.dead && buried.harm.panes[0].burst && buried.harm.roofLeft + buried.harm.roofRight > 0)
+  let over = 0
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const drive = staged(wallAt(8), 'teeterOver', { seed })
+    let steep = 0
+    run(drive, 9, () => { if (drive.pitch < -1.05) steep++ })
+    assert.ok(steep > 150, `it stands on its nose: ${steep} ticks`)
+    over += ['side', 'roof'].includes(drive.wreck.rest)
+  }
+  assert.ok(over === 6, `${over} of 6 go over`)
+  const top = lying('roof', { plan: endingBit.roofSpin })
+  let turned = 0, before, last = -1
+  run(top, 9, () => {
+    if (before !== undefined) turned += Math.abs(Math.atan2(Math.sin(top.heading - before), Math.cos(top.heading - before)))
+    if (top.wreck.ages[16] > .3) last = Math.max(last, Math.cos(top.roll) * Math.cos(top.pitch))
+    before = top.heading
+  })
+  assert.ok(turned > 4 * Math.PI, `${turned / 2 / Math.PI} turns`)
+  assert.ok(last < -.7 && top.wreck.rest === 'roof' && top.yawRate === 0 && Math.hypot(...top.point) < 1.5)
+  const low = lying('wheels', { plan: endingBit.splay }), height = low.bodyY
+  run(low, 6)
+  assert.ok(low.harm.limbs.every(({ bent }, i) => bent * (i % 2 ? -1 : 1) > 1) && low.bodyY < height - .15, 'it lies on its belly')
+  assert.ok(low.harm.parts.frontBumper.state === 'gone' && low.harm.parts.rearBumper.state === 'gone')
+})
+
+test('the set pieces are rare, and a slide on the roof can only turn into a spin with the speed that it has', () => {
+  const seen = {}
+  for (let seed = 1; seed <= 120; seed++) for (const make of [() => car([wallAt(8)], 160, { seed }), () => car([post('tree', 8)], 150, { seed }), () => stunt('roof', seed)]) {
+    const drive = make()
+    let speed = 0, whirl = 0
+    run(drive, 3.4, () => {
+      if (!whirl && drive.wreck.whirl) whirl = drive.wreck.whirl
+      else if (!whirl) ({ speed } = drive)
+    })
+    if (whirl) assert.ok(.86 * whirl ** 2 < speed ** 2 / 2, `${whirl} rad/s from ${speed} m/s`)
+    for (const { id, group } of endingsIn(drive.wreck.endings)) if (group === 'set') seen[id] = (seen[id] ?? 0) + 1
+  }
+  for (const id of ['wrapAround', 'roofSpin', 'teeterOver']) assert.ok(seen[id] > 1 && seen[id] < 30, JSON.stringify(seen))
 })

@@ -9,7 +9,7 @@ import { lamps, panes, parts } from '../damage.ts'
 import { harmOutcomes } from '../damage-outcomes.ts'
 import { angleIds, type AngleId } from '../crash-shots.ts'
 import { slowest } from '../crash-director.ts'
-import { endings, endingsIn, type Rest } from '../endings.ts'
+import { endingBit, endings, endingsIn, type Rest } from '../endings.ts'
 import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
@@ -227,6 +227,8 @@ ${[70, 100].map(kmh => `
     if (!host.driving()) return
     const severity = Number(slider.value), mask = selected()
     notice = ''
+    // An ending that was asked for by its button is not for the next crash.
+    if (lying.value !== 'next' && button.dataset.lab !== 'angle') host.drive().wreck.plan = 0
     switch (button.dataset.lab) {
       case 'blow':
       case 'arm':
@@ -308,6 +310,13 @@ ${[70, 100].map(kmh => `
         if (lying.value === 'next') {
           host.drive().wreck.plan = plan
           notice = plan ? 'Every crash that ends the race has this ending, until you draw one again.' : 'The next crash draws its ending.'
+          break
+        }
+        // These need something to run into.
+        if (plan & (endingBit.wrapAround | endingBit.teeterOver | endingBit.buried)) {
+          host.drive().wreck.plan = plan
+          if (plan & endingBit.wrapAround) host.impact('front', 150, 0, 'tree')
+          else host.hitWall('wall', 90, 160, plan & endingBit.buried ? kinds.wall.outcomes.find(({ id }) => id === 'embed')!.bit : kinds.wall.outcomes.find(({ id }) => id === 'crack')!.bit)
           break
         }
         const wanted = lying.value as Rest, able = endingsIn(plan)[0]?.rests

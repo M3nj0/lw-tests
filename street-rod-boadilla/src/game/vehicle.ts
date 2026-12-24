@@ -222,6 +222,10 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
       const { bent, lost } = limbs[i], front = pivot.position.z < 0
       const wobble = bent ? .06 * Math.sin(wheels[i].spin) * Math.min(1, speed / 3) : 0
       // Leaning to the right is a negative turn about the axis that points back.
+      // A wheel that has folded out lies beside its arch.
+      const out = lost ? 0 : Math.max(0, (Math.abs(bent) - .5) / .62)
+      if (out || pivot.userData.out) pivot.position.x = tracks[i] + Math.sign(tracks[i]) * foldedReach * out
+      pivot.userData.out = out
       pivot.rotation.z = (front ? pivot.rotation.z : 0) - (lost ? 0 : bent + wobble)
       pivot.rotation.y = (front ? pivot.rotation.y : 0) - (lost ? 0 : .45 * bent - wobble)
     })

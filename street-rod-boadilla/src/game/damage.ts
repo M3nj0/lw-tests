@@ -222,10 +222,29 @@ export function blowApart(harm: Harm, flying: readonly PartId[], lost: readonly 
   weigh(harm)
 }
 
+// Something heavy comes down on the car, or bends it round itself. `ahead` and `right` say where.
+export function squash(harm: Harm, ahead: number, right: number, depth: number, wide: number, seed: number) {
+  const roof = ahead > -1.4 && ahead < .7
+  if (roof) lowerRoof(harm, right, .5 * depth)
+  press(harm, { x: right, y: roof ? 1.42 : .95, z: -ahead, inX: 0, inY: -1, inZ: 0, depth, wide, tall: .5, seed })
+  if (ahead > .3) burstPane(harm, 0)
+}
+
+// Fold a wheel out from under the car. `share` runs from 0 to 1.
+export function foldWheel(harm: Harm, wheel: number, share: number) {
+  const limb = harm.limbs[wheel]
+  if (limb.lost) return
+  limb.jam = 0
+  limb.bent = (wheel % 2 ? -1 : 1) * folded * share
+  weigh(harm)
+}
+// Radians. More than half of that and the car lies on its belly.
+const folded = 1.12
+
 // What each trouble of a wheel costs. The drags add up, and the lowest corner counts.
 const troubles = {
   jam: { hold: .95, drag: 1.8, drop: 0, push: .85 }, bent: { hold: .8, drag: .5, drop: 0, push: .95 }, flat: { hold: .55, drag: 1, drop: .07, push: .8 },
-  rim: { hold: .3, drag: 1.4, drop: .125, push: .6 }, lost: { hold: .12, drag: 2.2, drop: .27, push: .4 },
+  rim: { hold: .3, drag: 1.4, drop: .125, push: .6 }, lost: { hold: .12, drag: 2.2, drop: .27, push: .4 }, folded: { hold: .2, drag: 3, drop: .24, push: .3 },
 }
 const steerOff = { wheel: .05, crab: .045, most: .2 }
 
@@ -244,7 +263,7 @@ function weigh(harm: Harm) {
     if (limb.lost) return add(troubles.lost)
     if (limb.jam) add(troubles.jam)
     if (limb.bent) {
-      add(troubles.bent)
+      add(Math.abs(limb.bent) > folded / 2 ? troubles.folded : troubles.bent)
       if (i < 2) toe += Math.sign(limb.bent) * steerOff.wheel
       harm.crab += (i < 2 ? 1 : -1) * Math.sign(limb.bent) * steerOff.crab
     }

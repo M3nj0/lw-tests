@@ -64,12 +64,17 @@ A wreck that lies still draws an ending. A car that drives on has none. [endings
 | 7 | `puddle` | any | 3 | A dark film spreads under the car and stays. |
 | 8 | `bonnetFire` | any | 2.4 | A small fire under the bonnet grows for 7 s and dies down. |
 | 9 | `fuelFire` | any | 1.6 | Fuel drips and runs out in a trail 4.6 m long. After 2.7 s a spark lights its far end, the flames run back to the car, and the tank explodes after 4.6 to 5.6 s. |
-| 10 | `blowUp` | any | 7 % of the `square` and `embed` crashes | Rare. The crash sets the tank off 0.1 to 0.2 s after the blow, while the slow motion lasts. Never while a branch or a piece of the wall is on its way down. |
+| 10 | `blowUp` | any | 7 % of the `square` and `embed` crashes | Rare. The crash sets the tank off 0.1 to 0.2 s after the blow, while the slow motion lasts. Never while a piece of the wall is on its way down. |
 | 11 | `lateBlast` | any, after a fire or an explosion | 1 | Rare. 12.5 to 16 s after the fire began, when it seems to be over, the car explodes again. |
 | 12 | `rollingFire` | none | 35 % of the cars that roll out of a crash with a dead engine | The car burns while it rolls to a stop. |
 | 13 | `burntShell` | any, after a fire or an explosion | 3 | The whole car burns out, and it smokes for the rest of the run. |
+| 14 | `wrapAround` | embedded | 12 % of the `square` crashes into a tree or a pole that stays up | Rare. The car stays wrapped round the trunk, which snaps 1.3 s later and comes down across it. |
+| 15 | `buried` | embedded | 35 % of the `embed` crashes | Rare. The masonry over the hole comes down on the nose in two lots. |
+| 16 | `roofSpin` | roof | 16 % of the cars that slide on their roof at 27 to 47 km/h | Rare. The slide turns into a spin that takes 4.6 s to die. |
+| 17 | `teeterOver` | side | 6 % of the `square` crashes with the nose | Rare. The car stands up on its nose, rocks there for 1.9 s and falls on its side. |
+| 18 | `splay` | wheels | 1.4 | Rare. The car sits there. Then its wheels fold out one after another, and both bumpers fall off. |
 
-`blowUp` comes with the blow and `rollingFire` while the car moves, so they have a chance of their own instead of a weight. A fire or an explosion is always followed by `lateBlast` or `burntShell`, and `lateBlast` by `burntShell`.
+`blowUp`, `wrapAround`, `buried` and `teeterOver` come with the blow, and `rollingFire` and `roofSpin` while the car moves, so they have a chance of their own instead of a weight. At most one of them comes with a blow. A fire or an explosion is always followed by `lateBlast` or `burntShell`, and `lateBlast` by `burntShell`.
 
 The seed of the crash decides all of it as hashes, so a recorded drive ends the same way every time and no draw of an obstacle moves. `endings` holds the bits that have begun, `coming` those on their way, and `ages` the seconds since each began, so another feature can count and combine them. `wreck.plan` forces them. The engine of a wreck still answers the throttle, as long as the radiator holds.
 
@@ -83,6 +88,12 @@ A burning car never drives again, because every fire stops its engine for good. 
 
 `fuse` counts the seconds until the next explosion, so the director stays with a car that is about to go. If the camera is already home, it sets up a shot 0.7 s before. These shots stand up to 60 % further back, the game slows to 0.3 for 0.6 s, the shake reaches the shot in full, and the camera watches the wreck burn for 4.6 s.
 
+## Set pieces
+
+The entries in `courses` of [wreck.ts](../../src/game/wreck.ts) move the car on every tick of a set piece, and the wreck draws its last word when that is over. `wrapAround` takes the rebound away and holds the car with `pinned`. The trunk falls 50 to 57 degrees off the line to the car, so its crown lies beside the car and leaves it in sight. `felled` and `fellWay` say how far it is down and which way, its collider leaves the map, and the director looks for places from which the crown hides nothing. A slide pays for `roofSpin` with its speed, so the car gains no energy. `teeterOver` guides the attitude of the car until it has fallen. A wheel that folds out counts as bent by more than half of 1.12 radians, and the car lies on its belly.
+
+[set-pieces.ts](../../src/game/set-pieces.ts) turns the trunk about the place where it broke, 98 cm over the road, leaves a stump, and lets the masonry fall and pile up.
+
 ## Lab
 
-The **Crashes** section of the [lab](collisions.md#crash-lab) has a switch for the director and a slider for the speed at the impact. **Last crash** with the name of an angle plays the last crash again, from the same spot and with the same numbers, and opens with that angle. **Wreck the car here** lays the car down on its roof, its side, its wheels or in a wall, and **Draw an ending** and a button for each ending show what follows. With **at the next crash** the ending waits for a real one instead, which is how to see `blowUp` against a wall, and stays set until **Draw an ending** is pressed. The readout names the cause of the last destructive crash how the wreck rests and its endings.
+The **Crashes** section of the [lab](collisions.md#crash-lab) has a switch for the director and a slider for the speed at the impact. **Last crash** with the name of an angle plays the last crash again, from the same spot and with the same numbers, and opens with that angle. **Wreck the car here** lays the car down on its roof, its side, its wheels or in a wall, and **Draw an ending** and a button for each ending show what follows. With **at the next crash** the ending waits for a real one instead, which is how to see `blowUp` against a wall, and stays set until **Draw an ending** is pressed. The buttons of `wrapAround`, `buried` and `teeterOver` set up the crash that they need. The readout names the cause of the last destructive crash how the wreck rests and its endings.
