@@ -67,3 +67,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Widen the neutral range on the shifter](2026-12-24-wider-neutral.md)
 - [Launch harder from high revs](2026-12-24-high-rpm-launch.md)
 - [Keep the clutch slipping through a launch](2026-12-24-launch-clutch-slip.md)
+- [Add temporary sound and gameplay options](2026-12-24-options-menu.md)

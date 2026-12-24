@@ -66,6 +66,7 @@ export function boomLevels(strength: number) {
 // All sources run continuously. This also lets an OfflineAudioContext render the
 // exact same graph as the client, including fast changes between video frames.
 export function createVoices(ctx: BaseAudioContext) {
+  let outputLevel = .58
   function gain(output: AudioNode) {
     const node = ctx.createGain()
     node.gain.value = 0
@@ -90,7 +91,7 @@ export function createVoices(ctx: BaseAudioContext) {
   master.release.value = .1
   // Leave headroom for the compressor's automatic makeup gain.
   const output = gain(ctx.destination)
-  output.gain.value = .58
+  output.gain.value = outputLevel
   master.connect(output)
   const volume = gain(master)
   // Everything but the explosions. It ducks under each one, as ears do.
@@ -227,6 +228,10 @@ export function createVoices(ctx: BaseAudioContext) {
   }
 
   return {
+    setVolume(level: number) {
+      outputLevel = .58 * Math.max(0, Math.min(1, level))
+      output.gain.setTargetAtTime(outputLevel, ctx.currentTime, .02)
+    },
     start(count: number, rpm = 900) {
       last = ctx.currentTime
       landings = count
@@ -353,6 +358,7 @@ export function drivingSound(signal: AbortSignal) {
   let voices: ReturnType<typeof createVoices> | undefined
   let suspendTimer = 0
   let playing = false
+  let volume = 1
 
   function dispose() {
     clearTimeout(suspendTimer)
@@ -364,6 +370,10 @@ export function drivingSound(signal: AbortSignal) {
   signal.addEventListener('abort', dispose, { once: true })
 
   return {
+    setVolume(level: number) {
+      volume = Math.max(0, Math.min(1, level))
+      voices?.setVolume(level)
+    },
     play(frame: SoundFrame, trusted = false) {
       if (signal.aborted) return
       clearTimeout(suspendTimer)
@@ -371,6 +381,7 @@ export function drivingSound(signal: AbortSignal) {
         try {
           context = new AudioContext()
           voices = createVoices(context)
+          voices.setVolume(volume)
         } catch {
           dispose()
           return

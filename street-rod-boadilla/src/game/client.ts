@@ -57,6 +57,21 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     <div class="srb-game-panel srb-game-modes" role="group" aria-label="Game mode" hidden>
       <button type="button" data-mode="practice" lang="es">Calentar</button>
       <button type="button" data-mode="race" lang="es">Competir</button>
+      <button type="button" data-options>Options</button>
+    </div>
+    <section class="srb-game-panel srb-game-options" aria-label="Options" hidden>
+      <nav class="srb-game-option-tabs" aria-label="Option sections">
+        <button type="button" data-section="sound" aria-pressed="true">Sound</button>
+        <button type="button" data-section="gameplay" aria-pressed="false">Gameplay</button>
+      </nav>
+      <div class="srb-game-option-content" data-panel="sound">
+        <h1>Sound</h1>
+        <label class="srb-game-volume">General <input type="range" min="0" max="100" value="100" data-volume="master"><output>100%</output></label>
+        <label class="srb-game-volume">Music <input type="range" min="0" max="100" value="100" data-volume="music"><output>100%</output></label>
+        <label class="srb-game-volume">Sound effects <input type="range" min="0" max="100" value="100" data-volume="effects"><output>100%</output></label>
+      </div>
+      <div class="srb-game-option-content" data-panel="gameplay" hidden><h1>Gameplay</h1></div>
+      <button type="button" class="srb-game-options-back">Back</button>
     </div>
     <div class="srb-game-panel srb-game-tracks" hidden>
       <button type="button" class="srb-game-track">
@@ -96,6 +111,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
   try {
     const canvas = root.querySelector('canvas')!
     const modes = root.querySelector<HTMLDivElement>('.srb-game-modes')!
+    const options = root.querySelector<HTMLElement>('.srb-game-options')!
     const tracks = root.querySelector<HTMLDivElement>('.srb-game-tracks')!
     const trackButton = tracks.querySelector('button')!
     const hud = root.querySelector<HTMLDivElement>('.srb-game-hud')!
@@ -108,6 +124,34 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const { signal: active } = lifecycle
     const sound = drivingSound(active)
     const music = raceMusic(raceMusicUrl, active)
+    const volumes = { master: 1, music: 1, effects: 1 }
+    function updateVolumes() {
+      sound.setVolume(volumes.master * volumes.effects)
+      music.setVolume(volumes.master * volumes.music)
+    }
+    function showOptions(section = 'sound') {
+      modes.hidden = true
+      options.hidden = false
+      for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
+        const selected = tab.dataset.section === section
+        tab.setAttribute('aria-pressed', String(selected))
+        options.querySelector<HTMLElement>(`[data-panel="${tab.dataset.section}"]`)!.hidden = !selected
+      }
+      options.querySelector<HTMLButtonElement>(`[data-section="${section}"]`)?.focus({ preventScroll: true })
+    }
+    modes.querySelector<HTMLButtonElement>('[data-options]')!.addEventListener('click', () => showOptions(), { signal: active })
+    options.querySelector<HTMLButtonElement>('.srb-game-options-back')!.addEventListener('click', () => showModes(true), { signal: active })
+    for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
+      tab.addEventListener('click', () => showOptions(tab.dataset.section), { signal: active })
+    }
+    for (const slider of options.querySelectorAll<HTMLInputElement>('[data-volume]')) {
+      slider.addEventListener('input', () => {
+        const key = slider.dataset.volume as keyof typeof volumes
+        volumes[key] = Number(slider.value) / 100
+        slider.nextElementSibling!.textContent = `${slider.value}%`
+        updateVolumes()
+      }, { signal: active })
+    }
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
     const view = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     renderer = view
@@ -264,6 +308,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       introTimer = undefined
       phase = 'menu'
       tracks.hidden = true
+      options.hidden = true
       modes.hidden = false
       if (focus) (selectedMode ?? modes.querySelector('button'))?.focus({ preventScroll: true })
     }
@@ -294,7 +339,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       acceptsKeys,
       inputChanged: queueInput,
       escape: () => {
-        if (phase === 'track') showModes(true)
+        if (!options.hidden) showModes(true)
+        else if (phase === 'track') showModes(true)
         else if (phase === 'pullout' || phase === 'driving' || phase === 'finish') returnToMenu()
       },
     })

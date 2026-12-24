@@ -38,6 +38,27 @@
   gap: .55rem;
 }
 
+.srb-game-modes [data-options] { grid-column: 1 / -1; }
+
+.srb-game-options {
+  width: min(27rem, calc(100% - 1.5rem));
+  padding: .8rem;
+  border: 1px solid #e8c59080;
+  border-radius: .4rem;
+  background: var(--game-surface);
+  box-shadow: 0 .4rem 1.2rem #0d171955;
+}
+
+.srb-game-option-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.srb-game-option-tabs button { padding: .5rem .7rem; }
+.srb-game-option-tabs button[aria-pressed="true"] { border-color: var(--game-accent); color: var(--game-accent); }
+.srb-game-option-content { padding: .55rem .25rem .75rem; }
+.srb-game-option-content h1 { margin: .2rem 0 .65rem; color: var(--game-accent); font-size: 1rem; }
+.srb-game-volume { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 3rem; align-items: center; gap: .55rem; margin: .65rem 0; }
+.srb-game-volume input { width: 100%; accent-color: var(--game-accent); }
+.srb-game-volume output { text-align: right; font-variant-numeric: tabular-nums; }
+.srb-game-options-back { display: block; margin-left: auto; padding: .5rem .8rem !important; }
+
 .srb-game button {
   box-sizing: border-box;
   padding: .7rem 1.5rem;

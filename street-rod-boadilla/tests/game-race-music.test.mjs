@@ -75,3 +75,34 @@ test('race music loads silently and starts audibly on selection, then preserves 
     else globalThis.Audio = original
   }
 })
+
+test('race music volume scales its default level and applies immediately', () => {
+  const original = globalThis.Audio
+  const owner = new AbortController()
+  let gain
+  globalThis.Audio = class {
+    paused = true
+    currentTime = 0
+    play() { this.paused = false; return Promise.resolve() }
+    pause() { this.paused = true }
+    removeAttribute() {}
+    load() {}
+  }
+  const music = raceMusic('cover.mp3', owner.signal)
+  const context = {
+    createMediaElementSource: () => ({ connect() {}, disconnect() {} }),
+    createGain: () => ({ gain: gain = { value: 0 }, connect() {}, disconnect() {} }),
+  }
+  try {
+    music.prepare()
+    music.setVolume(.4)
+    music.play(context)
+    assert.equal(gain.value, .072)
+    music.setVolume(0)
+    assert.equal(gain.value, 0)
+  } finally {
+    owner.abort()
+    if (original === undefined) delete globalThis.Audio
+    else globalThis.Audio = original
+  }
+})
