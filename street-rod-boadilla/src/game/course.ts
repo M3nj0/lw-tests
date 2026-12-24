@@ -88,10 +88,21 @@ export function stepDrive(course: Course, drive: Drive, input: DriveInput, secon
   if (finish === undefined || finish < latestCrossing) return travel
 
   drive.finishedAt = time + finish * seconds
+  // A car in the air cannot stop at the line. `coastOut` brings it down.
+  if (drive.flight.flying) return travel * finish
   drive.speed = drive.forwardSpeed = drive.vx = drive.vz = drive.yawRate = 0
   drive.point = [from[0] + (to[0] - from[0]) * finish, from[1] + (to[1] - from[1]) * finish]
   drive.heading = heading + (drive.heading - heading) * finish
   return travel * finish
+}
+
+const braking: DriveInput = { throttle: false, brake: true, steer: 0 }
+
+// Let a car that crossed the finish off its wheels come down and roll to a stop. The clock has stopped. False once it stands.
+export function coastOut(drive: Drive, seconds: number) {
+  if (drive.finishedAt === undefined || drive.flight.asleep || !drive.flight.flying && !drive.speed) return false
+  stepMotion(drive, braking, seconds)
+  return true
 }
 
 export function sampleCar(drive: Drive): { point: TrackPoint; forward: TrackPoint } {

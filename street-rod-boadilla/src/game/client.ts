@@ -6,10 +6,11 @@ import { loadMap } from '../editor/map.ts'
 import { createTrack, type TrackPoint } from '../track.ts'
 import { drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit } from './chase.ts'
+import { createFlight } from './chassis.ts'
 import { createObstacles, stepLoose } from './collision.ts'
 import { createCrashEffects } from './crash-effects.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
-import { blowEngine, canShift, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
+import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
   type DriveInput, type Gear, type Mode } from './course.ts'
 import { createDebris } from './debris.ts'
 import { createExhaust } from './exhaust.ts'
@@ -481,16 +482,32 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       starter.update(act, seconds, car.group.visible ? car.group.position : camera.position, camera.position)
     }
 
+    function showCar(fraction: number) {
+      const facing = car.render(lastPose, drive, fraction, reducedMotion.matches)
+      // Off its wheels the car may point anywhere. The eye stays on its way.
+      if (!drive.flight.flying) lastHeading = facing
+      else if (drive.speed > 2) lastHeading = Math.atan2(drive.vz, drive.vx)
+    }
+
     function update(seconds: number, visibleSeconds: number) {
       if (phase === 'pullout' || phase === 'driving' || phase === 'finish') particles.advance(seconds)
       if (phase === 'finish') {
         effects.render(drive, seconds, reducedMotion.matches)
-        // The run is over, but a bollard in the air still has to come down.
-        for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) stepLoose(drive, tickSeconds)
+        // The run is over, but whatever is in the air still has to come down, a bollard or the car itself.
+        let coasting = false
+        for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) {
+          const pose = capturePose(drive)
+          coasting = coastOut(drive, tickSeconds)
+          if (coasting) {
+            lastPose = pose
+            crashes.observe(drive)
+          } else stepLoose(drive, tickSeconds)
+        }
+        if (coasting) showCar(settling / tickSeconds)
         crashes.render(drive, seconds, settling / tickSeconds)
         underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
-        chase.follow(car.group.position, lastHeading, 0, 0, 0, reducedMotion.matches, seconds)
+        chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, coasting ? seconds : 0, reducedMotion.matches, seconds)
       }
       if (phase === 'returning') {
         fadeTime += visibleSeconds
@@ -549,7 +566,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (phase === 'driving') {
         pump()
         if (paused) return
-        lastHeading = car.render(lastPose, drive, drive.finishedAt === undefined ? simulation.fraction : 1, reducedMotion.matches)
+        showCar(drive.finishedAt === undefined ? simulation.fraction : 1)
         emitExhaust(drive.vx, drive.vz, seconds)
         effects.render(drive, seconds, reducedMotion.matches)
         crashes.render(drive, seconds, simulation.fraction)
@@ -605,7 +622,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         car.restore()
         effects.reset()
       }
-      const [{ mountFailureLab }, { approach, stageImpact }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
+      const [{ mountFailureLab }, { approach, stageImpact, stageRow }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
         import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'),
       ])
       active.throwIfAborted()
@@ -614,17 +631,25 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       active.addEventListener('abort', colliders.dispose, { once: true })
       inspect = () => colliders.update(drive)
       const settle = (speed: number, sideslip: number, reverse: boolean, gear: Gear) => {
+        if (drive.flight.flying) rightCar()
         Object.assign(drive, { speed, sideslip, forwardSpeed: (reverse ? -1 : 1) * speed * Math.cos(sideslip), yawRate: 0, steering: 0, rearSlide: 0 })
         drive.gear = selectedGear = gear
         drive.rpm = Math.max(900, lockedRpm(drive.forwardSpeed, gear))
         drive.shiftTime = 0
         drive.engagementPending = false
       }
+      // Put the car back on its wheels where it lies.
+      const rightCar = () => {
+        Object.assign(drive, createSuspension(drive.point, drive.heading, surface, terrain), {
+          flight: createFlight(), speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
+        })
+        lastPose = capturePose(drive)
+      }
       // Stand the car still at a place, ready to go.
       const setDown = ({ point, direction }: { point: TrackPoint; direction: TrackPoint }) => {
         const heading = Math.atan2(direction[1], direction[0])
         settle(0, 0, false, 1)
-        Object.assign(drive, createSuspension(point, heading, surface, terrain), { point, heading, vx: 0, vz: 0, checkpoint: course.checkpoints.length })
+        Object.assign(drive, createSuspension(point, heading, surface, terrain), { flight: createFlight(), point, heading, vx: 0, vz: 0, checkpoint: course.checkpoints.length })
         lastPose = capturePose(drive)
         chase.start(heading)
       }
@@ -636,6 +661,18 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       const pristine = map.bollards[0].model.clone()
       const planted: { id: number; model: THREE.Group }[] = []
+      // Stand a real bollard next to the car.
+      const plant = (ahead: number, right: number) => {
+        const { point: [x, z], heading } = drive, dx = Math.cos(heading), dz = Math.sin(heading)
+        const px = x + ahead * dx - right * dz, pz = z + ahead * dz + right * dx
+        const model = pristine.clone()
+        model.position.set(px, surface(px, pz), pz)
+        map.scene.add(model)
+        map.refreshShadows()
+        planted.push({ id: addBollard(model), model })
+        if (planted.length > 16) unplant(planted.shift()!)
+      }
+      const cruise = (speed: number): Gear => ([1, 2, 3, 4, 5] as const).find(gear => lockedRpm(speed, gear) < 6000) ?? 5
       clearLab = () => { for (const plant of planted.splice(0)) unplant(plant) }
       mountFailureLab(root, active, {
         drive: () => drive,
@@ -665,21 +702,19 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           const spot = facingKerb(map.kerbs, terrain, angle, drive.point)
           if (spot) setDown(spot)
         },
+        vault(kmh) {
+          settle(kmh / 3.6, 0, false, cruise(kmh / 3.6))
+          for (const { ahead, right } of stageRow(kmh, bollardSize.radius)) plant(ahead, right)
+        },
         impact(zone, kmh, plan = 0) {
           const stage = stageImpact(zone, kmh, bollardSize.radius)
           const forward = !stage.reverse && !stage.sideslip
-          settle(stage.speed, stage.sideslip, stage.reverse, forward ? ([1, 2, 3, 4, 5] as const).find(gear => lockedRpm(stage.speed, gear) < 6000) ?? 5 : 0)
-          const { point: [x, z], heading } = drive, dx = Math.cos(heading), dz = Math.sin(heading)
-          const px = x + stage.ahead * dx - stage.right * dz, pz = z + stage.ahead * dz + stage.right * dx
+          settle(stage.speed, stage.sideslip, stage.reverse, forward ? cruise(stage.speed) : 0)
           drive.crashPlan = plan
-          const model = pristine.clone()
-          model.position.set(px, surface(px, pz), pz)
-          map.scene.add(model)
-          map.refreshShadows()
-          planted.push({ id: addBollard(model), model })
-          if (planted.length > 16) unplant(planted.shift()!)
+          plant(stage.ahead, stage.right)
         },
         showColliders: colliders.show,
+        rightCar,
         repair,
         boom: effects.boom,
         stats: () => ({ particles: particles.stats().live, debris: debris.stats().live, calls: view.info.render.calls }),

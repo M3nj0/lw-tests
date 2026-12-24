@@ -518,6 +518,13 @@ test('a tap that turns into something harder starts a contact of its own', () =>
   assert.equal(car.contacts[count]?.tier, 'scrape')
 })
 
+// An obstacle that comes out of the ground throws the car up. Without that, the body only rocks on its springs.
+function rooted(check) {
+  const { lift } = kinds.bollard
+  kinds.bollard.lift = 0
+  try { check() } finally { kinds.bollard.lift = lift }
+}
+
 // How the body moves on level ground after a staged impact, in degrees from the moment of the contact.
 function rocking(zone, kmh) {
   const { car } = staged(zone, kmh), pitch = [], roll = []
@@ -533,7 +540,7 @@ function rocking(zone, kmh) {
 }
 const peak = values => values.reduce((most, value) => Math.abs(value) > Math.abs(most) ? value : most, 0)
 
-test('the body dives into a blow, or lifts the side that took it, more the harder it was', () => {
+test('the body dives into a blow, or lifts the side that took it, more the harder it was', () => rooted(() => {
   // Nose down is a negative pitch. The right side up is a positive roll.
   for (const [zone, angle, sign] of [['front', 'pitch', -1], ['rear', 'pitch', 1], ['right', 'roll', 1], ['left', 'roll', -1]]) {
     let last = 0
@@ -545,9 +552,9 @@ test('the body dives into a blow, or lifts the side that took it, more the harde
     }
   }
   assert.ok(rocking('front', 150).lifted > 0, 'the rear wheels leave the ground')
-})
+}))
 
-test('the body swings back once or twice and comes to rest', () => {
+test('the body swings back once or twice and comes to rest', () => rooted(() => {
   for (const zone of zones) for (const kmh of [4, 14, 32, 55, 90, 150, 220]) {
     const { pitch, roll } = rocking(zone, kmh)
     for (const values of [pitch, roll]) {
@@ -561,7 +568,7 @@ test('the body swings back once or twice and comes to rest', () => {
       assert.ok(Math.abs(peak(values.slice(200))) < 1, `${zone} ${kmh}: ${peak(values.slice(200))} after 1.7 s`)
     }
   }
-})
+}))
 
 test('a loose bollard cannot pass through the obstacles that still stand', () => {
   let knocked = 0

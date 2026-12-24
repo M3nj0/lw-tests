@@ -57,7 +57,7 @@ The outcome comes from generator `srb-crash-1`. Its state is `crashRng` on the d
 | `lean` | 20 to 40 km/h | It holds, but stays 8 to 25° crooked, away from the blow, over cracked ground. |
 | `tear` | from 40 km/h | It comes out in one piece, flies to the side it was hit on, bounces and rolls. A pit with broken paving remains. |
 | `launch` (rare) | from 120 km/h, 1 in 10 | It climbs 7 to 9 m, spinning, and lands on the road 10 to 13 m ahead of the car. |
-| `overhead` (rare) | from 120 km/h, 1 in 10 | It passes over the roof and lands about 4 m behind the car, in front of the camera. |
+| `overhead` (rare) | from 120 km/h, 1 in 10 | It passes over the roof, even while the car vaults, and lands about 4 m behind the car, in front of the camera. |
 | `nudge` | any, on a loose bollard | It is knocked along. |
 
 A bollard that already leans draws as if the blow were 40% faster, so 29 km/h tears it out. That never opens the rare outcomes.
@@ -120,6 +120,37 @@ The driving model keeps a speed, a heading, a turn rate and an angle of slip. Th
 
 These are peaks on level ground. On the map the slope adds to them. A car that is knocked sideways over a kerb at 60 km/h leans about as far as on level ground and stays on it.
 
+A blow that throws the car up does not rock it. See below.
+
+## Off its wheels
+
+[chassis.ts](../../src/game/chassis.ts) is the car as a rigid box. It is made to look right from the chase camera, and it leaves out whatever does not show. The drive has two regimes, and `flight.flying` says which one is in charge.
+
+| | On its wheels | Off its wheels |
+| --- | --- | --- |
+| Moves the car | The [driving model](../../src/game/dynamics.ts) and the springs. | The box: speed, attitude as a quaternion and spin in three dimensions. |
+| The pedals | Drive it. | Reach the engine and the driven wheels. They never change the path. |
+| Obstacles | `collide`, seen from above. | `fly`, against the box and the four wheels in three dimensions. |
+
+Both regimes keep the speed in the same three numbers, `vx`, `verticalSpeed` and `vz`, and the box writes `point`, `bodyY`, `heading`, `pitch` and `roll` after every tick. `toWorld` and `toWay` turn a place on the car into one in the world, whoever is in charge.
+
+### Taking off
+
+- A bollard that comes out under the nose or the tail throws that end up. `liftOf` gives the climb of the whole car: nothing at 40 km/h, 0.6 m/s at 50, 2.4 at 90 and 3.8 at 150. A car that already climbs gets less from the next one, so a row adds up without end. `lift` in the row of the kind scales it.
+- The struck end leaves first, with up to 1.7 rad/s. A blow under a corner also rolls the car away from that corner, a lot more from 110 km/h.
+- `takeOff` hands the car over from a climb of 1 m/s. A smaller one goes to the springs.
+- A crest or a kerb that throws the car 35 cm clear of the ground also hands it over, once it still climbs at 2 m/s or hangs at more than 23°. Smaller jumps stay with the springs, and so does every flight of an [engine failure](engine-failures.md).
+
+### Flying and landing
+
+Gravity is 9.2 m/s², a little less than on Earth, so that the eye can follow the flight. The angular momentum is kept. A slow rise of the nose dies away, so a vault peaks at 20 to 30° and comes down on its rear wheels first. The wheels hang at the end of their travel.
+
+The ground holds 20 points: the lowest point of each tyre, the bumpers, the belt line, the sills and the edges of the roof. Each touch is an impulse. A tyre rolls forwards and holds on sideways, at 1.5 times its load. Sheet metal slides at 0.58 and gives back 16%. Every blow swallows spin and speed, and none throws the car back up faster than about 2.2 m/s, because a car that bounces like a ball looks light. Nothing on the ground may add energy.
+
+`landed` gives the car back when a wheel comes down on the ground, the nose is within 30° and the sides within 24° of it, the spin is slow, and the car does not travel sideways faster than 8.5 m/s. The springs take the fall in the same tick, with weak dampers for a moment, so the car sinks in and rebounds. Otherwise the box goes on until it lies still. A car at rest off its wheels sleeps in the box and cannot drive.
+
+A car that crosses the finish in the air keeps flying, and `coastOut` brakes it to a stop once it is down. Its time does not change.
+
 ## Marks on the car
 
 Every contact from a scrape up scratches the car where it happened. `scratchOf` turns a contact into a mark on the outline: its place, its height, how far it runs and how deep it goes. A lasting contact adds to its line as the stone slides along the car. The stone keeps up to three smears of paint.
@@ -137,4 +168,4 @@ The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangle
 
 ## Crash lab
 
-The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
+The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.

@@ -1,5 +1,6 @@
 // What the car hits, where on the car, how hard, and what that does to both. Part of the simulation:
 // it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
+import { push, stepFlight, takeOff, toCar, toWay, yieldAt, centre, type Place, type Vehicle } from './chassis.ts'
 import { detail, scramble } from './random.ts'
 import { shake } from './suspension.ts'
 
@@ -49,6 +50,7 @@ export type Outcome = {
 export type Kind = {
   mass: number                            // kg, once it moves
   restitution: number                     // of the car against it while it holds
+  lift: number                            // how much of a blow throws the car up as it comes out of the ground, 1 for a bollard under the nose
   outcomes: readonly Outcome[]
 }
 
@@ -58,13 +60,13 @@ const outcome = (index: number, id: OutcomeId, from: number, to: number, weight 
 // One row for each kind of thing. A new kind is a new row and its shows.
 export const kinds = {
   bollard: {
-    mass: 150, restitution: .2, outcomes: [
+    mass: 150, restitution: .2, lift: 1, outcomes: [
       outcome(0, 'hold', 0, 20), outcome(1, 'lean', 20, 40), outcome(2, 'tear', 40, Infinity, 8),
       outcome(3, 'launch', 120, Infinity, 1, true), outcome(4, 'overhead', 120, Infinity, 1, true),
     ],
   },
   // A bollard that has left the ground.
-  looseBollard: { mass: 150, restitution: .35, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  looseBollard: { mass: 150, restitution: .35, lift: .5, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
 } as const satisfies Record<string, Kind>
 export type KindId = keyof typeof kinds
 
@@ -161,6 +163,7 @@ export type Contact = {
   kind: KindId
   ahead: number; right: number            // where it began
   toAhead: number; toRight: number        // where it last touched, once it slid along the car
+  up: number                              // how high on the car, in metres above the wheels
   zone: Zone
   band: HeightBand
   bottom: number; top: number             // metres above the wheels that it reaches on the car
@@ -275,14 +278,7 @@ export function probe(x: number, z: number, heading: number, shape: Shape, out: 
 }
 
 // What the driving model has to offer. The rest of the motion stays out of reach.
-export type Body = CrashState & {
-  point: [number, number]
-  heading: number; sideslip: number; yawRate: number
-  speed: number; forwardSpeed: number; vx: number; vz: number
-  ground(x: number, z: number): number
-  bodyY: number; pitch: number; roll: number; grip: number
-  shovePitch: number; shoveRoll: number; shoveUp: number; sway: number
-}
+export type Body = CrashState & Vehicle
 
 const near: Obstacle[] = []
 const seen: Probe = { gap: 0, ahead: 0, right: 0, normalAhead: 0, normalRight: 0 }
@@ -373,7 +369,7 @@ function uproot(car: Body, obstacle: Obstacle, contact: Contact, id: OutcomeId, 
     body.aimRight = side * (1.5 + .7 * chance(7))
     body.spin = 9 + 4 * chance(4)
   } else if (id === 'overhead') {
-    body.flight = 1.8 + .2 * chance(5)
+    body.flight = 2.2 + .2 * chance(5) // high enough for a car that rises too
     body.aimAhead = -4 - .6 * chance(6)
     body.aimRight = side * .9 * chance(7)
     body.spin = 7 + 4 * chance(4)
@@ -539,6 +535,59 @@ export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 
   }
 }
 
+export function outcomeOf({ kind, outcome }: Pick<Contact, 'kind' | 'outcome'>): OutcomeId {
+  return (kinds[kind] as Kind).outcomes.find(({ bit }) => bit === outcome)!.id
+}
+
+const gave = (id: OutcomeId) => id === 'tear' || id === 'launch' || id === 'overhead'
+
+// The same touch goes on. Only a tap that turns into something harder starts anew, or it would leave no mark.
+function goesOn({ contacts, touchAge }: Body, tier: CrashTier) {
+  return touchAge < separate && (tier === 'tap' || tier === 'scrape' && contacts[contacts.length - 1].tier !== 'tap')
+}
+
+// Note a new contact and draw what the obstacle does.
+function record(car: Body, obstacle: Obstacle, at: Omit<Contact, 'serial' | 'obstacle' | 'kind' | 'toAhead' | 'toRight' | 'band' | 'incidence' | 'outcome' | 'seed'>) {
+  const { closing, sliding, bottom, top, ahead, right } = at
+  const plan = (kinds[obstacle.kind].outcomes as readonly Outcome[]).find(({ bit }) => bit === car.crashPlan)
+  // A bollard that already leans gives way sooner.
+  const weak = car.leaning.some(({ id }) => id === obstacle.id)
+  const drawn = drawOutcome(car, obstacle.kind, weak ? Math.max(closing, Math.min(1.4 * closing, 60 / 3.6)) : closing)
+  const seed = (nextRandom(car) * 4294967296) >>> 0
+  car.crashPlan = 0
+  const contact: Contact = {
+    ...at, serial: ++car.contactCount, obstacle: obstacle.id, kind: obstacle.kind, toAhead: ahead, toRight: right, band: heightBand(bottom, top),
+    incidence: sliding / (Math.hypot(sliding, closing) || 1), outcome: (plan ?? drawn).bit, seed,
+  }
+  car.contacts.push(contact)
+  if (car.contacts.length > longestList) car.contacts.shift()
+  return contact
+}
+
+// The harder the blow, the sooner the stone leaves the bumper, and the less of its weight the car feels.
+const feltShare = (closing: number) => .92 - .42 * clamp((closing * 3.6 - 40) / 120)
+
+// What tears out of the ground under the nose throws it up. In m/s for the whole car: nothing at 40 km/h, 2.4 at 90 and 3.8 at 150.
+export function liftOf(closing: number) { return 5.2 * (1 - Math.exp(-Math.max(0, closing - 11) / 23)) }
+// A car that already rises takes less from the next one.
+const highest = 6.2
+const raise = (car: Body, amount: number) => amount * clamp(1 - Math.max(0, car.verticalSpeed) / highest)
+// From this much on the springs no longer hold it.
+const launching = 1
+
+// What the blows of this tick still have to throw up, in m/s and rad/s.
+const toss = { up: 0, pitch: 0, roll: 0 }
+
+function throwUp(car: Body, { closing, ahead, right, normalAhead, seed }: Contact, lift: number) {
+  const up = raise(car, lift * liftOf(closing) * Math.abs(normalAhead))
+  const corner = clamp(right / .8, -1, 1)
+  toss.up += up
+  // The struck end leaves first, and the car turns about the other one.
+  toss.pitch += Math.sign(ahead) * 1.7 * (1 - Math.exp(-up / 1.3))
+  // A blow under a corner also rolls the car away from it.
+  toss.roll += corner * (.22 * up + .11 * Math.max(0, closing - 30)) * (.85 + .3 * detail(seed, 0, 20))
+}
+
 function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const { ahead, right, normalAhead, normalRight } = at
   const cos = Math.cos(car.heading), sin = Math.sin(car.heading)
@@ -552,47 +601,34 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const kind: Kind = kinds[obstacle.kind]
   const tier = crashTier(closing, sliding)
 
-  let done: OutcomeId = 'hold', contact: Contact
-  const last = car.contacts[car.contacts.length - 1]
-  // The same touch goes on. Only a tap that turns into something harder starts anew, or it would leave no mark.
-  const again = !moving && car.touching === obstacle.id && car.touchAge < separate && (tier === 'tap' || tier === 'scrape' && last.tier !== 'tap')
+  const again = car.touching === obstacle.id && !moving && goesOn(car, tier)
   car.touching = obstacle.id
   car.touchAge = 0
+  let contact: Contact
   if (again) {
-    contact = last
+    contact = car.contacts[car.contacts.length - 1]
     contact.toAhead = ahead
     contact.toRight = right
     contact.sliding = sliding
   } else {
-    const plan = (kind.outcomes as readonly Outcome[]).find(({ bit }) => bit === car.crashPlan)
-    // A bollard that already leans gives way sooner.
-    const weak = car.leaning.some(({ id }) => id === obstacle.id)
-    const drawn = drawOutcome(car, obstacle.kind, weak ? Math.max(closing, Math.min(1.4 * closing, 60 / 3.6)) : closing)
-    const seed = (nextRandom(car) * 4294967296) >>> 0
-    car.crashPlan = 0
-    const lift = obstacle.base - floorAt(car, ahead, right), bottom = lift + obstacle.bottom, top = lift + obstacle.top
+    const lift = obstacle.base - floorAt(car, ahead, right), top = lift + obstacle.top
     // The obstacle passes the car in the opposite direction to the car's own.
     const pace = sliding || 1
-    done = (plan ?? drawn).id
-    contact = {
-      serial: ++car.contactCount, obstacle: obstacle.id, kind: obstacle.kind,
-      ahead, right, toAhead: ahead, toRight: right, zone: zoneAt(ahead, right), band: heightBand(bottom, top), bottom, top,
-      closing, sliding, incidence: sliding / (Math.hypot(sliding, closing) || 1),
+    contact = record(car, obstacle, {
+      ahead, right, up: clamp(top - .1, .25, .6), zone: zoneAt(ahead, right), bottom: lift + obstacle.bottom, top, closing, sliding,
       slideAhead: -(slideX * cos + slideZ * sin) / pace, slideRight: -(slideZ * cos - slideX * sin) / pace,
-      normalAhead, normalRight, tier, outcome: (plan ?? drawn).bit, seed,
-    }
-    car.contacts.push(contact)
-    if (car.contacts.length > longestList) car.contacts.shift()
+      normalAhead, normalRight, tier,
+    })
   }
+  const done = again ? 'hold' : outcomeOf(contact)
 
   const before = car.speed
   const lever = rx * nz - rz * nx
-  const gives = done === 'tear' || done === 'launch' || done === 'overhead'
+  const gives = gave(done)
   // A gentle push does not bounce, or a car at rest against a stone would tremble.
   const bounce = closing > .6 && !gives ? kind.restitution : 0
   const loose = gives || moving ? 1 / kind.mass : 0
-  // The harder the blow, the sooner the stone leaves the bumper, and the less of its weight the car feels.
-  const felt = gives ? .92 - .42 * clamp((closing * 3.6 - 40) / 120) : 1
+  const felt = gives ? feltShare(closing) : 1
   const impulse = felt * (1 + bounce) * closing / (1 / hatchMass + lever ** 2 / (hatchMass * gyration) + loose)
   const rub = sliding > 0 ? Math.min(friction * impulse / hatchMass, sliding) / sliding : 0
   // The tyres catch the car within a tenth of a second, so the kick has to be sharp to show.
@@ -600,7 +636,10 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   car.yawRate = clamp(car.yawRate + twist * impulse * lever / (hatchMass * gyration), -fastestTurn, fastestTurn)
   setVelocity(car, car.vx + impulse * nx / hatchMass - rub * slideX, car.vz + impulse * nz / hatchMass - rub * slideZ, before, -normalAhead)
   if (!again && closing > .25) {
-    shake(car, contact, moving ? .4 : 1)
+    const before = toss.up
+    if (gives || moving) throwUp(car, contact, kind.lift)
+    // What throws the car up does not make it dive.
+    shake(car, contact, (moving ? .4 : 1) * clamp(1 - (toss.up - before) / launching))
     // The tyres lose their hold for a moment.
     if (closing > 1) car.grip = Math.min(car.grip, 1 - .75 * Math.min(1, impulse / hatchMass / 8))
   }
@@ -612,22 +651,189 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     if (bent) Object.assign(bent, { heading, angle: Math.min(25 * radians, bent.angle * .5 + angle) })
     else car.leaning.push({ id: obstacle.id, angle, heading })
   } else if (moving) {
-    // Knock it along, a little up and out of the way of the car.
-    const push = impulse / kind.mass, side = Math.abs(right) > .1 ? Math.sign(right) : detail(contact.seed, 0, 0) < .5 ? -1 : 1
-    const wide = Math.abs(normalAhead) > .7 ? side * Math.min(2.2, .5 + .12 * closing) : 0
-    moving.vx -= nx * push + wide * sin
-    moving.vz -= nz * push - wide * cos
-    moving.vy = Math.max(moving.vy, Math.min(4, .1 * closing))
-    moving.spin = 3 + .4 * closing
-    moving.ghost = .25
-    moving.age = moving.flight = 0
-    moving.resting = moving.rolling = false
+    knock(car, moving, impulse / kind.mass, -nx, -nz, right, normalRight, closing, contact.seed)
   }
+}
+
+// Knock a loose one along, a little up and out of the way of the car. `alongX` and `alongZ` point out of the car.
+function knock({ heading }: Body, body: Loose, push: number, alongX: number, alongZ: number, right: number, normalRight: number, closing: number, seed: number) {
+  const side = Math.abs(right) > .1 ? Math.sign(right) : detail(seed, 0, 0) < .5 ? -1 : 1
+  const wide = Math.abs(normalRight) < .7 ? side * Math.min(2.2, .5 + .12 * closing) : 0
+  body.vx += alongX * push - wide * Math.sin(heading)
+  body.vz += alongZ * push + wide * Math.cos(heading)
+  body.vy = Math.max(body.vy, Math.min(4, .1 * closing))
+  body.spin = 3 + .4 * closing
+  body.ghost = .25
+  body.age = body.flight = 0
+  body.resting = body.rolling = false
 }
 
 // An obstacle that this very tick has torn out or knocked away.
 function struckOut(car: Body, obstacle: Obstacle) {
   return 'spin' in obstacle ? (obstacle as Loose).ghost > 0 : car.gone.length > 0 && car.gone.includes(obstacle.id)
+}
+
+// The box of the car in the air: half its height, and how high its middle is above the wheels.
+const box = { half: (footprint.top - footprint.bottom) / 2, middle: (footprint.top + footprint.bottom) / 2 }
+const hub = { height: .34, reach: .27 }
+
+type Touch = { gap: number; x: number; y: number; z: number; nx: number; ny: number; nz: number } // in the space of the model
+const touch: Touch = { gap: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }
+const low: Place = { x: 0, y: 0, z: 0 }, high: Place = { x: 0, y: 0, z: 0 }, way: Place = { x: 0, y: 0, z: 0 }, spot: Place = { x: 0, y: 0, z: 0 }
+
+// How far the point at `t` of the line from `low` to `high` is from the box, with the nearest point of the box and the way out of it.
+function boxGap(t: number, radius: number) {
+  const x = low.x + t * (high.x - low.x), y = low.y + t * (high.y - low.y) - box.middle, z = low.z + t * (high.z - low.z)
+  const ox = Math.abs(x) - footprint.width, oy = Math.abs(y) - box.half, oz = Math.abs(z) - footprint.length
+  const sx = x < 0 ? -1 : 1, sy = y < 0 ? -1 : 1, sz = z < 0 ? -1 : 1
+  touch.x = clamp(x, -footprint.width, footprint.width)
+  touch.y = clamp(y, -box.half, box.half) + box.middle
+  touch.z = clamp(z, -footprint.length, footprint.length)
+  if (ox > 0 || oy > 0 || oz > 0) {
+    const ex = Math.max(0, ox), ey = Math.max(0, oy), ez = Math.max(0, oz), distance = Math.hypot(ex, ey, ez)
+    touch.nx = sx * ex / distance
+    touch.ny = sy * ey / distance
+    touch.nz = sz * ez / distance
+    return touch.gap = distance - radius
+  }
+  // Inside already. Leave by the nearest side.
+  const deepest = Math.max(ox, oy, oz)
+  touch.nx = touch.ny = touch.nz = 0
+  if (deepest === oy) {
+    touch.ny = sy
+    touch.y = sy * box.half + box.middle
+  } else if (deepest === ox) {
+    touch.nx = sx
+    touch.x = sx * footprint.width
+  } else {
+    touch.nz = sz
+    touch.z = sz * footprint.length
+  }
+  return touch.gap = deepest - radius
+}
+
+// Whether the flying car overlaps an obstacle. The answer is in `touch`.
+function meets(car: Body, obstacle: Obstacle) {
+  const { flight } = car, { ax, az, bx, bz, base, bottom, top, radius } = obstacle
+  // Of something long, the piece next to the car is enough.
+  const dx = bx - ax, dz = bz - az, t = clamp(((flight.x - ax) * dx + (flight.z - az) * dz) / (dx * dx + dz * dz || 1))
+  const x = ax + t * dx, z = az + t * dz
+  // The rounding of the line must not make it taller than it is.
+  const from = base + bottom + Math.min(radius, (top - bottom) / 2), to = Math.max(from, base + top - radius)
+  toCar(car, x, from, z, low)
+  toCar(car, x, to, z, high)
+  // The distance to a box is convex along a line.
+  let a = 0, b = 1
+  for (let i = 0; i < 18; i++) {
+    const c = a + (b - a) / 3, d = b - (b - a) / 3
+    if (boxGap(c, radius) <= boxGap(d, radius)) b = d
+    else a = c
+  }
+  if (boxGap((a + b) / 2, radius) < 0) return true
+  // The wheels hang out below the box.
+  const lx = high.x - low.x, ly = high.y - low.y, lz = high.z - low.z, long = lx * lx + ly * ly + lz * lz || 1
+  for (const wheel of car.wheels) {
+    const wy = hub.height + wheel.offset, wz = -wheel.ahead
+    const s = clamp(((wheel.right - low.x) * lx + (wy - low.y) * ly + (wz - low.z) * lz) / long)
+    const ox = low.x + s * lx - wheel.right, oy = low.y + s * ly - wy, oz = low.z + s * lz - wz, distance = Math.hypot(ox, oy, oz)
+    if (distance > hub.reach + radius || distance < 1e-6) continue
+    touch.gap = distance - hub.reach - radius
+    touch.nx = ox / distance
+    touch.ny = oy / distance
+    touch.nz = oz / distance
+    touch.x = wheel.right + hub.reach * touch.nx
+    touch.y = wy + hub.reach * touch.ny
+    touch.z = wz + hub.reach * touch.nz
+    return true
+  }
+  return false
+}
+
+// A blow against the car in the air, wherever it lands.
+function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
+  const { flight } = car, { gap, x, y, z, nx: ox, ny: oy, nz: oz } = touch
+  const moving = 'spin' in obstacle ? obstacle : undefined
+  const { x: nx, y: ny, z: nz } = toWay(car, ox, oy, oz, way), { x: rx, y: ry, z: rz } = toWay(car, x, y - centre, z, spot)
+  const vx = car.vx + flight.wy * rz - flight.wz * ry - (moving?.vx ?? 0)
+  const vy = car.verticalSpeed + flight.wz * rx - flight.wx * rz - (moving?.vy ?? 0)
+  const vz = car.vz + flight.wx * ry - flight.wy * rx - (moving?.vz ?? 0)
+  const closing = Math.max(0, vx * nx + vy * ny + vz * nz)
+  const slideX = vx - closing * nx, slideY = vy - closing * ny, slideZ = vz - closing * nz, sliding = Math.hypot(slideX, slideY, slideZ)
+  const kind: Kind = kinds[obstacle.kind], tier = crashTier(closing, sliding), ahead = -z
+  const again = car.touching === obstacle.id && !moving && goesOn(car, tier)
+  car.touching = obstacle.id
+  car.touchAge = 0
+  let done: OutcomeId = 'hold', seed = 0
+  if (again) {
+    const contact = car.contacts[car.contacts.length - 1]
+    contact.toAhead = ahead
+    contact.toRight = x
+    contact.sliding = sliding
+  } else {
+    const pace = sliding || 1, reach = obstacle.radius
+    // The heights on the car that the stone covers beside the point of contact.
+    const bottom = Math.max(Math.min(low.y, high.y) - reach, y - .35), top = Math.min(Math.max(low.y, high.y) + reach, y + .35)
+    toCarWay(car, slideX, slideY, slideZ)
+    const contact = record(car, obstacle, {
+      ahead, right: x, up: y, zone: zoneAt(ahead, x), bottom, top, closing, sliding,
+      slideAhead: aside.z / pace, slideRight: -aside.x / pace, normalAhead: -oz, normalRight: ox, tier,
+    })
+    done = outcomeOf(contact)
+    seed = contact.seed
+    if (gave(done)) {
+      // It leaves the way the car goes. What is hit from above is swept along.
+      const along = Math.hypot(nx, nz) > .3 ? Math.hypot(nx, nz) : 0, pace = Math.hypot(car.vx, car.vz) || 1
+      uproot(car, obstacle, contact, done, along ? nx / along : car.vx / pace, along ? nz / along : car.vz / pace, slideX, slideZ)
+    }
+  }
+  const gives = gave(done)
+  const bounce = closing > .6 && !gives ? kind.restitution : 0
+  const loose = gives || moving ? hatchMass / kind.mass : 0
+  const blow = (gives ? feltShare(closing) : 1) * (1 + bounce) * closing / (yieldAt(car, rx, ry, rz, nx, ny, nz) + loose)
+  const rub = sliding > 0 ? Math.min(friction * blow, sliding) / sliding : 0
+  // The stone goes away under the car. It must not work like a ramp.
+  const pace = Math.hypot(vx, vz), rise = -blow * ny - rub * slideY, light = gives || moving
+  push(car, rx, ry, rz, -blow * nx - rub * slideX, light ? Math.min(rise, liftOf(.8 * pace)) : rise, -blow * nz - rub * slideZ, light ? .25 : 1)
+  if (!again && light) {
+    // Coming out of the ground it heaves up whatever is above it.
+    const up = raise(car, kind.lift * liftOf(Math.max(closing, .6 * pace))) * (ry < .2 ? 1 : .3)
+    push(car, rx, ry, rz, 0, up, 0, .16 * (.8 + .4 * detail(seed, 0, 20)))
+  }
+  if (moving) knock(car, moving, blow * hatchMass / kind.mass, nx, nz, x, ox, closing, seed)
+  // What holds pushes the car out.
+  if (!gives && !moving && gap < 0) {
+    flight.x += gap * nx
+    flight.y += gap * ny
+    flight.z += gap * nz
+  }
+}
+
+const aside: Place = { x: 0, y: 0, z: 0 }
+// A direction in the world as the car sees it.
+function toCarWay(car: Body, x: number, y: number, z: number) {
+  const { flight } = car
+  toCar(car, flight.x + x, flight.y + y, flight.z + z, aside)
+  aside.y -= centre
+}
+
+// Look for everything that the flying car runs into where it is now.
+function meetAloft(car: Vehicle) {
+  const body = car as Body
+  for (const obstacle of near) if (!struckOut(body, obstacle) && meets(body, obstacle)) strikeAloft(body, obstacle)
+}
+
+// Move the car through one tick off its wheels. It covers its way in steps so short that no edge of it can jump over a stone.
+export function fly(car: Body, dt: number) {
+  car.touchAge += dt
+  const { flight } = car
+  if (flight.asleep) return
+  const way = Math.hypot(car.vx, car.verticalSpeed, car.vz) * dt, margin = 2.6 + way
+  near.length = 0
+  car.obstacles.near(flight.x, flight.z, margin, near)
+  // A rare flight keeps clear of the car until it lands.
+  for (const body of car.loose) if (body.ghost <= 0 && !body.flight && Math.hypot(body.x - flight.x, body.z - flight.z) < margin + 1) near.push(body)
+  if (near.length) stepFlight(car, dt, Math.max(1, Math.ceil(way / .1)), meetAloft)
+  else stepFlight(car, dt)
 }
 
 // Move the car through one tick of its own motion, from `x`, `z` and `from` to where the driving model wants it.
@@ -640,6 +846,7 @@ export function collide(car: Body, x: number, z: number, from: number, dt: numbe
   for (const body of car.loose) if (body.ghost <= 0 && Math.hypot(body.x - x, body.z - z) < margin + 1) near.push(body)
   if (!near.length) return
   let heading = from, left = 1, touched = false
+  toss.up = toss.pitch = toss.roll = 0
   // The world keeps the direction of travel while the heading changes under it.
   const face = (angle: number) => {
     car.sideslip += car.heading - angle
@@ -681,4 +888,9 @@ export function collide(car: Body, x: number, z: number, from: number, dt: numbe
   face(heading)
   car.point = [x, z]
   car.forwardSpeed = Math.sign(car.forwardSpeed) * car.speed * Math.cos(car.sideslip)
+  if (!toss.up) return
+  car.verticalSpeed += toss.up
+  car.pitchRate += toss.pitch
+  car.rollRate += toss.roll
+  if (toss.up > launching) takeOff(car)
 }

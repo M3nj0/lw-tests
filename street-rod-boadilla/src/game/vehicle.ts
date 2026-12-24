@@ -3,15 +3,25 @@ import { createRallyCar, tailpipes, type Scratch, type SootArea } from '../rally
 import type { TrackPoint } from '../track.ts'
 import { angleBetween } from './chase.ts'
 import type { Drive } from './course.ts'
+import { centre } from './chassis.ts'
 import { foldedDrop, foldedReach } from './dynamics.ts'
 
 type Ground = (x: number, z: number) => number
+
+const angles = new THREE.Euler()
+// The hatch faces local -Z. Positive pitch raises its nose, positive roll its right side.
+function turnOf({ flight, heading, pitch, roll }: Drive, out: THREE.Quaternion) {
+  if (flight?.flying) return out.set(flight.qx, flight.qy, flight.qz, flight.qw)
+  return out.setFromEuler(angles.set(pitch, -Math.PI / 2 - heading, roll, 'YXZ'))
+}
 
 export function capturePose(drive: Drive) {
   const { point, bodyY, pitch, roll, heading, steering, wheels } = drive
   return {
     x: point[0], z: point[1], bodyY, pitch, roll, heading, steering, shudder: drive.shudder, frontDrop: drive.frontDrop ?? 0,
     wheels: wheels.map(({ offset, spin }) => ({ offset, spin })),
+    // Off its wheels the car can point anywhere, which three angles cannot follow without a jump.
+    flying: drive.flight?.flying ?? false, turn: turnOf(drive, new THREE.Quaternion()),
   }
 }
 
@@ -47,10 +57,43 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   geometry.setAttribute('color', colors)
   const shadow = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
   car.group.add(shadow)
-  const shadowPoint = new THREE.Vector3()
+  const shadowPoint = new THREE.Vector3(), now = new THREE.Quaternion(), across = new THREE.Vector3()
+  const outline = Float32Array.from(positions.array), inverse = new THREE.Matrix4(), along = new THREE.Vector3(), upward = new THREE.Vector3()
   let departureSpin = 0
 
+  // The shadow of a car that hangs at any angle: the outline of its box on the ground, softer the higher it is.
+  function castShadow() {
+    const { matrixWorld, quaternion } = car.group
+    const middle = shadowPoint.set(0, centre + .2, 0).applyMatrix4(matrixWorld), mx = middle.x, my = middle.y, mz = middle.z
+    const surface = shadowGround(mx, mz)
+    shadow.visible = Number.isFinite(surface)
+    if (!shadow.visible) return
+    along.set(0, 0, -1).applyQuaternion(quaternion)
+    upward.set(0, 1, 0).applyQuaternion(quaternion)
+    // Standing on its nose, the car shows its roof to the sun.
+    const lying = Math.hypot(along.x, along.z)
+    const flat = lying > .1 ? along : upward, long = Math.hypot(flat.x, flat.z) || 1, dx = flat.x / long, dz = flat.z / long
+    across.set(1, 0, 0).applyQuaternion(quaternion)
+    const reach = (x: number, z: number) => 2.05 * Math.abs(along.x * x + along.z * z) + .66 * Math.abs(upward.x * x + upward.z * z) + .91 * Math.abs(across.x * x + across.z * z)
+    const height = Math.max(0, my - surface - centre), blur = 1.12 + .1 * height
+    const length = reach(dx, dz) * blur / 2.275, width = reach(-dz, dx) * blur / 1.175
+    shadow.material.opacity = 1 / (1 + height * .8)
+    inverse.copy(matrixWorld).invert()
+    for (let i = 0; i < positions.count; i++) {
+      const a = -outline[3 * i + 2] * length, b = outline[3 * i] * width, x = mx + a * dx - b * dz, z = mz + a * dz + b * dx
+      const floor = shadowGround(x, z)
+      shadowPoint.set(x, (Number.isFinite(floor) ? floor : surface) + .02, z).applyMatrix4(inverse)
+      positions.setXYZ(i, shadowPoint.x, shadowPoint.y, shadowPoint.z)
+    }
+    warped = true
+    positions.needsUpdate = true
+    geometry.computeBoundingSphere()
+  }
+
+  let warped = false
   function updateShadow() {
+    if (warped) positions.array.set(outline)
+    warped = false
     const { x, y, z } = car.group.position
     const surface = shadowGround(x, z)
     shadow.visible = Number.isFinite(surface)
@@ -171,9 +214,10 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
       const heading = previous.heading + angleBetween(previous.heading, drive.heading) * fraction
       const { group, wheels } = car
       group.position.set(blend(previous.x, drive.point[0]), blend(previous.bodyY, drive.bodyY), blend(previous.z, drive.point[1]))
-      // The hatch faces local -Z. Positive pitch raises its nose, positive roll its right side.
       const rock = reducedMotion ? 0 : .012 * blend(previous.shudder ?? 0, drive.shudder ?? 0)
-      group.rotation.set(blend(previous.pitch, drive.pitch) + rock, -Math.PI / 2 - heading, blend(previous.roll, drive.roll), 'YXZ')
+      const aloft = previous.flying || drive.flight?.flying
+      if (aloft) group.quaternion.slerpQuaternions(previous.turn, turnOf(drive, now), fraction)
+      else group.rotation.set(blend(previous.pitch, drive.pitch) + rock, -Math.PI / 2 - heading, blend(previous.roll, drive.roll), 'YXZ')
       group.up.set(0, 1, 0).applyQuaternion(group.quaternion)
       car.setSteering(blend(previous.steering, drive.steering))
       splay(blend(previous.frontDrop ?? 0, drive.frontDrop ?? 0) / foldedDrop)
@@ -184,7 +228,8 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
         axle.rotation.x = departureSpin + blend(from.spin, to.spin)
       })
       group.updateMatrixWorld(true)
-      updateShadow()
+      if (aloft) castShadow()
+      else updateShadow()
       return heading
     },
     anchor(point: readonly [number, number, number], target: THREE.Vector3) {

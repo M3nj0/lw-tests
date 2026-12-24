@@ -22,6 +22,11 @@ export function stageImpact(zone: Zone, kmh: number, radius: number) {
   return { speed: closing, sideslip: 0, reverse, ahead: (reverse ? -1 : 1) * (footprint.length + radius + closing * lead), right }
 }
 
+// Six bollards in a row down the middle of the way, as far apart as those at the palace.
+export function stageRow(kmh: number, radius: number, count = 6) {
+  return Array.from({ length: count }, (_, i) => ({ ahead: footprint.length + radius + .25 * kmh / 3.6 + i * 1.8, right: .12 }))
+}
+
 // The place on the last leg of the track that lies `before` metres ahead of its first bollard, and the way the track runs there.
 export function approach(legs: readonly { lengthMeters: number; sample(distance: number): { point: TrackPoint; direction: TrackPoint } }[],
   bollards: readonly { point: readonly [number, number] }[], before = 60) {

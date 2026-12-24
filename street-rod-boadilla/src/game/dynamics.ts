@@ -1,7 +1,8 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { collide, createCrashState, gyration, setVelocity, stepLoose, type Obstacles } from './collision.ts'
+import { collide, createCrashState, fly, gyration, setVelocity, stepLoose, type Obstacles } from './collision.ts'
+import { createFlight, landed, takeOff } from './chassis.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
@@ -24,6 +25,8 @@ const pull = { push: 1, drag: 3 }
 export const foldedDrop = .113
 // How far it also moves outward, so the chase camera sees it beside the car.
 export const foldedReach = .7
+// From this many metres off the ground the springs hand over a car that still climbs, in m/s, or that hangs askew, in radians.
+const jump = { height: .35, climb: 2, lean: .4 }
 // The tyres gather the car within a tenth of a second, so the turn from a kerb has to be sharper than its lever to show.
 const kerbKick = 3.6
 
@@ -52,6 +55,7 @@ export function createMotion(point: TrackPoint, heading: number, ground: Elevati
     failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, combos: 0, comboPlan: 0, held: 0, heldFor: 0, extras: 0, extraPlan: 0, cylinders: 4, missPhase: 0,
     seized: false,
     ...createCrashState(seed, obstacles),
+    flight: createFlight(),
   }
 }
 
@@ -238,6 +242,26 @@ function mountKerb(car: Motion, dt: number) {
   car.grip = Math.min(car.grip, 1 - .5 * clamp(push / 40000))
 }
 
+// How fast a wheel without a load turns: with the engine, or on by itself.
+function idle(car: Motion, input: DriveInput, forward: number) {
+  return car.gear === 0 || input.clutch ? forward : (car.gear < 0 ? -1 : 1) * car.rpm / lockedRpm(1, car.gear)
+}
+
+// A tick off the wheels. The pedals reach the engine and nothing else.
+function soar(car: Motion, input: DriveInput, dt: number) {
+  const [fromX, fromZ] = car.point
+  powertrain(car, input, 0, false, dt)
+  if (car.cylinders < 4 && !car.engineFailed) misfire(car, dt)
+  car.steering += (-input.steer * radians * steering[0][1] - car.steering) * (1 - Math.exp(-dt / .12))
+  car.rearSlide *= Math.exp(-dt / .16)
+  const turned = idle(car, input, car.forwardSpeed) * dt / radius
+  for (const wheel of car.wheels) if (!(input.handbrake && wheel.ahead < 0)) wheel.spin -= turned
+  car.skid = 0
+  fly(car, dt)
+  if (car.loose.length) stepLoose(car, dt)
+  return Math.hypot(car.point[0] - fromX, car.point[1] - fromZ)
+}
+
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   if (car.held && (car.heldFor -= dt) <= 0) blowEngine(car, car.held, car.failureSeverity)
   if (car.failures) car.failureAge += dt
@@ -273,12 +297,13 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
     car.speed += 2
   }
   const splayed = car.frontDrop > 0
-  const { speed, heading, sideslip } = car
   if (!car.engineFailed && car.failures & endingMask && car.failureAge >= engineLife(car.failures, car.failureSeed)) {
     car.engineFailed = true
     car.throttle = car.clutch = 0
     car.limiterCut = false
   }
+  if (car.flight.flying && !landed(car)) return soar(car, input, dt)
+  const { speed, heading, sideslip } = car
   // Integrate speed along the current path. A direction change has to pass
   // through zero, even when the opposite gear engages at a crawl.
   const sign = (speed > 0 ? car.forwardSpeed : car.gear) < 0 ? -1 : 1
@@ -314,8 +339,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const skidScale = clamp((speed - 2) / 4)
   for (const wheel of car.wheels) {
     if (!wheel.load) {
-      const unloaded = car.gear === 0 || input.clutch ? sign * forward : gearSign * car.rpm / lockedRpm(1, car.gear)
-      wheel.spin -= unloaded * dt / radius
+      wheel.spin -= idle(car, input, sign * forward) * dt / radius
       wheel.slip = wheel.skid = 0
       continue
     }
@@ -394,8 +418,16 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   collide(car, fromX, fromZ, heading, dt)
   if (car.loose.length) stepLoose(car, dt)
   const travel = Math.hypot(car.point[0] - fromX, car.point[1] - fromZ)
+  // A blow has thrown it off its wheels.
+  if (car.flight.flying) return travel
   // Keep the arcade cornering boost out of the body's roll torque.
   stepSuspension(car, car.point, car.heading, travel, sign * gained / dt, clamp(lateral, -14, 14), dt)
+  // A real jump, off a crest or a kerb. An engine that blows up under the car keeps its own flight.
+  if (car.airborne && !car.failures) {
+    let below = 0
+    for (const wheel of car.wheels) below += wheel.height / 4
+    if (car.bodyY - below > jump.height && (car.verticalSpeed > jump.climb || Math.max(Math.abs(car.pitch), Math.abs(car.roll)) > jump.lean)) takeOff(car)
+  }
   if (car.kerbX || car.kerbZ) mountKerb(car, dt)
   car.skid = 0
   for (const wheel of car.wheels) {

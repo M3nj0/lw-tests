@@ -63,7 +63,7 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
   }
 }
 
-type Suspension = ReturnType<typeof createSuspension>
+export type Suspension = ReturnType<typeof createSuspension>
 
 // What the suspension wants to know of an impact. A contact of a collision has all of it.
 export type Blow = {

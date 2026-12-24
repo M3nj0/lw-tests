@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { kinds, type Contact, type CrashTier, type Kind, type Loose, type OutcomeId } from './collision.ts'
+import { outcomeOf, type Contact, type CrashTier, type Loose, type OutcomeId } from './collision.ts'
 import type { Drive } from './course.ts'
 import type { Scratch } from '../rally-car.ts'
 import type { Beat } from './chase.ts'
@@ -33,10 +33,6 @@ type Moved = {
   target?: THREE.Quaternion; age: number  // of a leaning one, and the seconds since it was pushed over
   half: number
   bounces: number; knocks: number         // seen so far
-}
-
-export function outcomeOf({ kind, outcome }: Contact): OutcomeId {
-  return (kinds[kind] as Kind).outcomes.find(({ bit }) => bit === outcome)!.id
 }
 
 // How deep and how high up a contact marks the car. `slid` metres of the slide are still unknown when it begins.

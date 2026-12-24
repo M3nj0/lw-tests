@@ -19,6 +19,8 @@ export type LabHost = {
   visitSurface(id: SurfaceId): void
   visitKerb(angle: number): void // degrees between the car and the kerb
   impact(zone: Zone, kmh: number, plan?: number): void // plant a bollard and drive into it. `plan` forces its outcome
+  vault(kmh: number): void // plant six bollards in a row and drive through them
+  rightCar(): void
   showColliders(on: boolean): void
   stats(): { particles: number; debris: number; calls: number }
 }
@@ -76,6 +78,10 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         <div class="srb-failure-lab-buttons">${rares.map(({ id, bit }) => `
           <button type="button" data-lab="impact" data-zone="front" data-kmh="${stageSpeeds.wreck}" data-plan="${bit}">Rare: ${id}</button>`).join('')}
         </div>
+        <div class="srb-failure-lab-buttons">${[90, 150, 220].map(kmh => `
+          <button type="button" data-lab="vault" data-kmh="${kmh}">Six bollards at ${kmh}</button>`).join('')}
+          <button type="button" data-lab="right">Put the car back on its wheels</button>
+        </div>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
         <button type="button" data-lab="repair">Repair engine</button>`)}
@@ -115,9 +121,11 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
     const armed = drive.failurePlan && `\nArmed: ${outcomesIn(drive.failurePlan).map(({ id }) => id).join(', ')}`
     const contact = drive.contacts.at(-1)
     const crash = contact && `\nContact ${contact.serial}: ${describe(contact)}`
+    const { flying, asleep, altitude, launches } = drive.flight, degrees = (angle: number) => (angle * 180 / Math.PI).toFixed(0)
+    const pose = `\n${asleep ? 'Lying still' : flying ? 'Off its wheels' : 'On its wheels'} · ${altitude.toFixed(2)} m up · roll ${degrees(drive.roll)}°, pitch ${degrees(drive.pitch)}° · ${launches} launches`
     const [fl, fr, rl, rr] = drive.wheels.map(({ surface }) => surfaces[surface].id)
     const { particles, debris, calls } = host.stats()
-    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
+    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
   }
 
   function act(button: HTMLButtonElement) {
@@ -175,6 +183,12 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         break
       case 'impact':
         host.impact(button.dataset.zone as Zone, Number(button.dataset.kmh), Number(button.dataset.plan ?? 0))
+        break
+      case 'vault':
+        host.vault(Number(button.dataset.kmh))
+        break
+      case 'right':
+        host.rightCar()
         break
       case 'boom':
         host.boom(Number(button.dataset.strength))
