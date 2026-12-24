@@ -13,7 +13,7 @@ Choose **Calentar** to practice or **Competir** to race. Select **track 1** to s
 | Hold left mouse, move and release | Grab the shifter and disengage the clutch, then select the indicated gear on release. |
 | **Escape** | Return to the mode menu from selection or driving |
 
-The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The knob snaps into the indicated gear once you move past halfway along a slot. Release to engage it, or release on the crossbar to select neutral.
+The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
 
 For **2 → 3**, sweep up and slightly right. The middle column catches the lever as you cross neutral, even on a diagonal. A straight upward pull goes from second to first. For **4 → 5**, sweep up and right into the outer column. Mouse travel stays the same at every window size.
 
