@@ -1,7 +1,7 @@
 // One show for each outcome of a failure, and the pieces they are made of. Presentation only.
 import * as THREE from 'three'
 import { anchors, type SootArea } from '../rally-car.ts'
-import { comboBit, oilFlood } from './combos.ts'
+import { comboBit, oilFlood, ringsEnd } from './combos.ts'
 import type { Beat } from './chase.ts'
 import type { Debris } from './debris.ts'
 import type { Drive } from './course.ts'
@@ -313,13 +313,14 @@ const smokeScreen: Show = {
   frame(context, age, seconds) {
     const { drive, sound, outlets, stream, backward, random } = context
     const thin = { drive, particles: stream, backward, random }
-    const end = pouring(drive)
+    // After smoke rings the screen comes later, so that they are seen.
+    const start = drive.combos & comboBit.smokeRings ? ringsEnd : 0, end = pouring(drive) + start
     // At speed the car drags its smoke along. Otherwise the camera would pass it before it spreads.
     const fast = Math.min(1, drive.speed / 15)
     const carried = .2 + .7 * fast
     const white = { r: .92, g: .92, b: .92, size: .3 + .6 * fast, life: 3.2, drag: 2 - fast, lift: .25 }
     for (const outlet of outlets) {
-      for (let i = born(45, 0, end, age, seconds); i > 0; i--) {
+      for (let i = born(45, start, end, age, seconds); i > 0; i--) {
         exhale(thin, outlet, carried, 2 + 2 * random(), 0, { ...white, alpha: .5, grow: 2.6 + 1.2 * fast + .6 * random() }, random() * seconds, .4 + .8 * fast)
       }
       for (let i = born(6, end, end + 8, age, seconds); i > 0; i--) {

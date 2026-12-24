@@ -134,6 +134,15 @@ test('the machine gun fires at once and again at each lift of the throttle, unti
   assert.ok(of('heat').some(({ args }) => args[0] > .6), 'the pipes glow')
 })
 
+test('smoke rings leave before the smoke screen and reach the camera', () => {
+  const { of } = play('smokeRings', 4)
+  const white = of('particle').filter(({ args: [p] }) => p.b > .9)
+  const ring = white.filter(({ args: [p] }) => p.alpha === .85)
+  assert.ok(ring.length >= 90 && ring.length <= 150 && ring.length % 30 === 0)
+  assert.ok(ring.every(({ age, args: [p] }) => age < 1.5 && p.vx < 100 / 3.6 - 5))
+  assert.ok(Math.min(...white.filter(({ args: [p] }) => p.alpha !== .85).map(({ age }) => age)) > 1.85)
+})
+
 test('every combo ends clean after a reset and stays inside the pools', () => {
   for (const { id } of combos) {
     const { effects, of } = play(id, 3)

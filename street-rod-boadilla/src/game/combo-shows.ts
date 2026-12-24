@@ -1,5 +1,5 @@
 import { anchors } from '../rally-car.ts'
-import { oilFlood, type ComboId } from './combos.ts'
+import { oilFlood, ringsEnd, type ComboId } from './combos.ts'
 import { emitSparks } from './exhaust.ts'
 import { exhale, explode, flameJet, launch, paint, reached, sparks, spot, type Show, type ShowContext } from './failure-shows.ts'
 
@@ -169,7 +169,33 @@ function machineGun(): Show {
   }
 }
 
+// The bang blows the white smoke out in big rings, and the camera flies through them.
+const smokeRings: Show = {
+  start(context) { context.beat({ push: -1.5, look: .5, attack: .2, hold: 1.8, release: 1.2 }) },
+  frame(context, age, seconds) {
+    const { drive, sound, outlets, backward, particles, param } = context
+    const [left, right] = outlets
+    for (let ring = 0; ring < 3 + Math.floor(3 * param(1)); ring++) {
+      if (!reached(.15 + .3 * ring, age, seconds)) continue
+      sound.bang({ crack: 0, thump: .6, decay: .07 })
+      context.shake(.2)
+      const level = Math.hypot(backward.x, backward.z) || 1
+      const sx = -backward.z / level, sz = backward.x / level
+      for (let i = 0; i < 30; i++) {
+        const angle = i * Math.PI / 15, aside = Math.cos(angle), up = Math.sin(angle)
+        particles.emit({
+          x: (left.x + right.x) / 2 + sx * aside * .45, y: left.y + .45 + up * .45, z: (left.z + right.z) / 2 + sz * aside * .45,
+          vx: drive.vx + backward.x * 6 + sx * aside * 1.7, vy: 1.7 + up * 1.7, vz: drive.vz + backward.z * 6 + sz * aside * 1.7,
+          r: .95, g: .95, b: .95, alpha: .85, size: .3, grow: .85, life: 1.7, drag: .08,
+        })
+      }
+    }
+    return age < ringsEnd
+  },
+}
+
 export const comboShows: Record<ComboId, Show> = {
+  smokeRings,
   // These remember what they did, so every failure gets its own.
   get oilFire() { return oilFire() },
   get machineGun() { return machineGun() },
