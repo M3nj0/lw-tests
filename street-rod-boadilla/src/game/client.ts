@@ -150,7 +150,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     options.querySelector<HTMLButtonElement>('.srb-game-options-back')!.addEventListener('click', () => {
       if (optionsReturnToLab) {
         options.hidden = true
-        root.querySelector<HTMLButtonElement>('.srb-failure-lab-toggle')?.focus({ preventScroll: true })
+        canvas.focus({ preventScroll: true })
       } else showModes(true)
     }, { signal: active })
     for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
@@ -360,7 +360,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         if (!options.hidden) {
           if (optionsReturnToLab) {
             options.hidden = true
-            root.querySelector<HTMLButtonElement>('.srb-failure-lab-toggle')?.focus({ preventScroll: true })
+            canvas.focus({ preventScroll: true })
           } else showModes(true)
         }
         else if (phase === 'track') showModes(true)
