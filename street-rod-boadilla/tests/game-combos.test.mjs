@@ -188,6 +188,18 @@ test('the exhaust cannon shoots the pipes past the camera once', () => {
   assert.equal(of('scrape').length, 0)
 })
 
+test('steam puts the fire out, and in about half of the cases it comes back', () => {
+  let returned = 0
+  for (let seed = 1; seed <= 40; seed++) {
+    const { of } = play('fireOut', 9, { seed })
+    const heat = (from, to) => Math.max(0, ...of('fire').filter(({ age, args }) => args.length === 1 && age > from && age < to).map(({ args }) => args[0]))
+    assert.ok(heat(2, 3.5) > .9 && heat(3.8, 6.9) === 0)
+    assert.equal(of('ball').length, heat(7.1, 9) > .5 ? 1 : 0)
+    returned += of('ball').length
+  }
+  assert.ok(returned > 8 && returned < 32, `${returned}`)
+})
+
 test('every combo ends clean after a reset and stays inside the pools', () => {
   for (const { id } of combos) {
     const { effects, of } = play(id, 3)

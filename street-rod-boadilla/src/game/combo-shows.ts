@@ -3,7 +3,7 @@ import { oilFlood, ringsEnd, type ComboId } from './combos.ts'
 import { emitSparks } from './exhaust.ts'
 import { failureMoment } from './failure.ts'
 import type { Flying } from './props.ts'
-import { exhale, explode, flameJet, fling, geyserFlow, launch, paint, reached, shows, sparks, spot, torch as burnPiece, type Show, type ShowContext } from './failure-shows.ts'
+import { born, burn, exhale, explode, flameJet, fling, geyserFlow, launch, paint, reached, shows, sparks, spot, torch as burnPiece, type Show, type ShowContext } from './failure-shows.ts'
 
 // A line of fuel or oil behind the car. It lights where a front of flame passes over it.
 function fuelLine(track: number, half: number) {
@@ -344,8 +344,49 @@ const exhaustCannon: Show = {
   },
 }
 
+// The fire bursts the radiator, and the steam puts it out. Sometimes it does not.
+const doused = 3.6, flare = 7
+const fireOut: Show = {
+  start(context) { shows.engineFire!.start!(context) },
+  frame(context, age, seconds) {
+    const { drive, sound, car, particles, stream, random, param, side } = context
+    const returns = param(1) < .5
+    const spread = (reach: number) => (random() * 2 - 1) * reach
+    if (reached(1.6, age, seconds)) car.setSoot('front')
+    if (reached(doused, age, seconds)) {
+      shows.geyser!.start!(context)
+      const { x, y, z } = car.anchor(anchors.engine, spot)
+      for (let i = 0; i < 55; i++) particles.emit({
+        x: x + spread(.8), y, z: z + spread(.8), ...launch(drive, .9, spread(4), 1 + 4 * random(), spread(3)),
+        r: .95, g: .95, b: .95, alpha: .6, size: .6, grow: 3.2 + random(), life: 1.6 + random(), drag: 1.8, lift: .5,
+      })
+    }
+    if (returns && reached(flare, age, seconds)) {
+      explode(context, 1, { push: -1.2, fov: 4, roll: .05 * side, attack: .05, hold: .5, release: 1 })
+      const { x, y, z } = car.anchor(anchors.engine, spot)
+      context.fireballs.ignite({ x, y: y + .4, z, radius: 1.2, life: .9, vx: drive.vx, vz: drive.vz })
+    }
+    const heat = age < doused ? Math.min(1, age / 1.4) : returns && age > flare ? Math.max(.15, 1 - (age - flare) / 14) : 0
+    if (heat) {
+      burn(context, heat, seconds, [anchors.cowl, ...anchors.arches])
+      sound.fire(heat)
+    } else sound.fire(0)
+    if (age >= doused && !(returns && age > flare)) {
+      const since = age - doused
+      geyserFlow(context, since, seconds, 1.4)
+      sound.steam(Math.max(.15, 1 - since / 10))
+      // The wet, hot nose goes on steaming at both sides.
+      for (let i = born(26, .3, 14, since, seconds); i > 0; i--) stream.emit({
+        ...car.anchor([spread(.9), .9, -1.4], spot), ...launch(drive, .9, spread(1), 1.6 + random(), 0),
+        r: .9, g: .9, b: .9, alpha: .4, size: .4, grow: 2, life: 1.6, drag: 1.4, lift: .5,
+      })
+    }
+    return true
+  },
+}
+
 export const comboShows: Record<ComboId, Show> = {
-  smokeRings, pressureCooker, exhaustCannon,
+  smokeRings, pressureCooker, exhaustCannon, fireOut,
   // These remember what they did, so every failure gets its own.
   get oilFire() { return oilFire() },
   get machineGun() { return machineGun() },

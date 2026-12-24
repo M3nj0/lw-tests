@@ -63,6 +63,7 @@ Some failures react to each other, and then you see something that neither does 
 - **Fuse (rare).** The tank leaks a line of fuel, and the flame races up the road until it reaches the car.
 - **Torch.** The wind blows the engine fire over the roof in one long flame, until the burning bonnet tears off.
 - **Exhaust cannon.** The backfire shoots the loose exhaust off the car, right past the camera.
+- **Fire out, or not.** The fire bursts the radiator and the steam puts it out. Sometimes it comes back.
 
 After a failure, steer and brake while the car coasts, or return to the menu and select the track again.
 
