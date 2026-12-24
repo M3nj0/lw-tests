@@ -1,0 +1,73 @@
+name: Deploy Street Rod Boadilla
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: street-rod-boadilla-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and publish the game
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: street-rod-boadilla
+
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: street-rod-boadilla/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build the static game
+        run: npm run game:build
+
+      - name: Publish to Nginx
+        env:
+          DEPLOY_KEY: ${{ secrets.STREET_ROD_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/key"
+          printf '%s\n' '[74.208.72.196]:22022 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ7T4RN/JSFJQiequgUwrK5Murf577yfKMUGo1l/DNh3' > "$ssh_dir/known_hosts"
+          tar -czf - -C dist-game . |
+            ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$ssh_dir/known_hosts" -o ConnectTimeout=15 \
+              -i "$ssh_dir/key" -p 22022 streetrod-deploy@74.208.72.196 "$GITHUB_SHA"
+
+      - name: Verify the public release
+        run: |
+          set -euo pipefail
+          site=http://74.208.72.196/game
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$site")
+          test "$status" = 308
+          revision=$(curl --fail --silent --show-error "$site/revision.txt")
+          test "$revision" = "$GITHUB_SHA"
+          curl --fail --silent --show-error "$site/" | grep 'Street Rod Boadilla'
+          curl --fail --silent --show-error "$site/map-manifest.json" -o "$RUNNER_TEMP/street-rod-map.json"
+          pack=$(node -p "require(process.env.RUNNER_TEMP + '/street-rod-map.json').packs[0].sha256")
+          curl --fail --silent --show-error --head "$site/map/$pack.bin"
