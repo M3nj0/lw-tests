@@ -6,6 +6,7 @@ import { angleIds, angles, clearView, isPost, type AngleId, type Point, type Set
 import { createObstacles } from './collision.ts'
 import type { Drive } from './course.ts'
 import { detail } from './random.ts'
+import { felling } from './wreck.ts'
 
 // A moment of slow motion, in real seconds: it eases in, holds and eases out.
 type Dip = { age: number; hold: number; depth: number }
@@ -49,7 +50,8 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
   const left: Way = { angle: 0, radius: 0, height: 0, high: 0 }
   const subject: Subject = { x: 0, y: 0, z: 0, noseX: 1, noseY: 0, noseZ: 0, speed: 0, struck: false, post: false, gave: false, hitX: 0, hitZ: 0, run: 0 }
   const scene = { obstacles: createObstacles(), gone: [] as readonly number[], ground }
-  const tried: AngleId[] = [], fallen = { x: 0, z: 0, radius: 0 }
+  const tried: AngleId[] = [], crown = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0 }))
+  let leafy = 0 // metres, the radius of the crown of a tree that comes down across the car, or 0
 
   function dip(hold: number, to: number) {
     // The one that has finished, or the one that is nearest to its end.
@@ -65,14 +67,24 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
     home = rate = 1
   }
 
+  // Whether the crown of the tree that comes down is around a point or between it and the car. It counts as it will lie, from the crack on,
+  // so that the camera does not wait where the tree falls.
+  function buried(at: Point) {
+    if (!leafy) return false
+    const dx = subject.x - at.x, dy = subject.y - at.y, dz = subject.z - at.z, long = dx * dx + dy * dy + dz * dz || 1
+    for (const { x, y, z } of crown) {
+      const share = ((x - at.x) * dx + (y - at.y) * dy + (z - at.z) * dz) / long
+      if (Math.hypot(x - at.x, y - at.y, z - at.z) < leafy + .5) return true
+      // Leaves that lie behind the middle of the car hide nothing.
+      if (share > 0 && share < 1 && Math.hypot(at.x + share * dx - x, at.y + share * dy - y, at.z + share * dz - z) < leafy) return true
+    }
+    return false
+  }
+
   // The middle of the car and both of its ends.
   function sees(at: Point) {
     const { x, y, z, noseX, noseY, noseZ, run } = subject
-    if (fallen.radius) {
-      // The crown of a tree that lies beside the car.
-      const dx = x - at.x, dz = z - at.z, share = clamp(((fallen.x - at.x) * dx + (fallen.z - at.z) * dz) / (dx * dx + dz * dz || 1))
-      if (at.y < 6 && Math.hypot(at.x + share * dx - fallen.x, at.z + share * dz - fallen.z) < fallen.radius) return false
-    }
+    if (buried(at)) return false
     return clearView(scene, at, x, y + .2, z, run) && clearView(scene, at, x + 1.5 * noseX, y + .2 + 1.5 * noseY, z + 1.5 * noseZ, run)
       && clearView(scene, at, x - 1.5 * noseX, y + .2 - 1.5 * noseY, z - 1.5 * noseZ, run)
   }
@@ -150,7 +162,7 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
       left.high = high
       for (let i = 1; i < 6; i++) {
         travel(i / 6, chase, trial)
-        if (!clearView(scene, trial, subject.x, subject.y + .4, subject.z, subject.run)) shut++
+        if (buried(trial) || !clearView(scene, trial, subject.x, subject.y + .4, subject.z, subject.run)) shut++
       }
       if (shut >= best) continue
       best = shut
@@ -260,9 +272,14 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
       Object.assign(subject, { x: centre.x, y: centre.y, z: centre.z, noseX: nose.x, noseY: nose.y, noseZ: nose.z, speed: drive.speed })
       scene.obstacles = drive.obstacles
       scene.gone = drive.gone
-      const down = wreck.felled > .3 ? drive.obstacles.get(wreck.obstacle) : undefined, lies = down ? .62 * down.top : 0
-      fallen.radius = down?.crown ?? 0
-      if (down) Object.assign(fallen, { x: down.ax + lies * Math.cos(wreck.fellWay), z: down.az + lies * Math.sin(wreck.fellWay) })
+      const down = wreck.felled ? drive.obstacles.get(wreck.obstacle) : undefined
+      leafy = down?.crown ?? 0
+      if (down && leafy) crown.forEach((leaf, i) => {
+        const up = (.4 + .18 * i) * down.top, along = up * Math.sin(felling.rests)
+        leaf.x = down.ax + along * Math.cos(wreck.fellWay)
+        leaf.y = down.base + up * Math.cos(felling.rests)
+        leaf.z = down.az + along * Math.sin(wreck.fellWay)
+      })
       if (due) {
         const against = wreck.obstacle ? drive.obstacles.get(wreck.obstacle) : undefined
         Object.assign(subject, { struck: against !== undefined, post: against !== undefined && isPost(against.kind), gave: drive.gone.includes(wreck.obstacle), hitX: wreck.x, hitZ: wreck.z, run: against?.run ?? 0 })

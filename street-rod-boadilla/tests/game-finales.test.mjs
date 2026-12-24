@@ -512,6 +512,26 @@ test('a tree snaps and comes down across the car that is wrapped round it, and s
   assert.ok(!wall.wreck.felled && !(wall.wreck.endings & endingBit.wrapAround))
 })
 
+test('the crown of a falling tree never comes down on the camera or in front of it', () => {
+  for (let seed = 1; seed <= 16; seed++) {
+    const drive = staged({ ...post('tree', 8), top: 9, crown: 4 }, 'wrapAround', { seed })
+    let covered = 0, longest = 0, seen = 0
+    filmed(drive, 9, { look({ camera, director, centre }) {
+      const { felled, fellWay, obstacle } = drive.wreck
+      if (!director.angle && !director.returning || felled < .9) return
+      seen++
+      const { ax, az } = drive.obstacles.get(obstacle), eye = camera.position, leaf = new Vector3(), near = new Vector3()
+      // The middle of the leaves, two thirds up the trunk, as it lies in this frame.
+      leaf.set(ax + 6 * Math.sin(felled) * Math.cos(fellWay), 6 * Math.cos(felled), az + 6 * Math.sin(felled) * Math.sin(fellWay))
+      const way = centre.clone().sub(eye), share = Math.min(1, Math.max(0, near.copy(leaf).sub(eye).dot(way) / way.lengthSq()))
+      const hides = leaf.distanceTo(eye) < 3.4 || share < .9 && near.copy(eye).addScaledVector(way, share).distanceTo(leaf) < 3
+      longest = Math.max(longest, covered = hides ? covered + 1 : 0)
+    } })
+    assert.ok(seen > 20, `${seed}: the film shows how it falls`)
+    assert.ok(longest <= 10, `${seed}: the leaves hide the car for ${longest} frames`)
+  }
+})
+
 test('the wall buries the nose, the car goes over from its nose, turns on its roof and folds its wheels', () => {
   const embed = outcome('wall', 'embed')
   const buried = run(staged(wallAt(8), 'buried', { crashPlan: embed }), 3)
