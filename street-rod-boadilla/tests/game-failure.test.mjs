@@ -839,7 +839,7 @@ test('the Hollywood blast plays each step once and in order, however long the fr
     assert.deepEqual(balls.map(({ radius }) => radius), [2.5, 1.4])
     assert.deepEqual(stamps, ['scorch', 'glow', 'ring'])
     assert.deepEqual(soots, ['front'])
-    assert.deepEqual(launches.map(([part]) => part), ['bonnet'])
+    assert.deepEqual(launches.map(([part, { guide }]) => [part, guide.back]), [['bonnet', 3.4]])
     assert.deepEqual(chunks.map(({ part }) => part), blastParts)
     const columns = particles.filter(p => p.size === 1 && p.r < .1).length
     assert.ok(columns > 35 && columns < 45, `${columns}`)

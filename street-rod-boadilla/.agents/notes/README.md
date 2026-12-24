@@ -65,3 +65,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Give a limping engine exactly half and a fifth of its power](2026-12-24-limp-power.md)
 - [Let simultaneous bangs and camera moves finish properly](2026-12-24-failure-review-2.md)
 - [Keep the flash off under reduced motion](2026-12-24-reduced-motion-flash.md)
+- [Guard the HUD and settle the final failure review](2026-12-24-hud-guard.md)

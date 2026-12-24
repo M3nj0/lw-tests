@@ -577,7 +577,7 @@ const hollywood: Show = {
       decals.stamp('ring', x, z, 9, .35)
       car.setSoot('front')
       shower(context, { x, y, z }, drive.failures & (bit.bonnetBlast | bit.engineEject) ? lowerParts : blastParts, 60, 30)
-      fling(context, 'bonnet', { vy: 9, spin: [7, 1, 2], radius: .4 }, 5, 1.5 * side)
+      fling(context, 'bonnet', { vy: 9, spin: [7, 1, 2], radius: .4 }, 3.4, 1.5 * side)
     }
     if (now(start + .17)) {
       const { x, z } = car.anchor([anchors.sump[0], anchors.sump[1], anchors.sump[2] - 1], spot)

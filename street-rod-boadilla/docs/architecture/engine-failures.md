@@ -26,6 +26,7 @@ All new state is flat numbers on `Motion`, so the existing shallow copies in tes
 | `cylinders` | 4, 3 or 2. |
 | `missPhase` | Phase of the missing beat of a limping engine, 0 to 1. |
 | `seized` | Whether the engine holds the driven wheels locked on this tick. Written every tick, read by presentation. |
+| `frontDrop` | Metres the front wheel contacts have come up since `bonnetBlast` folded the wheels, 0 to 0.113. |
 
 `engineFailed` keeps its meaning: the engine is dead. An engine that limps or is still dying has `engineFailed` false. A drive whose `engineFailed` is set by hand with `failures` 0, as one existing test does, behaves exactly as today.
 
@@ -128,7 +129,7 @@ The tyre marks and the squeal follow from each wheel's `skid`, as in a handbrake
 
 ## Dying engines and lost fluids
 
-`smokeScreen` and `geyser` end the engine later. `engineLife` gives the seconds left, 6 to 10 for the smoke screen and 1.5 for the geyser. Until then `engineFailed` stays false, `damage` stays at 1 and the torque fades from 42% of a healthy engine's to nothing. An outcome that ends the engine at once wins over a delay. A drive gets a single failure from `endingMask`, so a dying engine does not fail again on the limiter. A gear forced past twice the maximum revs is the exception: it always brings a new extreme failure.
+`smokeScreen` and `geyser` end the engine later. `engineLife` gives the seconds left, 6 to 10 for the smoke screen and 1.5 for the geyser. Until then `engineFailed` stays false, `damage` stays at 1 and the torque fades from 42% of a healthy engine's to nothing. An outcome that ends the engine at once wins over a delay. A drive gets a single failure from `endingMask`, so a dying engine does not fail again on the limiter. A gear forced past twice the maximum revs is the exception: it brings a new extreme failure once more.
 
 `rodThrow` sprays oil on the rear tyres. For 2.5 to 4 seconds the tail swings wider under steering, through the same slide model as the handbrake. The oil on the road is a [ground ribbon](../../src/game/ground-ribbon.ts), a fading strip that conforms to the driving surface. It fades 30 seconds after it was laid and does not change the grip.
 
@@ -210,7 +211,7 @@ The pieces are recognisable [low-poly engine parts](../../src/game/engine-parts.
 
 ## Explosions
 
-Every outcome that blows something up calls `explode(context, strength, move)` in the [failure effects](../../src/game/failure-effects.ts). It plays the boom, shakes the camera and sends the outcome's own camera move. The shake does not shrink with the severity, so a mild explosion is felt too. Only `puff` and `smokeScreen` go without, because nothing bursts in them. Use `explode` for every new explosion.
+Every outcome that blows something up calls `explode(context, strength, move)` in the [failure effects](../../src/game/failure-effects.ts). It plays the boom, shakes the camera and sends the outcome's own camera move. The shake does not shrink with the severity, so a mild explosion is felt too. Only `puff`, `smokeScreen` and `exhaustDrop` go without, because nothing bursts in them. Use `explode` for every new explosion.
 
 The boom in [sound.ts](../../src/game/sound.ts) adds four layers: a falling sub, a blast of noise that closes down into a roar, crackling debris, and echoes from both sides. The engine and the tyres duck under it for a moment. A smaller explosion during a bigger one only adds its crack. Cracks and bangs that start together keep the loudest of each part.
 

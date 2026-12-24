@@ -552,6 +552,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           // Mend a dead or dying engine first, so the same outcome can play again.
           if (drive.engineFailed || drive.failures & endingMask) repair()
           blowEngine(drive, mask, severity)
+          // An outcome that leaves the engine running must not draw a real failure on the next tick.
+          if (!(drive.failures & endingMask) && drive.damage === 1) drive.damage = 0
         },
         arm(mask) { drive.failurePlan = mask },
         place(kmh, gear) {
