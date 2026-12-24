@@ -10,7 +10,9 @@ Fable designs the work, writes the tickets and reviews. Opus develops and implem
 
 ## Milestone: crashes and explosions
 
-**Status:** the game has no collision detection yet, and the car drives through every object. This milestone is recorded ahead of the work. Crash work starts when the maintainer asks for it. The first part of the milestone is under way: [engine failures](#first-part-engine-failures), the one kind of damage the car already had.
+**Status:** the game has no collision detection yet, and the car drives through every object. This milestone is recorded ahead of the work. Crash work starts when the maintainer asks for it. The first part of the milestone is done: [engine failures](#first-part-engine-failures), the one kind of damage the car already had.
+
+Read the [effects playbook](effects-playbook.md) before designing crash effects. The maintainer closed the first part by asking for a record of how it was developed, as the example for the impacts against lampposts, walls and the rest that he will ask for later.
 
 The maintainer asked for the following.
 
@@ -48,6 +50,8 @@ The structure, the outcomes and the 1 in 10 come from the maintainer. The speeds
 
 With no collisions yet, the maintainer started with what the game already had: the engine breaking from over-revving. Before this work the engine simply switched off.
 
+**Status:** done. The game has the twin exhausts, 16 outcomes (10 normal and 6 rare), 11 combos and 6 small variations.
+
 The maintainer asked for the following.
 
 - Two exhaust pipes on the car, with smoke and backfires when they fit what the engine is doing.
@@ -63,6 +67,7 @@ The maintainer asked for the following.
   - Engaging any gear at more than twice its maximum revs triggers an extreme failure, and the six most extreme outcomes come from there, all the more when the car is going fast. His first example, fifth to first at 220 km/h, is one case of this rule and not the rule itself.
   - How many of the six play: more with speed. Just past twice the maximum revs, one or two. The number rises with the road speed. At 220 km/h into first gear, all six, every time. He chose this over a fixed number and over all six as a rare jackpot.
   - An engine that blows after being held over the limit for a while does something mild: a small explosion, fire from the exhaust, and nothing more.
+- More than 16 effects, by combining the ones that make sense together. His words, translated from Spanish: "I think that, to get more effects, some that make sense could be combined, and so have more than 16." And then: "The idea is to maximise the combinations so that they seem more, so that there is that 'How crazy! Did you see what happened this time? Smoke came out of the exhaust and from above!'" He left the choice to the agents while he was away: "You choose and implement."
 
 The designing agent derived the rest. The maintainer can overrule any of it.
 
@@ -73,8 +78,11 @@ The designing agent derived the rest. The maintainer can overrule any of it.
 - Which engine parts each outcome throws, and how many.
 - A camera move chosen for each of the 16 outcomes, switched off under the reduced-motion setting. A shake is never smaller than 0.18 m, because small ones were not noticed on screen.
 - Which outcomes can happen together, and that a limping engine can be abused until it fails a second time.
+- The eleven combos, in which one outcome sets off, feeds or interrupts another. A combo plays in 85% of the failures that hold its outcomes, the two biggest in 50%, and several can share a failure. They never change which outcomes are drawn.
+- One of the combos, the false alarm, hides a failure behind a harmless puff for 2.2 s, one time in ten. He did not ask for a delay.
+- Six small variations, up to two per failure, that start from his example of smoke from the exhaust and from above. Nine limiter failures in ten get at least one.
 
-The [engine failure architecture](architecture/engine-failures.md) lists the 16 outcomes, their conditions and weights, and what belongs to the simulation.
+The [engine failure architecture](architecture/engine-failures.md) lists the 16 outcomes, their conditions and weights, the combos, the variations, and what belongs to the simulation.
 
 ## Guidance for implementers
 
@@ -99,4 +107,4 @@ These are for the maintainer to settle when crash work starts.
 - What explodes, and when.
 - Which objects come after the lamppost.
 - How a crash affects the run, including after the driver is thrown out.
-- Whether purely cosmetic variation must also replay identically.
+- Whether purely cosmetic variation must also replay identically. The combos and the small variations of an engine failure are chosen from its seed, so they already would. The direction of each spark and puff would not.

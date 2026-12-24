@@ -12,6 +12,6 @@ A [track](../../src/track.ts) has a start, a finish and directed legs in the map
 
 The [game entry](../../game/index.html) uses its own [Vite configuration](../../vite.game.config.ts) and builds to `dist-game/`. The [loading layer](../../src/game/main.ts) obtains verified [map packs](../../game/map-packs.mjs) from the browser cache or the web server. The game passes a local asset reader to the shared [map renderer](../../src/editor/map.ts). It can then decode nearby tiles while the packed data stays available locally. The [creation viewport](../../src/editor/README.md) keeps its original streamed data path and separate build.
 
-The [engine failures](engine-failures.md) page describes the seeded draw of outcomes when the engine breaks and the line between simulation and presentation.
+The [engine failures](engine-failures.md) page describes the seeded draw of outcomes when the engine breaks and the line between simulation and presentation. The [effects playbook](../effects-playbook.md) records how that feature was developed and what a crash effect can reuse from it.
 
 The [saved drives, replay and AI driving proposal](drive-replays.md) describes how human and programmatic drivers could share the same simulation and recording format.

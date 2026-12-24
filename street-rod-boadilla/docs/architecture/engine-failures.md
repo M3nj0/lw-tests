@@ -2,7 +2,7 @@
 
 When engine `damage` reaches 1, the simulation measures how violent the cause was and draws one or more outcomes from a seeded catalogue. [failure.ts](../../src/game/failure.ts) holds the catalogue, the severity and the draw. [dynamics.ts](../../src/game/dynamics.ts) applies them on the 120 Hz tick. [failure-effects.ts](../../src/game/failure-effects.ts) plays one show per outcome.
 
-All 16 outcomes are implemented.
+All 16 outcomes are implemented, with 11 [combos](#combos) and 6 [small touches](#small-touches). The [effects playbook](../effects-playbook.md) records how they were developed and what a crash effect can reuse.
 
 ## Simulation and presentation
 

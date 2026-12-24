@@ -85,3 +85,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Vary every failure with small touches](2026-12-24-small-touches.md)
 - [Play the combos more often](2026-12-24-combo-chances.md)
 - [Fold the failure lab into sections](2026-12-24-lab-sections.md)
+- [Record how the engine failures were built](2026-12-24-effects-playbook.md)
