@@ -128,7 +128,7 @@ The tyre marks and the squeal follow from each wheel's `skid`, as in a handbrake
 
 ## Dying engines and lost fluids
 
-`smokeScreen` and `geyser` end the engine later. `engineLife` gives the seconds left, 6 to 10 for the smoke screen and 1.5 for the geyser. Until then `engineFailed` stays false, `damage` stays at 1 and the torque fades from 60% to nothing. An outcome that ends the engine at once wins over a delay. A drive gets a single failure from `endingMask`, so a dying engine cannot fail again.
+`smokeScreen` and `geyser` end the engine later. `engineLife` gives the seconds left, 6 to 10 for the smoke screen and 1.5 for the geyser. Until then `engineFailed` stays false, `damage` stays at 1 and the torque fades from 42% of a healthy engine's to nothing. An outcome that ends the engine at once wins over a delay. A drive gets a single failure from `endingMask`, so a dying engine does not fail again on the limiter. A gear forced past twice the maximum revs is the exception: it always brings a new extreme failure.
 
 `rodThrow` sprays oil on the rear tyres. For 2.5 to 4 seconds the tail swings wider under steering, through the same slide model as the handbrake. The oil on the road is a [ground ribbon](../../src/game/ground-ribbon.ts), a fading strip that conforms to the driving surface. It fades 30 seconds after it was laid and does not change the grip.
 

@@ -111,8 +111,9 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
 
   if (car.damage >= 1) {
     car.damage = 1
-    // An engine that is already dying does not fail again.
-    if (!(car.failures & endingMask)) {
+    // A dying engine does not fail again, except once more by a gear forced past twice its maximum revs.
+    const extreme = forced && shaft > 2 * maxRpm && car.failureSeverity < .7
+    if (!(car.failures & endingMask) || extreme) {
       const severity = forced ? failureSeverity('forced', shaft, car.speed) : failureSeverity('limiter', car.rpm, car.speed)
       blowEngine(car, car.failurePlan || drawFailure(car, severity), severity)
       if (car.engineFailed) return 0

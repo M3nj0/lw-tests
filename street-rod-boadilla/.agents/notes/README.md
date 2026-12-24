@@ -61,3 +61,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Launch the bonnet, splay the wheels and eject the engine](2026-12-24-bonnet-blast.md)
 - [Add fire trails, the broadside and the tank blast](2026-12-24-rare-finale.md)
 - [Balance the engine failures and check their budget](2026-12-24-failure-balance.md)
+- [Let a forced over-rev blow a dying engine](2026-12-24-dying-engine-over-rev.md)

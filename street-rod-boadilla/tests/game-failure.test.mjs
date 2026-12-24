@@ -213,6 +213,23 @@ test('the same seed repeats a failure and other seeds vary it', () => {
   assert.ok(masks.size >= 2)
 })
 
+test('a gear forced past twice the maximum revs blows even a dying engine, once', () => {
+  for (const plan of [bit.smokeScreen, bit.geyser]) for (let seed = 1; seed <= 100; seed++) {
+    const car = rolling(200, seed)
+    blowEngine(car, plan, .3)
+    for (let i = 0; i < 24; i++) stepDrive(course, car, coast, tickSeconds)
+    assert.equal(car.engineFailed, false)
+    const { failureSeed } = car
+    moneyShift(car)
+    for (let i = 0; i < 20 && car.failureSeed === failureSeed; i++) stepDrive(course, car, coast, tickSeconds)
+    assert.notEqual(car.failureSeed, failureSeed)
+    assert.ok(car.failureSeverity >= .95 && car.engineFailed && headliners(car.failures) >= 3)
+    const { rng } = car
+    for (let i = 0; i < 240; i++) stepDrive(course, car, coast, tickSeconds)
+    assert.equal(car.rng, rng)
+  }
+})
+
 test('an armed failure replaces one draw', () => {
   const car = createDrive(course)
   car.failurePlan = bit.backfireBlast
