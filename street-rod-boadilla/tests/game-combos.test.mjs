@@ -11,17 +11,20 @@ const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], f
 const outcomesOf = ({ needs, spark }) => needs | (spark & -spark)
 
 // Play a forced combo and note what it asks for, with the age at which it did.
-function play(id, seconds, { kmh = 100, reduced = false, extra = 0, each = () => {} } = {}) {
+function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, each = () => {} } = {}) {
   const log = [], at = { x: 0, y: 0, z: 0 }
   let age = 0, live = 0
   const note = name => (...args) => { log.push({ name, age, args }) }
   const ribbon = name => ({ lay: note(name), lift() {}, advance() {}, clear() {} })
-  const drive = createDrive(course, undefined, 3)
+  const drive = createDrive(course, undefined, seed)
   Object.assign(drive, { speed: kmh / 3.6, forwardSpeed: kmh / 3.6, vx: kmh / 3.6, gear: 5, rpm: 4000 })
   const place = target => target.set(drive.point[0], .5, drive.point[1])
   const effects = createFailureEffects({
     particles: { emit: particle => log.push({ name: 'particle', age, args: [{ ...particle }] }), stats: () => ({ live }) },
-    debris: { throw: note('part'), update() {}, clear() {} }, props: { launch() { return { at, velocity: at, landed: false } }, update() {}, clear() {} },
+    debris: { throw: note('part'), update() {}, clear() {} }, props: { launch(...args) {
+      note('launch')(...args)
+      return { at, velocity: at, landed: false }
+    }, update() {}, clear() {} },
     oil: ribbon('oil'), fire: ribbon('fire'), fireballs: { ignite: note('ball'), advance() {}, clear() {} },
     decals: { stamp() {}, advance() {}, clear() {} }, flash: { flash() {}, advance() {}, clear() {} },
     scene: new THREE.Scene(), ground: () => 0,
@@ -33,7 +36,7 @@ function play(id, seconds, { kmh = 100, reduced = false, extra = 0, each = () =>
         backward.set(-1, 0, 0)
       },
       anchor: ([across, up, along], target) => target.set(drive.point[0] - along, up, drive.point[1] + across),
-      setExhaustHeat: note('heat'), setBonnet: note('bonnet'), setExhaustDrop: note('pipes'), setSoot() {}, detach() {}, restore() {},
+      setExhaustHeat: note('heat'), setBonnet: note('bonnet'), setExhaustDrop: note('pipes'), setSoot() {}, detach: part => ({ name: part }), restore() {},
     },
     camera: { direct: note('camera') }, random: () => .5,
   })
@@ -165,6 +168,15 @@ test('the fuse burns up the road and reaches the car when the tank goes off', ()
     const last = lit.filter(({ age }) => age < blast).at(-1), car = kmh / 3.6 * last.age
     assert.ok(car - 1.75 - last.args[1] < 2.5, `${car} against ${last.args[1]}`)
   }
+})
+
+test('the torch burns over the roof until the bonnet tears off', () => {
+  const { of } = play('torch', 7)
+  assert.ok(of('boom').some(({ age, args }) => args[0] === .8 && Math.abs(age - 3.6) < .03))
+  assert.deepEqual(of('launch').map(({ age, args }) => [args[0].name, Math.round(age * 10) / 10]), [['bonnet', 3.6]])
+  assert.ok(of('bonnet').every(({ age }) => age < 3.65))
+  const flames = of('particle').filter(({ age, args: [p] }) => age > 2 && age < 3 && p.glow && p.vy > 3)
+  assert.ok(flames.length > 200, `${flames.length}`)
 })
 
 test('every combo ends clean after a reset and stays inside the pools', () => {

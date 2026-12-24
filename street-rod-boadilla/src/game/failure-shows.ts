@@ -640,7 +640,7 @@ const bonnetBlast: Show = {
 }
 
 // Fire and smoke on a piece that has left the car.
-function torch({ stream: particles, random }: ShowContext, { at, velocity, landed }: Flying, flames: number, smoke: number, seconds: number) {
+export function torch({ stream: particles, random }: ShowContext, { at, velocity, landed }: Flying, flames: number, smoke: number, seconds: number) {
   const births = (rate: number) => Math.floor(rate * seconds + random())
   const spread = (reach: number) => (random() * 2 - 1) * reach
   const place = () => {
@@ -836,7 +836,7 @@ const tankBlast: Show = {
 }
 
 // Send a part of the car flying. It comes down behind the car, in view. Nothing happens if the car has already lost it.
-function fling(context: ShowContext, part: CarPart, flight: Omit<Flight, 'guide'>, back: number, side: number) {
+export function fling(context: ShowContext, part: CarPart, flight: Omit<Flight, 'guide'>, back: number, side: number) {
   const mesh = context.car.detach(part)
   return mesh && context.props.launch(mesh, context.scene, {
     ...flight, guide: { back, side, carrier: () => {
