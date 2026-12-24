@@ -17,6 +17,7 @@ export type LabHost = {
   arm(mask: number): void
   place(kmh: number, gear: Gear): void
   repair(): void
+  repairBody(): void
   boom(strength: number): void
   visitBollards(): void
   visitSurface(id: SurfaceId): void
@@ -123,6 +124,7 @@ ${[70, 100].map(kmh => `
           <button type="button" data-lab="wall" data-kind="hedge" data-angle="90" data-kmh="60">Through a hedge</button>
           <button type="button" data-lab="wall" data-kind="hedge" data-angle="5" data-kmh="60">Along a hedge</button>
         </div>
+        <button type="button" data-lab="body">Repair body</button>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
         <button type="button" data-lab="repair">Repair engine</button>
@@ -166,9 +168,11 @@ ${[70, 100].map(kmh => `
     const crash = contact && `\nContact ${contact.serial}: ${describe(contact)}`
     const { flying, asleep, altitude, launches } = drive.flight, degrees = (angle: number) => (angle * 180 / Math.PI).toFixed(0)
     const pose = `\n${asleep ? 'Lying still' : flying ? 'Off its wheels' : 'On its wheels'} · ${altitude.toFixed(2)} m up · roll ${degrees(drive.roll)}°, pitch ${degrees(drive.pitch)}° · ${launches} launches`
+    const { dentCount, noseCrush, tailCrush, roofLeft, roofRight } = drive.harm, cm = (metres: number) => (metres * 100).toFixed(0)
+    const body = `\n${dentCount} dents · nose ${cm(noseCrush)} cm shorter, tail ${cm(tailCrush)} · roof ${cm(roofLeft)} | ${cm(roofRight)} cm lower`
     const [fl, fr, rl, rr] = drive.wheels.map(({ surface }) => surfaces[surface].id)
     const { particles, debris, calls } = host.stats()
-    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
+    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}${body}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
   }
 
   function act(button: HTMLButtonElement) {
@@ -214,6 +218,9 @@ ${[70, 100].map(kmh => `
         break
       case 'repair':
         host.repair()
+        break
+      case 'body':
+        host.repairBody()
         break
       case 'bollards':
         host.visitBollards()

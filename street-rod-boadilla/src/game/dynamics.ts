@@ -3,6 +3,7 @@ import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
 import { collide, createCrashState, fly, gyration, setVelocity, stepLoose, type Obstacles } from './collision.ts'
 import { createFlight, landed, stumble, takeOff } from './chassis.ts'
+import { createHarm, suffer } from './damage.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
@@ -55,7 +56,7 @@ export function createMotion(point: TrackPoint, heading: number, ground: Elevati
     failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, combos: 0, comboPlan: 0, held: 0, heldFor: 0, extras: 0, extraPlan: 0, cylinders: 4, missPhase: 0,
     seized: false,
     ...createCrashState(seed, obstacles),
-    flight: createFlight(),
+    flight: createFlight(), harm: createHarm(),
   }
 }
 
@@ -286,6 +287,12 @@ function struggle(car: Motion, input: DriveInput, dt: number) {
 }
 
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
+  const travel = move(car, input, dt)
+  suffer(car)
+  return travel
+}
+
+function move(car: Motion, input: DriveInput, dt: number) {
   if (car.held && (car.heldFor -= dt) <= 0) blowEngine(car, car.held, car.failureSeverity)
   if (car.failures) car.failureAge += dt
   // The blast throws the car up. From there the suspension handles the flight and the landing.

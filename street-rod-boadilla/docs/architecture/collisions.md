@@ -362,6 +362,8 @@ A car that crosses the finish in the air keeps flying, and `coastOut` brakes it 
 
 ## Marks on the car
 
+This section is about the paint. Dents and the rest are on the [car damage](car-damage.md) page.
+
 Every contact from a scrape up scratches the car where it happened. `scratchOf` turns a contact into a mark on the outline: its place, its height, how far it runs and how deep it goes. A lasting contact adds to its line as the stone slides along the car. The stone keeps up to three smears of paint.
 
 | Tier | Height of the mark | What shows |

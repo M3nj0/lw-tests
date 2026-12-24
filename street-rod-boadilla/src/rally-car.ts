@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { bodywork, restOf } from './car-bodywork.ts'
 import { paintwork, refine } from './car-paintwork.ts'
 
 export type { Graze, Scratch, SootArea } from './car-paintwork.ts'
@@ -243,8 +244,9 @@ export function createRallyCar(fine = false) {
     group.add(pivot)
     return { pivot, axle }
   }))
+  const panels = [shell, bonnet, rearBumper], rests = panels.map(restOf), colours = paintwork(panels, rests), { dent, crush, beat } = bodywork(panels, rests, colours.shade)
   return {
-    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, ...paintwork([shell, bonnet, rearBumper]),
+    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, ...colours, dent, crush, beat,
     // Radians from shut. The engine only shows while something uncovers it.
     setBonnet(angle: number) {
       bonnet.rotation.x = angle

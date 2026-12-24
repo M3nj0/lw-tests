@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Crush } from '../car-bodywork.ts'
 import { createRallyCar, tailpipes, type Graze, type Scratch, type SootArea } from '../rally-car.ts'
 import type { TrackPoint } from '../track.ts'
 import { angleBetween } from './chase.ts'
@@ -171,6 +172,22 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     mesh.position.fromArray(roof).sub(centre)
   }
 
+  // The pipes go in with the tail.
+  let tail = 0
+  function crush(crushed: Crush) {
+    car.crush(crushed)
+    tail = crushed.tailCrush
+    tuckPipes()
+  }
+  function tuckPipes() {
+    if (car.parts.exhausts.parent === car.group) car.parts.exhausts.position.z = 1.72 - .85 * tail
+  }
+  function beat() {
+    car.beat()
+    tail = 0
+    tuckPipes()
+  }
+
   // Undo everything a failed engine did to the car.
   function restore() {
     if (homes.some(({ part }) => part.parent !== car.group)) for (const child of order) car.group.add(child)
@@ -185,10 +202,11 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     setExhaustDrop(0)
     splay(0)
     setSoot('none')
+    tuckPipes()
   }
 
   return {
-    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, polish: car.polish, restore, carryEngine, setBonnet: car.setBonnet,
+    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, polish: car.polish, dent: car.dent, crush, beat, restore, carryEngine, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)

@@ -14,6 +14,8 @@ import { createCrashEffects } from './crash-effects.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
 import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
   type DriveInput, type Gear, type Mode } from './course.ts'
+import { createDamageEffects } from './damage-effects.ts'
+import { createHarm } from './damage.ts'
 import { createDebris } from './debris.ts'
 import { createExhaust } from './exhaust.ts'
 import { createFailureEffects } from './failure-effects.ts'
@@ -334,6 +336,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     map.scene.add(wallMarks.group)
     const crashes = createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera: chase, refreshShadows: map.refreshShadows, walls: skins, marks: wallMarks, breakOff })
     active.addEventListener('abort', crashes.dispose, { once: true })
+    const wounds = createDamageEffects({ car })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })
@@ -479,6 +482,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       exhaust.reset()
       effects.reset()
       crashes.reset()
+      wounds.reset()
       breakage.restore()
       underfoot.reset()
       selectedGear = drive.gear
@@ -540,6 +544,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       exhaust.observe(drive, tickSeconds)
       effects.observe(drive)
       crashes.observe(drive)
+      wounds.observe(drive)
       underfoot.observe(drive)
       marks.update(drive)
       sound.update(drive)
@@ -621,6 +626,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           if (coasting) {
             lastPose = pose
             crashes.observe(drive)
+            wounds.observe(drive)
           } else stepLoose(drive, tickSeconds)
         }
         if (coasting) showCar(settling / tickSeconds)
@@ -637,6 +643,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           exhaust.reset()
           effects.reset()
           crashes.reset()
+          wounds.reset()
           breakage.restore()
           underfoot.reset()
           car.group.visible = false
@@ -891,6 +898,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           const speed = kmh / 3.6
           settle(speed, 0, false, cruise(speed))
           Object.assign(drive, { vx: speed * Math.cos(drive.heading), vz: speed * Math.sin(drive.heading), crashPlan: plan })
+        },
+        repairBody() {
+          drive.harm = createHarm()
+          drive.harm.contacts = drive.contactCount
+          drive.harm.slams = drive.flight.slams
+          wounds.reset()
+          car.polish()
         },
         showColliders: colliders.show,
         rightCar,

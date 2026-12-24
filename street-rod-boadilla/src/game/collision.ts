@@ -69,6 +69,7 @@ export type Kind = {
   bends?: readonly [number, number]       // degrees by which it leans after the mildest and the hardest blow that it stands
   yields?: number                         // m/s that a car may press on it, over time, before it folds
   falls?: { kind: string; foot: number; head: number; whirl?: number } // what it becomes on the ground, how thick its ends are there, and how briskly it turns over
+  heft?: number                           // how much of a blow the bodywork feels, 1 if left out
   lift: number                            // how much of a blow throws the car up as it comes out of the ground, 1 for a bollard under the nose
   outcomes: readonly Outcome[]
 }
@@ -84,13 +85,13 @@ const outcome = (index: number, id: OutcomeId, from: number, to: number, weight 
 // One row for each kind of thing. A new kind is a new row and its shows.
 export const kinds = {
   bollard: {
-    mass: 150, restitution: .2, lift: 1, outcomes: [
+    mass: 150, restitution: .2, heft: .8, lift: 1, outcomes: [
       outcome(0, 'hold', 0, 20), outcome(1, 'lean', 20, 40), outcome(2, 'tear', 40, Infinity, 8),
       outcome(3, 'launch', 120, Infinity, 1, true), outcome(4, 'overhead', 120, Infinity, 1, true),
     ],
   },
   // A bollard that has left the ground.
-  looseBollard: { mass: 150, restitution: .35, lift: .5, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  looseBollard: { mass: 150, restitution: .35, heft: .55, lift: .5, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   // Houses and anything as high as the car.
   wall: {
     mass: Infinity, restitution: .1, solid: true, friction: .35, lift: 0, outcomes: [
@@ -98,7 +99,7 @@ export const kinds = {
     ],
   },
   // A piece that came down from one.
-  masonry: { mass: 90, restitution: .2, lift: .2, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  masonry: { mass: 90, restitution: .2, heft: .6, lift: .2, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   // Low walls. They reach the bumper and the wings, not the glass.
   parapet: {
     mass: Infinity, restitution: .1, solid: true, friction: .35, lift: 0, outcomes: [
@@ -109,14 +110,14 @@ export const kinds = {
   railing: { mass: Infinity, restitution: .1, solid: true, friction: .35, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
   // Steel tubes with a plate.
   sign: {
-    mass: 40, restitution: .05, jolt: .3, lift: 0, bends: [9, 36], yields: 2, falls: { kind: 'fallenSign', foot: .035, head: .06 }, outcomes: [
+    mass: 40, restitution: .05, heft: .5, jolt: .3, lift: 0, bends: [9, 36], yields: 2, falls: { kind: 'fallenSign', foot: .035, head: .06 }, outcomes: [
       outcome(0, 'hold', 0, tapSpeed), outcome(1, 'lean', tapSpeed, 30), outcome(2, 'tear', 30, Infinity, 5), outcome(3, 'fold', 30, Infinity, 4),
       outcome(4, 'shear', 60, Infinity, 1, true), outcome(5, 'hook', 40, Infinity, 1, true),
     ],
   },
   // On the ground, too low for the bumper, and the plate of one on its own.
-  fallenSign: { mass: 14, restitution: .1, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
-  plate: { mass: 4, restitution: .1, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  fallenSign: { mass: 14, restitution: .1, heft: .2, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  plate: { mass: 4, restitution: .1, heft: .2, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   // Cast iron, and the tall steel poles of the roads.
   lamppost: {
     mass: Infinity, torn: 320, restitution: .1, solid: true, post: true, glance: 1.32, friction: .2, jolt: .7, lift: 0, bends: [2.5, 9], falls: { kind: 'fallenPole', foot: .13, head: .19, whirl: .4 },
@@ -127,8 +128,8 @@ export const kinds = {
     outcomes: [outcome(0, 'hold', 0, 20), outcome(1, 'lean', 20, 80), outcome(2, 'tear', 80, Infinity, 9), outcome(3, 'drop', 80, Infinity, 1, true)],
   },
   // One on the ground, and a lantern that came down on its own.
-  fallenPole: { mass: 170, restitution: .2, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
-  lantern: { mass: 28, restitution: .2, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  fallenPole: { mass: 170, restitution: .2, heft: .5, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  lantern: { mass: 28, restitution: .2, heft: .6, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   // The pole of a flag, and the block that it stands on.
   mast: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .25, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
   plinth: { mass: Infinity, restitution: .1, solid: true, post: true, friction: .35, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
@@ -144,8 +145,8 @@ export const kinds = {
     ],
   },
   // One on the ground, and a branch.
-  fallenTree: { mass: 110, restitution: .1, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
-  branch: { mass: 30, restitution: .1, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  fallenTree: { mass: 110, restitution: .1, heft: .4, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
+  branch: { mass: 30, restitution: .1, heft: .4, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   hedge: { mass: Infinity, restitution: 0, soft: .05, lift: 0, outcomes: [outcome(0, 'flatten', 0, Infinity)] },
 } as const satisfies Record<string, Kind>
 export type KindId = keyof typeof kinds
@@ -848,7 +849,7 @@ export function outcomeOf({ kind, outcome }: Pick<Contact, 'kind' | 'outcome'>):
 }
 
 // Whether it leaves its place, so that the car goes on.
-const gave = (id: OutcomeId) => id === 'tear' || id === 'launch' || id === 'overhead' || id === 'fold' || id === 'shear' || id === 'hook' || id === 'snap' || id === 'carry'
+export const gave = (id: OutcomeId) => id === 'tear' || id === 'launch' || id === 'overhead' || id === 'fold' || id === 'shear' || id === 'hook' || id === 'snap' || id === 'carry'
 
 // The same touch goes on. Only a tap that turns into something harder starts anew, or it would leave no mark.
 // Round a corner of a building begins another wall.
