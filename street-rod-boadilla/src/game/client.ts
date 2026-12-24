@@ -60,7 +60,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     <div class="srb-game-panel srb-game-finish" hidden>
       <h1>Finish</h1><p class="srb-game-result"></p><button type="button">Menu</button>
     </div>
-    <a class="srb-game-credit" href="./map-attribution.md" target="_blank" rel="noopener">© OpenStreetMap</a>
+    <a class="srb-game-credit" href="./map-attribution.md" target="_blank" rel="noopener">Map data © OpenStreetMap</a>
     <div class="srb-game-fade" aria-hidden="true"></div>`
   host.append(root)
 

@@ -39,3 +39,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Simplify the shifter and remove the fork chevron](2026-12-24-shifter-and-fork-chevron.md)
 - [Repair the historic-center street selection](2026-12-24-repair-2.md)
 - [Shorten mouse travel and add magnetic gear selection](2026-12-24-magnetic-shifter.md)
+- [Clarify the map credit on the game screen](2026-12-24-map-credit-label.md)
