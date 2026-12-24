@@ -104,13 +104,19 @@ export function paintwork(meshes: readonly THREE.Mesh[], rests: readonly Float32
     return { mesh, color, rest, normal, clean, paint: clean.slice(), dark: new Float32Array(color.count), wear: new Uint8Array(color.count), reachable, tops }
   })
   let soot: SootArea = 'none'
+  // How far the car is burnt, over the nose and all over, 0 to 1.
+  const burnt = { nose: 0, all: 0 }
 
   function show({ color, rest, paint, dark }: typeof panels[number], i: number) {
     const z = rest[3 * i + 2]
     const front = soot === 'front' || soot === 'all' ? THREE.MathUtils.smoothstep(-z, .5, 1.6) : 0
     const rear = soot === 'rear' || soot === 'all' ? THREE.MathUtils.smoothstep(z, .6, 1.7) : 0
     const shade = (1 - .84 * Math.max(front, rear)) * (1 - .68 * dark[i])
-    color.setXYZ(i, paint[3 * i] * shade, paint[3 * i + 1] * shade, paint[3 * i + 2] * shade)
+    const fire = Math.max(burnt.all, burnt.nose * THREE.MathUtils.smoothstep(-z, .1, 1.5))
+    if (!fire) return void color.setXYZ(i, paint[3 * i] * shade, paint[3 * i + 1] * shade, paint[3 * i + 2] * shade)
+    // The paint goes in patches, and leaves grey ash and some rust on black metal.
+    const fleck = hash(i, 11), gone = Math.min(1, Math.max(0, 1.7 * fire - .7 * fleck)), ash = .016 + .045 * fleck * fleck, rust = hash(i, 23) > .8 ? .035 : 0
+    color.setXYZ(i, THREE.MathUtils.lerp(paint[3 * i] * shade, ash + rust, gone), THREE.MathUtils.lerp(paint[3 * i + 1] * shade, ash + .35 * rust, gone), THREE.MathUtils.lerp(paint[3 * i + 2] * shade, ash, gone))
   }
 
   // Take the paint off one vertex, down to `level`. It never comes back.
@@ -135,6 +141,12 @@ export function paintwork(meshes: readonly THREE.Mesh[], rests: readonly Float32
   return {
     setSoot(area: SootArea) {
       soot = area
+      repaint()
+    },
+    // Burn the paint off the nose, or off the whole car.
+    char(nose: number, all: number) {
+      if (burnt.nose === nose && burnt.all === all) return
+      Object.assign(burnt, { nose, all })
       repaint()
     },
     scratch({ x, z, normalX, normalZ, from, to, low, high, spread, depth, seed }: Scratch, attached = (_: THREE.Object3D) => true) {
@@ -205,6 +217,7 @@ export function paintwork(meshes: readonly THREE.Mesh[], rests: readonly Float32
         paint.set(clean)
         wear.fill(0)
       }
+      burnt.nose = burnt.all = 0
       repaint()
     },
   }

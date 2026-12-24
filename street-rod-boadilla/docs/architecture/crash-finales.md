@@ -50,7 +50,7 @@ A long crash gets up to three shots. The cuts fall on the beats: the top of the 
 
 ## Endings
 
-A wreck that lies still draws an ending. A car that drives on has none. [endings.ts](../../src/game/endings.ts) is the catalogue, and `stepWreck` runs what it draws. Each row has a fixed bit, the ways the wreck has to lie, the causes that allow it, a weight, how long it waits, what it may follow and the chance that another follows it. A wreck has three endings at most.
+A wreck that lies still draws an ending. A car that drives on has none. [endings.ts](../../src/game/endings.ts) is the catalogue, and `stepWreck` runs what it draws. Each row has a fixed bit, the ways the wreck has to lie, the causes that allow it, a weight, how long it waits, what it may follow and the chance that another follows it. A wreck has three quiet endings at most, and what burns goes on until it is burnt out.
 
 | Bit | Ending | Rests on | Weight | What happens |
 | --- | --- | --- | --- | --- |
@@ -62,11 +62,27 @@ A wreck that lies still draws an ending. A car that drives on has none. [endings
 | 5 | `dropOpen` | all but embedded | 3 | A door or the tailgate drops open. On its roof only a door can, on its side only the tailgate. |
 | 6 | `lastPart` | any | 4 | After 1.4 to 3 s one more part falls off and lies beside the car. |
 | 7 | `puddle` | any | 3 | A dark film spreads under the car and stays. |
+| 8 | `bonnetFire` | any | 2.4 | A small fire under the bonnet grows for 7 s and dies down. |
+| 9 | `fuelFire` | any | 1.6 | Fuel drips and runs out in a trail 4.6 m long. After 2.7 s a spark lights its far end, the flames run back to the car, and the tank explodes after 4.6 to 5.6 s. |
+| 10 | `blowUp` | any | 7 % of the `square` and `embed` crashes | Rare. The crash sets the tank off 0.1 to 0.2 s after the blow, while the slow motion lasts. Never while a branch or a piece of the wall is on its way down. |
+| 11 | `lateBlast` | any, after a fire or an explosion | 1 | Rare. 12.5 to 16 s after the fire began, when it seems to be over, the car explodes again. |
+| 12 | `rollingFire` | none | 35 % of the cars that roll out of a crash with a dead engine | The car burns while it rolls to a stop. |
+| 13 | `burntShell` | any, after a fire or an explosion | 3 | The whole car burns out, and it smokes for the rest of the run. |
+
+`blowUp` comes with the blow and `rollingFire` while the car moves, so they have a chance of their own instead of a weight. A fire or an explosion is always followed by `lateBlast` or `burntShell`, and `lateBlast` by `burntShell`.
 
 The seed of the crash decides all of it as hashes, so a recorded drive ends the same way every time and no draw of an obstacle moves. `endings` holds the bits that have begun, `coming` those on their way, and `ages` the seconds since each began, so another feature can count and combine them. `wreck.plan` forces them. The engine of a wreck still answers the throttle, as long as the radiator holds.
 
 [wreck-effects.ts](../../src/game/wreck-effects.ts) shows the endings and [hubcap.ts](../../src/game/hubcap.ts) moves the hubcap. To add one, append a row, give it a deed in [wreck.ts](../../src/game/wreck.ts) if it changes the car, and a show. Nothing here reads or draws from the catalogue of the [engine failures](engine-failures.md).
 
+## Fire and explosions
+
+A burning car never drives again, because every fire stops its engine for good. `explode` throws the car up with 4.7 to 5.8 m/s and away from what it struck, off its roof as well, and a car that is stuck in a wall jumps where it is. The bonnet, the doors, the tailgate and the exhaust always leave, the smaller parts in three of five cases, and one or two wheels go with them. Every window and lamp bursts, and the tyres that are left burn off their rims. The wreck then comes to rest a second time.
+
+[wreck-fire.ts](../../src/game/wreck-fire.ts) shows it: three fireballs, a flash, a shock ring, burning fuel in high arcs, torn sheet metal, both seats and the steering wheel, the loudest boom that the game has and a shake of about 70 cm. Flames then stand in the engine bay, the cabin and the tail, each with its own strength, and a column of smoke rises from the hottest. The paint burns off in patches down to grey ash and rust. The scorch on the ground stays, and [soot-marks.ts](../../src/game/soot-marks.ts) blackens the nearest wall, trunk or pole within 5 m.
+
+`fuse` counts the seconds until the next explosion, so the director stays with a car that is about to go. If the camera is already home, it sets up a shot 0.7 s before. These shots stand up to 60 % further back, the game slows to 0.3 for 0.6 s, the shake reaches the shot in full, and the camera watches the wreck burn for 4.6 s.
+
 ## Lab
 
-The **Crashes** section of the [lab](collisions.md#crash-lab) has a switch for the director and a slider for the speed at the impact. **Last crash** with the name of an angle plays the last crash again, from the same spot and with the same numbers, and opens with that angle. **Wreck the car here** lays the car down on its roof, its side, its wheels or in a wall, and **Draw an ending** and a button for each ending show what follows. The readout names the cause of the last destructive crash how the wreck rests and its endings.
+The **Crashes** section of the [lab](collisions.md#crash-lab) has a switch for the director and a slider for the speed at the impact. **Last crash** with the name of an angle plays the last crash again, from the same spot and with the same numbers, and opens with that angle. **Wreck the car here** lays the car down on its roof, its side, its wheels or in a wall, and **Draw an ending** and a button for each ending show what follows. With **at the next crash** the ending waits for a real one instead, which is how to see `blowUp` against a wall, and stays set until **Draw an ending** is pressed. The readout names the cause of the last destructive crash how the wreck rests and its endings.

@@ -207,6 +207,21 @@ export function drop(harm: Harm, id: PartId) {
   if (id === 'doorRight') burstPane(harm, 4)
 }
 
+// An explosion: the engine is gone, every window and lamp bursts, and the parts of the first list fly. `lost` are the numbers of the
+// wheels that go with them. The tyres of the others burn.
+export function blowApart(harm: Harm, flying: readonly PartId[], lost: readonly number[]) {
+  harm.dead = true
+  for (const id of flying) drop(harm, id)
+  for (let i = 0; i < harm.panes.length; i++) burstPane(harm, i)
+  harm.lamps.fill('broken')
+  harm.limbs.forEach((limb, i) => {
+    limb.jam = 0
+    if (lost.includes(i)) limb.lost = true
+    else limb.flat = limb.rim = true
+  })
+  weigh(harm)
+}
+
 // What each trouble of a wheel costs. The drags add up, and the lowest corner counts.
 const troubles = {
   jam: { hold: .95, drag: 1.8, drop: 0, push: .85 }, bent: { hold: .8, drag: .5, drop: 0, push: .95 }, flat: { hold: .55, drag: 1, drop: .07, push: .8 },

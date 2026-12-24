@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const granite = 0xbeb3a1, fresh = 0xd8cfbe, paving = 0xb39c80, soil = 0x4a3626
 
@@ -65,7 +66,24 @@ const builders = {
   // Of a tail light.
   redShard: () => chunk(new THREE.CylinderGeometry(.06, .06, .014, 3), 0xe63c26, 0xff6a4a, (p, i) => { p.x *= 1 + .5 * Math.sin(i * 2.7) }),
   treadStrip: () => chunk(new THREE.BoxGeometry(.24, .022, .07, 2), 0x1b1b20, 0x2c2c33, (p, i) => { p.y += .03 * Math.sin(i * 1.9) }),
+  // What an explosion throws out of a car, and anybody knows.
+  steeringWheel: () => tinted(mergeGeometries([new THREE.TorusGeometry(.2, .024, 5, 16), new THREE.BoxGeometry(.38, .035, .02), new THREE.BoxGeometry(.035, .2, .02).translate(0, -.1, 0), new THREE.CylinderGeometry(.05, .05, .04, 8).rotateX(Math.PI / 2)].map(part => part.toNonIndexed()))!, 0x23232a),
+  seat: () => tinted(mergeGeometries([new THREE.BoxGeometry(.5, .16, .5), new THREE.BoxGeometry(.48, .6, .14).rotateX(-.25).translate(0, .32, .27), new THREE.BoxGeometry(.26, .16, .1).translate(0, .7, .36)].map(part => part.toNonIndexed()))!, 0x3a2a22),
+  // Torn sheet metal, burnt on one side.
+  panelShard: () => chunk(new THREE.BoxGeometry(.42, .02, .3, 3, 1, 2), 0x13899b, 0x1a1a1c, (p, i) => {
+    p.x *= 1 + .35 * Math.sin(i * 3.1)
+    p.y += .07 * Math.sin(i * 1.7) + .25 * p.x * p.x
+  }),
   plasterChip: () => chunk(new THREE.CylinderGeometry(.08, .09, .03, 5), 0xd9c7a8, 0xeadfca, (p, i) => { p.x *= 1 + .4 * Math.sin(i * 2.1) }),
+}
+
+// One colour, a little lighter on top.
+function tinted(part: THREE.BufferGeometry, color: THREE.ColorRepresentation) {
+  part.deleteAttribute('uv')
+  const { normal } = part.attributes, colors = new Float32Array(normal.count * 3), tint = new THREE.Color()
+  for (let i = 0; i < normal.count; i++) tint.set(color).multiplyScalar(1 + .3 * normal.getY(i)).toArray(colors, 3 * i)
+  part.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  return part
 }
 
 // A sod: grass on top and soil below.

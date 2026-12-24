@@ -45,12 +45,14 @@ import type { Piece, Skin } from './wall-effects.ts'
 import { createWallMarks } from './wall-marks.ts'
 import { addPosts } from './posts.ts'
 import { addBarriers, addBuildings, blockAt, centreline, createBreakage, sourceFootprints, tilesAlong, type SourceBuilding } from './walls.ts'
+import { createSootMarks } from './soot-marks.ts'
 import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
 import { createSurfaceEffects } from './surface-effects.ts'
 import { createTerrainMap } from './surfaces.ts'
 import { createSuspension } from './suspension.ts'
 import { capturePose, createDrivingCar, pullOut } from './vehicle.ts'
 import { createWreckEffects } from './wreck-effects.ts'
+import { createWreckFire } from './wreck-fire.ts'
 import { renewWreck, stepWreck, wreckHere } from './wreck.ts'
 
 const pulloutSeconds = 2.5
@@ -353,10 +355,16 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     active.addEventListener('abort', limping.dispose, { once: true })
     const wounds = createDamageEffects({ car, particles, debris, pebbles, loose, wheels: limping, steam: createRadiatorSteam({ car, particles, sound }), sound })
     // The marks of a wreck stay for the rest of the run, so they have a pool of their own.
-    const stains = createGroundDecals(surface)
-    map.scene.add(stains.mesh)
-    const finale = createWreckEffects({ car, scene: map.scene, view: camera.position, ground: surface, particles, decals: stains, sound })
-    for (const { dispose } of [stains, finale]) active.addEventListener('abort', dispose, { once: true })
+    const stains = createGroundDecals(surface, 16)
+    const blaze = createFireballs(5)
+    // The plinth stands out from the rest of the wall.
+    const faceOf = (skin?: Skin) => skin && (skin.plinth.top > 0 ? Math.max(skin.front, skin.plinth.front) : skin.front)
+    map.scene.add(stains.mesh, blaze.group)
+    const finale = createWreckEffects({
+      car, scene: map.scene, view: camera.position, ground: surface, particles, decals: stains, sound,
+      fire: createWreckFire({ car, scene: map.scene, view: camera.position, ground: surface, particles, decals: stains, lights: decals, fireballs: blaze, flash, debris, soot: createSootMarks(), front: id => faceOf(faces.get(id)), sound, camera: chase }),
+    })
+    for (const { dispose } of [stains, blaze, finale]) active.addEventListener('abort', dispose, { once: true })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })

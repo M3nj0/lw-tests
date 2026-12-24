@@ -67,8 +67,9 @@ export function createLimpingWheels({ car, scene, ground, particles, debris, sou
       thrown.push(mesh)
       scene.add(mesh)
       way.set(side, 0, 0).transformDirection(car.group.matrixWorld)
-      const out = 2.2 + 1.6 * random(), keep = .96
-      props.launch(mesh, scene, { vx: keep * drive.vx + out * way.x, vy: 3 + 2 * random(), vz: keep * drive.vz + out * way.z, spin: [-drive.forwardSpeed / .34, 0, 0], radius: .34, rolls: 3 + 2 * random(), flat: { axis: [1, 0, 0], half: .14 } })
+      // An explosion throws it further.
+      const fling = Math.min(1.7, Math.max(1, drive.wreck?.fling ?? 1)), out = fling * (2.2 + 1.6 * random()), keep = .96
+      props.launch(mesh, scene, { vx: keep * drive.vx + out * way.x, vy: fling * (3 + 2 * random()), vz: keep * drive.vz + out * way.z, spin: [-drive.forwardSpeed / .34, 0, 0], radius: .34, rolls: 3 + 2 * random(), flat: { axis: [1, 0, 0], half: .14 } })
       sound.clang(1)
       sound.thud(1)
     }

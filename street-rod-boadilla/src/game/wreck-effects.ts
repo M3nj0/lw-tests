@@ -9,6 +9,7 @@ import type { GroundDecals } from './ground-decals.ts'
 import { createHubcap } from './hubcap.ts'
 import type { Particles } from './particles.ts'
 import { detail } from './random.ts'
+import type { createWreckFire } from './wreck-fire.ts'
 
 export type WreckedCar = {
   group: THREE.Object3D
@@ -29,13 +30,14 @@ const blares = [3.2, 3], dying = 1.1, flickers = [2.2, 2], cools = 16
 // What runs out stays for the rest of the run.
 const forever = 1e5
 
-export function createWreckEffects({ car, scene, view, ground, particles, decals, sound, random = Math.random }: {
+export function createWreckEffects({ car, scene, view, ground, particles, decals, fire, sound, random = Math.random }: {
   car: WreckedCar
   scene: THREE.Object3D
   view: THREE.Vector3                     // where the camera is
   ground(x: number, z: number): number
   particles: Pick<Particles, 'emit'>
   decals: Pick<GroundDecals, 'stamp' | 'advance' | 'clear'>
+  fire: Pick<ReturnType<typeof createWreckFire>, 'observe' | 'render' | 'reset' | 'dispose'>
   sound: WreckSound
   random?: () => number
 }) {
@@ -69,6 +71,13 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
       const { x, z } = car.anchor([chance(4) < .5 ? -.7 : .7, .4, wreck.rest === 'embedded' ? .4 : -.4], spot)
       decals.stamp('pool', x, z, 2.1 + .5 * chance(3), forever)
     } else if (bit === endingBit.dropOpen) sound.knock(.8)
+  }
+
+  // An explosion ends the noise and the light.
+  function hush() {
+    if (blaring) sound.horn(0)
+    if (dimmed) dim(0)
+    blaring = dimmed = false
   }
 
   function show({ wreck }: Drive, seconds: number) {
@@ -105,18 +114,21 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
 
   return {
     reset() {
+      fire.reset()
       if (!shown) return
-      if (blaring) sound.horn(0)
-      if (dimmed) dim(0)
+      hush()
       hubcap.clear()
       decals.clear()
-      blaring = dimmed = false
       shown = ticks = puffs = 0
     },
-    dispose() { hubcap.dispose() },
+    dispose() {
+      hubcap.dispose()
+      fire.dispose()
+    },
     // Once per tick.
     observe(drive: Drive) {
       const { endings: now } = drive.wreck
+      fire.observe(drive)
       if (now === shown) return
       for (const { bit } of endings) if (now & bit && !(shown & bit)) begin(drive, bit)
       shown = now
@@ -125,7 +137,9 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
       if (!shown || seconds <= 0) return
       hubcap.update(seconds)
       decals.advance(seconds)
-      show(drive, seconds)
+      fire.render(drive, seconds)
+      if (drive.wreck.blasts) hush()
+      else show(drive, seconds)
     },
   }
 }

@@ -10,8 +10,11 @@ import { createCrashDirector, slowest } from '../src/game/crash-director.ts'
 import { angleIds, clearView } from '../src/game/crash-shots.ts'
 import { stageImpact, stuntStages } from '../src/game/dev/crash-stage.ts'
 import { endingBit, endings, endingsIn } from '../src/game/endings.ts'
+import { requestShift } from '../src/game/dynamics.ts'
 import { slowLevels } from '../src/game/sound.ts'
+import { createSootMarks } from '../src/game/soot-marks.ts'
 import { createWreckEffects } from '../src/game/wreck-effects.ts'
+import { createWreckFire } from '../src/game/wreck-fire.ts'
 import { wreckHere } from '../src/game/wreck.ts'
 
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
@@ -252,7 +255,8 @@ test('a wall, a trunk, the leaves of a tree and a hill close the view, and a low
 test('the camera goes back to the chase without a jump, and reduced motion never leaves it', () => {
   for (const make of [() => car([wallAt(8)], 160, { seed: 3 }), () => stunt('roof', 3), () => car([post('tree', 8)], 150, { seed: 4 }), () => car([post('lamppost', 8)], 150, { seed: 4 })]) {
     let shots = 0, was, before, home = 0
-    filmed(make(), 14, { look({ camera, director, plain }) {
+    // Long enough for an explosion that comes after the crash.
+    filmed(make(), 26, { look({ camera, director, plain }) {
       if (director.angle && director.angle !== was) shots++
       if (!director.angle && !director.returning && shots) {
         home++
@@ -262,7 +266,7 @@ test('the camera goes back to the chase without a jump, and reduced motion never
       was = director.angle
       before = camera.position.clone()
     } })
-    assert.ok(shots >= 1 && shots <= 6, `${shots} shots`)
+    assert.ok(shots >= 1 && shots <= 9, `${shots} shots`)
     assert.ok(home > 60, 'back at the chase')
   }
   for (const options of [{ reduced: true }, { on: false }]) filmed(car([wallAt(8)], 160), 3, { ...options, look({ camera, plain, director, rate }) {
@@ -292,7 +296,9 @@ test('every wreck at rest draws an ending that suits it, and the same seed draws
   const seen = new Set()
   for (const rest of ['roof', 'side', 'wheels', 'embedded']) for (let seed = 1; seed <= 40; seed++) {
     const [one, two] = [0, 0].map(() => run(lying(rest, { seed }), 14))
-    assert.equal(one.wreck.rest, rest)
+    // An explosion may lay it down another way.
+    if (one.wreck.blasts) seen.add('blast')
+    else assert.equal(one.wreck.rest, rest)
     assert.ok(one.wreck.endings, 'something happens')
     assert.deepEqual(one.wreck, two.wreck)
     for (const ending of endingsIn(one.wreck.endings)) {
@@ -300,16 +306,17 @@ test('every wreck at rest draws an ending that suits it, and the same seed draws
       seen.add(ending.id)
     }
   }
-  assert.ok(endings.filter(({ rare }) => !rare).every(({ id }) => seen.has(id)), [...seen].join())
+  assert.ok(seen.has('blast'))
+  assert.ok(endings.filter(({ rare, begins }) => !rare && !begins).every(({ id }) => seen.has(id)), [...seen].join())
   // A car that drives on has none, and neither does one without a crash.
   for (const drive of [car([wallAt(6)], 32), car([], 60)]) assert.equal(run(drive, 4).wreck.endings, 0)
 })
 
 test('the bits of the catalogue are fixed and every ending can happen', () => {
   assert.equal(new Set(endings.map(({ bit }) => bit)).size, endings.length)
-  endings.forEach(({ bit, index, rests, weight, only, after }, i) => {
+  endings.forEach(({ bit, index, rests, weight, only, after, begins, chance }, i) => {
     assert.deepEqual([index, bit], [i, 1 << i])
-    assert.ok(rests.length && weight > 0 && (!only || after.length))
+    assert.ok(rests.length && (begins ? chance > 0 : weight > 0) && (!only || after.length))
   })
 })
 
@@ -338,7 +345,7 @@ test('each quiet ending can be seen or heard, ends by itself and leaves nothing 
     group.updateMatrixWorld(true)
     const show = createWreckEffects({
       car: { group, skin: { looks }, anchor: (point, target) => group.localToWorld(target.fromArray(point)) }, scene, view: new Vector3(-6, 3, 0), ground: () => 0,
-      particles: { emit: () => puffs++ }, decals: { stamp: (...stamp) => stains.push(stamp), advance() {}, clear() { stains.length = 0 } }, sound,
+      particles: { emit: () => puffs++ }, fire: { observe() {}, render() {}, reset() {}, dispose() {} }, decals: { stamp: (...stamp) => stains.push(stamp), advance() {}, clear() { stains.length = 0 } }, sound,
     })
     let moved = 0, dark = 0
     const hubcap = scene.children[0], start = new Vector3()
@@ -359,4 +366,113 @@ test('each quiet ending can be seen or heard, ends by itself and leaves nothing 
     show.reset()
     assert.ok(!hubcap.visible && looks.every(({ y }) => y === 0) && !stains.length)
   }
+})
+
+// Everything that the fire shows, noted down.
+function burning(drive, view = new Vector3(-6, 3, 4)) {
+  const group = new Group(), scene = new Group(), noted = { stamps: [], lights: [], booms: [], beats: [], balls: 0, puffs: 0, thrown: [], char: [0, 0], fire: 0 }, soot = createSootMarks()
+  const show = createWreckFire({
+    car: { group, char: (...levels) => { noted.char = levels }, anchor: (point, target) => group.localToWorld(target.fromArray(point)) },
+    scene, view, ground: () => 0, particles: { emit: () => noted.puffs++ }, decals: { stamp: (...mark) => noted.stamps.push(mark) }, lights: { stamp: (...mark) => noted.lights.push(mark) },
+    fireballs: { ignite: () => noted.balls++, advance() {}, clear() {} }, flash: { flash: strength => { noted.flash = strength } }, debris: { throw: ({ part }) => noted.thrown.push(part) }, soot,
+    sound: { boom: level => noted.booms.push(level), bang() {}, tick() {}, fire: level => { noted.fire = level } }, camera: { direct: beat => noted.beats.push(beat) },
+  })
+  return { noted, soot, show, step(i) {
+    group.position.set(drive.point[0], 0, drive.point[1])
+    group.updateMatrixWorld(true)
+    show.observe(drive)
+    if (i % 2) show.render(drive, 1 / 60)
+  } }
+}
+
+test('a burnt or exploded car cannot drive', () => {
+  for (const id of ['bonnetFire', 'fuelFire', 'blowUp', 'lateBlast', 'burntShell']) for (const rest of ['wheels', 'embedded']) {
+    const drive = run(lying(rest, { plan: endingBit[id], seed: 4 }), 20)
+    assert.ok(drive.harm.dead, id)
+    // Even if somebody set it on its wheels again, in the open and in first gear.
+    Object.assign(drive, { pinned: 0, point: [-60, 0], speed: 0, forwardSpeed: 0, vx: 0, vz: 0 })
+    requestShift(drive, 1)
+    const [x, z] = drive.point
+    run(drive, 5, undefined, { ...coast, throttle: true })
+    assert.ok(Math.hypot(drive.point[0] - x, drive.point[1] - z) < .5 && drive.speed < .2 && drive.rpm === 0, `${id} ${rest}`)
+  }
+})
+
+test('the tank goes after the fuel has run out and burnt back, and the car jumps, sheds its parts and lies still again', () => {
+  for (const rest of ['wheels', 'roof', 'side', 'embedded']) {
+    const drive = lying(rest, { plan: endingBit.fuelFire, seed: 6 }), { noted, step, show } = burning(drive)
+    let blast, high = 0, fuse = 0, was = 0
+    run(drive, 24, i => {
+      step(i)
+      if (drive.wreck.blasts && blast === undefined) [blast, fuse] = [drive.wreck.ages[9], was]
+      if (blast) high = Math.max(high, drive.bodyY)
+      was = drive.wreck.fuse
+    })
+    assert.ok(blast >= 4.6 && blast < 5.7 && fuse > 0 && fuse < .02, `${rest} ${blast} ${fuse}`)
+    assert.ok(rest === 'embedded' || high > .8, `${rest} ${high}`)
+    assert.ok(drive.wreck.rest, 'it comes to rest again')
+    for (const part of ['bonnet', 'tailgate', 'doorLeft', 'doorRight']) assert.equal(drive.harm.parts[part].state, 'gone')
+    assert.ok(drive.harm.panes.every(({ burst }) => burst) && drive.harm.limbs.some(({ lost }) => lost) && drive.harm.limbs.every(({ lost, rim }) => lost || rim))
+    // Every explosion is loud and shakes the picture by more than 30 cm.
+    assert.deepEqual([noted.booms, noted.flash], [[2], 1])
+    assert.ok(.5 * noted.beats[0].shake ** 1.5 > .3 && noted.balls === 3)
+    assert.ok(noted.thrown.includes('seat') && noted.thrown.includes('steeringWheel'))
+    assert.ok(noted.stamps.filter(([kind]) => kind === 'pool').length > 4 && noted.stamps.some(([kind]) => kind === 'scorch'))
+    assert.deepEqual(noted.char, [1, 1])
+    // It still smokes, and the noise is over.
+    const { puffs } = noted
+    run(drive, 10, step)
+    assert.ok(noted.puffs > puffs + 40 && noted.fire === 0)
+    show.reset()
+    assert.deepEqual(noted.char, [0, 0])
+  }
+})
+
+test('a crash can blow the car up at once, a dead one can burn as it rolls, and what burns ends as a shell', () => {
+  let blown = 0
+  for (let seed = 1; seed <= 150; seed++) {
+    const drive = run(car([wallAt(8)], 160, { seed }), 1)
+    if (drive.wreck.endings & endingBit.blowUp) blown++
+    assert.equal(drive.wreck.blasts, drive.wreck.endings & endingBit.blowUp ? 1 : 0)
+  }
+  assert.ok(blown > 2 && blown < 25, `rare, but not never: ${blown}`)
+  const rolling = lying('wheels', { plan: endingBit.rollingFire })
+  let burns = 0
+  run(rolling, 14, () => { if (rolling.wreck.endings & endingBit.rollingFire && rolling.speed > 1) burns++ })
+  assert.ok(burns > 240 && rolling.wreck.rest === 'wheels', `${burns}`)
+  let shells = 0, late = 0
+  for (let seed = 1; seed <= 200; seed++) {
+    const drive = run(lying('wheels', { seed }), 48)
+    if (!(drive.wreck.endings & (endingBit.bonnetFire | endingBit.fuelFire))) continue
+    assert.ok(drive.wreck.endings & endingBit.burntShell, 'it burns out')
+    shells++
+    if (drive.wreck.endings & endingBit.lateBlast) late++
+  }
+  assert.ok(shells > 15 && late > 1 && late < shells / 2, `${shells} ${late}`)
+})
+
+test('the soot goes on what stands beside the fire', () => {
+  for (const [thing, mark] of [[wallAt(3.4), 0], [post('tree', 3.2), 1], [post('bollard', 3.2), undefined], [wallAt(12), undefined]]) {
+    const drive = car([thing], 0)
+    wreckHere(drive, 'wheels', endingBit.burntShell)
+    const { soot, step, show } = burning(drive)
+    run(drive, 6, step)
+    assert.deepEqual(soot.group.children.map(({ visible }) => visible), [0, 1].map(i => i === mark), thing.kind)
+    show.reset()
+    assert.ok(soot.group.children.every(({ visible }) => !visible))
+  }
+})
+
+test('the director is there before an explosion, and slows down for it', () => {
+  const drive = lying('wheels', { plan: endingBit.lateBlast, seed: 3 }), director = createCrashDirector()
+  // Long after the crash, with the camera at home.
+  let before = 0, least = 1
+  const { wreck } = drive
+  run(drive, 14, i => {
+    if (i === 60) wreck.ages[endings.find(({ id }) => id === 'lateBlast').index] = -9
+    const rate = director.pace(drive, tickSeconds, false)
+    if (!wreck.blasts) before = wreck.fuse
+    else least = Math.min(least, rate)
+  })
+  assert.ok(before < .02 && least < .35 && director.rate === 1, `${before} ${least}`)
 })

@@ -157,7 +157,7 @@ ${[70, 100].map(kmh => `
         <div class="srb-failure-lab-buttons">${harmOutcomes.map(({ id, bit, rare }) => `
           <button type="button" data-lab="harm" data-mask="${bit}">${rare ? 'Rare: ' : ''}${id}</button>`).join('')}
         </div>
-        <label>Wreck the car here <select data-rest>${rests.map(rest => `<option value="${rest}">${rest}</option>`).join('')}</select></label>
+        <label>Wreck the car here <select data-rest>${rests.map(rest => `<option value="${rest}">${rest}</option>`).join('')}<option value="next">at the next crash</option></select></label>
         <button type="button" data-lab="wreck" data-plan="0">Draw an ending</button>
         <div class="srb-failure-lab-buttons">${endings.map(({ id, bit, rare }) => `
           <button type="button" data-lab="wreck" data-plan="${bit}">${rare ? 'Rare: ' : ''}${id}</button>`).join('')}
@@ -304,7 +304,13 @@ ${[70, 100].map(kmh => `
         host.stunt(button.dataset.stunt as Stunt)
         break
       case 'wreck': {
-        const plan = Number(button.dataset.plan), wanted = lying.value as Rest, able = endingsIn(plan)[0]?.rests
+        const plan = Number(button.dataset.plan)
+        if (lying.value === 'next') {
+          host.drive().wreck.plan = plan
+          notice = plan ? 'Every crash that ends the race has this ending, until you draw one again.' : 'The next crash draws its ending.'
+          break
+        }
+        const wanted = lying.value as Rest, able = endingsIn(plan)[0]?.rests
         // Some endings need the car to lie another way.
         const rest = !able || able.includes(wanted) ? wanted : able[0]
         host.wreckHere(rest, plan)

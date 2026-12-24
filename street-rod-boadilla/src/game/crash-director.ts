@@ -16,6 +16,8 @@ const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, v
 export const slowest = .2
 // The impact holds longer the harder it is. The top of a tumble slows down a little once more.
 const impact = { least: .5, most: 1.2, from: 28, to: 55 } // seconds, and m/s
+// An explosion slows the game down once more. The camera is there `ahead` of it, stands back, and shakes with it in full for a while.
+const explosion = { depth: 1.5, hold: .6, ahead: .7, waits: 3.4, linger: 4.6, quake: 1.6, stands: [1.6, 1.3, 1] } as const
 const apex = { depth: 1.6, hold: .35, after: .45, high: .7 } // times the slowest, seconds, seconds and metres
 
 // Real seconds: no shot is shorter than `least`, a long one gives way at the next beat or after `most`, `linger` shows how the wreck lies,
@@ -40,7 +42,7 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
 
   // Something worth a cut has happened since the last one, and the first shot of a crash is due.
   let beat = false, due = false
-  let shot: Setup | undefined, last: AngleId | undefined, shots = 0, age = 0, since = 0, blind = 0, lens = 60, still = 0, slams = 0, tall = 0, forced: AngleId | undefined, wanted: AngleId | undefined
+  let shot: Setup | undefined, last: AngleId | undefined, shots = 0, blasts = 0, quake = 0, age = 0, since = 0, blind = 0, lens = 60, still = 0, slams = 0, tall = 0, forced: AngleId | undefined, wanted: AngleId | undefined
   // The way home, 0 to 1, or 1 when the camera is at the chase.
   let home = 1
   const eye: Point = { x: 0, y: 0, z: 0 }, trial: Point = { x: 0, y: 0, z: 0 }, focus = new Vector3(), aim = new Vector3(), look = new Vector3(), right = new Vector3(), view = new Quaternion()
@@ -57,7 +59,7 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
 
   function reset() {
     for (const one of dips) one.age = Infinity
-    crashes = shots = age = since = blind = still = 0
+    crashes = shots = blasts = quake = age = since = blind = still = 0
     rising = beat = due = false
     shot = last = forced = undefined
     home = rate = 1
@@ -74,7 +76,7 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
   function stage(angle: AngleId, { wreck, speed, roll, heading }: Drive, slot: number): Setup | undefined {
     const first = detail(wreck.seed, 60 + slot, 1) < .5 ? -1 : 1, { eye: at, sides } = angles[angle]
     const floor = ground(subject.x, subject.z), base = Math.max(Number.isFinite(floor) ? floor + .55 : -Infinity, Math.min(subject.y, floor + 1.4))
-    for (const far of sides) for (const side of [first, -first] as (-1 | 1)[]) {
+    for (const far of wreck.blasts || wreck.fuse ? explosion.stands : sides) for (const side of [first, -first] as (-1 | 1)[]) {
       const setup: Setup = { angle, side, far, x: subject.x, y: base, z: subject.z, wayX: wreck.wayX, wayZ: wreck.wayZ, turn: 0 }
       // Of a car on its side it shows the wheels, and not the roof.
       setup.turn = angle === 'orbit' ? wreck.rest === 'side' ? heading + Math.sign(roll) * Math.PI / 2 - side * .8 : Math.atan2(eye.z - subject.z, eye.x - subject.x) + side * .9 : 4.5 + .34 * Math.min(26, speed)
@@ -106,7 +108,9 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
       const weigh = (id: AngleId) => {
         if (tried.includes(id) || id === last) return 0
         const { fits, later } = angles[id]
-        return shots ? later * (id === 'orbit' && live ? .4 : 1) : fits[cause] ?? 0
+        // From above, the smoke of a fire hides everything.
+        const smoky = id === 'overhead' && (drive.wreck.blasts || drive.wreck.fuse) ? .15 : 1
+        return smoky * (shots ? later * (id === 'orbit' && live ? .4 : 1) : fits[cause] ?? 0)
       }
       for (const id of angleIds) sum += weigh(id)
       if (!sum) break
@@ -183,10 +187,11 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
     set plan(angle: AngleId | undefined) { wanted = angle },
     // Look at the last ticks and return the speed of the game for the next frame, 1 for normal. `seconds` are real ones.
     pace({ wreck, flight, verticalSpeed, pitch }: Drive, seconds: number, reduced: boolean) {
-      if (wreck.crashes < crashes) reset()
+      if (wreck.crashes < crashes || wreck.blasts < blasts) reset()
       if (!enabled || reduced) {
         for (const one of dips) one.age = Infinity
         crashes = wreck.crashes
+        blasts = wreck.blasts
         due = beat = false
         return rate = 1
       }
@@ -199,6 +204,18 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
         const hard = clamp((wreck.force - impact.from) / (impact.to - impact.from))
         // What starts without a blow has less to show at first.
         dip(wreck.cause === 'rolled' || wreck.cause === 'lostWheel' ? impact.least : impact.least + (impact.most - impact.least) * hard, depth)
+      }
+      // Somebody knows that it is about to go, and has set up a camera.
+      if (wreck.fuse && wreck.fuse < explosion.ahead && !shot) due = true
+      if (wreck.blasts > blasts) {
+        blasts = wreck.blasts
+        dip(explosion.hold, explosion.depth * depth)
+        beat = true
+        due ||= !shot
+        shots = Math.min(shots, 1)
+        still = 0
+        slams = flight.slams
+        quake = explosion.quake
       }
       const up = wreck.live && flight.flying && verticalSpeed > .5
       if (rising && !up && wreck.live && wreck.age > apex.after && flight.altitude > apex.high) {
@@ -244,10 +261,11 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
         if (!shot) Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z })
         cut(drive)
       }
+      quake = Math.max(0, quake - seconds)
       if (shot) {
         age += seconds
         still = wreck.live ? 0 : still + seconds
-        const over = wreck.rest ? cuts.linger : cuts.leave, cutting = shots < cuts.shots && !forced
+        const over = wreck.fuse && wreck.fuse < explosion.waits ? Infinity : blasts ? explosion.linger : wreck.rest ? cuts.linger : cuts.leave, cutting = shots < cuts.shots && !forced
         if (still > over && age > cuts.least) leave(camera.position)
         // It has gone past a camera that stays behind.
         else if (age > .5 && Math.hypot(eye.x - centre.x, eye.z - centre.z) > away) {
@@ -287,7 +305,7 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
         lens = lens ? MathUtils.damp(lens, open, open > lens ? 14 : 2.5, seconds) : open
         zoom(camera, lens)
         // The shake of the blow reaches this camera too.
-        const k = shaken * Math.min(1, camera.position.distanceTo(focus) / 6)
+        const k = quake > 0 ? 1 : shaken * Math.min(1, camera.position.distanceTo(focus) / 6)
         right.setFromMatrixColumn(camera.matrixWorld, 0)
         camera.position.addScaledVector(right, k * jolt.slide)
         camera.position.y += k * Math.max(-.2, jolt.rise)

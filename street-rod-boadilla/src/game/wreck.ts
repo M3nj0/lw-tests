@@ -1,16 +1,16 @@
 // Which crashes end the race of this car, where the wreck comes to rest, and what happens to it then. Part of the simulation: it runs on the 120 Hz tick
 // after the damage, reads no clock and no Math.random, and knows nothing about three.js. The presentation reads it and never writes it.
-import { setAttitude, takeOff } from './chassis.ts'
+import { setAttitude, setRates, takeOff } from './chassis.ts'
 import { kinds, outcomeOf, type Contact, type Kind } from './collision.ts'
-import { drop, loosenOne, type Damaged, type PartId } from './damage.ts'
-import { drawEnding, endings, type Cause, type Ending, type Need, type Rest, type Scene } from './endings.ts'
+import { blowApart, drop, loosenOne, type Damaged, type PartId } from './damage.ts'
+import { drawEnding, endingBit, endings, type Cause, type Ending, type Need, type Rest, type Scene } from './endings.ts'
 import { detail, scramble } from './random.ts'
 
 export type Wreck = {
   crashes: number                         // how many crashes were judged destructive so far
   cause?: Cause                           // of the last one
   live: boolean                           // it still goes on: the car neither rests nor drives again
-  age: number                             // seconds since then
+  age: number                             // seconds since then, or since the last explosion
   force: number                           // m/s of the blow, or the speed of a car that is thrown
   seed: number                            // every detail of what follows is a hash of it
   obstacle: number                        // what it struck, 0 for nothing
@@ -26,11 +26,14 @@ export type Wreck = {
   wheel: number                           // the one that goes on turning
   opened?: PartId                         // what dropped open
   fling: number                           // how hard the parts that come off now are thrown, 1 in a crash
+  blasts: number                          // how often something exploded
+  fuse: number                            // seconds until the next time, 0 when nothing is on its way
+  rolled: boolean                         // it has been settled what happens while it rolls out with a dead engine
   contacts: number; launches: number; lost: number // blows, flights and lost wheels that were judged so far
 }
 
 export function createWreck(): Wreck {
-  return { crashes: 0, live: false, age: 0, force: 0, seed: 0, obstacle: 0, x: 0, z: 0, wayX: 1, wayZ: 0, rested: 0, endings: 0, coming: 0, ages: endings.map(() => 0), plan: 0, drawn: false, wheel: 0, fling: 1, contacts: 0, launches: 0, lost: 0 }
+  return { crashes: 0, live: false, age: 0, force: 0, seed: 0, obstacle: 0, x: 0, z: 0, wayX: 1, wayZ: 0, rested: 0, endings: 0, coming: 0, ages: endings.map(() => 0), plan: 0, drawn: false, wheel: 0, fling: 1, blasts: 0, fuse: 0, rolled: false, contacts: 0, launches: 0, lost: 0 }
 }
 
 export type Wrecked = Damaged & { wreck: Wreck }
@@ -116,11 +119,12 @@ function begin(car: Wrecked, cause: Cause) {
   const x = struck ? -struck.faceX : car.vx, z = struck ? -struck.faceZ : car.vz, pace = Math.hypot(x, z)
   wreck.wayX = pace > .3 ? x / pace : Math.cos(car.heading)
   wreck.wayZ = pace > .3 ? z / pace : Math.sin(car.heading)
+  startAtOnce(car, 'blow')
 }
 
 // Seconds after which a car on its wheels drives on, or rolls on with a dead engine.
-const shaken = 1.2
-// A quiet scene needs few of them.
+const steadies = 1.2
+// A quiet scene needs few of them. What burns goes on until it is burnt out.
 const most = 3
 
 const count = (mask: number) => endings.reduce((sum, { bit }) => sum + (mask & bit ? 1 : 0), 0)
@@ -146,7 +150,11 @@ function drawFirst(car: Wrecked) {
   wreck.drawn = true
   // A radiator that dies on the way has no crash of its own.
   if (!wreck.seed) wreck.seed = seedOf(car)
-  if (wreck.plan) for (const ending of endings) if (wreck.plan & ending.bit) schedule(car, ending)
+  if (wreck.plan) for (const ending of endings) if (wreck.plan & ending.bit & ~wreck.endings) {
+    schedule(car, ending)
+    // Asked for by itself, it does not wait for the one that it follows.
+    if (ending.only) wreck.ages[ending.index] = -1
+  }
   if (wreck.plan) return
   const ending = drawEnding(sceneOf(car), wreck.seed, 0, wreck.endings)
   if (ending) schedule(car, ending)
@@ -167,14 +175,66 @@ const deeds: Partial<Record<Ending['id'], (car: Wrecked, chance: (slot: number) 
     if (left.length) drop(harm, pick(hanging.length ? hanging : left, chance(0)))
     wreck.fling = .22
   },
+  bonnetFire({ harm }) { harm.dead = true },
+  fuelFire({ harm }) { harm.dead = true },
+  rollingFire({ harm }) { harm.dead = true },
+  burntShell({ harm }) { harm.dead = true },
+}
+
+// An ending that does not wait for the wreck to lie still.
+function startAtOnce(car: Wrecked, moment: Ending['begins']) {
+  const { wreck } = car
+  // A piece of the wall or a branch that is on its way down has its own moment.
+  if (moment === 'blow' && !wreck.plan && car.loose.some(({ drop }) => drop)) return
+  for (const ending of endings) {
+    const { bit, begins, causes, chance = 0, index } = ending
+    if (begins !== moment || causes && !causes.includes(wreck.cause!)) continue
+    if (wreck.plan ? !(wreck.plan & bit) : detail(wreck.seed, 75, index) >= chance) continue
+    // It takes the place of the one that the wreck would have drawn.
+    wreck.drawn = true
+    start(car, ending)
+  }
+}
+
+const blastOf = ({ blast }: Ending, seed: number, index: number) => blast ? blast[0] + (blast[1] - blast[0]) * detail(seed, 76, index) : Infinity
+
+// Always gone after an explosion, and those of which some hold.
+const blown: readonly PartId[] = ['bonnet', 'tailgate', 'doorLeft', 'doorRight', 'exhaust'], shaken: readonly PartId[] = ['frontBumper', 'rearBumper', 'grille', 'mirrorLeft', 'mirrorRight']
+
+// The tank goes. The car jumps, sheds its doors, lids and a wheel or two, and comes down burning.
+function explode(car: Wrecked) {
+  const { wreck, harm, flight } = car, n = wreck.blasts++, chance = (slot: number) => detail(wreck.seed, 77 + n, slot)
+  // The second one has less to throw.
+  const force = n ? .75 : 1, turn = chance(0) < .5 ? -1 : 1
+  if (car.pinned) {
+    car.verticalSpeed += 2.4 * force
+    car.pitchRate -= .8 * force
+  } else {
+    if (!flight.flying) takeOff(car)
+    Object.assign(flight, { asleep: false, still: 0, stunt: undefined, left: 0, rears: 0, teeter: -1 })
+    car.verticalSpeed = Math.max(car.verticalSpeed, 0) + force * (4.7 + 1.1 * chance(1))
+    setRates(car, -force * (.5 + .4 * chance(2)), force * turn * (.5 + .7 * chance(3)), force * turn * (.4 + .6 * chance(4)))
+    // Off whatever it struck, or anywhere.
+    const way = Math.atan2(-wreck.wayZ, -wreck.wayX) + (chance(5) - .5) * 1.4
+    car.vx += 1.8 * force * Math.cos(way)
+    car.vz += 1.8 * force * Math.sin(way)
+  }
+  const wheels = [0, 1, 2, 3].filter(i => !harm.limbs[i].lost), first = Math.floor(chance(6) * wheels.length)
+  wreck.fling = 2.4 * force
+  blowApart(harm, n ? shaken : [...blown, ...shaken.filter((_, i) => chance(10 + i) < .6)], n ? [] : [wheels[first], ...chance(7) < .5 ? [wheels[(first + 2) % wheels.length]] : []])
+  // Nothing quiet goes on after this.
+  for (const { bit, group } of endings) if (group === 'quiet') wreck.coming &= ~bit
+  wreck.rest = undefined
+  wreck.rested = wreck.age = 0
+  wreck.live = wreck.drawn = true
 }
 
 function start(car: Wrecked, ending: Ending) {
-  const { wreck } = car, { id, index, bit, then } = ending
+  const { wreck } = car, { id, index, bit, then, group } = ending
   wreck.coming &= ~bit
   wreck.endings |= bit
   deeds[id]?.(car, slot => detail(wreck.seed, 80 + index, slot))
-  if (wreck.plan || count(wreck.endings | wreck.coming) >= most || detail(wreck.seed, 72, index) >= then) return
+  if (wreck.plan || group === 'quiet' && count(wreck.endings | wreck.coming) >= most || detail(wreck.seed, 72, index) >= then) return
   const next = drawEnding(sceneOf(car), wreck.seed, 1 + index, wreck.endings | wreck.coming, ending)
   if (next) schedule(car, next)
 }
@@ -197,21 +257,37 @@ function runDown({ wheels, wreck, harm }: Wrecked, dt: number) {
 function dwell(car: Wrecked, dt: number) {
   const { wreck } = car
   wreck.rested += dt
-  if (wreck.rest === 'roof' || wreck.rest === 'side') runDown(car, dt)
+  if (!wreck.blasts && (wreck.rest === 'roof' || wreck.rest === 'side')) runDown(car, dt)
   if (!wreck.drawn) drawFirst(car)
-  const all = wreck.endings | wreck.coming
+}
+
+// Let the endings run their time. What burns goes on while the car is in the air.
+function goOn(car: Wrecked, dt: number) {
+  const { wreck } = car
+  let next = Infinity
   for (const ending of endings) {
-    if (!(all & ending.bit)) continue
-    wreck.ages[ending.index] += dt
-    if (wreck.coming & ending.bit && wreck.ages[ending.index] >= 0) start(car, ending)
+    const { index, bit } = ending
+    if (!((wreck.endings | wreck.coming) & bit)) continue
+    const before = wreck.ages[index], blast = blastOf(ending, wreck.seed, index)
+    wreck.ages[index] += dt
+    if (wreck.coming & bit && wreck.ages[index] >= 0) start(car, ending)
+    if (wreck.ages[index] < blast) next = Math.min(next, blast - wreck.ages[index])
+    else if (before < blast) explode(car)
   }
+  wreck.fuse = next === Infinity ? 0 : next
 }
 
 export function stepWreck(car: Wrecked, dt: number) {
   const { wreck } = car, cause = judge(car)
   if (cause && !wreck.live && !wreck.rest) begin(car, cause)
   else if (wreck.live) wreck.age += dt
+  if (wreck.endings | wreck.coming) goOn(car, dt)
   if (wreck.rest) return dwell(car, dt)
+  // It has got away from the crash, and its engine has died since.
+  if (car.harm.dead && wreck.crashes && !wreck.live && !wreck.rolled && !car.flight.flying && !car.pinned && car.speed > 2) {
+    wreck.rolled = true
+    startAtOnce(car, 'rolling')
+  }
   const rest = restOf(car)
   if (rest) {
     wreck.rest = rest
@@ -225,12 +301,12 @@ export function stepWreck(car: Wrecked, dt: number) {
         if (up > highest) [highest, wreck.wheel] = [up, i]
       })
     }
-  } else if (wreck.live && wreck.age > shaken && !car.flight.flying && !car.pinned) wreck.live = false
+  } else if (wreck.live && wreck.age > steadies && !car.flight.flying && !car.pinned) wreck.live = false
 }
 
 // A car that the lab has set up again. Nothing that has happened to it counts any more.
 export function renewWreck(car: Wrecked) {
-  car.wreck = { ...createWreck(), crashes: car.wreck.crashes, contacts: car.contactCount, launches: car.flight.launches, lost: car.harm.limbs.filter(({ lost }) => lost).length }
+  car.wreck = { ...createWreck(), plan: car.wreck.plan, crashes: car.wreck.crashes, contacts: car.contactCount, launches: car.flight.launches, lost: car.harm.limbs.filter(({ lost }) => lost).length }
 }
 
 // Lay the car down where it stands, for the lab and the tests. `plan` forces its endings.
@@ -250,6 +326,9 @@ export function wreckHere(car: Wrecked, rest: Rest, plan = 0) {
     setAttitude(car, rest === 'roof' ? Math.PI - .12 : 1.5)
   }
   Object.assign(car, { speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0 })
+  wreck.plan = plan & ~endingBit.blowUp
   begin(car, rest === 'embedded' ? 'embed' : rest === 'wheels' ? 'square' : 'rolled')
+  // One that burns as it rolls has to roll.
+  if (plan & endingBit.rollingFire && rest === 'wheels') Object.assign(car, { speed: 9, forwardSpeed: 9, vx: 9 * Math.cos(car.heading), vz: 9 * Math.sin(car.heading) })
   Object.assign(wreck, { plan, x: car.point[0] + 2 * Math.cos(car.heading), z: car.point[1] + 2 * Math.sin(car.heading) })
 }
