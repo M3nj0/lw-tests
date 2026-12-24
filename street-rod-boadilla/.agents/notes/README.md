@@ -49,3 +49,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Lock the driven wheels when the engine seizes](2026-12-24-seized-engine.md)
 - [Remove the misfire warning from the HUD](2026-12-24-remove-misfire-warning.md)
 - [Pop the bonnet and throw engine parts](2026-12-24-bonnet-pop.md)
+- [Add the smoke screen, the geyser and the thrown rod](2026-12-24-lost-fluids.md)

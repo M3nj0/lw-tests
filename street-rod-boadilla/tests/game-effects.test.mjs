@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createParticles } from '../src/game/particles.ts'
 import { createDebris } from '../src/game/debris.ts'
+import { createGroundRibbon, createOilTrail } from '../src/game/ground-ribbon.ts'
 import { createExhaust, exhaustLevels } from '../src/game/exhaust.ts'
 
 const tick = 1 / 120
@@ -121,6 +122,46 @@ test('the debris pool stays bounded, frees worn pieces and resets', () => {
   for (const resource of [mesh.geometry, mesh.material]) resource.addEventListener('dispose', () => disposed.push(resource))
   debris.dispose()
   assert.equal(disposed.length, 2)
+})
+
+test('a ground ribbon joins cross-sections, breaks when lifted and stays bounded', () => {
+  const ribbon = createGroundRibbon({ capacity: 8, lifetime: 2, fade: 1, fragment: 'gl_FragColor = vec4(1.0);' })
+  const { mesh: { geometry }, mesh } = ribbon
+  const ground = (x, z) => 12 + .03 * x + .08 * z
+  let x = 0
+  function lay(step = .5) {
+    x += step
+    ribbon.lay(0, x, ground(x, -.2) + .014, -.2, x, ground(x, .2) + .014, .2, 1)
+    return geometry.drawRange.count / 6
+  }
+  assert.equal(mesh.visible, false)
+  assert.equal(lay(), 0)
+  assert.equal(lay(), 1)
+  assert.equal(lay(.05), 1)
+  assert.equal(lay(), 2)
+  const { position } = geometry.attributes
+  for (let i = 0; i < 8; i++) {
+    const clearance = position.getY(i) - ground(position.getX(i), position.getZ(i))
+    assert.ok(clearance > 0 && clearance < .025)
+  }
+  ribbon.lift(0)
+  assert.equal(lay(), 2)
+  assert.equal(lay(), 3)
+  assert.equal(lay(3), 3)
+  for (let i = 0; i < 20; i++) lay()
+  assert.equal(geometry.drawRange.count / 6, 8)
+  assert.equal(position.data.updateRanges.length, 1)
+  ribbon.advance(2.1)
+  assert.equal(mesh.visible, false)
+  assert.equal(lay(), 0)
+  assert.equal(lay(), 1)
+  ribbon.clear()
+  assert.equal(lay(), 0)
+  const disposed = []
+  for (const resource of [geometry, mesh.material]) resource.addEventListener('dispose', () => disposed.push(resource))
+  ribbon.dispose()
+  assert.equal(disposed.length, 2)
+  createOilTrail().dispose()
 })
 
 test('smoke follows idling, lugging and damage and stops with the engine', () => {

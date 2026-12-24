@@ -1,6 +1,8 @@
 import type { Drive } from './course.ts'
+import { dyingFraction } from './failure.ts'
 
-type Motor = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'skid' | 'airborne' | 'shudder'> & { cylinders?: number; seized?: boolean; speed?: number }
+type Motor = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'skid' | 'airborne' | 'shudder'>
+  & Partial<Pick<Drive, 'cylinders' | 'seized' | 'speed' | 'failures' | 'failureSeed' | 'failureAge'>>
 type SoundFrame = Motor & Pick<Drive, 'speed' | 'landingCount' | 'landingSpeed'>
 
 // One beat in four goes missing on three cylinders, and two in four on two.
@@ -11,12 +13,15 @@ export function misfireLevels(cylinders = 4) {
 }
 
 export function audioLevels(frame: Motor) {
+  const { engineFailed, failures = 0, failureSeed = 0, failureAge = 0 } = frame
   return {
     // Two firings per revolution in a four-stroke inline four.
     frequency: frame.rpm / 30,
     engine: frame.engineFailed || frame.limiterCut ? 0 : (.125 + .15 * frame.throttle) * (1 + .55 * (frame.shudder ?? 0))
       * misfireLevels(frame.cylinders).level,
     skid: frame.airborne ? 0 : frame.skid,
+    // A dying engine stumbles more and more.
+    miss: Math.max(misfireLevels(frame.cylinders).depth, .5 * dyingFraction({ engineFailed, failures, failureSeed, failureAge })),
     // Metal dragging inside a locked engine and gearbox.
     grind: frame.seized ? .12 * Math.min(1, (frame.speed ?? 0) / 20) : 0,
   }
@@ -70,7 +75,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const motor = gain(volume), mechanical = gain(volume), intake = gain(volume)
   const scrub = gain(volume), squeal = gain(volume), impact = gain(volume)
   const crack = gain(volume), thump = gain(volume), grind = gain(volume)
-  const clang = gain(volume), hot = gain(volume), tick = gain(volume)
+  const clang = gain(volume), hot = gain(volume), tick = gain(volume), whistle = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
   const exhaust = filter('lowpass', 240, miss)
@@ -116,6 +121,9 @@ export function createVoices(ctx: BaseAudioContext) {
   const tap = filter('bandpass', 4200, tick)
   tap.Q.value = 6
   noise.connect(tap)
+  const spout = filter('bandpass', 2600, whistle)
+  spout.Q.value = 18
+  noise.connect(spout)
   // Three partials that do not line up ring like sheet metal.
   const sheet = [410, 1132, 2214].map(frequency => {
     const partial = ctx.createOscillator()
@@ -128,7 +136,7 @@ export function createVoices(ctx: BaseAudioContext) {
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain,
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency,
     skip.frequency, missDepth.gain]
   let landings = 0, last = 0
 
@@ -150,19 +158,18 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle]) node.gain.setValueAtTime(0, last)
       volume.gain.setTargetAtTime(1, last, .018)
     },
     update(frame: SoundFrame, time = ctx.currentTime) {
       // Separate ticks pumped in the same audio quantum while bounding latency
       // after a long frame. No stale events survive a pause.
       const at = last = Math.min(time + .055, Math.max(time, last + .003))
-      const { frequency, engine, skid, grind: scraping } = audioLevels(frame)
+      const { frequency, engine, skid, miss: missing, grind: scraping } = audioLevels(frame)
       pulse.frequency.setTargetAtTime(frequency, at, .012)
       rumble.frequency.setTargetAtTime(frequency / 2, at, .018)
-      const { depth, divisor } = misfireLevels(frame.cylinders)
-      skip.frequency.setTargetAtTime(frame.rpm / divisor, at, .012)
-      missDepth.gain.setTargetAtTime(depth, at, .05)
+      skip.frequency.setTargetAtTime(frame.rpm / misfireLevels(frame.cylinders).divisor, at, .012)
+      missDepth.gain.setTargetAtTime(missing, at, .05)
       exhaust.frequency.setTargetAtTime(190 + frequency * 1.6 + frame.throttle * 2100, at, .02)
       motor.gain.setTargetAtTime(engine, at, engine ? .012 : .005)
       intake.gain.setTargetAtTime(engine * frame.throttle * .26, at, .012)
@@ -189,6 +196,14 @@ export function createVoices(ctx: BaseAudioContext) {
     },
     steam(level: number, time = ctx.currentTime) {
       hot.gain.setTargetAtTime(.1 * level, Math.max(time, last), .1)
+    },
+    // Steam forced through a crack. The pitch falls as the pressure drops.
+    whistle(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      spout.frequency.setValueAtTime(2600, at)
+      spout.frequency.exponentialRampToValueAtTime(1400, at + 2.5)
+      whistle.gain.setTargetAtTime(.12 * level, at, .02)
+      whistle.gain.setTargetAtTime(0, at + 2.2, .3)
     },
     // A loose part touching the road.
     tick(level: number, time = ctx.currentTime) {
@@ -259,6 +274,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     steam(level: number) {
       if (playing && context?.state === 'running') voices?.steam(level)
+    },
+    whistle(level: number) {
+      if (playing && context?.state === 'running') voices?.whistle(level)
     },
     tick(level: number) {
       if (playing && context?.state === 'running') voices?.tick(level)

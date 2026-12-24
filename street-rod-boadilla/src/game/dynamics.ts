@@ -1,7 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { bit, drawFailure, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask } from './failure.ts'
+import { bit, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 
 const radius = .34
@@ -106,9 +106,13 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
   } else car.limiterExposure = Math.max(0, car.limiterExposure - dt * 2)
 
   if (car.damage >= 1) {
-    const severity = forced ? failureSeverity('forced', shaft, car.speed) : failureSeverity('limiter', car.rpm, car.speed)
-    blowEngine(car, car.failurePlan || drawFailure(car, severity), severity)
-    if (car.engineFailed) return 0
+    car.damage = 1
+    // An engine that is already dying does not fail again.
+    if (!(car.failures & endingMask)) {
+      const severity = forced ? failureSeverity('forced', shaft, car.speed) : failureSeverity('limiter', car.rpm, car.speed)
+      blowEngine(car, car.failurePlan || drawFailure(car, severity), severity)
+      if (car.engineFailed) return 0
+    }
   }
 
   car.throttle = pedal ? (disengaged || !loaded ? 1 : bite) : 0
@@ -155,7 +159,8 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
   const power = car.cylinders === 4 ? 1 : car.cylinders === 3 ? .5 : .2
   const taper = car.cylinders === 4 ? 1 : clamp((topSpeed * power - Math.abs(forward)) / 2)
   const output = curve(torque, car.rpm) * torqueFactor * throttleLimit * health * car.clutch * power * taper
-  return output * ratio * finalDrive * .9 / (mass * radius)
+  const fade = engineLife(car.failures, car.failureSeed) === Infinity ? 1 : .6 * (1 - dyingFraction(car))
+  return fade * output * ratio * finalDrive * .9 / (mass * radius)
 }
 
 // The missing beat rocks the body and colours the sound. The torque already lost its share.
@@ -168,6 +173,11 @@ function misfire(car: Motion, dt: number) {
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const { speed, heading, sideslip } = car
   if (car.failures) car.failureAge += dt
+  if (!car.engineFailed && car.failures & endingMask && car.failureAge >= engineLife(car.failures, car.failureSeed)) {
+    car.engineFailed = true
+    car.throttle = car.clutch = 0
+    car.limiterCut = false
+  }
   // Integrate speed along the current path. A direction change has to pass
   // through zero, even when the opposite gear engages at a crawl.
   const sign = (speed > 0 ? car.forwardSpeed : car.gear) < 0 ? -1 : 1
@@ -189,7 +199,10 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   // Locked front tyres barely steer.
   const steer = clamp(-car.steering / lock, -1, 1) * (car.seized ? .35 : 1)
   const sliding = input.handbrake && car.wheels.some(w => w.ahead < 0 && w.load > 0)
-  car.rearSlide += ((sliding ? 1 : 0) - car.rearSlide) * (1 - Math.exp(-dt / (sliding ? .085 : .16)))
+  // A thrown rod sprays oil on the rear tyres. The tail steps out under steering until it wears off.
+  const oiled = (car.failures & bit.rodThrow) !== 0 && car.failureAge < 2.5 + 1.5 * failureParam(car.failureSeed, 7, 0)
+  const slide = sliding ? 1 : oiled ? .55 : 0
+  car.rearSlide += (slide - car.rearSlide) * (1 - Math.exp(-dt / (slide ? .085 : .16)))
   // Reserve grip for steering instead of letting full power saturate the tyres.
   const effort = drive > 0 ? Math.min(11.6, drive) * (1 - .72 * steer ** 2) : drive
 

@@ -1,0 +1,112 @@
+import * as THREE from 'three'
+
+// A fading strip laid on the driving surface, joined from cross-sections like the
+// tyre marks. `fragment` sets gl_FragColor from `tread` (side, strength times fade)
+// and `road` (world x and z).
+export function createGroundRibbon({ capacity, lifetime, fade, fragment, blending = THREE.NormalBlending }: {
+  capacity: number                // segments
+  lifetime: number; fade: number  // seconds
+  fragment: string
+  blending?: THREE.Blending
+}) {
+  const geometry = new THREE.BufferGeometry()
+  const indices = new Uint16Array(capacity * 6)
+  for (let i = 0; i < capacity; i++) {
+    const j = i * 4
+    indices.set([j, j + 1, j + 2, j + 2, j + 1, j + 3], i * 6)
+  }
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1))
+  const buffer = new THREE.InterleavedBuffer(new Float32Array(capacity * 4 * 6), 6)
+  buffer.setUsage(THREE.DynamicDrawUsage)
+  geometry.setAttribute('position', new THREE.InterleavedBufferAttribute(buffer, 3, 0))
+  geometry.setAttribute('trace', new THREE.InterleavedBufferAttribute(buffer, 3, 3))
+  const now = { value: 0 }
+  const material = new THREE.ShaderMaterial({
+    uniforms: { now, lifetime: { value: lifetime }, fade: { value: fade } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    vertexShader: `
+      attribute vec3 trace;
+      uniform float now, lifetime, fade;
+      varying vec2 tread, road;
+      void main() {
+        tread = vec2(trace.x, trace.z * (1.0 - smoothstep(lifetime - fade, lifetime, now - trace.y)));
+        road = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec2 tread, road;
+      void main() {
+        ${fragment}
+        #include <colorspace_fragment>
+      }`,
+  })
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.frustumCulled = false
+  const previous = Array.from({ length: 4 }, () => new Float32Array(12))
+  const joined = [false, false, false, false]
+  let next = 0, last = 0
+
+  function clear() {
+    mesh.visible = false
+    now.value = next = last = 0
+    geometry.setDrawRange(0, 0)
+    joined.fill(false)
+    buffer.clearUpdateRanges()
+  }
+  clear()
+
+  return {
+    mesh, clear,
+    lay(track: number, lx: number, ly: number, lz: number, rx: number, ry: number, rz: number, strength: number) {
+      const pair = previous[track]
+      const distance = Math.hypot(lx - pair[0], lz - pair[2])
+      if (joined[track] && distance < .12) return
+      const join = joined[track] && distance < 1
+      const start = next * 24
+      if (join) buffer.array.set(pair, start)
+      pair.set([lx, ly, lz, -1, now.value, strength, rx, ry, rz, 1, now.value, strength])
+      joined[track] = true
+      if (!join) return
+      buffer.array.set(pair, start + 12)
+      // Keep one dirty range. Upload everything only if the cursor wraps before the next draw.
+      const dirty = buffer.updateRanges[0]
+      if (!dirty) buffer.addUpdateRange(start, 24)
+      else if (start === 0) {
+        dirty.start = 0
+        dirty.count = buffer.array.length
+      } else dirty.count = Math.max(dirty.count, start + 24 - dirty.start)
+      buffer.needsUpdate = true
+      geometry.drawRange.count = Math.min(capacity * 6, geometry.drawRange.count + 6)
+      mesh.visible = true
+      last = now.value
+      next = (next + 1) % capacity
+    },
+    // Break the strip of this track.
+    lift(track: number) { joined[track] = false },
+    advance(seconds: number) {
+      now.value += seconds
+      if (mesh.visible && now.value - last >= lifetime) clear()
+    },
+    dispose() {
+      mesh.removeFromParent()
+      geometry.dispose()
+      material.dispose()
+    },
+  }
+}
+
+export type GroundRibbon = ReturnType<typeof createGroundRibbon>
+
+// Glossy black oil with a blotchy edge.
+export function createOilTrail() {
+  return createGroundRibbon({
+    capacity: 512, lifetime: 30, fade: 5,
+    fragment: `
+      vec3 q = fract(floor(road * 6.0).xyx * 0.1031);
+      q += dot(q, q.yzx + 33.33);
+      float n = fract((q.x + q.y) * q.z);
+      float edge = 1.0 - smoothstep(0.55 + 0.35 * n, 1.0, abs(tread.x));
+      gl_FragColor = vec4(0.012, 0.011, 0.014, tread.y * 0.85 * edge);`,
+  })
+}

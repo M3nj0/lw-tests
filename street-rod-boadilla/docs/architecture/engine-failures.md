@@ -2,7 +2,7 @@
 
 When engine `damage` reaches 1, the simulation measures how violent the cause was and draws one or more outcomes from a seeded catalogue. [failure.ts](../../src/game/failure.ts) holds the catalogue, the severity and the draw. [dynamics.ts](../../src/game/dynamics.ts) applies them on the 120 Hz tick. [failure-effects.ts](../../src/game/failure-effects.ts) plays one show per outcome.
 
-`puff`, `limp`, `backfireBlast`, `bonnetPop` and `seize` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
+`puff`, `limp`, `backfireBlast`, `smokeScreen`, `geyser`, `bonnetPop`, `seize` and `rodThrow` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
 
 ## Simulation and presentation
 
@@ -124,6 +124,14 @@ The torque fades out over the last 2 m/s below the top speed and never brakes th
 `seize` stops the crank at once and locks the front wheels, which drive the hatch. They stay locked while a gear is engaged and the clutch is closed. The clutch pedal or neutral frees them on the same tick, and the lock returns at the clutch's usual bite point. The locked wheels use all the grip of the front axle, so the car slows at 6 to 12 m/s² and keeps 35% of its steering.
 
 The tyre marks and the squeal follow from each wheel's `skid`, as in a handbrake slide. The show adds the clunk, sparks under the engine, a grinding sound and white smoke from both front tyres while `seized` is true and the car moves.
+
+## Dying engines and lost fluids
+
+`smokeScreen` and `geyser` end the engine later. `engineLife` gives the seconds left, 6 to 10 for the smoke screen and 1.5 for the geyser. Until then `engineFailed` stays false, `damage` stays at 1 and the torque fades from 60% to nothing. An outcome that ends the engine at once wins over a delay. A drive gets a single failure from `endingMask`, so a dying engine cannot fail again.
+
+`rodThrow` sprays oil on the rear tyres. For 2.5 to 4 seconds the tail swings wider under steering, through the same slide model as the handbrake. The oil on the road is a [ground ribbon](../../src/game/ground-ribbon.ts), a fading strip that conforms to the driving surface. It fades 30 seconds after it was laid and does not change the grip.
+
+Smoke and steam at speed have to keep most of the car's speed. Otherwise they pass the camera before they spread.
 
 ## Bonnet and debris
 

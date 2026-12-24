@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bit, catalogue, drawFailure, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn } from '../src/game/failure.ts'
+import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects, shows } from '../src/game/failure-effects.ts'
 import { createDebris } from '../src/game/debris.ts'
+import { createParticles } from '../src/game/particles.ts'
 import { createDrivingCar } from '../src/game/vehicle.ts'
 import { tickSeconds } from '../src/game/clock.ts'
 
@@ -232,6 +233,9 @@ test('a limping engine can lose another cylinder, and on two cylinders it dies',
     last.limiterCut = true
     last.rpm = 7700
     overrev(last)
+    assert.ok(last.failures & endingMask)
+    // A head gasket keeps it going for a few seconds more.
+    for (let i = 0; i < 1201 && !last.engineFailed; i++) stepDrive(course, last, coast, tickSeconds)
     assert.equal(last.engineFailed, true)
   }
 })
@@ -272,12 +276,15 @@ test('limping only ever joins a dropped exhaust', () => {
 })
 
 function stage(mask, reduced = false) {
-  const chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], pops = [], heat = []
+  const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], pops = [], heat = []
   const effects = createFailureEffects({
     particles: { emit: particle => particles.push({ ...particle }) },
     debris: { throw: chunk => chunks.push(chunk), update() {}, clear() { chunks.length = 0 } },
+    oil: { lay: (...strip) => laid.push(strip), lift() {}, advance() {}, clear() { laid.length = 0 } },
+    ground: () => 0,
     sound: {
-      bang: levels => bangs.push(levels), pop: strength => pops.push(strength), clang: level => clangs.push(level), steam() {}, tick() {},
+      bang: levels => bangs.push(levels), pop: strength => pops.push(strength), clang: level => clangs.push(level), steam() {}, tick: level => ticks.push(level),
+      whistle: level => whistles.push(level),
     },
     car: {
       tailpipe(index, position, backward) {
@@ -304,7 +311,7 @@ function stage(mask, reduced = false) {
   effects.observe(drive)
   effects.observe(drive)
   return {
-    effects, drive, beats, chunks, clangs, bonnet, particles, bangs, pops, heat,
+    effects, drive, beats, laid, ticks, whistles, chunks, clangs, bonnet, particles, bangs, pops, heat,
     play(seconds) { for (let i = 0; i < Math.round(seconds * 60); i++) effects.render(drive, 1 / 60, reduced) },
   }
 }
@@ -344,6 +351,8 @@ test('each failure moves the camera once, by an amount that follows its severity
     puff: { push: .4, hold: .5, attack: .25, release: 1.2 },
     backfireBlast: { shake: .3, push: -.5, fov: 2, hold: .15, attack: .04, release: .5 },
     limp: { shake: .12, rise: -.15, hold: .4, release: .8 },
+    geyser: { shake: .1, push: -1, look: 1.2, attack: .3, hold: 2.5, release: 1.5 },
+    rodThrow: { shake: .3, roll: -.05, rise: -.3, hold: 1.5, release: 1.2 },
     bonnetPop: { shake: .35, push: .8, look: .4, roll: .03, hold: .3, release: .9 },
     seize: { shake: .3, push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 },
   })) {
@@ -417,8 +426,9 @@ test('restore gives back the car as it was before every failure', () => {
   const quiet = () => {}
   for (const outcome of catalogue) {
     const effects = createFailureEffects({
-      particles: { emit: quiet }, debris: createDebris(() => 0), camera: { direct: quiet }, car,
-      sound: { bang: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet },
+      particles: { emit: quiet }, debris: createDebris(() => 0), ground: () => 0,
+      oil: { lay: quiet, lift: quiet, advance: quiet, clear: quiet }, camera: { direct: quiet }, car,
+      sound: { bang: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet, whistle: quiet },
     })
     const drive = createDrive(course)
     drive.failures = outcome.bit
@@ -429,6 +439,92 @@ test('restore gives back the car as it was before every failure', () => {
     car.restore()
     assert.deepEqual(describe(car), describe(fresh), outcome.id)
   }
+})
+
+test('only the delayed outcomes leave the engine running down', () => {
+  const life = mask => engineLife(mask, 77)
+  assert.equal(life(0), Infinity)
+  assert.equal(life(bit.seize | bit.limp), Infinity)
+  assert.equal(life(bit.geyser), 1.5)
+  assert.equal(life(bit.geyser | bit.smokeScreen), 1.5)
+  assert.ok(life(bit.smokeScreen) >= 6 && life(bit.smokeScreen) <= 10)
+  const state = { failures: bit.geyser, failureSeed: 77, failureAge: .75, engineFailed: false }
+  assert.equal(dyingFraction(state), .5)
+  assert.equal(dyingFraction({ ...state, failureAge: 9 }), 1)
+  assert.equal(dyingFraction({ ...state, engineFailed: true }), 0)
+  assert.equal(dyingFraction({ ...state, failures: bit.puff }), 0)
+})
+
+test('the smoke screen pours while the engine dies and clears 8 s later', () => {
+  const { effects, drive, beats, particles, play } = stage(bit.smokeScreen)
+  const life = engineLife(bit.smokeScreen, drive.failureSeed)
+  assert.deepEqual(beats, [[{ rise: .6, push: -.8, attack: .8, hold: life, release: 2 }, .75]])
+  play(4)
+  assert.ok(Math.abs(particles.length / 2 / 4 - 45) < 5)
+  play(life)
+  const count = particles.length
+  play(3)
+  assert.ok(particles.length > count && particles.length < count + 50)
+  play(2)
+  assert.equal(effects.running, 0)
+  const dead = stage(bit.smokeScreen | bit.seize)
+  dead.play(4)
+  const poured = dead.particles.length
+  dead.play(1)
+  assert.ok(dead.particles.length < poured + 20)
+})
+
+test('the geyser shoots up from the nose and settles into wisps', () => {
+  const { effects, particles, whistles, play } = stage(bit.geyser)
+  play(.5)
+  assert.equal(whistles.length, 1)
+  assert.ok(particles.length > 30 && particles.every(p => p.vy > 5.5))
+  play(2.1)
+  const count = particles.length
+  play(10)
+  assert.ok(particles.length > count + 40 && particles.length < count + 80)
+  play(9.5)
+  assert.equal(effects.running, 0)
+})
+
+test('a thrown rod oils the road only while the car moves', () => {
+  for (const speed of [0, 60]) {
+    const { drive, laid, chunks, ticks, play, effects } = stage(bit.rodThrow)
+    assert.equal(chunks.length, 6)
+    drive.speed = drive.vx = speed
+    play(1.1)
+    assert.equal(ticks.length, 10)
+    const trail = laid.filter(([track]) => track === 0)
+    if (!speed) assert.equal(laid.length, 0)
+    else {
+      assert.ok(trail.length > 60)
+      assert.ok(trail.every(strip => Math.abs(strip[6] - strip[3] - .5) < 1e-9 && strip[7] === 1))
+    }
+    play(5)
+    const drops = laid.filter(([track]) => track === 1)
+    assert.equal(drops.length > 20, speed > 0)
+    play(15)
+    assert.equal(effects.running, 0)
+  }
+})
+
+test('the three fluid failures together stay within their particle budget', () => {
+  const quiet = () => {}, particles = createParticles()
+  const effects = createFailureEffects({
+    particles, debris: createDebris(() => 0), ground: () => 0, camera: { direct: quiet }, car: createDrivingCar(() => 0, () => 0),
+    oil: { lay: quiet, lift: quiet, advance: quiet, clear: quiet },
+    sound: { bang: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet, whistle: quiet },
+  })
+  const drive = createDrive(course)
+  drive.failures = bit.smokeScreen | bit.geyser | bit.rodThrow
+  effects.observe(drive)
+  let peak = 0
+  for (let i = 0; i < 60 * 8; i++) {
+    particles.advance(1 / 60)
+    effects.render(drive, 1 / 60, false)
+    peak = Math.max(peak, particles.stats().live)
+  }
+  assert.ok(peak > 300 && peak < 700, `${peak}`)
 })
 
 test('losing a second cylinder plays the limp show again', () => {

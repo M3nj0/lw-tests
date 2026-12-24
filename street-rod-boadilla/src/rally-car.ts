@@ -10,6 +10,8 @@ type Point = [number, number, number]
 // Places on the car where failure effects start.
 export const anchors = {
   engine: [0, .72, -1.5],
+  grille: [0, .72, -2],
+  nose: [0, .95, -1.9],
   sump: [0, .2, -1.45],
   frontContacts: [[-.754, .03, -1.22], [.754, .03, -1.22]],
 } as const satisfies Record<string, Point | readonly Point[]>

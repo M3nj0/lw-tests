@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { bit } from '../src/game/failure.ts'
+import { bit, engineLife } from '../src/game/failure.ts'
 import test from 'node:test'
 import { bridgeCoordinates, correctedRoadElevation } from '../src/editor/corridor-profile.ts'
 import { createTerrain } from '../src/editor/terrain.ts'
-import { createCourse, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
+import { blowEngine, createCourse, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createDrivingGround } from '../src/game/ground.ts'
 import { createTrack } from '../src/track.ts'
 
@@ -519,6 +519,65 @@ test('a seized car skids straight to a complete stop', () => {
   const [x] = car.point
   driveTicks(car, 60)
   assert.equal(car.point[0], x)
+})
+
+function dying(plan) {
+  const car = createDrive(straight)
+  car.failurePlan = plan
+  requestShift(car, 0)
+  for (let i = 0; i < 120 * 20 && !car.failures; i++) driveTicks(car, 1)
+  assert.equal(car.engineFailed, false)
+  assert.equal(car.damage, 1)
+  return car
+}
+
+test('a head gasket leaves an engine that fades for seconds, fails only once and then stops', () => {
+  const car = dying(bit.smokeScreen)
+  const healthy = createDrive(straight)
+  for (const each of [car, healthy]) {
+    requestShift(each, 1)
+    driveTicks(each, 120)
+  }
+  assert.ok(car.speed > 1 && car.speed < .65 * healthy.speed, `${car.speed} of ${healthy.speed}`)
+  const { failures, rng } = car
+  requestShift(car, 0)
+  const life = engineLife(car.failures, car.failureSeed)
+  assert.ok(life >= 6 && life <= 10)
+  while (!car.engineFailed) {
+    assert.ok(car.failureAge < life)
+    driveTicks(car, 1)
+  }
+  assert.ok(car.failureAge >= life && car.failureAge < life + 2 * dt)
+  assert.equal(car.failures, failures)
+  assert.equal(car.rng, rng)
+})
+
+test('a burst radiator stops the engine in 1.5 s, and an outright failure at once', () => {
+  const car = dying(bit.geyser)
+  driveTicks(car, 178, coast)
+  assert.equal(car.engineFailed, false)
+  driveTicks(car, 4, coast)
+  assert.equal(car.engineFailed, true)
+  const mixed = createDrive(straight)
+  blowEngine(mixed, bit.smokeScreen | bit.seize, .5)
+  assert.equal(mixed.engineFailed, true)
+})
+
+test('oil from a thrown rod loosens the tail under steering until it wears off', () => {
+  function slip(mask, wait, steer = 1) {
+    const car = rolling(80)
+    blowEngine(car, mask, .5)
+    requestShift(car, 0)
+    driveTicks(car, wait, coast)
+    car.speed = 80 / 3.6
+    driveTicks(car, 60, { ...coast, steer })
+    return car
+  }
+  const oiled = slip(bit.rodThrow, 12), dry = slip(bit.puff, 12)
+  assert.ok(Math.abs(oiled.sideslip) > 1.5 * Math.abs(dry.sideslip), `${oiled.sideslip} against ${dry.sideslip}`)
+  assert.equal(slip(bit.rodThrow, 12, 0).heading, 0)
+  const worn = slip(bit.rodThrow, 120 * 5), plain = slip(bit.puff, 120 * 5)
+  assert.ok(Math.abs(worn.sideslip - plain.sideslip) < 1e-3)
 })
 
 test('gate timing follows the path of a sliding, airborne car after engine failure', () => {

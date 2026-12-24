@@ -56,9 +56,15 @@ export const catalogue: readonly Outcome[] = [
   outcome('puff', [30, 6, 0], 'now'),
   outcome('limp', [25, 10, 0], 'never'),
   outcome('backfireBlast', [25, 12, 6], 'now'),
+  outcome('smokeScreen', [12, 12, 0], 'later'),
+  outcome('geyser', [5, 12, 4], 'later'),
   outcome('bonnetPop', [0, 20, 10], 'now'),
   outcome('seize', [5, 18, 8], 'now'),
+  outcome('rodThrow', [0, 14, 8], 'now'),
 ]
+
+// Outcomes that end the engine sooner or later. A drive gets only one such failure.
+export const endingMask = catalogue.reduce((mask, entry) => entry.ends === 'never' ? mask : mask | entry.bit, 0)
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, value))
@@ -78,6 +84,17 @@ export function nextRandom(state: { rng: number }) {
 // A fixed value in 0..1 for one detail of one outcome of one failure.
 export function failureParam(seed: number, index: number, slot: number) {
   return scramble((seed + Math.imul(index + 1, 0x9E3779B9) + Math.imul(slot + 1, 0x85EBCA6B)) >>> 0)
+}
+
+// Seconds that a dying engine keeps running after the failure. Infinity when nothing in the mask waits.
+export function engineLife(mask: number, seed: number) {
+  return Math.min(mask & bit.smokeScreen ? 6 + 4 * failureParam(seed, 3, 0) : Infinity, mask & bit.geyser ? 1.5 : Infinity)
+}
+
+// 0 for a healthy or dead engine, rising to 1 while a dying one runs down.
+export function dyingFraction(state: { failures: number; failureSeed: number; failureAge: number; engineFailed: boolean }) {
+  const life = engineLife(state.failures, state.failureSeed)
+  return state.engineFailed || life === Infinity ? 0 : clamp(state.failureAge / life)
 }
 
 export function failureSeverity(cause: FailureCause, shaftRpm: number, speed: number) {

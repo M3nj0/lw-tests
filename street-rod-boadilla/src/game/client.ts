@@ -11,9 +11,11 @@ import { blowEngine, canShift, createCourse, createDrive, lockedRpm, requestShif
 import { createDebris } from './debris.ts'
 import { createExhaust } from './exhaust.ts'
 import { createFailureEffects } from './failure-effects.ts'
+import { endingMask } from './failure.ts'
 import { createDrivingGround } from './ground.ts'
 import { drivingInstruments } from './instruments.ts'
 import type { MapAssets } from './map-assets.ts'
+import { createOilTrail } from './ground-ribbon.ts'
 import { createParticles } from './particles.ts'
 import { raceMusic } from './race-music.ts'
 import { shiftIndicator } from './shift-indicator.ts'
@@ -184,8 +186,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const debris = createDebris(surface)
     map.scene.add(debris.mesh)
     active.addEventListener('abort', debris.dispose, { once: true })
+    const oil = createOilTrail()
+    map.scene.add(oil.mesh)
+    active.addEventListener('abort', oil.dispose, { once: true })
     const exhaust = createExhaust(particles, { pop: strength => sound.pop(strength) })
-    const effects = createFailureEffects({ particles, debris, sound, car, camera: chase })
+    const effects = createFailureEffects({ particles, debris, oil, ground: surface, sound, car, camera: chase })
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()
 
@@ -526,8 +531,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         drive: () => drive,
         driving,
         blow(mask, severity) {
-          // Mend a dead engine first, so the same outcome can play again.
-          if (drive.engineFailed) repair()
+          // Mend a dead or dying engine first, so the same outcome can play again.
+          if (drive.engineFailed || drive.failures & endingMask) repair()
           blowEngine(drive, mask, severity)
         },
         arm(mask) { drive.failurePlan = mask },
