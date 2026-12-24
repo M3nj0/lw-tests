@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, rareCount, maxRpm, broadsideThrow, failureMoment, pickOutcome } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
-import { createFailureEffects, shows, explode, fireIntensity } from '../src/game/failure-effects.ts'
+import { createFailureEffects } from '../src/game/failure-effects.ts'
+import { explode, fireIntensity, shows } from '../src/game/failure-shows.ts'
 import { blastParts, enginePartShapes, lowerParts, topParts } from '../src/game/engine-parts.ts'
 import { createFlash } from '../src/game/flash.ts'
 import { createProps } from '../src/game/props.ts'
@@ -247,7 +248,7 @@ test('an armed failure replaces one draw', () => {
 test('the failure state is flat numbers that survive a shallow copy', () => {
   const car = createDrive(course, undefined, 5)
   const copy = { ...car }
-  for (const key of ['seed', 'rng', 'failures', 'failureSeverity', 'failureSeed', 'failureAge', 'failurePlan', 'cylinders']) {
+  for (const key of ['seed', 'rng', 'failures', 'failureSeverity', 'failureSeed', 'failureAge', 'failurePlan', 'combos', 'comboPlan', 'cylinders']) {
     assert.equal(typeof car[key], 'number')
     assert.equal(copy[key], car[key])
   }

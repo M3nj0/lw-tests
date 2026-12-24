@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 
+const tracks = 6 // strips that can be laid at the same time
+
 // A fading strip laid on the driving surface, joined from cross-sections like the
 // tyre marks. `fragment` sets gl_FragColor from `tread` (side, strength times fade),
 // `road` (world x and z), `age` in seconds and the clock `now`.
@@ -47,8 +49,8 @@ export function createGroundRibbon({ capacity, lifetime, fade, fragment, premult
   })
   const mesh = new THREE.Mesh(geometry, material)
   mesh.frustumCulled = false
-  const previous = Array.from({ length: 4 }, () => new Float32Array(12))
-  const joined = [false, false, false, false]
+  const previous = Array.from({ length: tracks }, () => new Float32Array(12))
+  const joined = previous.map(() => false)
   let next = 0, last = 0
 
   function clear() {

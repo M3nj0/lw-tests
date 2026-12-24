@@ -1,11 +1,12 @@
 import './failure-lab.css'
+import { combos, combosIn } from '../combos.ts'
 import type { Drive, Gear } from '../course.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
 export type LabHost = {
   drive(): Drive
   driving(): boolean
-  blow(mask: number, severity: number): void
+  blow(mask: number, severity: number, combos?: number): void
   arm(mask: number): void
   place(kmh: number, gear: Gear): void
   repair(): void
@@ -25,6 +26,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
       <fieldset class="srb-failure-lab-outcomes"><legend>Outcomes</legend>${catalogue.map(({ id, bit, rare }) => `
         <label><input type="checkbox" value="${bit}"> ${id}${rare ? ' <em>rare</em>' : ''}</label>`).join('')}
       </fieldset>
+      <div class="srb-failure-lab-presets">Combo ${combos.map(({ id, index }) => `
+        <button type="button" data-lab="combo" data-combo="${index}">${id}</button>`).join('')}
+      </div>
       <label class="srb-failure-lab-severity">Severity <output></output>
         <input type="range" min="0" max="1" step="0.01" value="0.45"></label>
       <button type="button" data-lab="blow">Blow selected</button>
@@ -63,7 +67,8 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
   function refresh() {
     const drive = host.drive()
     const names = outcomesIn(drive.failures).map(({ id }) => id).join(', ')
-    const event = names && `\n${drive.failureSeverity.toFixed(2)} · ${failureTier(drive.failureSeverity)} · ${names}`
+    const together = combosIn(drive.combos).map(({ id }) => id).join(', ')
+    const event = names && `\n${drive.failureSeverity.toFixed(2)} · ${failureTier(drive.failureSeverity)} · ${names}${together && `\nCombo: ${together}`}`
     const armed = drive.failurePlan && `\nArmed: ${outcomesIn(drive.failurePlan).map(({ id }) => id).join(', ')}`
     const { particles, debris, calls } = host.stats()
     readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
@@ -87,6 +92,13 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         setSeverity(1)
         host.blow(catalogue.reduce((mask, { rare, bit }) => rare ? mask | bit : mask, 0), 1)
         break
+      case 'combo': {
+        const { bit, needs, spark } = combos[Number(button.dataset.combo)]
+        // The lowest bit of the spark is the mildest outcome that completes it. Selected ones join in.
+        const extra = mask & spark ? 0 : spark & -spark
+        host.blow(mask | needs | extra, severity, bit)
+        break
+      }
       case 'random':
         host.blow(drawFailure(host.drive(), severity), severity)
         break

@@ -27,6 +27,8 @@ All new state is flat numbers on `Motion`, so the existing shallow copies in tes
 | `missPhase` | Phase of the missing beat of a limping engine, 0 to 1. |
 | `seized` | Whether the engine holds the driven wheels locked on this tick. Written every tick, read by presentation. |
 | `frontDrop` | Metres the front wheel contacts have come up since `bonnetBlast` folded the wheels, 0 to 0.113. |
+| `combos` | Bit mask of the [combos](#combos) of this drive. Bit `i` is index `i` of their list. |
+| `comboPlan` | Combos to force at the next failure instead of rolling them. 0 means roll. Only tests and the development panel write it. |
 
 `engineFailed` keeps its meaning: the engine is dead. An engine that limps or is still dying has `engineFailed` false. A drive whose `engineFailed` is set by hand with `failures` 0, as one existing test does, behaves exactly as today.
 
@@ -153,7 +155,7 @@ Smoke and steam at speed have to keep most of the car's speed. Otherwise they pa
 
 `exhaustDrop` never happens alone, and it is the only outcome that can join `limp`. The pipes turn about their front hanger until the tips almost touch the road. Smoke, flames and sparks leave from wherever the tips are.
 
-`burn` in the [failure effects](../../src/game/failure-effects.ts) draws a lasting fire from a list of places on the car: flames, black smoke, embers and a glow. Use it for every fire. `engineFire` burns at the rear edge of the bonnet and in both front arches. It builds for 3 s, burns until 25 s and then smoulders for the rest of the drive. `setSoot` blackens the front, the rear or all of the car's panels, and `restore()` cleans them.
+`burn` in the [failure shows](../../src/game/failure-shows.ts) draws a lasting fire from a list of places on the car: flames, black smoke, embers and a glow. Use it for every fire. `engineFire` burns at the rear edge of the bonnet and in both front arches. It builds for 3 s, burns until 25 s and then smoulders for the rest of the drive. `setSoot` blackens the front, the rear or all of the car's panels, and `restore()` cleans them.
 
 ## Big explosions
 
@@ -210,6 +212,14 @@ Two failures with all six rare outcomes keep the order of the first half second.
 
 Lasting smoke and fire go through `stream`, and bursts through `particles`. Above 1,100 live particles `stream` drops part of what it gets, down to a quarter of it at 1,625, so bursts always find room. Use `stream` for anything that keeps emitting.
 
+## Combos
+
+A combo is what happens when outcomes of the same failure react to each other: something that none of them does alone. [combos.ts](../../src/game/combos.ts) lists them, and [combo-shows.ts](../../src/game/combo-shows.ts) plays them. Several can play in one failure.
+
+`pickCombos` looks at the outcomes of the drive after each failure. It rolls every combo that the new outcomes complete with a hash of the failure seed, from slot 32 on. It takes no number from the generator, so combos never change which outcomes are drawn or how the car drives. `combos` keeps the ones that play. `comboPlan` forces them once, for the lab and the tests.
+
+A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. Give a new combo the next free bit and never move the old ones.
+
 ## Size of each outcome
 
 | Outcome | Explosion | Engine parts thrown |
@@ -237,7 +247,7 @@ The pieces are recognisable [low-poly engine parts](../../src/game/engine-parts.
 
 ## Explosions
 
-Every outcome that blows something up calls `explode(context, strength, move)` in the [failure effects](../../src/game/failure-effects.ts). It plays the boom, shakes the camera and sends the outcome's own camera move. The shake does not shrink with the severity, so a mild explosion is felt too. Only `puff`, `smokeScreen` and `exhaustDrop` go without, because nothing bursts in them. Use `explode` for every new explosion.
+Every outcome that blows something up calls `explode(context, strength, move)` in the [failure shows](../../src/game/failure-shows.ts). It plays the boom, shakes the camera and sends the outcome's own camera move. The shake does not shrink with the severity, so a mild explosion is felt too. Only `puff`, `smokeScreen` and `exhaustDrop` go without, because nothing bursts in them. Use `explode` for every new explosion.
 
 The boom in [sound.ts](../../src/game/sound.ts) adds four layers: a falling sub, a blast of noise that closes down into a roar, crackling debris, and echoes from both sides. The engine and the tyres duck under it for a moment. A smaller explosion during a bigger one only adds its crack. Cracks and bangs that start together keep the loudest of each part.
 
@@ -251,6 +261,6 @@ Beats are written for severity 1 and `context.beat` scales their amounts by `0.5
 
 ## Failure lab
 
-`npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, draws a random failure for limiter abuse, 140 km/h into second and 130, 180 and 220 km/h into first, arms outcomes for the next real failure, plays all six rare ones with **The works**, shows live particles, loose parts and draw calls, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
+`npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, draws a random failure for limiter abuse, 140 km/h into second and 130, 180 and 220 km/h into first, forces each combo, arms outcomes for the next real failure, plays all six rare ones with **The works**, shows live particles, loose parts and draw calls, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
 
 A failure forced from the lab is not part of the recorded input. The production build leaves the lab out.

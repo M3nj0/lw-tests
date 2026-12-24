@@ -1,6 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
+import { pickCombos } from './combos.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 
@@ -39,7 +40,7 @@ export function createMotion(point: TrackPoint, heading: number, ground: Elevati
     shudder: 0, firingPhase: 0,
     engagementPending: false, limiterCut: false, limiterExposure: 0, damage: 0, engineFailed: false,
     seed: seed >>> 0, rng: seed >>> 0,
-    failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, cylinders: 4, missPhase: 0,
+    failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, combos: 0, comboPlan: 0, cylinders: 4, missPhase: 0,
     seized: false,
   }
 }
@@ -68,6 +69,8 @@ export function blowEngine(car: Motion, mask: number, severity: number) {
   car.failureSeverity = severity
   car.failureSeed = (nextRandom(car) * 4294967296) >>> 0
   car.failureAge = 0
+  car.combos |= car.comboPlan || pickCombos(car.failures, mask, car.failureSeed)
+  car.comboPlan = 0
   car.damage = 1
   car.engineFailed = outcomesIn(mask).some(outcome => outcome.ends === 'now')
   if (mask & bit.limp) {

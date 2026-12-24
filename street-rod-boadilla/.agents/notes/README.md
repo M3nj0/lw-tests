@@ -70,3 +70,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Launch harder from high revs](2026-12-24-high-rpm-launch.md)
 - [Keep the clutch slipping through a launch](2026-12-24-launch-clutch-slip.md)
 - [Draw more rare failures the faster the over-rev](2026-12-24-rare-count.md)
+- [Let engine failures react to each other](2026-12-24-combo-base.md)
