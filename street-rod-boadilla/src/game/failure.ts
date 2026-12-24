@@ -1,3 +1,5 @@
+import { detail, scramble } from './random.ts'
+
 // Part of the simulation. Changing the generator, a weight, an exclusion or the
 // draw order changes what a recorded drive does and needs a new id.
 export const generator = 'srb-failure-1'
@@ -77,21 +79,13 @@ function clamp(value: number) {
   return Math.max(0, Math.min(1, value))
 }
 
-function scramble(t: number) {
-  t = Math.imul(t ^ t >>> 15, t | 1)
-  t ^= t + Math.imul(t ^ t >>> 7, t | 61)
-  return ((t ^ t >>> 14) >>> 0) / 4294967296
-}
-
 export function nextRandom(state: { rng: number }) {
   state.rng = (state.rng + 0x6D2B79F5) >>> 0
   return scramble(state.rng)
 }
 
 // A fixed value in 0..1 for one detail of one outcome of one failure.
-export function failureParam(seed: number, index: number, slot: number) {
-  return scramble((seed + Math.imul(index + 1, 0x9E3779B9) + Math.imul(slot + 1, 0x85EBCA6B)) >>> 0)
-}
+export const failureParam = detail
 
 // Seconds after the failure at which an outcome's blow lands. The simulation and the show both follow it.
 export function failureMoment(mask: number, seed: number, id: OutcomeId) {

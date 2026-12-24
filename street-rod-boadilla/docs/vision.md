@@ -16,7 +16,7 @@ She gives the start with her own jacket as the flag, and the clock starts when s
 
 ## Milestone: crashes and explosions
 
-**Status:** the game has no collision detection yet, and the car drives through every object. This milestone is recorded ahead of the work. Crash work starts when the maintainer asks for it. The first part of the milestone is done: [engine failures](#first-part-engine-failures), the one kind of damage the car already had.
+**Status:** in progress. The first part of the milestone is done: [engine failures](#first-part-engine-failures), the one kind of damage the car already had. The second part, [collisions](#second-part-collisions), has begun with the granite bollards.
 
 Read the [effects playbook](effects-playbook.md) before designing crash effects. The maintainer closed the first part by asking for a record of how it was developed, as the example for the impacts against lampposts, walls and the rest that he will ask for later.
 
@@ -90,6 +90,21 @@ The designing agent derived the rest. The maintainer can overrule any of it.
 
 The [engine failure architecture](architecture/engine-failures.md) lists the 16 outcomes, their conditions and weights, the combos, the variations, and what belongs to the simulation.
 
+### Second part: collisions
+
+The maintainer asked for a collision engine that tells very precisely what the car hits, at what height and at what speed, and chooses the animation from that. The bollards of track 1 can be torn out, and lampposts are more serious. Every impact leaves a permanent mark on the car, even a scrape. Pavements and grass must grip differently. The aim is thousands of explosions and endings, built as the engine failures were.
+
+He also ruled that crashes do not combine with the engine failures. The combos of this part are among its own outcomes, and the engine failures are only the example of the method.
+
+These decisions are the designer's defaults. The maintainer may overrule any of them.
+
+- A crash never ends, penalises or scores the run. A car that still moves drives on with its damage. A wrecked one stays in the scene until Escape.
+- The damage covers scrapes, dents, broken lights and detached parts, never the cabin. Marks last the whole run and reset on a new drive.
+- Four tiers by closing speed: scrape below 20 km/h, hit below 60, crash below 120 and wreck above.
+- The order is bollards, ground surfaces, car damage, then lampposts, signs and trees, then walls and buildings, and combos last.
+
+The [collisions](architecture/collisions.md) page describes what is built.
+
 ## Guidance for implementers
 
 The designing agent derived these points from the request. The maintainer can overrule any of them.
@@ -107,10 +122,8 @@ The designing agent derived these points from the request. The maintainer can ov
 
 ## Open decisions
 
-These are for the maintainer to settle when crash work starts.
+These are for the maintainer to settle. The [second part](#second-part-collisions) records the defaults for the impact speeds, the order of the objects and the effect of a crash on the run.
 
-- The impact speeds for every range.
 - What explodes, and when.
-- Which objects come after the lamppost.
-- How a crash affects the run, including after the driver is thrown out.
+- What happens after the driver is thrown out.
 - Whether purely cosmetic variation must also replay identically. The combos and the small variations of an engine failure are chosen from its seed, so they already would. The direction of each spark and puff would not.

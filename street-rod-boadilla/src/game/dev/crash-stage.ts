@@ -1,0 +1,33 @@
+import { footprint, type CrashTier, type Zone } from '../collision.ts'
+import type { TrackPoint } from '../../track.ts'
+
+// Closing speeds in km/h that stand for each tier.
+export const stageSpeeds: Record<CrashTier, number> = { scrape: 14, hit: 32, crash: 90, wreck: 150 }
+
+const slide = 1.1
+
+// How the car has to move, and where a bollard has to stand in car space, for the car to hit it with a zone at a closing speed.
+export function stageImpact(zone: Zone, kmh: number, radius: number) {
+  const closing = kmh / 3.6
+  if (zone === 'left' || zone === 'right') {
+    // The car slides sideways into the stone.
+    const side = zone === 'right' ? 1 : -1, speed = closing / Math.sin(slide), lead = .05
+    return {
+      speed, sideslip: side * slide, reverse: false,
+      ahead: .35 + speed * Math.cos(slide) * lead, right: side * (footprint.width + radius + closing * lead),
+    }
+  }
+  const reverse = zone.startsWith('rear'), lead = reverse ? .1 : .25
+  const right = zone.endsWith('right') ? .76 : zone.endsWith('left') ? -.76 : .12
+  return { speed: closing, sideslip: 0, reverse, ahead: (reverse ? -1 : 1) * (footprint.length + radius + closing * lead), right }
+}
+
+// The place on the last leg of the track that lies `before` metres ahead of its first bollard, and the way the track runs there.
+export function approach(legs: readonly { lengthMeters: number; sample(distance: number): { point: TrackPoint; direction: TrackPoint } }[],
+  bollards: readonly { point: readonly [number, number] }[], before = 60) {
+  const leg = legs[legs.length - 1]
+  for (let along = 0; along < leg.lengthMeters; along++) {
+    const { point: [x, z] } = leg.sample(along)
+    if (bollards.some(({ point }) => Math.hypot(point[0] - x, point[1] - z) < 8)) return leg.sample(Math.max(0, along - before))
+  }
+}

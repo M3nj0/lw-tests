@@ -23,4 +23,5 @@ Use **Open** for planned or active work, **Confirmed** for evidence that met the
 | [MAP-02](map-02.md) | What road geometry and markings does the M-513 section of Track 1 need? | Confirmed | Flag Roundabout to the palace approach |
 | [MAP-03](map-03.md) | Which road and frontage changes does the historic-center selection need? | Confirmed | repair-2 |
 | [FX-01](fx-01.md) | How can engine failures look like film scenes in real time? | Open | Driving effects |
+| [FX-02](fx-02.md) | How should the car collide, and how can every crash look different? | Open | Driving, collisions |
 | [LOAD-01](load-01.md) | How can the browser download and reuse the driving map? | Confirmed | Game web client |

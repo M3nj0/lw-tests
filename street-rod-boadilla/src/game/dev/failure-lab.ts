@@ -2,6 +2,8 @@ import './failure-lab.css'
 import { combos, combosIn } from '../combos.ts'
 import { extras, extrasIn } from '../extras.ts'
 import type { Drive, Gear } from '../course.ts'
+import { kinds, tiers, zones, type Contact, type Kind, type Zone } from '../collision.ts'
+import { stageSpeeds } from './crash-stage.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
 export type LabHost = {
@@ -12,10 +14,18 @@ export type LabHost = {
   place(kmh: number, gear: Gear): void
   repair(): void
   boom(strength: number): void
+  visitBollards(): void
+  impact(zone: Zone, kmh: number): void    // plant a bollard and drive into it
+  showColliders(on: boolean): void
   stats(): { particles: number; debris: number; calls: number }
 }
 
 const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', .77], ['180 into 1st', .92], ['220 into 1st', 1]] as const
+
+function describe({ kind, zone, band, tier, closing, incidence, outcome }: Contact) {
+  const { id } = (kinds[kind] as Kind).outcomes.find(({ bit }) => bit === outcome)!
+  return `${kind} · ${zone}, ${band} · ${(closing * 3.6).toFixed(0)} km/h ${tier} · incidence ${incidence.toFixed(2)} · ${id}`
+}
 
 // Development only. The client loads it behind import.meta.env.DEV.
 export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: LabHost) {
@@ -47,7 +57,13 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         </div>`)}${section('Boom', `
         <div class="srb-failure-lab-buttons">${[.5, 1, 1.5, 2].map(strength => `
           <button type="button" data-lab="boom" data-strength="${strength}">${strength}</button>`).join('')}
-        </div>`)}${section('Car', `
+        </div>`)}${section('Crashes', `
+        <button type="button" data-lab="bollards">Go to the bollards</button>
+        <div class="srb-failure-lab-crashes"><span></span>${tiers.map(tier => `<span>${tier}</span>`).join('')}${zones.map(zone => `
+          <span>${zone}</span>${tiers.map(tier => `<button type="button" data-lab="impact" data-zone="${zone}" data-kmh="${stageSpeeds[tier]}"
+            title="${zone}, ${tier}">${stageSpeeds[tier]}</button>`).join('')}`).join('')}
+        </div>
+        <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
         <button type="button" data-lab="repair">Repair engine</button>`)}
       <p class="srb-failure-lab-readout"></p>
@@ -62,7 +78,7 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
 
   // The combos and extras use the selection and the severity too, so the summary shows both.
   function summarise() {
-    const value = Number(slider.value), count = lab.querySelectorAll('input:checked').length
+    const value = Number(slider.value), count = lab.querySelectorAll('.srb-failure-lab-outcomes input:checked').length
     output.textContent = `${count ? `${count} selected · ` : ''}${value.toFixed(2)} ${failureTier(value)}`
   }
 
@@ -73,7 +89,7 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
 
   function selected() {
     let mask = 0
-    for (const box of lab.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) if (box.checked) mask |= Number(box.value)
+    for (const box of lab.querySelectorAll<HTMLInputElement>('.srb-failure-lab-outcomes input')) if (box.checked) mask |= Number(box.value)
     return mask
   }
 
@@ -84,8 +100,10 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
     const touches = extrasIn(drive.extras).map(({ id }) => id).join(', ')
     const event = names && `\n${drive.failureSeverity.toFixed(2)} · ${failureTier(drive.failureSeverity)} · ${names}${together && `\nCombo: ${together}`}${touches && `\nExtra: ${touches}`}`
     const armed = drive.failurePlan && `\nArmed: ${outcomesIn(drive.failurePlan).map(({ id }) => id).join(', ')}`
+    const contact = drive.contacts.at(-1)
+    const crash = contact && `\nContact ${contact.serial}: ${describe(contact)}`
     const { particles, debris, calls } = host.stats()
-    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
+    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
   }
 
   function act(button: HTMLButtonElement) {
@@ -132,6 +150,12 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
       case 'repair':
         host.repair()
         break
+      case 'bollards':
+        host.visitBollards()
+        break
+      case 'impact':
+        host.impact(button.dataset.zone as Zone, Number(button.dataset.kmh))
+        break
       case 'boom':
         host.boom(Number(button.dataset.strength))
     }
@@ -150,6 +174,8 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
 
   setSeverity(Number(slider.value))
   lab.addEventListener('input', summarise, { signal })
+  const colliders = lab.querySelector<HTMLInputElement>('input[data-colliders]')!
+  colliders.addEventListener('change', () => host.showColliders(colliders.checked), { signal })
   slider.addEventListener('change', backToGame, { signal })
   lab.addEventListener('click', event => {
     const button = (event.target as Element).closest('button')

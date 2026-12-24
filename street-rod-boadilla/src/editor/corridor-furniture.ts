@@ -6,6 +6,10 @@ import type { Point } from './roads.ts'
 const lampColors = new Map([[0x40474a, 0], [0x31383a, 0], [0x343d3a, .33], [0xffeed3, .47]])
 const curbstoneColor = 0xbfb9aa
 export type FixtureAnimation = (seconds: number) => void
+// A granite bollard that the game can knock about. The group stands at its foot, and moving it moves the whole stone.
+export type Bollard = { corridor: string; point: Point; model: THREE.Group }
+// The stone itself, for whoever builds something of the same shape. It is a little thinner at the top.
+export const bollardSize = { radius: .15, height: .64 }
 
 export function removeOverlappingRoadFurniture(model: THREE.Group, surfaces: CorridorSurfaces | undefined, roundabout: Point, continuations: CorridorSurfaces[] = []) {
   const matrix = new THREE.Matrix4()
@@ -48,7 +52,7 @@ export function removeOverlappingRoadFurniture(model: THREE.Group, surfaces: Cor
   })
 }
 
-export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[]) {
+export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[]) {
   const group = new THREE.Group()
   const steel = new THREE.MeshLambertMaterial({ color: 0x87908d })
   const attach = (mesh: THREE.Mesh, x: number, y: number, z: number) => {
@@ -172,9 +176,12 @@ export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Eleva
     const shaft = new THREE.CylinderGeometry(.112, .152, .59, 8)
     const bevel = new THREE.CylinderGeometry(.082, .112, .07, 8)
     for (const [x, z] of surfaces.bollards) {
-      const y = ground(x, z)
-      attach(new THREE.Mesh(shaft, granite), x, y + .275, z)
-      attach(new THREE.Mesh(bevel, granite), x, y + .605, z)
+      const model = new THREE.Group()
+      model.name = 'Bollard'
+      model.position.set(x, ground(x, z), z)
+      model.add(attach(new THREE.Mesh(shaft, granite), 0, .275, 0), attach(new THREE.Mesh(bevel, granite), 0, .605, 0))
+      group.add(model)
+      bollards?.push({ point: [x, z], model })
     }
   }
   if (surfaces.streetLights?.length) {

@@ -134,7 +134,7 @@ These stand for crashes too.
 
 **New and undecided:**
 
-- Collision detection. The car still drives through every object.
+- Collision detection. Done since: see [collisions](architecture/collisions.md).
 - Damage on both sides. The vision asks for a mark on what is hit, so each kind of object needs its own catalogue next to the car's.
 - The severity inputs: the ranges of impact speed and the points of impact.
 - The [open decisions](vision.md#open-decisions) of the vision.

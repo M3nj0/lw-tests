@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createJunctionFixtures, createRoundaboutFurniture, type FixtureAnimation } from './corridor-furniture.ts'
+import { createJunctionFixtures, createRoundaboutFurniture, type Bollard, type FixtureAnimation } from './corridor-furniture.ts'
 import { bridgeCoordinates, correctedRoadElevation, type CorridorSurvey, type Elevation, type RoadVertex } from './corridor-profile.ts'
 import { applyCorridorSurfaceLayers, remainingKerbSpans, type CorridorSurfaceLayer, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createPavementMaterial } from './pavement.ts'
@@ -213,10 +213,10 @@ function roadMarkings(polygons: Point[][], ground: Elevation, color = 0xeee9da) 
   return markings
 }
 
-export function createStreetDetails(name: string, surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[]) {
+export function createStreetDetails(name: string, surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[]) {
   const group = new THREE.Group()
   group.name = name + ' street details'
-  group.add(roadMarkings(surfaces.paint, ground), createJunctionFixtures(surfaces, ground, animations))
+  group.add(roadMarkings(surfaces.paint, ground), createJunctionFixtures(surfaces, ground, animations, bollards))
   if (surfaces.bluePaint?.length) group.add(roadMarkings(surfaces.bluePaint, ground, 0x4a81b3))
   const batch = new CorridorMeshes()
   const kerb = lit(0xb9aa94)

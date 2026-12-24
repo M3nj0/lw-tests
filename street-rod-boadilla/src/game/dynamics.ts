@@ -1,6 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
+import { collide, createCrashState, type Obstacles } from './collision.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
@@ -33,7 +34,7 @@ function curve(points: number[][], x: number) {
   return points[points.length - 1][1]
 }
 
-export function createMotion(point: TrackPoint, heading: number, ground: Elevation, seed = 1) {
+export function createMotion(point: TrackPoint, heading: number, ground: Elevation, seed = 1, obstacles?: Obstacles) {
   return {
     ...createSuspension(point, heading, ground),
     point, heading, steering: 0, speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
@@ -43,6 +44,7 @@ export function createMotion(point: TrackPoint, heading: number, ground: Elevati
     seed: seed >>> 0, rng: seed >>> 0,
     failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, combos: 0, comboPlan: 0, held: 0, heldFor: 0, extras: 0, extraPlan: 0, cylinders: 4, missPhase: 0,
     seized: false,
+    ...createCrashState(seed, obstacles),
   }
 }
 
@@ -323,8 +325,8 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const pathRate = clamp(steerRate - catchUp, -maxRate, maxRate)
   const bendRate = pathRate * grip
   car.yawRate += (pathRate + correction - car.yawRate) * grip * (1 - Math.exp(-dt / .055))
-  // A car that another blast throws up in mid-slide has no grip to stop its spin. Stop it before it travels backwards.
-  if (car.failures & bit.broadside && car.yawRate * sideslip < 0) car.yawRate *= 1 - clamp((Math.abs(sideslip) - 1.1) / .3) * (1 - grip)
+  // A car that another blast throws up in mid-slide, or that something solid spins, has no grip to stop its spin. Stop it before it travels backwards.
+  if ((car.failures & bit.broadside || car.contactCount) && car.yawRate * sideslip < 0) car.yawRate *= 1 - clamp((Math.abs(sideslip) - 1.1) / .3) * (1 - grip)
   const lateral = sign * speed * bendRate
   const drag = .47 * speed * speed / mass
   const [fl, fr, rl, rr] = car.wheels
@@ -347,10 +349,12 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   car.forwardSpeed = sign * car.speed * Math.cos(car.sideslip)
   const x = (Math.cos(direction) * sign * speed + car.vx) * dt / 2
   const z = (Math.sin(direction) * sign * speed + car.vz) * dt / 2
-  const travel = Math.hypot(x, z)
-  car.point = [car.point[0] + x, car.point[1] + z]
+  const [fromX, fromZ] = car.point, gained = car.speed - speed
+  car.point = [fromX + x, fromZ + z]
+  collide(car, fromX, fromZ, heading, dt)
+  const travel = Math.hypot(car.point[0] - fromX, car.point[1] - fromZ)
   // Keep the arcade cornering boost out of the body's roll torque.
-  stepSuspension(car, car.point, car.heading, travel, sign * (car.speed - speed) / dt, clamp(lateral, -14, 14), dt)
+  stepSuspension(car, car.point, car.heading, travel, sign * gained / dt, clamp(lateral, -14, 14), dt)
   car.skid = 0
   for (const wheel of car.wheels) {
     if (!wheel.contact || !wheel.load || wheel.recovering) wheel.skid = 0

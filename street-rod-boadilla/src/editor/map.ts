@@ -5,7 +5,7 @@ import { streetBands } from './corridor-catalog.ts'
 import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks } from './corridor-frontage.ts'
 import { createCorridorMesh, createStreetDetails } from './corridor-mesh.ts'
 import type { CorridorSurvey, Frontage } from './corridor-profile.ts'
-import { removeOverlappingRoadFurniture, type FixtureAnimation } from './corridor-furniture.ts'
+import { removeOverlappingRoadFurniture, type Bollard, type FixtureAnimation } from './corridor-furniture.ts'
 import { applyCorridorSurfaceLayers, corridorSurfaceAt, createCorridorSurfaceLayer, isCorridorTreeZone, remainingRoadPaint, surfaceOverlapsTile, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createTreeLayer, type PlantedTree } from './features.ts'
 import { createLocationLookup } from './location.ts'
@@ -168,10 +168,13 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     bands.flatMap(band => band.surfaces.oldKerbClear ?? []))
   const frontage = createCorridorFrontage('Nacedero blocks', corridorSurvey.fronts, blocks, terrain.ground)
   const fixtureAnimations: FixtureAnimation[] = []
-  const streetDetails = bands.flatMap(({ name, surfaces, frontage }) => [
-    createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground),
-    createStreetDetails(name, surfaces, terrain.ground, fixtureAnimations),
-  ])
+  const bollards: Bollard[] = []
+  const streetDetails = bands.flatMap(({ name, surfaces, frontage }) => {
+    const posts: Omit<Bollard, 'corridor'>[] = []
+    const details = createStreetDetails(name, surfaces, terrain.ground, fixtureAnimations, posts)
+    for (const post of posts) bollards.push({ corridor: name, ...post })
+    return [createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground), details]
+  })
   const readJson: ReadJson = path => json(path)
   const roads = createRoadIndex(readJson)
   const locate = createLocationLookup(readJson, terrain.ground, roads)
@@ -384,5 +387,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     return point && point.y >= 0 ? point : undefined
   }
 
-  return { scene, ground: corridor.surface, rallyCar, roads, locate, highlight: highlight.show, terrainAt, readJson, update, whenReady, dispose }
+  // The shadow map is drawn once and kept. Ask for a new one after moving something that casts a shadow.
+  function refreshShadows() { sun.shadow.needsUpdate = true }
+
+  return { scene, bollards, refreshShadows, ground: corridor.surface, rallyCar, roads, locate, highlight: highlight.show, terrainAt, readJson, update, whenReady, dispose }
 }
