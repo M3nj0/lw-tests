@@ -1,6 +1,7 @@
 // One show for each outcome of a failure, and the pieces they are made of. Presentation only.
 import * as THREE from 'three'
 import { anchors, type SootArea } from '../rally-car.ts'
+import { comboBit, oilFlood } from './combos.ts'
 import type { Beat } from './chase.ts'
 import type { Debris } from './debris.ts'
 import type { Drive } from './course.ts'
@@ -378,10 +379,11 @@ export function paint(ribbon: ShowContext['oil'], track: number, ground: ShowCon
 // Paint oil between the last two places of the sump, in steps short enough to join at any speed.
 function drip({ drive, car, oil, ground }: ShowContext, age: number, seconds: number) {
   const { x, z } = car.anchor(anchors.sump, spot)
+  const flood = drive.combos & comboBit.oilFire ? oilFlood : 1.2
   const steps = Math.max(1, Math.ceil(drive.speed * seconds / .6))
   for (let i = steps - 1; i >= 0; i--) {
     const past = seconds * i / steps, time = age - past
-    const pouring = time < 1.2, dripping = !pouring && time < 21 && (time - 1.2) % .25 < .05
+    const pouring = time < flood, dripping = !pouring && time < 21 && (time - 1.2) % .25 < .05
     const track = pouring ? 0 : 1
     const half = pouring ? .25 : .04
     if (drive.speed <= 1 || !(pouring || dripping)) oil.lift(track)

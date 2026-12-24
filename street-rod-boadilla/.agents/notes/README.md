@@ -71,3 +71,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Keep the clutch slipping through a launch](2026-12-24-launch-clutch-slip.md)
 - [Draw more rare failures the faster the over-rev](2026-12-24-rare-count.md)
 - [Let engine failures react to each other](2026-12-24-combo-base.md)
+- [Set the oil of a thrown rod on fire](2026-12-24-combo-oil-fire.md)

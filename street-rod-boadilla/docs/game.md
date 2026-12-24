@@ -54,6 +54,10 @@ How bad it gets depends on what you did to the engine. A long stay on the rev li
 - **Broadside (rare).** The drivetrain locks and throws the car sideways across the road.
 - **Tank blast (rare).** Fire creeps back to the fuel tank. It explodes a moment later, kicks the tail up and throws the rear bumper at the camera.
 
+Some failures react to each other, and then you see something that neither does alone:
+
+- **Oil fire.** The spilled oil catches fire behind the car, and the flames chase you along your own trail.
+
 After a failure, steer and brake while the car coasts, or return to the menu and select the track again.
 
 The camera pulls back as the car builds speed. When the engine fails, the camera reacts too: it leans in, jumps back or tilts, and it moves further for a more violent failure. Every explosion goes off with a deep, rolling boom and a hard shake. It stays calm when your system asks for reduced motion. The suspension follows the terrain and the car can leave the ground over a crest. With a gear engaged, transmission and wheel inertia slow the rise in RPM in the air. The engine note follows throttle and RPM. The tyres scrub and leave fading rubber traces when they slip against the ground. The car follows your steering, including beyond the road edge.

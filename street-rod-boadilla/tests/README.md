@@ -26,4 +26,6 @@ The [effects suite](game-effects.test.mjs) checks the particle pool, exhaust smo
 
 The [failure suite](game-failure.test.mjs) checks the severity of each cause, the pinned generator, the draw rules over thousands of seeds, repeatable failures, driving on lost cylinders, how often each outcome is drawn, how the number of rare ones grows with speed, the order of any four or more of them, the show, explosion, camera move and parts of each one, and all six rare ones at once.
 
+The [combo suite](game-combos.test.mjs) checks which outcomes set off each combo and how often, that combos never change the draw or the drive, and what each one shows and when.
+
 The [HUD suite](game-hud.test.mjs) pins the markup, instruments and style of the HUD, because only the maintainer changes it. Update a hash only for a change he asked for.

@@ -1,0 +1,120 @@
+import * as THREE from 'three'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { combos, combosIn, comboBit, pickCombos } from '../src/game/combos.ts'
+import { blowEngine, createDrive, stepDrive } from '../src/game/course.ts'
+import { bit, catalogue, drawFailure } from '../src/game/failure.ts'
+import { createFailureEffects } from '../src/game/failure-effects.ts'
+import { tickSeconds } from '../src/game/clock.ts'
+
+const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
+const outcomesOf = ({ needs, spark }) => needs | (spark & -spark)
+
+// Play a forced combo and note what it asks for, with the age at which it did.
+function play(id, seconds, { kmh = 100, reduced = false, extra = 0, each = () => {} } = {}) {
+  const log = [], at = { x: 0, y: 0, z: 0 }
+  let age = 0, live = 0
+  const note = name => (...args) => { log.push({ name, age, args }) }
+  const ribbon = name => ({ lay: note(name), lift() {}, advance() {}, clear() {} })
+  const drive = createDrive(course, undefined, 3)
+  Object.assign(drive, { speed: kmh / 3.6, forwardSpeed: kmh / 3.6, vx: kmh / 3.6, gear: 5, rpm: 4000 })
+  const place = target => target.set(drive.point[0], .5, drive.point[1])
+  const effects = createFailureEffects({
+    particles: { emit: particle => log.push({ name: 'particle', age, args: [{ ...particle }] }), stats: () => ({ live }) },
+    debris: { throw: note('part'), update() {}, clear() {} }, props: { launch() { return { at, velocity: at, landed: false } }, update() {}, clear() {} },
+    oil: ribbon('oil'), fire: ribbon('fire'), fireballs: { ignite: note('ball'), advance() {}, clear() {} },
+    decals: { stamp() {}, advance() {}, clear() {} }, flash: { flash() {}, advance() {}, clear() {} },
+    scene: new THREE.Scene(), ground: () => 0,
+    sound: Object.fromEntries(['bang', 'boom', 'pop', 'clang', 'steam', 'tick', 'whistle', 'scrape', 'fire'].map(name => [name, note(name)])),
+    car: {
+      tailpipe(index, position, backward) {
+        place(position)
+        position.z += index ? .42 : -.42
+        backward.set(-1, 0, 0)
+      },
+      anchor: ([across, up, along], target) => target.set(drive.point[0] - along, up, drive.point[1] + across),
+      setExhaustHeat: note('heat'), setBonnet: note('bonnet'), setExhaustDrop: note('pipes'), setSoot() {}, detach() {}, restore() {},
+    },
+    camera: { direct: note('camera') }, random: () => .5,
+  })
+  const combo = combos.find(entry => entry.id === id)
+  drive.comboPlan = combo.bit
+  blowEngine(drive, outcomesOf(combo) | extra, .6)
+  effects.observe(drive)
+  for (; age < seconds; age += 1 / 60) {
+    each(drive, age)
+    drive.point = [drive.point[0] + drive.vx / 60, drive.point[1]]
+    drive.failureAge = age
+    effects.observe(drive)
+    effects.render(drive, 1 / 60, reduced)
+  }
+  return { drive, effects, log, of: name => log.filter(entry => entry.name === name) }
+}
+
+test('the combos keep their fixed bits and can really be drawn', () => {
+  for (const [i, combo] of combos.entries()) {
+    assert.equal(combo.index, i)
+    assert.equal(combo.bit, 1 << i)
+    assert.equal(comboBit[combo.id], combo.bit)
+    assert.ok(combo.chance > 0 && combo.chance <= 1)
+    assert.equal(combo.replaces & ~combo.needs, 0)
+    const mask = outcomesOf(combo)
+    for (const outcome of catalogue) if (mask & outcome.bit) assert.equal(outcome.excludes & mask, 0, combo.id)
+  }
+  const seen = new Set()
+  for (const severity of [.1, .3, .5, .6, .8, 1]) for (let seed = 1; seed <= 3000; seed++) {
+    const mask = drawFailure({ rng: seed, cylinders: 4 }, severity)
+    for (const { id } of combosIn(pickCombos(mask, mask, seed * 7919))) seen.add(id)
+  }
+  assert.equal(seen.size, combos.length)
+})
+
+test('a combo needs its outcomes, plays as often as its chance and never moves the generator', () => {
+  for (const { bit: one, needs, spark, chance } of combos) {
+    const mask = needs | (spark & -spark)
+    let played = 0
+    for (let seed = 1; seed <= 4000; seed++) {
+      const picked = pickCombos(mask, mask, Math.imul(seed, 2654435761) >>> 0)
+      assert.equal(picked, pickCombos(mask, mask, Math.imul(seed, 2654435761) >>> 0))
+      if (picked & one) played++
+      assert.equal(pickCombos(mask, 0, seed) & one, 0)
+      for (const outcome of catalogue) if (needs & outcome.bit) assert.equal(pickCombos(mask & ~outcome.bit, mask, seed) & one, 0)
+    }
+    assert.ok(Math.abs(played / 4000 - chance) < .04, `${played}`)
+  }
+})
+
+test('a combo does not change how the car drives', () => {
+  for (const combo of combos) {
+    const [one, other] = [0, combo.bit].map(plan => {
+      const car = createDrive(course, undefined, 5)
+      Object.assign(car, { speed: 40, forwardSpeed: 40, gear: 4, rpm: 5000, comboPlan: plan })
+      blowEngine(car, outcomesOf(combo), .8)
+      for (let i = 0; i < 480; i++) stepDrive(course, car, { throttle: i % 90 < 60, brake: false, steer: .1 }, tickSeconds)
+      const { ground: _, combos: __, ...state } = car
+      return JSON.stringify(state)
+    })
+    assert.equal(one, other, combo.id)
+  }
+})
+
+test('burning oil chases the car along its own trail and then burns under it', () => {
+  const { log, of } = play('oilFire', 6)
+  const lit = of('fire').filter(({ args }) => args.length > 1)
+  assert.ok(lit.length && lit[0].age >= .75)
+  assert.ok(of('oil').some(({ age }) => age > 4), 'the sump keeps pouring')
+  const chasing = lit.filter(({ args }) => args[0] === 2), back = lit.filter(({ args }) => args[0] === 3)
+  assert.ok(back.length > 20 && back.at(-1).args[1] < back[0].args[1])
+  assert.ok(chasing.at(-1).args[1] > chasing[0].args[1] + 50)
+  assert.ok(of('boom').some(({ args }) => args[0] === .7), 'it reaches the car')
+  assert.ok(log.filter(({ name, age, args }) => name === 'particle' && age > 3 && args[0].glow && args[0].vx > 15).length > 100)
+})
+
+test('every combo ends clean after a reset and stays inside the pools', () => {
+  for (const { id } of combos) {
+    const { effects, of } = play(id, 3)
+    assert.ok(of('particle').length / 3 < 1100, `${id}: ${of('particle').length}`)
+    effects.reset()
+    assert.equal(effects.running, 0)
+  }
+})

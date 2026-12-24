@@ -1,9 +1,11 @@
-import { failureParam } from './failure.ts'
+import { bit, failureParam } from './failure.ts'
 
 // Outcomes of the same failure that react to each other. A combo never changes which
 // outcomes are drawn. Its roll is a hash of the failure seed, not a number of the generator.
 
-export type ComboId = string
+// Bit positions. They are fixed for good.
+const ids = ['oilFire'] as const
+export type ComboId = typeof ids[number]
 
 export type Combo = {
   id: ComboId
@@ -15,11 +17,22 @@ export type Combo = {
   replaces: number   // outcomes whose own show it plays itself
 }
 
+export const comboBit = Object.fromEntries(ids.map((id, i) => [id, 1 << i])) as Record<ComboId, number>
+
 // The fixed details of combo `i` come from slot `comboSlot + i` of the failure seed. The outcomes use the first ones.
 export const comboSlot = 32
 
+const fires = bit.backfireBlast | bit.exhaustDrop | bit.engineFire | bit.hollywood | bit.bonnetBlast
+  | bit.engineEject | bit.fireTrails | bit.tankBlast
+
+function combo(id: ComboId, chance: number, needs: number, { spark = 0, replaces = 0 } = {}): Combo {
+  return { id, index: ids.indexOf(id), bit: comboBit[id], needs, spark, chance, replaces }
+}
+
 // In index order.
-export const combos: readonly Combo[] = []
+export const combos: readonly Combo[] = [
+  combo('oilFire', .6, bit.rodThrow, { spark: fires }),
+]
 
 export function combosIn(mask: number) {
   return combos.filter(entry => mask & entry.bit)
@@ -32,3 +45,6 @@ export function pickCombos(mask: number, fresh: number, seed: number) {
     return complete && failureParam(seed, comboSlot + index, 0) < chance ? picked | one : picked
   }, 0)
 }
+
+// Timing that a combo shares with the show of its ingredient, in seconds.
+export const oilFlood = 4.5   // how long the sump pours when its oil burns

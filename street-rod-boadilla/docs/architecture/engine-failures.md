@@ -218,7 +218,11 @@ A combo is what happens when outcomes of the same failure react to each other: s
 
 `pickCombos` looks at the outcomes of the drive after each failure. It rolls every combo that the new outcomes complete with a hash of the failure seed, from slot 32 on. It takes no number from the generator, so combos never change which outcomes are drawn or how the car drives. `combos` keeps the ones that play. `comboPlan` forces them once, for the lab and the tests.
 
-A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. Give a new combo the next free bit and never move the old ones.
+| Combo | Outcomes | Chance | What is new |
+| --- | --- | --- | --- |
+| `oilFire` | `rodThrow` with any spark or fire | 60% | The sump pours for 4.5 s and the trail lights at 0.8 s. One front runs back under the camera, the other gains on the car at 8 m/s and sets fire to its underside. |
+
+A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. The oil of `rodThrow` does the same the other way round: it pours for longer when it is going to burn. Give a new combo the next free bit and never move the old ones.
 
 ## Size of each outcome
 
