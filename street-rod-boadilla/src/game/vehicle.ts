@@ -72,10 +72,11 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   // Undo everything a failed engine did to the car.
   function restore() {
     setExhaustHeat(0)
+    car.setBonnet(0)
   }
 
   return {
-    group: car.group, setExhaustHeat, restore,
+    group: car.group, setExhaustHeat, restore, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)

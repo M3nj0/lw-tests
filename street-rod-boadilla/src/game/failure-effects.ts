@@ -1,17 +1,25 @@
 import * as THREE from 'three'
 import { anchors } from '../rally-car.ts'
 import type { Beat } from './chase.ts'
+import type { Debris } from './debris.ts'
 import type { Drive } from './course.ts'
 import { emitSparks } from './exhaust.ts'
 import { bit, catalogue, failureParam, type Outcome, type OutcomeId } from './failure.ts'
 import type { Particle, Particles } from './particles.ts'
 import type { BangLevels } from './sound.ts'
 
-type FailureSound = { bang(levels: BangLevels): void; pop(strength: number): void }
+type FailureSound = {
+  bang(levels: BangLevels): void
+  pop(strength: number): void
+  clang(level: number): void
+  steam(level: number): void
+  tick(level: number): void
+}
 type FailureCar = {
   tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3): void
   anchor(point: readonly [number, number, number], target: THREE.Vector3): THREE.Vector3
   setExhaustHeat(level: number): void
+  setBonnet(angle: number): void
   restore(): void
 }
 
@@ -22,6 +30,7 @@ export type ShowContext = {
   severity: number
   param(slot: number): number            // fixed detail of this outcome, 0 to 1
   particles: Pick<Particles, 'emit'>
+  debris: Pick<Debris, 'throw'>
   sound: FailureSound
   car: FailureCar
   outlets: readonly [THREE.Vector3, THREE.Vector3]
@@ -151,21 +160,22 @@ const backfireBlast: Show = {
 
 const spot = new THREE.Vector3()
 
+// A velocity in car axes on top of a share of the car's own.
+function launch({ vx, vz, heading }: Drive, carried: number, aside: number, up: number, ahead: number) {
+  const dx = Math.cos(heading), dz = Math.sin(heading)
+  return { vx: carried * vx + dx * ahead - dz * aside, vy: up, vz: carried * vz + dz * ahead + dx * aside }
+}
+
 // The front tyres smoke for as long as they stay locked. The marks and the squeal follow from the drive itself.
 const seize: Show = {
   start({ drive, sound, car, particles, random, beat }) {
     sound.bang({ crack: .3, thump: 1, decay: .1 })
     beat({ shake: .3, push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 })
     const { x, y, z } = car.anchor(anchors.sump, spot)
-    for (let i = 0; i < 20; i++) {
-      // Sideways is square to the direction the car faces.
-      const aside = (random() * 2 - 1) * 3
-      particles.emit({
-        x, y, z, shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: 1, size: .03, grow: .03, life: .3 + .4 * random(),
-        vx: .8 * drive.vx - Math.sin(drive.heading) * aside, vy: 2 * random(), vz: .8 * drive.vz + Math.cos(drive.heading) * aside,
-        drag: .6, lift: -9.8,
-      })
-    }
+    for (let i = 0; i < 20; i++) particles.emit({
+      x, y, z, ...launch(drive, .8, (random() * 2 - 1) * 3, 2 * random(), 0),
+      shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: 1, size: .03, grow: .03, life: .3 + .4 * random(), drag: .6, lift: -9.8,
+    })
   },
   frame({ drive, car, particles, random }, _age, seconds) {
     if (!drive.seized || drive.speed <= 2) return true
@@ -185,11 +195,59 @@ const seize: Show = {
   },
 }
 
-export const shows: Partial<Record<OutcomeId, Show>> = { puff, limp, backfireBlast, seize }
+const metals = [0x989baa, 0x303443, 0xffa634, 0xb8322a].map(hex => new THREE.Color(hex))
+
+const bonnetPop: Show = {
+  start({ drive, severity, sound, car, particles, debris, random, beat, side }) {
+    sound.bang({ crack: .9, thump: .8, decay: .1 })
+    sound.clang(1)
+    sound.steam(1)
+    beat({ shake: .35, push: .8, look: .4, roll: .03 * side, hold: .3, release: .9 })
+    const { x, y, z } = car.anchor(anchors.engine, spot)
+    const spread = (reach: number) => (random() * 2 - 1) * reach
+    for (let i = Math.round(10 + 14 * severity); i > 0; i--) {
+      const { r, g, b } = metals[Math.min(metals.length - 1, Math.floor(random() * metals.length))]
+      debris.throw({
+        x, y, z, ...launch(drive, .85, spread(2.5), 6 + 5 * random(), spread(1.5)), r, g, b,
+        size: .05 + .09 * random(), stretch: 1 + 1.5 * random(), spin: 6 + 14 * random(),
+      })
+    }
+    for (let i = 0; i < 20; i++) particles.emit({
+      x, y, z, ...launch(drive, .85, spread(1.5), 3 + 3 * random() + spread(1.5), spread(1.5)),
+      r: .9, g: .9, b: .9, alpha: .5, size: .4, grow: 2.2, life: 1.6 + .8 * random(), drag: 1.5, lift: .6,
+    })
+    for (let i = 0; i < 40; i++) particles.emit({
+      x, y, z, ...launch(drive, .9, spread(2.5), 5 + 5 * random(), 0),
+      shape: 1, r: .02, g: .015, b: .01, alpha: .9, size: .05, grow: .05, life: 1.2 + .6 * random(), drag: .3, lift: -9.8,
+    })
+  },
+  frame({ drive, car, sound, particles, reduced, random }, age, seconds) {
+    // It springs against its stops, then shakes in the wind.
+    const judder = reduced ? 0 : .07 * Math.sin(31 * age) * Math.min(1, drive.speed / 30)
+    car.setBonnet(1.257 * (1 - Math.exp(-age / .05) * Math.cos(22 * age)) + judder)
+    if (age - seconds >= 12) return true
+    sound.steam(Math.max(0, 1 - age / 12))
+    // 14 puffs per second at first and 3 at the end. Speed adds more, so that they still join into a stream.
+    const thicker = 1 + drive.speed / 12
+    const puffs = (time: number) => Math.floor(thicker * (14 * Math.min(12, time) - 11 / 24 * Math.min(12, time) ** 2))
+    const { x, y, z } = car.anchor(anchors.engine, spot)
+    for (let i = puffs(age) - puffs(age - seconds); i > 0; i--) {
+      const past = random() * seconds
+      particles.emit({
+        x: x - drive.vx * past, y, z: z - drive.vz * past, age: past, ...launch(drive, .9, 0, 2.2 + drive.speed / 25, 0),
+        r: .9, g: .9, b: .9, alpha: .4, size: .3, grow: 1.6, life: 1.4, drag: 1.5, lift: .5,
+      })
+    }
+    return true
+  },
+}
+
+export const shows: Partial<Record<OutcomeId, Show>> = { puff, limp, backfireBlast, bonnetPop, seize }
 
 // Presentation only. It watches the drive for new outcomes and plays one show for each.
-export function createFailureEffects({ particles, sound, car, camera, random = Math.random }: {
+export function createFailureEffects({ particles, debris, sound, car, camera, random = Math.random }: {
   particles: Pick<Particles, 'emit'>
+  debris: Pick<Debris, 'throw' | 'update' | 'clear'>
   sound: FailureSound
   car: FailureCar
   camera: FailureCamera
@@ -198,7 +256,7 @@ export function createFailureEffects({ particles, sound, car, camera, random = M
   const outlets = [new THREE.Vector3(), new THREE.Vector3()] as const
   const backward = new THREE.Vector3()
   const running: { show: Show; context: ShowContext; age: number }[] = []
-  let seen = 0, cylinders = 4, reducedMotion = false
+  let seen = 0, cylinders = 4, reducedMotion = false, tickRest = 0
 
   function aim() {
     outlets.forEach((outlet, i) => car.tailpipe(i, outlet, backward))
@@ -210,12 +268,23 @@ export function createFailureEffects({ particles, sound, car, camera, random = M
     const { failureSeed: seed, failureSeverity: severity } = drive
     const context: ShowContext = {
       drive, severity, param: slot => failureParam(seed, index, slot),
-      particles, sound, car, outlets, backward, reduced: reducedMotion, random,
+      particles, debris, sound, car, outlets, backward, reduced: reducedMotion, random,
       beat: beat => camera.direct(beat, .5 + .5 * severity),
       side: failureParam(seed, index, 7) < .5 ? -1 : 1,
     }
     show.start?.(context)
     if (show.frame) running.push({ show, context, age: 0 })
+  }
+
+  // Parts strike sparks from the road. The ticks are rationed, so a shower of parts does not turn into noise.
+  function bounce(x: number, y: number, z: number, speed: number) {
+    if (speed > 3) for (let i = 0; i < 3; i++) particles.emit({
+      x, y, z, vx: (random() * 2 - 1) * 3, vy: 1 + 2 * random(), vz: (random() * 2 - 1) * 3,
+      shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: 1, size: .02, grow: .02, life: .2 + .2 * random(), drag: .6, lift: -9.8,
+    })
+    if (tickRest > 0) return
+    tickRest = 1 / 12
+    sound.tick(Math.min(1, speed / 8))
   }
 
   return {
@@ -231,6 +300,8 @@ export function createFailureEffects({ particles, sound, car, camera, random = M
     },
     render(drive: Drive, seconds: number, reduced: boolean) {
       reducedMotion = reduced
+      tickRest -= seconds
+      debris.update(seconds, bounce)
       if (!running.length) return
       aim()
       for (let i = running.length - 1; i >= 0; i--) {
@@ -245,7 +316,8 @@ export function createFailureEffects({ particles, sound, car, camera, random = M
       running.length = 0
       seen = 0
       cylinders = 4
-      car.setExhaustHeat(0)
+      debris.clear()
+      car.restore()
     },
     get running() { return running.length },
   }

@@ -45,6 +45,26 @@ test('twin tailpipes stick out under the rear bumper on the driving and the park
   assert.ok(parkedRallyCar(() => 0).getObjectByName('Exhausts').isMesh)
 })
 
+test('the bonnet opens over the engine and closes flush with the old silhouette', () => {
+  const { group, parts: { bonnet, engine }, setBonnet } = createRallyCar()
+  const { min, max } = new Box3().setFromObject(group, true)
+  for (const [box, size] of [[min, [-1.016, 0, -2.107]], [max, [1.016, 1.548, 2.143]]]) {
+    box.toArray().forEach((value, i) => assert.ok(Math.abs(value - size[i]) < .01))
+  }
+  for (const [mesh, name] of [[bonnet, 'Bonnet'], [engine, 'Engine']]) {
+    assert.ok(mesh.isMesh)
+    assert.equal(mesh.name, name)
+    assert.equal(mesh.parent, group)
+  }
+  assert.equal(engine.visible, false)
+  setBonnet(1.257)
+  assert.ok(new Box3().setFromObject(bonnet, true).max.y > 1.6)
+  assert.equal(engine.visible, true)
+  setBonnet(0)
+  assert.equal(engine.visible, false)
+  assert.equal(parkedRallyCar(() => 0).getObjectByName('Bonnet').rotation.x, 0)
+})
+
 test('the parked hatch faces out of the first bay with all four tyres on the pavement', () => {
   const grid = readFileSync('public/map-details/elevations.bin')
   const { ground } = createTerrain(grid.buffer, [], new Texture())

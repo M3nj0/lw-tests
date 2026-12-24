@@ -8,6 +8,7 @@ import { angleBetween, chaseCamera, introOrbit } from './chase.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
 import { blowEngine, canShift, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
   type DriveInput, type Gear, type Mode } from './course.ts'
+import { createDebris } from './debris.ts'
 import { createExhaust } from './exhaust.ts'
 import { createFailureEffects } from './failure-effects.ts'
 import { createDrivingGround } from './ground.ts'
@@ -180,8 +181,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const particles = createParticles()
     map.scene.add(particles.mesh)
     active.addEventListener('abort', particles.dispose, { once: true })
+    const debris = createDebris(surface)
+    map.scene.add(debris.mesh)
+    active.addEventListener('abort', debris.dispose, { once: true })
     const exhaust = createExhaust(particles, { pop: strength => sound.pop(strength) })
-    const effects = createFailureEffects({ particles, sound, car, camera: chase })
+    const effects = createFailureEffects({ particles, debris, sound, car, camera: chase })
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()
 

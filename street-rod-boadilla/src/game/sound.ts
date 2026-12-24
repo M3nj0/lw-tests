@@ -70,6 +70,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const motor = gain(volume), mechanical = gain(volume), intake = gain(volume)
   const scrub = gain(volume), squeal = gain(volume), impact = gain(volume)
   const crack = gain(volume), thump = gain(volume), grind = gain(volume)
+  const clang = gain(volume), hot = gain(volume), tick = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
   const exhaust = filter('lowpass', 240, miss)
@@ -111,10 +112,23 @@ export function createVoices(ctx: BaseAudioContext) {
   const scrape = filter('bandpass', 2200, grind)
   scrape.Q.value = 3
   noise.connect(scrape)
-  const sources = [pulse, rumble, skip, noise]
+  noise.connect(filter('highpass', 3500, hot))
+  const tap = filter('bandpass', 4200, tick)
+  tap.Q.value = 6
+  noise.connect(tap)
+  // Three partials that do not line up ring like sheet metal.
+  const sheet = [410, 1132, 2214].map(frequency => {
+    const partial = ctx.createOscillator()
+    partial.type = 'triangle'
+    partial.frequency.value = frequency
+    partial.connect(clang)
+    return partial
+  })
+  const sources = [pulse, rumble, skip, noise, ...sheet]
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
+    clang.gain, hot.gain, tick.gain,
     skip.frequency, missDepth.gain]
   let landings = 0, last = 0
 
@@ -136,7 +150,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick]) node.gain.setValueAtTime(0, last)
       volume.gain.setTargetAtTime(1, last, .018)
     },
     update(frame: SoundFrame, time = ctx.currentTime) {
@@ -167,6 +181,21 @@ export function createVoices(ctx: BaseAudioContext) {
       landings = frame.landingCount
     },
     bang,
+    // A steel panel hitting its stops.
+    clang(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      clang.gain.setTargetAtTime(.25 * level, at, .001)
+      clang.gain.setTargetAtTime(0, at + .005, .18)
+    },
+    steam(level: number, time = ctx.currentTime) {
+      hot.gain.setTargetAtTime(.1 * level, Math.max(time, last), .1)
+    },
+    // A loose part touching the road.
+    tick(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      tick.gain.setTargetAtTime(.2 * level, at, .001)
+      tick.gain.setTargetAtTime(0, at + .002, .02)
+    },
     pop(strength: number, time?: number) { bang(popLevels(strength), time) },
     fade() {
       volume.gain.setTargetAtTime(0, ctx.currentTime, .009)
@@ -224,6 +253,15 @@ export function drivingSound(signal: AbortSignal) {
     },
     bang(levels: BangLevels) {
       if (playing && context?.state === 'running') voices?.bang(levels)
+    },
+    clang(level: number) {
+      if (playing && context?.state === 'running') voices?.clang(level)
+    },
+    steam(level: number) {
+      if (playing && context?.state === 'running') voices?.steam(level)
+    },
+    tick(level: number) {
+      if (playing && context?.state === 'running') voices?.tick(level)
     },
     pop(strength: number) {
       if (playing && context?.state === 'running') voices?.pop(strength)

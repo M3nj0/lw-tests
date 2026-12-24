@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createParticles } from '../src/game/particles.ts'
+import { createDebris } from '../src/game/debris.ts'
 import { createExhaust, exhaustLevels } from '../src/game/exhaust.ts'
 
 const tick = 1 / 120
@@ -73,6 +74,53 @@ test('the pool uploads only the instances born since the last draw until the cur
   particles.emit(particle)
   particles.emit(particle)
   assert.deepEqual(data.updateRanges, [{ start: 0, count: 8 * 20 }])
+})
+
+const chunk = { x: 0, y: 14, z: 0, vx: 1, vy: 0, vz: 0, size: .1, r: 1, g: 1, b: 1 }
+
+test('debris bounces on a slope and comes to rest on it', () => {
+  const ground = (x, z) => 12 + .03 * x + .08 * z
+  const debris = createDebris(ground, 1)
+  const bounces = []
+  debris.throw(chunk)
+  const at = i => debris.mesh.instanceMatrix.array[i]
+  for (let i = 0; i < 60 * 5; i++) {
+    debris.update(1 / 60, (x, y, z, speed) => bounces.push(speed))
+    assert.ok(at(13) >= ground(at(12), at(14)) + .05 - 1e-4)
+  }
+  assert.ok(bounces.length >= 1 && bounces[0] > 5)
+  assert.ok(Math.abs(at(13) - ground(at(12), at(14)) - .05) < .01)
+})
+
+test('debris keeps its last floor when the ground is missing', () => {
+  for (const hole of [NaN, -50]) {
+    let samples = 0
+    const debris = createDebris(() => samples++ ? hole : 12, 1)
+    debris.throw(chunk)
+    for (let i = 0; i < 120; i++) debris.update(1 / 60)
+    assert.ok(Math.abs(debris.mesh.instanceMatrix.array[13] - 12.05) < .01)
+  }
+})
+
+test('the debris pool stays bounded, frees worn pieces and resets', () => {
+  const debris = createDebris(() => 0, 4)
+  const { mesh } = debris
+  assert.equal(mesh.visible, false)
+  for (let i = 0; i < 10; i++) debris.throw({ ...chunk, life: 2 })
+  assert.deepEqual(debris.stats(), { capacity: 4, live: 4 })
+  assert.equal(mesh.visible, true)
+  debris.update(1)
+  debris.update(1.1)
+  assert.equal(debris.stats().live, 0)
+  assert.equal(mesh.visible, false)
+  debris.throw(chunk)
+  debris.clear()
+  assert.deepEqual(debris.stats(), { capacity: 4, live: 0 })
+  assert.equal(mesh.visible, false)
+  const disposed = []
+  for (const resource of [mesh.geometry, mesh.material]) resource.addEventListener('dispose', () => disposed.push(resource))
+  debris.dispose()
+  assert.equal(disposed.length, 2)
 })
 
 test('smoke follows idling, lugging and damage and stops with the engine', () => {

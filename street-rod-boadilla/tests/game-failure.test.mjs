@@ -3,6 +3,8 @@ import test from 'node:test'
 import { bit, catalogue, drawFailure, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects, shows } from '../src/game/failure-effects.ts'
+import { createDebris } from '../src/game/debris.ts'
+import { createDrivingCar } from '../src/game/vehicle.ts'
 import { tickSeconds } from '../src/game/clock.ts'
 
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
@@ -97,7 +99,7 @@ test('every draw is possible, compatible and as violent as its cause', () => {
       assert.equal(drawn.reduce((sum, outcome) => sum | outcome.bit, 0), mask)
       assert.ok(drawn.every(outcome => !(outcome.excludes & mask)))
       assert.ok(drawn.some(outcome => !outcome.addOn))
-      if (severity < .35) assert.ok(drawn.every(outcome => !outcome.rare))
+      if (severity < .35) assert.ok(drawn.every(outcome => !outcome.rare && outcome.id !== 'bonnetPop'))
     }
   }
 })
@@ -270,10 +272,13 @@ test('limping only ever joins a dropped exhaust', () => {
 })
 
 function stage(mask, reduced = false) {
-  const beats = [], particles = [], bangs = [], pops = [], heat = []
+  const chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], pops = [], heat = []
   const effects = createFailureEffects({
     particles: { emit: particle => particles.push({ ...particle }) },
-    sound: { bang: levels => bangs.push(levels), pop: strength => pops.push(strength) },
+    debris: { throw: chunk => chunks.push(chunk), update() {}, clear() { chunks.length = 0 } },
+    sound: {
+      bang: levels => bangs.push(levels), pop: strength => pops.push(strength), clang: level => clangs.push(level), steam() {}, tick() {},
+    },
     car: {
       tailpipe(index, position, backward) {
         position.set(0, .2, index ? .42 : -.42)
@@ -281,7 +286,11 @@ function stage(mask, reduced = false) {
       },
       anchor: (_, target) => target,
       setExhaustHeat: level => heat.push(level),
-      restore() {},
+      setBonnet: angle => bonnet.push(angle),
+      restore() {
+        heat.push(0)
+        bonnet.push(0)
+      },
     },
     camera: { direct: (beat, scale) => beats.push([beat, scale]) },
     random: () => .5,
@@ -295,7 +304,7 @@ function stage(mask, reduced = false) {
   effects.observe(drive)
   effects.observe(drive)
   return {
-    effects, drive, beats, particles, bangs, pops, heat,
+    effects, drive, beats, chunks, clangs, bonnet, particles, bangs, pops, heat,
     play(seconds) { for (let i = 0; i < Math.round(seconds * 60); i++) effects.render(drive, 1 / 60, reduced) },
   }
 }
@@ -335,6 +344,7 @@ test('each failure moves the camera once, by an amount that follows its severity
     puff: { push: .4, hold: .5, attack: .25, release: 1.2 },
     backfireBlast: { shake: .3, push: -.5, fov: 2, hold: .15, attack: .04, release: .5 },
     limp: { shake: .12, rise: -.15, hold: .4, release: .8 },
+    bonnetPop: { shake: .35, push: .8, look: .4, roll: .03, hold: .3, release: .9 },
     seize: { shake: .3, push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 },
   })) {
     const { beats, play } = stage(bit[id])
@@ -375,6 +385,50 @@ test('a seizure throws sparks once and smokes only while the wheels are locked a
   assert.equal(smoke(false, 20), 0)
   assert.ok(smoke(true, 20) > 50)
   assert.equal(bangs.length, 1)
+})
+
+test('the bonnet springs open while parts, steam and oil fly', () => {
+  const { effects, particles, chunks, clangs, bangs, bonnet, play } = stage(bit.bonnetPop)
+  assert.equal(chunks.length, 17)
+  assert.equal(bangs.length, 1)
+  assert.equal(clangs.length, 1)
+  assert.equal(particles.filter(p => p.shape === 1 && !p.glow).length, 40)
+  play(.6)
+  assert.ok(Math.abs(bonnet.at(-1) - 1.257) < 5 * Math.PI / 180)
+  play(12)
+  const count = particles.length
+  assert.ok(count > 150 && count < 170, `${count}`)
+  play(1)
+  assert.equal(particles.length, count)
+  assert.equal(effects.running, 1)
+  effects.reset()
+  assert.equal(bonnet.at(-1), 0)
+  assert.equal(chunks.length, 0)
+})
+
+function describe(car) {
+  return car.group.children.map(child => ({
+    name: child.name, visible: child.visible, position: child.position.toArray(), rotation: child.rotation.toArray(),
+  }))
+}
+
+test('restore gives back the car as it was before every failure', () => {
+  const fresh = createDrivingCar(() => 0, () => 0), car = createDrivingCar(() => 0, () => 0)
+  const quiet = () => {}
+  for (const outcome of catalogue) {
+    const effects = createFailureEffects({
+      particles: { emit: quiet }, debris: createDebris(() => 0), camera: { direct: quiet }, car,
+      sound: { bang: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet },
+    })
+    const drive = createDrive(course)
+    drive.failures = outcome.bit
+    drive.failureSeverity = 1
+    effects.observe(drive)
+    for (let i = 0; i < 120; i++) effects.render(drive, 1 / 60, false)
+    if (outcome.id === 'bonnetPop') assert.notDeepEqual(describe(car), describe(fresh))
+    car.restore()
+    assert.deepEqual(describe(car), describe(fresh), outcome.id)
+  }
 })
 
 test('losing a second cylinder plays the limp show again', () => {

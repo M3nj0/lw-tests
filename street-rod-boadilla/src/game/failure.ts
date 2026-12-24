@@ -56,6 +56,7 @@ export const catalogue: readonly Outcome[] = [
   outcome('puff', [30, 6, 0], 'now'),
   outcome('limp', [25, 10, 0], 'never'),
   outcome('backfireBlast', [25, 12, 6], 'now'),
+  outcome('bonnetPop', [0, 20, 10], 'now'),
   outcome('seize', [5, 18, 8], 'now'),
 ]
 

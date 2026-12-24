@@ -9,8 +9,9 @@ type Point = [number, number, number]
 
 // Places on the car where failure effects start.
 export const anchors = {
-  frontContacts: [[-.754, .03, -1.22], [.754, .03, -1.22]],
+  engine: [0, .72, -1.5],
   sump: [0, .2, -1.45],
+  frontContacts: [[-.754, .03, -1.22], [.754, .03, -1.22]],
 } as const satisfies Record<string, Point | readonly Point[]>
 
 // Outlet centres in car space. Smoke and flames leave along +Z.
@@ -75,7 +76,10 @@ function wheel() {
 function body() {
   const { box, disc, panel, finish } = assembly()
   box(rubber, [0, .44, 0], [1.29, .45, 3.73], .07)
-  box(paint, [0, .814, 0], [1.74, .216, 3.92], .092)
+  // The shell stays open above the engine, between the wing tops. The bonnet covers it.
+  box(paint, [0, .814, .42], [1.74, .216, 3.08], .092)
+  box(paint, [0, .814, -1.905], [1.74, .216, .11], .05)
+  box(trim, [0, .72, -1.49], [1.36, .03, .74])
   box(paint, [0, .508, 0], [1.71, .537, 1.65], .055)
   for (const end of [-1, 1]) {
     box(paint, [0, .54, end * 1.79], [1.684, .5, .338], .045)
@@ -117,7 +121,7 @@ function body() {
       }
     }
     box(rubber, [s * .749, .266, 1.597], [.283, .346, .035])
-    box(cream, [s * .46, .926, -1.367], [.118, .012, 1.007])
+    box(paint, [s * .775, .814, -1.54], [.19, .216, .84], .06)
     box(cream, [s * .46, 1.486, .47], [.118, .013, 1.686])
     box(trim, [s * .58, .724, -1.958], [.461, .203, .055], .026)
     box(cream, [s * .521, .73, -1.988], [.284, .144, .033], .016)
@@ -154,12 +158,39 @@ function exhausts() {
   return mesh
 }
 
+// Built around its hinge line under the windscreen. A positive turn about X lifts the front edge.
+function bonnetPanel() {
+  const { box, finish } = assembly()
+  box(paint, [0, .005, -.4], [1.52, .04, .8], .018)
+  box(trim, [0, -.018, -.4], [1.44, .012, .74])
+  for (const s of [-1, 1]) box(cream, [s * .46, .028, -.4], [.118, .012, .78])
+  const mesh = finish()
+  mesh.name = 'Bonnet'
+  mesh.position.set(0, .905, -1.13)
+  return mesh
+}
+
+function engineBlock() {
+  const { box, disc, finish } = assembly()
+  box(0x5b5e6b, [0, -.06, 0], [.62, .34, .46])
+  box(0xb8322a, [0, .16, 0], [.5, .1, .28], .03)
+  for (let i = 0; i < 4; i++) box(gold, [-.18 + .12 * i, .22, 0], [.05, .04, .05])
+  disc(steel, [.2, .18, .17], .09, .07)
+  box(trim, [-.42, -.1, 0], [.24, .26, .34])
+  const mesh = finish()
+  mesh.name = 'Engine'
+  mesh.position.set(0, .66, -1.5)
+  mesh.visible = false
+  return mesh
+}
+
 // Local forward is -Z. Steering is yaw in radians, positive to the driver's left.
 export function createRallyCar() {
   const group = new THREE.Group()
   group.name = 'Rally hatch'
   const pipes = exhausts()
-  group.add(body(), pipes)
+  const bonnet = bonnetPanel(), engine = engineBlock()
+  group.add(body(), pipes, bonnet, engine)
   const tyre = wheel()
   const wheels = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => {
     const pivot = new THREE.Group()
@@ -170,7 +201,12 @@ export function createRallyCar() {
     return { pivot, axle }
   }))
   return {
-    group, wheels, parts: { exhausts: pipes },
+    group, wheels, parts: { exhausts: pipes, bonnet, engine },
+    // Radians from shut. The engine only shows while something uncovers it.
+    setBonnet(angle: number) {
+      bonnet.rotation.x = angle
+      engine.visible = angle > .02 || bonnet.parent !== group
+    },
     setSteering(radians: number) {
       for (const { pivot } of wheels) if (pivot.position.z < 0) pivot.rotation.y = radians
     },

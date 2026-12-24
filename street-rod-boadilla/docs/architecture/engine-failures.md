@@ -2,7 +2,7 @@
 
 When engine `damage` reaches 1, the simulation measures how violent the cause was and draws one or more outcomes from a seeded catalogue. [failure.ts](../../src/game/failure.ts) holds the catalogue, the severity and the draw. [dynamics.ts](../../src/game/dynamics.ts) applies them on the 120 Hz tick. [failure-effects.ts](../../src/game/failure-effects.ts) plays one show per outcome.
 
-`puff`, `limp`, `backfireBlast` and `seize` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
+`puff`, `limp`, `backfireBlast`, `bonnetPop` and `seize` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
 
 ## Simulation and presentation
 
@@ -124,6 +124,12 @@ The torque fades out over the last 2 m/s below the top speed and never brakes th
 `seize` stops the crank at once and locks the front wheels, which drive the hatch. They stay locked while a gear is engaged and the clutch is closed. The clutch pedal or neutral frees them on the same tick, and the lock returns at the clutch's usual bite point. The locked wheels use all the grip of the front axle, so the car slows at 6 to 12 m/s² and keeps 35% of its steering.
 
 The tyre marks and the squeal follow from each wheel's `skid`, as in a handbrake slide. The show adds the clunk, sparks under the engine, a grinding sound and white smoke from both front tyres while `seized` is true and the car moves.
+
+## Bonnet and debris
+
+The [hatch](../../src/rally-car.ts) has a separate bonnet, hinged under the windscreen, over an engine bay cut out of the shell. The engine is its own mesh and stays hidden while the bonnet is shut. `bonnetPop` swings the bonnet to 72°, so that it stands above the roof line from the chase camera, and throws parts, steam and oil. `restore()` in [vehicle.ts](../../src/game/vehicle.ts) puts every part back.
+
+Loose parts live in the [debris pool](../../src/game/debris.ts): one instanced mesh of 96 pieces that fall, bounce on the driving ground, rest and shrink away. A full pool reuses its oldest piece. Debris is presentation and never touches the drive.
 
 ## Camera direction
 
