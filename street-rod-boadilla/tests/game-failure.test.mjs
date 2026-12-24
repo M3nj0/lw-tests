@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, maxRpm, broadsideThrow, failureMoment, pickOutcome } from '../src/game/failure.ts'
+import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, rareCount, maxRpm, broadsideThrow, failureMoment, pickOutcome } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects, shows, explode, fireIntensity } from '../src/game/failure-effects.ts'
 import { blastParts, enginePartShapes, lowerParts, topParts } from '../src/game/engine-parts.ts'
@@ -63,46 +63,51 @@ test('any gear forced past twice the maximum revs is extreme, and nothing below 
   }
 })
 
-test('only first gear reaches the top band, from 191 km/h', () => {
+const rares = catalogue.reduce((mask, { rare, bit: one }) => rare ? mask | one : mask, 0)
+const headliners = mask => outcomesIn(mask & rares).length
+const draws = severity => Array.from({ length: 4000 }, (_, i) => drawFailure({ rng: i + 1, cylinders: 4 }, severity))
+const mean = severity => draws(severity).reduce((sum, mask) => sum + headliners(mask), 0) / 4000
+
+test('the number of rare outcomes grows with speed, from the line to all six in first gear', () => {
   for (const gear of [1, 2, 3, 4, 5]) {
     let last = 0
     for (let kmh = 0; kmh <= 220; kmh++) {
-      const rpm = lockedRpm(kmh / 3.6, gear), severity = failureSeverity('forced', rpm, kmh / 3.6)
-      assert.equal(severity >= .7, rpm > 15400, `${kmh} km/h into ${gear}`)
-      assert.equal(severity >= .95, gear === 1 && kmh >= 191, `${kmh} km/h into ${gear}`)
-      if (severity >= .7) {
-        assert.ok(severity >= last)
-        last = severity
-      }
+      const rpm = lockedRpm(kmh / 3.6, gear), count = rareCount(failureSeverity('forced', rpm, kmh / 3.6))
+      assert.equal(count === 0, rpm <= 15400, `${kmh} km/h into ${gear}`)
+      assert.equal(count === 6, gear === 1 && kmh >= 210, `${kmh} km/h into ${gear}`)
+      assert.ok(count >= last)
+      last = count
     }
+  }
+  for (const [kmh, gear, expected] of [
+    [127, 1, 0], [128, 1, 1.53], [130, 1, 1.6], [150, 1, 2.5], [170, 1, 3.63], [180, 1, 4.27], [190, 1, 4.96],
+    [200, 1, 5.68], [210, 1, 6], [220, 1, 6], [191, 2, 0], [192, 2, 2.42], [220, 2, 3.63], [220, 3, 0],
+  ]) {
+    const drawn = mean(failureSeverity('forced', lockedRpm(kmh / 3.6, gear), kmh / 3.6))
+    assert.ok(Math.abs(drawn - expected) < .04, `${kmh} km/h into ${gear}: ${drawn}`)
   }
 })
 
-const rares = catalogue.reduce((mask, { rare, bit: one }) => rare ? mask | one : mask, 0)
-const headliners = mask => outcomesIn(mask & rares).length
-
-test('the top band gives three rare outcomes, or all six one time in eight', () => {
-  const seen = new Map(outcomesIn(rares).map(({ id }) => [id, 0]))
-  let all = 0
-  for (let seed = 1; seed <= 4000; seed++) {
-    const mask = drawFailure({ rng: seed, cylinders: 4 }, 1)
-    assert.ok([3, 6].includes(headliners(mask)))
-    if (headliners(mask) === 6) all++
-    for (const { id } of outcomesIn(mask & rares)) seen.set(id, seen.get(id) + 1)
-  }
-  assert.ok(all / 4000 > .09 && all / 4000 < .16, `${all}`)
-  for (const [id, count] of seen) assert.ok(count / 4000 >= .4, `${id}: ${count}`)
+test('the top of the scale always gives all six rare outcomes', () => {
+  for (const severity of [.99, 1]) assert.ok(draws(severity).every(mask => headliners(mask) === 6))
 })
 
-test('below the top band an extreme failure gives one or two rare outcomes, more often two as it grows', () => {
-  for (const severity of [.7, .77, .83, .89, .94]) {
-    let two = 0
-    for (let seed = 1; seed <= 4000; seed++) {
-      const count = headliners(drawFailure({ rng: seed, cylinders: 4 }, severity))
-      assert.ok(count === 1 || count === 2)
-      if (count === 2) two++
-    }
-    assert.ok(Math.abs(two / 4000 - (severity - .7) / .25) < .04, `${severity}: ${two}`)
+test('below the top the count follows its curve', () => {
+  for (const [severity, expected] of [[.7, 1], [.77, 1.59], [.83, 2.5], [.89, 3.65], [.92, 4.3], [.95, 5], [.98, 5.74]]) {
+    const n = rareCount(severity)
+    assert.ok(Math.abs(n - expected) < .006, `${severity}: ${n}`)
+    for (const mask of draws(severity)) assert.ok([Math.floor(n), Math.ceil(n)].includes(headliners(mask)))
+    assert.ok(Math.abs(mean(severity) - n) < .04, `${severity}: ${mean(severity)}`)
+  }
+  // The draw at the line itself has not changed.
+  assert.deepEqual(draws(.7).slice(0, 5), [1280, 2112, 1664, 2128, 16416])
+})
+
+test('every rare outcome takes part', () => {
+  const masks = draws(.86)
+  for (const { id, bit: one } of outcomesIn(rares)) {
+    const count = masks.filter(mask => mask & one).length
+    assert.ok(count / 4000 >= .35, `${id}: ${count}`)
   }
 })
 
@@ -129,10 +134,10 @@ test('real shifts give rare outcomes past twice the maximum revs and never below
   function shift(kmh, gear, seed) { return moneyShift(rolling(kmh, seed), gear) }
   for (let seed = 1; seed <= 200; seed++) {
     const worst = shift(220, 1, seed)
-    assert.ok(worst.failureSeverity >= .99 && headliners(worst.failures) >= 3)
-    for (const [kmh, gear] of [[135, 1], [200, 2]]) {
+    assert.ok(worst.failureSeverity >= .99 && headliners(worst.failures) === 6)
+    for (const [kmh, gear, least] of [[135, 1, 1], [180, 1, 4], [200, 2, 2]]) {
       const { failureSeverity: severity, failures } = shift(kmh, gear, seed)
-      assert.ok(severity >= .7 && headliners(failures) >= 1, `${kmh} into ${gear}`)
+      assert.ok(severity >= .7 && [least, least + 1].includes(headliners(failures)), `${kmh} into ${gear}`)
     }
     for (const [kmh, gear] of [[150, 2], [220, 3]]) {
       const { failureSeverity: severity, failures } = shift(kmh, gear, seed)
@@ -564,6 +569,32 @@ test('all six rare failures at once play in order and throw no part twice', () =
   assert.ok(chunks.length <= 42)
   effects.reset()
   assert.equal(effects.running, 0)
+})
+
+test('any four, five or six rare failures keep the same order', () => {
+  const six = outcomesIn(rares).map(outcome => outcome.bit)
+  const masks = Array.from({ length: 64 }, (_, pick) => six.reduce((mask, one, i) => pick >> i & 1 ? mask | one : mask, 0))
+    .filter(mask => headliners(mask) >= 4)
+  assert.equal(masks.length, 22)
+  for (const mask of masks) {
+    const has = id => Boolean(mask & bit[id])
+    const { drive, booms, launches, chunks, pieces, play } = stage(mask)
+    if (has('hollywood')) assert.equal(failureMoment(mask, drive.failureSeed, 'hollywood'), .45)
+    if (has('engineEject')) assert.equal(failureMoment(mask, drive.failureSeed, 'engineEject'), has('bonnetBlast') ? .15 : 0)
+    Object.assign(drive, { speed: 40, vx: 40, frontDrop: has('bonnetBlast') ? .113 : 0, sideslip: has('broadside') ? .8 : 0 })
+    play(3)
+    if (pieces.engine) pieces.engine.landed = true
+    play(.1)
+    const names = outcomesIn(mask).map(({ id }) => id).join(', ')
+    const order = [['bonnetBlast', 1.4], ['fireTrails', 1.2], ['engineEject', 1.5], ['hollywood', 2], ['tankBlast', 2]]
+    assert.deepEqual(booms.filter(strength => strength > .5), order.filter(([id]) => has(id)).map(([, strength]) => strength), names)
+    assert.deepEqual(launches.map(([part]) => part),
+      ['bonnet', has('engineEject') && 'engine', has('tankBlast') && 'rearBumper'].filter(Boolean), names)
+    for (const part of ['airFilter', 'carburettor', 'rockerCover', 'camshaft']) {
+      assert.ok(chunks.filter(chunk => chunk.part === part).length <= 1, `${names}: ${part}`)
+    }
+    assert.ok(chunks.length <= 42, `${names}: ${chunks.length}`)
+  }
 })
 
 test('lasting smoke thins out in a crowded picture and bursts do not', () => {

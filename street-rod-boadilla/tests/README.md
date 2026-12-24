@@ -24,6 +24,6 @@ The [tyre suite](game-tyres.test.mjs) checks the skid audio response, contact an
 
 The [effects suite](game-effects.test.mjs) checks the particle pool, exhaust smoke, every backfire trigger, the flash limit and the particle budget of one frame.
 
-The [failure suite](game-failure.test.mjs) checks the severity of each cause, the pinned generator, the draw rules over thousands of seeds, repeatable failures, driving on lost cylinders, how often each outcome is drawn, the show, explosion, camera move and parts of each one, and all six rare ones at once.
+The [failure suite](game-failure.test.mjs) checks the severity of each cause, the pinned generator, the draw rules over thousands of seeds, repeatable failures, driving on lost cylinders, how often each outcome is drawn, how the number of rare ones grows with speed, the order of any four or more of them, the show, explosion, camera move and parts of each one, and all six rare ones at once.
 
 The [HUD suite](game-hud.test.mjs) pins the markup, instruments and style of the HUD, because only the maintainer changes it. Update a hash only for a change he asked for.

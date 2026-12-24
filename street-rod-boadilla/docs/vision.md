@@ -61,12 +61,14 @@ The maintainer asked for the following.
   - An explosion under the bonnet throws it into the air and pushes the wheels out to the sides.
 - What happens depends on how far the limits were passed.
   - Engaging any gear at more than twice its maximum revs triggers an extreme failure, and the six most extreme outcomes come from there, all the more when the car is going fast. His first example, fifth to first at 220 km/h, is one case of this rule and not the rule itself.
+  - How many of the six play: more with speed. Just past twice the maximum revs, one or two. The number rises with the road speed. At 220 km/h into first gear, all six, every time. He chose this over a fixed number and over all six as a rare jackpot.
   - An engine that blows after being held over the limit for a while does something mild: a small explosion, fire from the exhaust, and nothing more.
 
 The designing agent derived the rest. The maintainer can overrule any of it.
 
 - The other ten entries of the list, and which entries are normal and which rare.
-- The numbers behind the rule. Twice the maximum revs is 15,400 RPM, twice the limiter's 7700. Above that line the road speed decides how many rare outcomes play: one or two, then three from 191 km/h in first gear, where 1 time in 8 all six play in sequence. Below the line no rare outcome ever plays.
+- The numbers behind the rule. Twice the maximum revs is 15,400 RPM, twice the limiter's 7700. Below the line no rare outcome ever plays. Above it the count follows a curve between his two points: one or two at 130 km/h into first, two or three at 150, about four at 180, five or six at 200, and all six from 210 km/h. Second gear passes the line at 192 km/h and gives two to four.
+- The order in which several rare outcomes play, so each one is seen from the chase camera: the slide, the bonnet and the fire lines at once, then the engine, then the blast that lifts the car, and the fuel tank a second or two later. When all six play every time, the slide's direction, the tank's fuse, the heights, the sides and the one or two normal outcomes that join still differ.
 - Which outcomes count as explosions: thirteen of the 16. They share one layered boom in a strength that fits each, and each shakes the camera by at least 0.3 m, however mild the cause. The rare ones boom deeper and longer and shake further. The "puf" stays quiet, as he described it.
 - Which engine parts each outcome throws, and how many.
 - A camera move chosen for each of the 16 outcomes, switched off under the reduced-motion setting. A shake is never smaller than 0.18 m, because small ones were not noticed on screen.

@@ -719,15 +719,32 @@ test('the tank blast kicks the tail up at its moment and the car lands on its wh
   }
 })
 
-test('all six rare failures at once stay finite and end on the wheels', () => {
-  const works = bit.hollywood | bit.bonnetBlast | bit.engineEject | bit.fireTrails | bit.broadside | bit.tankBlast
-  for (const kmh of [60, 140, 220]) for (let seed = 1; seed <= 50; seed++) {
+test('the slide reaches its angle before the Hollywood blast lifts the car', () => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const car = rolling(140)
+    car.rng = seed
+    blowEngine(car, bit.hollywood | bit.broadside, .8)
+    let peak = 0
+    for (let i = 0; i < 1.2 / dt; i++) {
+      driveTicks(car, 1, coast)
+      peak = Math.max(peak, Math.abs(car.sideslip))
+    }
+    assert.ok(peak > .9, `seed ${seed}: ${peak}`)
+  }
+})
+
+const six = [bit.hollywood, bit.bonnetBlast, bit.engineEject, bit.fireTrails, bit.broadside, bit.tankBlast]
+const combinations = size => Array.from({ length: 64 }, (_, pick) => six.filter((_, i) => pick >> i & 1))
+  .filter(picked => picked.length === size).map(picked => picked.reduce((mask, one) => mask | one))
+
+for (const [size, seeds] of [[4, 20], [5, 20], [6, 50]]) test(`any ${size} rare failures at once stay finite and end on the wheels`, () => {
+  for (const mask of combinations(size)) for (const kmh of [60, 140, 220]) for (let seed = 1; seed <= seeds; seed++) {
     const car = rolling(kmh)
     car.rng = seed
-    blowEngine(car, works, 1)
+    blowEngine(car, mask, 1)
     for (let i = 0; i < 1200; i++) {
       driveTicks(car, 1, coast)
-      assert.ok(Math.abs(car.sideslip) < 1.5, `${kmh} km/h, seed ${seed}: ${car.sideslip}`)
+      assert.ok(Math.abs(car.sideslip) < 1.5, `${mask}, ${kmh} km/h, seed ${seed}: ${car.sideslip}`)
       assert.ok([car.bodyY, car.pitch, car.roll, car.speed, car.heading, car.yawRate, ...car.point].every(Number.isFinite))
     }
     assert.ok(!car.airborne && Math.abs(car.pitch) < .2 && Math.abs(car.roll) < .2)

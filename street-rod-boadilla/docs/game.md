@@ -35,7 +35,7 @@ The two exhaust pipes show what the engine is doing. They give off a light haze 
 
 ### When the engine blows
 
-How bad it gets depends on what you did to the engine. A long stay on the rev limiter gives one or two mild failures. A downshift that forces the revs too high gives worse ones, and speed adds to it. Engaging any gear that forces the engine past twice its maximum revs, such as first gear above 127 km/h or second above 191 km/h, always brings at least one of the rare failures. From about 191 km/h into first gear you get three of them, and sometimes all six.
+How bad it gets depends on what you did to the engine. A long stay on the rev limiter gives one or two mild failures. A downshift that forces the revs too high gives worse ones, and speed adds to it. Engaging any gear that forces the engine past twice its maximum revs, such as first gear above 127 km/h or second above 191 km/h, always brings at least one of the rare failures. The faster you go, the more of them you get: one or two just past that point, about four at 180 km/h into first gear, and all six from 210 km/h.
 
 - **Puff.** Three balls of black smoke and silence.
 - **Limping.** The engine survives on three cylinders, with half the power and 110 km/h at most, or on two, with a fifth of the power and 44 km/h. More abuse brings another failure.

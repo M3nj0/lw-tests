@@ -57,10 +57,10 @@ Any gear that forces the engine past twice its maximum revs gives an extreme fai
 | 130 km/h into first | 15,718 | 0.77 | extreme |
 | 150 km/h into first | 18,137 | 0.83 | extreme |
 | 220 km/h into second | 17,734 | 0.89 | extreme |
-| 200 km/h into first | 24,180 | 0.98 | apex |
-| **220 km/h, fifth into first** | 26,600 | **1.00** | apex |
+| 200 km/h into first | 24,180 | 0.98 | extreme |
+| **220 km/h, fifth into first** | 26,600 | **1.00** | extreme |
 
-Tiers: **mild** `s < 0.35`, **serious** `0.35 ≤ s < 0.70`, **extreme** `s ≥ 0.70`, and **apex** is the top of extreme, `s ≥ 0.95`.
+Tiers: **mild** `s < 0.35`, **serious** `0.35 ≤ s < 0.70`, and **extreme** `s ≥ 0.70`. First gear passes that line from 128 km/h and second gear from 192 km/h.
 
 ## Draw
 
@@ -70,9 +70,23 @@ Tiers: **mild** `s < 0.35`, **serious** `0.35 ≤ s < 0.70`, **extreme** `s ≥ 
 | --- | --- |
 | Mild | One normal primary from the mild column. With probability 0.25, one more normal from the mild column. **Never a rare one.** |
 | Serious | One normal primary from the serious column. With probability 0.6 a second normal, and with probability 0.2 a third. **Never a rare one.** |
-| Extreme | Rare ones first: one, plus a second with probability `(s - 0.70) / 0.25`. At the apex: three, or with probability 1 in 8 **all six** ("the works"). Then one normal from the extreme column, plus a second with probability 0.5. |
+| Extreme | Rare ones first: `rareCount(s)` of them, which is `1 + 5 * ((s - 0.70) / 0.29)^1.5` and 6 from `s` 0.99. The whole part always, one more with a probability equal to the fraction. Then one normal from the extreme column, plus a second with probability 0.5. |
 
-Every extreme failure, which is any gear forced past 15,400 RPM, takes its headliners from the six rare outcomes: one or two below `s` 0.95, and three at the apex, with all six one time in eight. First gear reaches the apex from about 191 km/h, and second gear never does. A long stay on the limiter can only give one or two of the mild normal outcomes.
+Every extreme failure, which is any gear forced past 15,400 RPM, takes its headliners from the six rare outcomes. The maintainer chose that their number rises with speed, up to all six at 220 km/h into first gear.
+
+| Shift | `s` | Rare outcomes |
+| --- | --- | --- |
+| 127 km/h into first, 191 into second, anything into third | below 0.70 | none |
+| 130 km/h into first | 0.77 | one or two (two in 60% of the cases) |
+| 150 km/h into first | 0.83 | two or three |
+| 192 km/h into second, just past the line | 0.825 | two or three (three in 42%) |
+| 220 km/h into second | 0.89 | three or four (four in 63%) |
+| 180 km/h into first | 0.92 | four or five (five in 27%) |
+| 190 km/h into first | 0.95 | five |
+| 200 km/h into first | 0.98 | five or six (six in 68%) |
+| 210 km/h into first and faster | 0.99 and above | all six, every time |
+
+A long stay on the limiter can only give one or two of the mild normal outcomes.
 
 Intensity is the second level of variation. Inside each outcome, counts, sizes and durations scale with `s` and with hashed parameters `p0, p1, …` in 0..1 from `failureSeed`.
 
@@ -143,7 +157,7 @@ Smoke and steam at speed have to keep most of the car's speed. Otherwise they pa
 
 ## Big explosions
 
-`hollywood` throws the car up at 5 to 7.5 m/s, with the nose rising and a tilt to one side. The suspension then handles the flight and the landing like any other jump. `failureMoment` says when the blow of an outcome lands, and the simulation and the show both read it. The big blast waits 0.45 s when a smaller explosion comes with it.
+`hollywood` throws the car up at 5 to 7.5 m/s, with the nose rising and a tilt to one side. The suspension then handles the flight and the landing like any other jump. `failureMoment` says when the blow of an outcome lands, and the simulation and the show both read it. The big blast waits 0.45 s when `bonnetBlast`, `engineEject` or `broadside` comes with it. Without that wait it would lift the car before the slide begins.
 
 Big explosions share four building blocks:
 
@@ -177,10 +191,22 @@ Several shows can ask for the hiss, the scraping or the crackle of fire at once.
 | 0.45 s | `hollywood` | The blast lifts the car. |
 | 1.2 to 2.5 s | `tankBlast` | The tail is kicked up. |
 
+Four or five rare outcomes follow the same table with the missing ones skipped. Without `bonnetBlast`, the engine leaves at 0 s.
+
 - The first show that wants the bonnet takes it.
 - `hollywood` throws only `lowerParts` when another outcome has already thrown the top of the engine.
 - Fires that start from the same place burn like the strongest one, not like the sum.
 - A car thrown up in mid-slide has no grip to stop its spin. The driving model stops it before the car would travel backwards.
+
+Two failures with all six rare outcomes keep the order of the first half second. These details differ, measured over 400 shifts from fifth into first at 220 km/h:
+
+- One or two normal outcomes join: `engineFire`, `exhaustDrop`, `rodThrow`, `backfireBlast` or `geyser`. That gives 15 different sets.
+- The slide goes left or right and lasts 1.4 to 2 s.
+- The tank goes off after 1.2 to 2.5 s. In 26% of the cases the car is still in the air. In 20% its flash is left out, because the last one was less than a second before.
+- The car rises 1.1 to 3.5 m. The bonnet leaves at 12 to 16 m/s and the engine at 10 to 12 m/s.
+- The bonnet, the engine, the bumper and the tilt of the camera each have their own seeded side.
+- The fire trails are laid for 3 to 5 s.
+- Every part, spark and puff takes its own direction.
 
 Lasting smoke and fire go through `stream`, and bursts through `particles`. Above 1,100 live particles `stream` drops part of what it gets, down to a quarter of it at 1,625, so bursts always find room. Use `stream` for anything that keeps emitting.
 
@@ -225,6 +251,6 @@ Beats are written for severity 1 and `context.beat` scales their amounts by `0.5
 
 ## Failure lab
 
-`npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, arms them for the next real failure, plays all six rare ones with **The works**, shows live particles, loose parts and draw calls, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
+`npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, draws a random failure for limiter abuse, 140 km/h into second and 130, 180 and 220 km/h into first, arms outcomes for the next real failure, plays all six rare ones with **The works**, shows live particles, loose parts and draw calls, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
 
 A failure forced from the lab is not part of the recorded input. The production build leaves the lab out.

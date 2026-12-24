@@ -97,9 +97,9 @@ export function failureParam(seed: number, index: number, slot: number) {
 export function failureMoment(mask: number, seed: number, id: OutcomeId) {
   // The fire needs time to creep back to the tank.
   if (id === 'tankBlast') return 1.2 + 1.3 * failureParam(seed, 15, 0)
-  // The engine follows the bonnet out, and the big explosion waits for both.
+  // The engine follows the bonnet out. The big explosion waits for both, and for the slide, which needs the road.
   if (id === 'engineEject' && mask & bit.bonnetBlast) return .15
-  return id === 'hollywood' && mask & (bit.bonnetBlast | bit.engineEject) ? .45 : 0
+  return id === 'hollywood' && mask & (bit.bonnetBlast | bit.engineEject | bit.broadside) ? .45 : 0
 }
 
 // How the car is thrown sideways: which way, and for how many seconds.
@@ -140,6 +140,12 @@ export function failureTier(severity: number): Tier {
   return severity < .35 ? 'mild' : severity < .7 ? 'serious' : 'extreme'
 }
 
+// How many rare outcomes an extreme failure shows on average. All six from 0.99.
+export function rareCount(severity: number) {
+  if (severity < .7) return 0
+  return severity >= .99 ? 6 : 1 + 5 * ((severity - .7) / .29) ** 1.5
+}
+
 export function outcomesIn(mask: number) {
   return catalogue.filter(entry => mask & entry.bit)
 }
@@ -160,8 +166,8 @@ export function drawFailure(state: { rng: number; cylinders: number }, severity:
   let mask = 0
   const pick = (allowAddOn: boolean, rare: boolean) => { mask |= pickOutcome(state, mask, tier, allowAddOn, rare) }
   if (tier === 'extreme') {
-    const r = nextRandom(state)
-    const count = severity >= .95 ? (r < 1 / 8 ? 6 : 3) : r < (severity - .7) / .25 ? 2 : 1
+    const wanted = rareCount(severity), r = nextRandom(state)
+    const count = Math.floor(wanted) + (r < wanted % 1 ? 1 : 0)
     for (let i = 0; i < count; i++) pick(false, true)
     pick(mask !== 0, false)
     if (nextRandom(state) < .5) pick(true, false)

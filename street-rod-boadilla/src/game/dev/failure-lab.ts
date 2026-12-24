@@ -13,7 +13,7 @@ export type LabHost = {
   stats(): { particles: number; debris: number; calls: number }
 }
 
-const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['220 into 1st', 1]] as const
+const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', .77], ['180 into 1st', .92], ['220 into 1st', 1]] as const
 
 // Development only. The client loads it behind import.meta.env.DEV.
 export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: LabHost) {
