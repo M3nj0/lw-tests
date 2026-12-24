@@ -17,6 +17,7 @@ import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, r
   type DriveInput, type Gear, type Mode } from './course.ts'
 import { createDamageEffects } from './damage-effects.ts'
 import { createHarm, inflict } from './damage.ts'
+import { drawHarm, harmBit } from './damage-outcomes.ts'
 import { createDebris } from './debris.ts'
 import { createExhaust } from './exhaust.ts'
 import { createFailureEffects } from './failure-effects.ts'
@@ -49,7 +50,8 @@ import { createSurfaceEffects } from './surface-effects.ts'
 import { createTerrainMap } from './surfaces.ts'
 import { createSuspension } from './suspension.ts'
 import { capturePose, createDrivingCar, pullOut } from './vehicle.ts'
-import { renewWreck } from './wreck.ts'
+import { createWreckEffects } from './wreck-effects.ts'
+import { renewWreck, stepWreck, wreckHere } from './wreck.ts'
 
 const pulloutSeconds = 2.5
 const returnSeconds = .28
@@ -350,6 +352,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const limping = createLimpingWheels({ car, scene: map.scene, ground: surface, particles, debris, sound })
     active.addEventListener('abort', limping.dispose, { once: true })
     const wounds = createDamageEffects({ car, particles, debris, pebbles, loose, wheels: limping, steam: createRadiatorSteam({ car, particles, sound }), sound })
+    // The marks of a wreck stay for the rest of the run, so they have a pool of their own.
+    const stains = createGroundDecals(surface)
+    map.scene.add(stains.mesh)
+    const finale = createWreckEffects({ car, scene: map.scene, view: camera.position, ground: surface, particles, decals: stains, sound })
+    for (const { dispose } of [stains, finale]) active.addEventListener('abort', dispose, { once: true })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })
@@ -502,6 +509,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       effects.reset()
       crashes.reset()
       wounds.reset()
+      finale.reset()
       breakage.restore()
       underfoot.reset()
       director.reset()
@@ -565,6 +573,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       effects.observe(drive)
       crashes.observe(drive)
       wounds.observe(drive)
+      finale.observe(drive)
       underfoot.observe(drive)
       marks.update(drive)
       sound.update(drive)
@@ -660,11 +669,16 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
             lastPose = pose
             crashes.observe(drive)
             wounds.observe(drive)
-          } else stepLoose(drive, tickSeconds)
+          } else {
+            stepLoose(drive, tickSeconds)
+            stepWreck(drive, tickSeconds)
+          }
+          finale.observe(drive)
         }
         if (coasting) showCar(settling / tickSeconds)
         crashes.render(drive, seconds, settling / tickSeconds)
         wounds.render(drive, seconds)
+        finale.render(drive, seconds)
         underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
         followCar(coasting ? seconds : 0, shaking, real)
@@ -678,6 +692,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           effects.reset()
           crashes.reset()
           wounds.reset()
+          finale.reset()
           breakage.restore()
           underfoot.reset()
           director.reset()
@@ -735,6 +750,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         effects.render(drive, seconds, reducedMotion.matches)
         crashes.render(drive, seconds, simulation.fraction)
         wounds.render(drive, seconds)
+        finale.render(drive, seconds)
         underfoot.render(drive, seconds)
         followCar(seconds, shaking, real)
         driveHud()
@@ -873,6 +889,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         drive.harm.slams = drive.flight.slams
         renewWreck(drive)
         wounds.reset()
+        finale.reset()
         car.polish()
       }
       // Set up a crash, and keep it for another take from the same spot with the same numbers.
@@ -964,6 +981,21 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           inflict(drive, mask, { ...placeOf(zone), up: .55, tier: 'crash', seed: crypto.getRandomValues(new Uint32Array(1))[0] })
         },
         repairBody: mendBody,
+        // Lay the car down where it is, as if a crash had just left it there.
+        wreckHere(rest, plan) {
+          if (drive.wreck.crashes || drive.wreck.rest) mendBody()
+          if (drive.flight.flying) rightCar()
+          if (rest === 'embedded') {
+            const face = wallFor('wall')
+            if (!face) return
+            setDown(stageWall(face, 90, 0, .16, 0))
+          }
+          settle(0, 0, false, 1)
+          wreckHere(drive, rest, plan)
+          const seed = crypto.getRandomValues(new Uint32Array(1))[0], front = rest === 'wheels' || rest === 'embedded'
+          inflict(drive, drawHarm({ zone: front ? 'front' : 'left', band: 'body', top: 1.2, tier: 'wreck', seed }) & ~harmBit.lostWheel, { ...placeOf(front ? 'front' : 'left'), up: .6, tier: 'wreck', seed })
+          lastPose = capturePose(drive)
+        },
         showColliders: colliders.show,
         direct(on) { director.enabled = on },
         replay(angle) {

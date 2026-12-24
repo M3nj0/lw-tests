@@ -131,3 +131,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Burst the radiator](2026-12-24-burst-radiator.md)
 - [Slow motion on destructive crashes](2026-12-24-crash-slow-motion.md)
 - [Show a crash from several angles](2026-12-24-crash-angles.md)
+- [Give a wreck its last word](2026-12-24-quiet-endings.md)

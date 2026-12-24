@@ -192,6 +192,12 @@ export function rearUp(car: Vehicle, pitchRate: number, yawRate: number, up: num
   car.flight.rears = 1
 }
 
+// Lay a flying car over to one side, for the lab and the tests. `roll` is in radians, positive with its right side up.
+export function setAttitude(car: Vehicle, roll: number) {
+  attitude(car.flight, car.heading, 0, roll)
+  Object.assign(car.flight, { wx: 0, wy: 0, wz: 0 })
+}
+
 const rollsOn = ({ stunt }: Flight) => stunt === 'barrel' || stunt === 'corkscrew'
 
 // Throw a car that has just taken off into one of the stunts. `side` is 1 when its right side goes up.

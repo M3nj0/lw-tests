@@ -189,7 +189,14 @@ function loosen(harm: Harm, id: PartId, { right, tier }: Blow, chance: (slot: nu
   harm.hanging++
 }
 
-function drop(harm: Harm, id: PartId) {
+// Let go of one end of a part that is still in its place, without a blow.
+export function loosenOne(harm: Harm, id: PartId, side: -1 | 1) {
+  if (harm.parts[id].state !== 'fixed') return
+  Object.assign(harm.parts[id], { state: 'loose', side, hold: 20 })
+  harm.hanging++
+}
+
+export function drop(harm: Harm, id: PartId) {
   const part = harm.parts[id], rider = riders[id]
   if (part.state === 'gone') return
   if (part.state === 'loose') harm.hanging--

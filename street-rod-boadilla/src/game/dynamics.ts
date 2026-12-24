@@ -261,7 +261,8 @@ function soar(car: Motion, input: DriveInput, dt: number) {
   if (car.cylinders < 4 && !car.engineFailed && !car.harm.dead) misfire(car, dt)
   car.steering += (-input.steer * radians * steering[0][1] - car.steering) * (1 - Math.exp(-dt / .12))
   car.rearSlide *= Math.exp(-dt / .16)
-  const turned = idle(car, input, car.forwardSpeed) * dt / radius
+  // The wheels of a wreck that lies still run down by themselves, unless the driver revs the engine.
+  const turned = car.wreck.rest && !input.throttle ? 0 : idle(car, input, car.forwardSpeed) * dt / radius
   for (const wheel of car.wheels) if (!(input.handbrake && wheel.ahead < 0)) wheel.spin -= turned
   car.skid = 0
   fly(car, dt)

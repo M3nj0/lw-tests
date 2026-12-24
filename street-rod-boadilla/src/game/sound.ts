@@ -304,6 +304,14 @@ export function createVoices(ctx: BaseAudioContext) {
     share.connect(beep)
     return tone
   })
+  // The horn of a small car: two reeds a third apart, sharp and nasal.
+  const horn = gain(bed), reeds = [415, 522].map(frequency => {
+    const reed = ctx.createOscillator()
+    reed.type = 'sawtooth'
+    reed.frequency.value = frequency
+    reed.connect(filter('bandpass', 1150, horn))
+    return reed
+  })
   // An explosion: a falling sub, a blast of noise that closes down, crackling
   // debris, and echoes from the buildings on both sides. Soft clipping makes it dense.
   const explosion = ctx.createWaveShaper()
@@ -357,7 +365,7 @@ export function createVoices(ctx: BaseAudioContext) {
     again.connect(delay)
     delay.connect(wall)
   }
-  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...stone, ...pipe, ...toll, ...trunk, weight, wander, ...tones]
+  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...stone, ...pipe, ...toll, ...trunk, ...reeds, weight, wander, ...tones]
   for (const source of sources) source.start()
   // What slow motion pulls down. The scream of the bodywork keeps its own wandering on top.
   const pitches = [...sources, ...filters.filter(node => node !== veil)].map(({ detune }) => detune)
@@ -548,6 +556,12 @@ export function createVoices(ctx: BaseAudioContext) {
     hold(voice: LastingVoice, level: number, time = ctx.currentTime) {
       lasting[voice].gain.setTargetAtTime(lastingLevels[voice] * level, Math.max(time, last), .04)
     },
+    // It holds its level. A tired battery lets the pitch sink below 1.
+    horn(level: number, pitch = 1, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      horn.gain.setTargetAtTime(.34 * level, at, .012)
+      reeds.forEach((reed, i) => reed.frequency.setTargetAtTime([415, 522][i] * pitch, at, .03))
+    },
     fire(level: number, time = ctx.currentTime) {
       fire.gain.setTargetAtTime(.22 * level, Math.max(time, last), .15)
     },
@@ -701,6 +715,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     hold(voice: LastingVoice, level: number) {
       if (playing && context?.state === 'running') voices?.hold(voice, level)
+    },
+    horn(level: number, pitch?: number) {
+      if (playing && context?.state === 'running') voices?.horn(level, pitch)
     },
     fire(level: number) {
       if (playing && context?.state === 'running') voices?.fire(level)

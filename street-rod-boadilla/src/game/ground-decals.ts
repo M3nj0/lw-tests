@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-const kinds = { ring: 0, glow: 1, scorch: 2 } as const
+const kinds = { ring: 0, glow: 1, scorch: 2, pool: 3 } as const
 export type DecalKind = keyof typeof kinds
 
 const vertexShader = `
@@ -18,7 +18,7 @@ const vertexShader = `
       return;
     }
     // a1.xy is the slope of the ground along x and z.
-    vec2 flat_ = position.xy * a1.z * (kind < 0.5 ? sqrt(f) : 1.0);
+    vec2 flat_ = position.xy * a1.z * (kind < 0.5 ? sqrt(f) : kind > 2.5 ? 0.12 + 0.88 * (1.0 - exp(-t / 5.0)) : 1.0);
     vec4 mv = viewMatrix * vec4(a0.xyz + vec3(flat_.x, dot(flat_, a1.xy) + 0.02, flat_.y), 1.0);
     gl_Position = projectionMatrix * mv;
     // The road is not flat. Test the depth a little closer to the camera, so it does not cut the decal.
@@ -56,6 +56,11 @@ const fragmentShader = `
       opacity = pow(max(0.0, 1.0 - radius), 1.5) * (1.0 - f);
       color = vec3(1.6, 0.75, 0.25);
       cover = 0.0;
+    } else if (kind > 2.5) {
+      // A film with a crooked edge and a dull shine of the sky.
+      opacity = 0.8 * (1.0 - smoothstep(0.7, 0.8, radius + 0.5 * (n - 0.5))) * (1.0 - smoothstep(0.97, 1.0, f));
+      color = mix(vec3(0.02, 0.018, 0.016), vec3(0.22, 0.2, 0.24), 0.55 * smoothstep(0.5, 0.75, noise(disc * 3.0 + look.z * 17.0)));
+      cover = 1.0;
     } else {
       opacity = 0.75 * (1.0 - smoothstep(0.35, 1.0, radius + 0.55 * (n - 0.5))) * min(1.0, look.w / 0.3) * (1.0 - smoothstep(0.95, 1.0, f));
       color = vec3(0.012);

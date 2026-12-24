@@ -23,7 +23,7 @@ export type PartedCar = {
 
 type Point = readonly [number, number, number]
 type Swing = { a: number; b: number; aRate: number; bRate: number }
-type Wind = { speed: number; push: number; lateral: number; shake: number } // m/s, m/s² along the car, m/s² to the right, 0 to 1
+type Wind = { speed: number; push: number; lateral: number; shake: number; open: number } // m/s, m/s² along the car, m/s² to the right, 0 to 1, and 1 for what drops open on a wreck
 type Row = {
   pieces?: readonly Piece[]
   panel?: Panel
@@ -46,7 +46,7 @@ const mirror = (s: -1 | 1): Row => ({
 const door = (s: -1 | 1): Row => ({
   pieces: [s < 0 ? 'doorLeft' : 'doorRight'],
   // The wind shuts it, and a corner throws it open.
-  pivot: () => [s * .85, .63, -.7], rest: ({ speed, push, lateral }) => [Math.max(0, .5 - .012 * speed - .05 * push - s * .08 * lateral), 0],
+  pivot: () => [s * .85, .63, -.7], rest: ({ speed, push, lateral, open }) => [Math.max(0, .5 + .55 * open - .012 * speed - .05 * push - s * .08 * lateral), 0],
   stiff: 22, damp: 1.4, loose: 1, range: [0, 1.25], turn: ({ a }, _, out) => out.set(.03, s * a, -s * .04),
   throw: { up: 2.2, out: 3.5 * s, radius: .3, flat: { axis: [1, 0, 0], half: .05 } },
 })
@@ -66,7 +66,7 @@ const rows: Record<PartId, Row> = {
     turn: ({ a, b }, s, out) => out.set(a, 0, s * b), throw: { up: 7.5, out: .8, radius: .35, flat: { axis: [0, 1, 0], half: .03 } },
   },
   tailgate: {
-    pieces: ['tailgate', 'rearWindow'], pivot: () => [0, 1.43, 1.3], rest: ({ speed, push }) => [.12 + .012 * speed + .04 * push, .03], stiff: 45, damp: 1.6, loose: 1.3, range: [0, 1.2],
+    pieces: ['tailgate', 'rearWindow'], pivot: () => [0, 1.43, 1.3], rest: ({ speed, push, open }) => [.12 + .85 * open + .012 * speed + .04 * push, .03], stiff: 45, damp: 1.6, loose: 1.3, range: [0, 1.2],
     turn: ({ a, b }, s, out) => out.set(-a, 0, s * b), throw: { up: 4.5, out: .8, radius: .3, flat: { axis: [0, .685, .728], half: .04 } },
   },
   spoiler: {
@@ -112,7 +112,7 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
   const shown = Object.fromEntries(parts.map(id => [id, 'fixed'])) as Record<PartId, PartState>
   const swings = Object.fromEntries(parts.map(id => [id, { a: 0, b: 0, aRate: 0, bRate: 0 }])) as Record<PartId, Swing>
   const poses = Object.fromEntries(parts.map(id => [id, new THREE.Matrix4()])) as Record<PartId, THREE.Matrix4>
-  const wind: Wind = { speed: 0, push: 0, lateral: 0, shake: 0 }
+  const wind: Wind = { speed: 0, push: 0, lateral: 0, shake: 0, open: 0 }
   const euler = new THREE.Euler(0, 0, 0, 'YXZ'), step = new THREE.Matrix4(), spot = new THREE.Vector3(), way = new THREE.Vector3()
   const spread = (reach: number) => (random() * 2 - 1) * reach
   let hanging = 0, dragging = false, sparks = 0, before = 0
@@ -126,6 +126,8 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
 
   function leave(drive: Drive, id: PartId, side: number) {
     const { pieces, panel, throw: { up, out, radius, flat } } = rows[id]
+    // The parts that fall off a wreck at rest drop beside it, and an explosion throws them.
+    const fling = drive.wreck?.fling ?? 1
     const mesh = car.copyPiece(panel ?? pieces![0])
     thrown.push(mesh)
     // A panel hangs from the car already, and a piece takes the pose that it had.
@@ -133,11 +135,11 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
     else mesh.matrix.multiplyMatrices(car.group.matrixWorld, poses[id]).decompose(mesh.position, mesh.quaternion, mesh.scale)
     scene.add(mesh)
     const aside = pieces && id.match(/^(door|mirror)/) ? out : out * side
-    way.set(aside + spread(.6), 0, 0).transformDirection(car.group.matrixWorld).multiplyScalar(Math.abs(aside) + .3)
+    way.set(aside + spread(.6), 0, 0).transformDirection(car.group.matrixWorld).multiplyScalar(fling * (Math.abs(aside) + .3))
     const keep = .82 + .08 * random()
     props.launch(mesh, scene, {
-      vx: keep * drive.vx + way.x + spread(.6), vy: Math.max(0, drive.verticalSpeed) + up * (.8 + .4 * random()), vz: keep * drive.vz + way.z + spread(.6),
-      spin: [spread(3) + 3 * Math.sign(spread(1)), spread(4), spread(4)], radius, flat,
+      vx: keep * drive.vx + way.x + spread(.6), vy: Math.max(0, drive.verticalSpeed) + fling * up * (.8 + .4 * random()), vz: keep * drive.vz + way.z + spread(.6),
+      spin: [fling * (spread(3) + 3 * Math.sign(spread(1))), fling * spread(4), fling * spread(4)], radius, flat,
     })
     sound.clang(.9)
     sound.tube(.6)
@@ -252,6 +254,7 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
           // A failed engine blows its own parts about.
           if (panel && drive.failures) continue
           const { side } = drive.harm.parts[id]
+          wind.open = drive.wreck?.opened === id ? 1 : 0
           if (shown[id] === 'loose') swing(id, side, seconds)
           pose(id, side)
           place(id)

@@ -28,7 +28,7 @@ The [failure suite](game-failure.test.mjs) checks the severity of each cause, th
 
 The [collision suite](game-collision.test.mjs) checks that no speed lets the car skip an obstacle, the zone, height and tier of a contact, what a contact does to the car, a car at rest against a bollard, repeatable crashes, every outcome of a bollard, where it lands, what it costs, what stops it and the shadow under it, the scratches on the car, how its body rocks, a tap that marks nothing, the sound, camera and dust of each tier, and the obstacle grid.
 
-The [finales suite](game-finales.test.mjs) checks which crashes end the race of the car and which leave the director alone, that a crash takes the same ticks with the director and without it, the slow motion, that every angle sees the car near walls and trees, and that the camera returns to the chase.
+The [finales suite](game-finales.test.mjs) checks which crashes end the race of the car and which leave the director alone, that a crash takes the same ticks with the director and without it, the slow motion, that every angle sees the car near walls and trees, that the camera returns to the chase, and that each wreck draws endings that suit it, the same ones for the same seed.
 
 The [damage suite](game-damage.test.mjs) checks what each blow does to the car, that the panels follow it without turning inside out, when lamps and windows crack and burst, how parts come loose and fall off, how a hurt wheel drives and that a whole car drives as before, that a burst radiator stops the engine without a failure, and that a repair brings everything back.
 

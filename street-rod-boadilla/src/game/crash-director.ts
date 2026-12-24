@@ -20,7 +20,7 @@ const apex = { depth: 1.6, hold: .35, after: .45, high: .7 } // times the slowes
 
 // Real seconds: no shot is shorter than `least`, a long one gives way at the next beat or after `most`, `linger` shows how the wreck lies,
 // `leave` a car that drives on, and the camera takes `back` to travel home.
-const cuts = { least: .95, most: 2.4, linger: 1.7, leave: .35, back: 1.15, shots: 3 }
+const cuts = { least: .95, most: 2.4, linger: 3, leave: .35, back: 1.15, shots: 3 }
 // A shot must look from another side than the last one, in radians.
 const turned = .5
 // How long something may hide the car, and how much of the shake of the chase camera reaches a shot.
@@ -71,12 +71,13 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
   }
 
   // Find a place for an angle from which the car is in plain sight now and, for the ones that move by themselves, a moment later.
-  function stage(angle: AngleId, { wreck, speed }: Drive, slot: number): Setup | undefined {
+  function stage(angle: AngleId, { wreck, speed, roll, heading }: Drive, slot: number): Setup | undefined {
     const first = detail(wreck.seed, 60 + slot, 1) < .5 ? -1 : 1, { eye: at, sides } = angles[angle]
     const floor = ground(subject.x, subject.z), base = Math.max(Number.isFinite(floor) ? floor + .55 : -Infinity, Math.min(subject.y, floor + 1.4))
     for (const far of sides) for (const side of [first, -first] as (-1 | 1)[]) {
       const setup: Setup = { angle, side, far, x: subject.x, y: base, z: subject.z, wayX: wreck.wayX, wayZ: wreck.wayZ, turn: 0 }
-      setup.turn = angle === 'orbit' ? Math.atan2(eye.z - subject.z, eye.x - subject.x) + side * .9 : 4.5 + .34 * Math.min(26, speed)
+      // Of a car on its side it shows the wheels, and not the roof.
+      setup.turn = angle === 'orbit' ? wreck.rest === 'side' ? heading + Math.sign(roll) * Math.PI / 2 - side * .8 : Math.atan2(eye.z - subject.z, eye.x - subject.x) + side * .9 : 4.5 + .34 * Math.min(26, speed)
       let open = true
       for (const later of angle === 'orbit' ? [0, 1, 2] : [0]) {
         at(setup, subject, later, trial)
@@ -105,7 +106,7 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
       const weigh = (id: AngleId) => {
         if (tried.includes(id) || id === last) return 0
         const { fits, later } = angles[id]
-        return shots ? later * (id === 'orbit' && live && !drive.flight.flying ? .3 : 1) : fits[cause] ?? 0
+        return shots ? later * (id === 'orbit' && live ? .4 : 1) : fits[cause] ?? 0
       }
       for (const id of angleIds) sum += weigh(id)
       if (!sum) break
@@ -253,7 +254,7 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
           if (!cut(drive)) leave(camera.position)
         } else if (cutting && wreck.live && age > cuts.least && (beat || age > cuts.most)) cut(drive)
         // The wreck lies still. One more look at it.
-        else if (cutting && wreck.rest && still < .2 && age > cuts.least && last !== 'orbit') cut(drive)
+        else if (cutting && wreck.rest && still < 1.6 && age > cuts.least && last !== 'orbit') cut(drive)
       }
       if (shot) {
         angles[shot.angle].eye(shot, subject, age, trial)

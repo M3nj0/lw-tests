@@ -1,6 +1,6 @@
 // The angles from which the director shows a crash, and whether one can see the car from there. They follow the picture, not the simulation.
 import { kinds, type Kind, type Obstacle, type Obstacles } from './collision.ts'
-import type { Cause } from './wreck.ts'
+import type { Cause } from './endings.ts'
 
 export type AngleId = 'tracking' | 'ahead' | 'object' | 'overhead' | 'wheel' | 'orbit'
 export type Point = { x: number; y: number; z: number }
@@ -77,8 +77,8 @@ export const angleIds = Object.keys(angles) as AngleId[]
 
 // Metres: the room around the camera, and how far above the ground it stays.
 const room = { wall: .45, trunk: .35, floor: .32 }
-// Part of the height of a tree at which its leaves begin, and the share of its width that they really fill.
-const leaves = { from: .3, wide: .9 }
+// Part of the height of a tree at which its leaves begin, and the share of its width that they fill. A fir or a cypress is slim and has them down to the ground.
+const leaves = { from: .3, wide: .95 }, needles = { slim: .3, from: .06, wide: 1.25 }
 // A post hides the car from this share of its distance to the camera on.
 const thick = .055
 const found: Obstacle[] = []
@@ -91,7 +91,7 @@ export function clearView({ obstacles, gone, ground }: { obstacles: Obstacles; g
   if (Number.isFinite(floor) && eye.y < floor + room.floor - .02) return false
   for (let i = 1; i < 6; i++) if (ground(eye.x + dx * i / 6, eye.z + dz * i / 6) > eye.y + dy * i / 6 - .05) return false
   found.length = 0
-  obstacles.near((eye.x + x) / 2, (eye.z + z) / 2, long / 2 + 5, found)
+  obstacles.near((eye.x + x) / 2, (eye.z + z) / 2, long / 2 + 7.5, found)
   for (const { id, run: whole, kind, ax, az, bx, bz, base, bottom, top, radius, crown = 0 } of found) {
     if (gone.length && gone.includes(id)) continue
     const low = base + bottom, high = base + top, ex = bx - ax, ez = bz - az, wide = Math.hypot(ex, ez)
@@ -103,7 +103,7 @@ export function clearView({ obstacles, gone, ground }: { obstacles: Obstacles; g
       // What stands right behind or before the point that one looks at does not hide it.
       if (off < radius && height > low && height < high && t * long < long - 1 && (whole === run ? near < 6 * radius : radius / Math.max(.1, near) > thick)) return false
       if (crown) {
-        const under = base + leaves.from * top, reach = leaves.wide * crown
+        const { from, wide } = crown < needles.slim * top ? needles : leaves, under = base + from * top, reach = wide * crown
         if (near < reach + .3 && eye.y > under - .2 && eye.y < high + .3) return false
         if (off < reach && height > under && height < high) return false
       }

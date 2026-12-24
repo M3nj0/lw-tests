@@ -146,7 +146,7 @@ export function createDamageEffects({ car, particles, debris, pebbles, loose, wh
       const sum = harm.noseCrush + harm.tailCrush + harm.roofLeft + harm.roofRight
       if (sum !== crushed) car.crush(harm)
       crushed = sum
-      if (!harm.outcomes && clean && !harm.slams) return
+      if (!harm.outcomes && clean && !harm.slams && !drive.wreck?.rest) return
       clean = false
       for (let i = 0; i < shown.length; i++) if (harm.lamps[i] !== shown[i]) {
         shown[i] = harm.lamps[i]

@@ -1,6 +1,6 @@
 # Crash finales
 
-Most crashes only cost speed and bodywork. A few end the race of this car, and those are played like a stunt in a film. [wreck.ts](../../src/game/wreck.ts) decides which ones, inside the simulation. The [director](../../src/game/crash-director.ts) shows them, and it never writes to the drive. The [vision](../vision.md) says why crashes get all this attention.
+Most crashes only cost speed and bodywork. A few end the race of this car, and those are played like a stunt in a film. [wreck.ts](../../src/game/wreck.ts) decides which ones, inside the simulation. The [director](../../src/game/crash-director.ts) shows them, and it never writes to the drive. What happens to the wreck then is its [ending](#endings). The [vision](../vision.md) says why crashes get all this attention.
 
 ## Which crashes count
 
@@ -46,8 +46,27 @@ The seed of the crash draws among them by weight. Each is tried on both sides an
 
 A long crash gets up to three shots. The cuts fall on the beats: the top of the flight or of a rising tail, the landing, and the moment the car lies still. A shot lasts at least 0.95 s, and a camera that stays behind gives way once the car is 15.5 m off. The lens widens up to 74 degrees to hold the whole car and, on the first shot, what it hits. The shake of the chase camera reaches every angle at about half its size.
 
-1.7 s after the car lies still, or 0.35 s after it drives on, the camera travels back in 1.15 s. It goes round the car on the side that is open, or over it, and ends exactly in the pose of the chase camera, which has followed all along. Reduced motion keeps the chase camera throughout.
+3 s after the car lies still, or 0.35 s after it drives on, the camera travels back in 1.15 s. It goes round the car on the side that is open, or over it, and ends exactly in the pose of the chase camera, which has followed all along. Reduced motion keeps the chase camera throughout.
+
+## Endings
+
+A wreck that lies still draws an ending. A car that drives on has none. [endings.ts](../../src/game/endings.ts) is the catalogue, and `stepWreck` runs what it draws. Each row has a fixed bit, the ways the wreck has to lie, the causes that allow it, a weight, how long it waits, what it may follow and the chance that another follows it. A wreck has three endings at most.
+
+| Bit | Ending | Rests on | Weight | What happens |
+| --- | --- | --- | --- | --- |
+| 0 | `wheelSpin` | roof, side | 6 | The highest wheel turns on for some 6 s and slows to a stop. The others stop sooner. |
+| 1 | `hubcap` | all but embedded | 4 | A hubcap rolls away from the wheel nearest to the camera, circles and rings flat like a coin. |
+| 2 | `ticking` | any | 4 | Hot metal ticks, slower and slower, and a little steam rises. 16 s. |
+| 3 | `horn` | any | 3 | The horn sticks for 3 to 6 s. Then its note sags and dies. |
+| 4 | `flicker` | any, with a lamp that works | 3 | The lamps flicker for 2 to 4 s and go out. |
+| 5 | `dropOpen` | all but embedded | 3 | A door or the tailgate drops open. On its roof only a door can, on its side only the tailgate. |
+| 6 | `lastPart` | any | 4 | After 1.4 to 3 s one more part falls off and lies beside the car. |
+| 7 | `puddle` | any | 3 | A dark film spreads under the car and stays. |
+
+The seed of the crash decides all of it as hashes, so a recorded drive ends the same way every time and no draw of an obstacle moves. `endings` holds the bits that have begun, `coming` those on their way, and `ages` the seconds since each began, so another feature can count and combine them. `wreck.plan` forces them. The engine of a wreck still answers the throttle, as long as the radiator holds.
+
+[wreck-effects.ts](../../src/game/wreck-effects.ts) shows the endings and [hubcap.ts](../../src/game/hubcap.ts) moves the hubcap. To add one, append a row, give it a deed in [wreck.ts](../../src/game/wreck.ts) if it changes the car, and a show. Nothing here reads or draws from the catalogue of the [engine failures](engine-failures.md).
 
 ## Lab
 
-The **Crashes** section of the [lab](collisions.md#crash-lab) has a switch for the director and a slider for the speed at the impact. **Last crash** with the name of an angle plays the last crash again, from the same spot and with the same numbers, and opens with that angle. The readout names the cause of the last destructive crash and how the wreck rests.
+The **Crashes** section of the [lab](collisions.md#crash-lab) has a switch for the director and a slider for the speed at the impact. **Last crash** with the name of an angle plays the last crash again, from the same spot and with the same numbers, and opens with that angle. **Wreck the car here** lays the car down on its roof, its side, its wheels or in a wall, and **Draw an ending** and a button for each ending show what follows. The readout names the cause of the last destructive crash how the wreck rests and its endings.

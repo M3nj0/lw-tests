@@ -9,6 +9,7 @@ import { lamps, panes, parts } from '../damage.ts'
 import { harmOutcomes } from '../damage-outcomes.ts'
 import { angleIds, type AngleId } from '../crash-shots.ts'
 import { slowest } from '../crash-director.ts'
+import { endings, endingsIn, type Rest } from '../endings.ts'
 import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
@@ -38,6 +39,7 @@ export type LabHost = {
   freeCar(): void
   showColliders(on: boolean): void
   direct(on: boolean): void // whether a destructive crash gets its slow motion
+  wreckHere(rest: Rest, plan: number): void // lay the car down as a wreck. `plan` forces its endings, 0 draws them
   replay(angle: AngleId): boolean // play the last crash again and open with this angle. False when there was none
   angle(): AngleId | undefined // on the screen now
   slowTo(share: number): void // of the normal speed, at the impact
@@ -53,6 +55,8 @@ const rares = (kinds.bollard.outcomes as readonly Outcome[]).filter(({ rare }) =
 
 const postNames: Record<PostKind, string> = { bollard: 'bollard', sign: 'sign', lamppost: 'lamppost', tallLamp: 'roundabout light', tree: 'big tree', youngTree: 'young tree' }
 const postRares = postKinds.slice(1).flatMap(kind => (kinds[kind].outcomes as readonly Outcome[]).filter(({ rare }) => rare).map(({ id, bit }) => ({ kind, id, bit })))
+
+const rests: readonly Rest[] = ['roof', 'side', 'wheels', 'embedded']
 
 const vault = kinds.parapet.outcomes.find(({ id }) => id === 'vault')!.bit
 
@@ -153,6 +157,11 @@ ${[70, 100].map(kmh => `
         <div class="srb-failure-lab-buttons">${harmOutcomes.map(({ id, bit, rare }) => `
           <button type="button" data-lab="harm" data-mask="${bit}">${rare ? 'Rare: ' : ''}${id}</button>`).join('')}
         </div>
+        <label>Wreck the car here <select data-rest>${rests.map(rest => `<option value="${rest}">${rest}</option>`).join('')}</select></label>
+        <button type="button" data-lab="wreck" data-plan="0">Draw an ending</button>
+        <div class="srb-failure-lab-buttons">${endings.map(({ id, bit, rare }) => `
+          <button type="button" data-lab="wreck" data-plan="${bit}">${rare ? 'Rare: ' : ''}${id}</button>`).join('')}
+        </div>
         <button type="button" data-lab="body">Repair body</button>
         <label><input type="checkbox" data-director checked> Crash director</label>
         <label>Slow motion <input type="range" min="0.05" max="1" step="0.05" value="${slowest}" data-slow></label>
@@ -173,6 +182,7 @@ ${[70, 100].map(kmh => `
   const readout = lab.querySelector('.srb-failure-lab-readout')!
   const target = lab.querySelector<HTMLSelectElement>('select[data-post]')!
   const place = lab.querySelector<HTMLSelectElement>('select[data-place]')!
+  const lying = lab.querySelector<HTMLSelectElement>('select[data-rest]')!
   let notice = ''
 
   // The combos and extras use the selection and the severity too, so the summary shows both.
@@ -206,10 +216,11 @@ ${[70, 100].map(kmh => `
     const { dentCount, noseCrush, tailCrush, roofLeft, roofRight } = drive.harm, cm = (metres: number) => (metres * 100).toFixed(0)
     const body = `\n${dentCount} dents · nose ${cm(noseCrush)} cm shorter, tail ${cm(tailCrush)} · roof ${cm(roofLeft)} | ${cm(roofRight)} cm lower${ailments(drive)}`
     const [fl, fr, rl, rr] = drive.wheels.map(({ surface }) => surfaces[surface].id)
-    const { cause, crashes, rest, live } = drive.wreck
+    const { cause, crashes, rest, live, endings: begun, coming } = drive.wreck
     const wreck = crashes && cause ? `\nCrash ${crashes}: ${cause}${rest ? ` · rests on ${rest}` : live ? ' · goes on' : ' · drives on'}${host.angle() ? ` · camera ${host.angle()}` : ''}` : ''
+    const finale = begun | coming ? `\nEnding: ${endingsIn(begun).map(({ id }) => id).join(', ')}${coming ? ` · to come: ${endingsIn(coming).map(({ id }) => id).join(', ')}` : ''}` : ''
     const { particles, debris, calls } = host.stats()
-    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}${wreck}${body}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
+    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}${wreck}${finale}${body}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
   }
 
   function act(button: HTMLButtonElement) {
@@ -292,6 +303,14 @@ ${[70, 100].map(kmh => `
       case 'stunt':
         host.stunt(button.dataset.stunt as Stunt)
         break
+      case 'wreck': {
+        const plan = Number(button.dataset.plan), wanted = lying.value as Rest, able = endingsIn(plan)[0]?.rests
+        // Some endings need the car to lie another way.
+        const rest = !able || able.includes(wanted) ? wanted : able[0]
+        host.wreckHere(rest, plan)
+        if (rest !== wanted) notice = `This ending needs the car on: ${able!.join(', ')}.`
+        break
+      }
       case 'angle':
         if (!host.replay(button.dataset.angle as AngleId)) notice = 'Set up a crash first.'
         break
@@ -318,7 +337,7 @@ ${[70, 100].map(kmh => `
   }
 
   // What needs the pointer or the focus for itself.
-  const untouched = (element: EventTarget | null) => element === slider || element === target || element === slow
+  const untouched = (element: EventTarget | null) => element === slider || element === target || element === slow || element === lying
 
   setSeverity(Number(slider.value))
   lab.addEventListener('input', summarise, { signal })

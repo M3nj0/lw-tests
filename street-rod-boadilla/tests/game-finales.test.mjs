@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { Group, PerspectiveCamera, Vector3 } from 'three'
 import { chaseCamera } from '../src/game/chase.ts'
 import { centre as centreHeight, toWay, toWorld } from '../src/game/chassis.ts'
 import { drivingClock, tickSeconds } from '../src/game/clock.ts'
@@ -9,7 +9,10 @@ import { createDrive, stepDrive } from '../src/game/course.ts'
 import { createCrashDirector, slowest } from '../src/game/crash-director.ts'
 import { angleIds, clearView } from '../src/game/crash-shots.ts'
 import { stageImpact, stuntStages } from '../src/game/dev/crash-stage.ts'
+import { endingBit, endings, endingsIn } from '../src/game/endings.ts'
 import { slowLevels } from '../src/game/sound.ts'
+import { createWreckEffects } from '../src/game/wreck-effects.ts'
+import { wreckHere } from '../src/game/wreck.ts'
 
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
 const coast = { throttle: false, brake: false, steer: 0 }
@@ -276,4 +279,84 @@ test('the angles of a crash follow from its seed, and the lab can ask for one', 
   assert.equal(sequence(5), sequence(5))
   assert.ok(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(seed => sequence(seed))).size > 2)
   for (const id of angleIds) assert.equal(sequence(2, { forced: id }).split(',')[0], id)
+})
+
+// A car that lies there as a wreck, on open ground.
+const lying = (rest, { seed = 1, plan = 0 } = {}) => {
+  const drive = car(rest === 'embedded' ? [wallAt(2.2)] : [], 0, { seed })
+  wreckHere(drive, rest, plan)
+  return drive
+}
+
+test('every wreck at rest draws an ending that suits it, and the same seed draws the same ones', () => {
+  const seen = new Set()
+  for (const rest of ['roof', 'side', 'wheels', 'embedded']) for (let seed = 1; seed <= 40; seed++) {
+    const [one, two] = [0, 0].map(() => run(lying(rest, { seed }), 14))
+    assert.equal(one.wreck.rest, rest)
+    assert.ok(one.wreck.endings, 'something happens')
+    assert.deepEqual(one.wreck, two.wreck)
+    for (const ending of endingsIn(one.wreck.endings)) {
+      assert.ok(ending.rests.includes(rest), `${ending.id} on ${rest}`)
+      seen.add(ending.id)
+    }
+  }
+  assert.ok(endings.filter(({ rare }) => !rare).every(({ id }) => seen.has(id)), [...seen].join())
+  // A car that drives on has none, and neither does one without a crash.
+  for (const drive of [car([wallAt(6)], 32), car([], 60)]) assert.equal(run(drive, 4).wreck.endings, 0)
+})
+
+test('the bits of the catalogue are fixed and every ending can happen', () => {
+  assert.equal(new Set(endings.map(({ bit }) => bit)).size, endings.length)
+  endings.forEach(({ bit, index, rests, weight, only, after }, i) => {
+    assert.deepEqual([index, bit], [i, 1 << i])
+    assert.ok(rests.length && weight > 0 && (!only || after.length))
+  })
+})
+
+test('a wheel in the air slows to a stop, and what falls or opens comes from the car', () => {
+  const roof = lying('roof', { plan: endingBit.wheelSpin }), rates = []
+  let before = 0
+  run(roof, 14, i => {
+    const { spin } = roof.wheels[roof.wreck.wheel]
+    if (roof.wreck.rest && i % 60 === 0) rates.push(Math.abs(spin - before))
+    if (i % 60 === 59) before = spin
+  })
+  assert.ok(rates[1] > .1 && rates.at(-1) === 0, rates.join(' '))
+  const open = run(lying('wheels', { plan: endingBit.dropOpen }), 4), last = run(lying('wheels', { plan: endingBit.lastPart }), 5)
+  assert.equal(open.harm.parts[open.wreck.opened].state, 'loose')
+  assert.equal(Object.values(last.harm.parts).filter(({ state }) => state === 'gone').length > 0, true)
+  assert.ok(last.wreck.fling < .5, 'it only drops')
+})
+
+test('each quiet ending can be seen or heard, ends by itself and leaves nothing behind after a reset', () => {
+  for (const ending of endings.filter(({ group }) => group === 'quiet')) {
+    const drive = lying(ending.rests[0], { plan: ending.bit, seed: 3 }), heard = {}, stains = []
+    const sound = new Proxy({}, { get: (_, name) => (...levels) => (heard[name] ??= []).push(levels) }), looks = Array.from({ length: 22 }, () => ({ x: 0, y: 0 }))
+    let puffs = 0
+    const group = new Group(), scene = new Group()
+    group.position.set(drive.point[0], 0, drive.point[1])
+    group.updateMatrixWorld(true)
+    const show = createWreckEffects({
+      car: { group, skin: { looks }, anchor: (point, target) => group.localToWorld(target.fromArray(point)) }, scene, view: new Vector3(-6, 3, 0), ground: () => 0,
+      particles: { emit: () => puffs++ }, decals: { stamp: (...stamp) => stains.push(stamp), advance() {}, clear() { stains.length = 0 } }, sound,
+    })
+    let moved = 0, dark = 0
+    const hubcap = scene.children[0], start = new Vector3()
+    run(drive, 24, i => {
+      show.observe(drive)
+      if (i % 2) return
+      if (!hubcap.visible) start.copy(hubcap.position)
+      show.render(drive, 1 / 60)
+      if (hubcap.visible) moved = Math.max(moved, hubcap.position.distanceTo(start))
+      dark = Math.max(dark, looks[1].y)
+    })
+    const evidence = {
+      wheelSpin: () => drive.wheels[drive.wreck.wheel].spin !== 0, hubcap: () => moved > 1.5 && hubcap.position.y < .1 && heard.tube.length > 4,
+      ticking: () => heard.tick.length > 8 && puffs > 40, horn: () => heard.horn[0][0] === 1 && heard.horn.at(-1)[0] === 0, flicker: () => dark === 1 && looks[1].y === 1,
+      dropOpen: () => heard.knock.length === 1, lastPart: () => true, puddle: () => stains.length === 1 && stains[0][0] === 'pool',
+    }
+    assert.ok(evidence[ending.id](), ending.id)
+    show.reset()
+    assert.ok(!hubcap.visible && looks.every(({ y }) => y === 0) && !stains.length)
+  }
 })
