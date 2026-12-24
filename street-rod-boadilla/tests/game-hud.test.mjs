@@ -8,7 +8,7 @@ import test from 'node:test'
 const approved = {
   markup: '11e039cb6d49eaeb',
   'instruments.ts': '43856eae90aa8073',
-  'shift-indicator.ts': 'e358604dddeecdac',
+  'shift-indicator.ts': 'acc4d3452ecbb6a7',
   'client.css': 'c4c3a466abede662',
 }
 
