@@ -78,7 +78,7 @@ function blobShadow() {
   return mesh
 }
 
-export type Act = { name: 'wait' } | { name: 'greet'; progress: number } | { name: 'start'; time: number }
+export type Act = { name: 'away' } | { name: 'wait' } | { name: 'greet'; progress: number } | { name: 'start'; time: number }
 
 // Pamela, on the start crossing with her jacket. Presentation only: she reads the drive and never changes it.
 export function createStarter(course: Course, ground: (x: number, z: number) => number) {
@@ -95,7 +95,7 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
 
   let time = 0, yaw = home, lookYaw = 0, lookPitch = 0
   let last: Moment = waitMoment(0), from = last, mixing = 1
-  let act: Act['name'] = 'wait'
+  let act: Act['name'] = 'away'
   const hand = new THREE.Vector3(), grip = new THREE.Vector3(), palm = new THREE.Quaternion(), breeze = new THREE.Vector3()
   const head = new THREE.Vector3(), before = new THREE.Vector3(), motion = new THREE.Vector3(), turn = new THREE.Quaternion()
   const swing = { x: 0, z: 0, vx: 0, vz: 0 }
@@ -156,7 +156,7 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
     time = lookYaw = lookPitch = 0
     yaw = home
     mixing = 1
-    act = 'wait'
+    act = 'away'
     last = waitMoment(0)
     Object.assign(swing, { x: 0, z: 0, vx: 0, vz: 0 })
     fresh = true
@@ -164,19 +164,21 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
     show(last, 1 / 60)
   }
   reset()
+  group.visible = false
 
   return {
     group, figure, home, triangles: figure.triangles + flag.triangles,
     reset,
     // `look` is what she keeps her eyes on, and `eye` is where the camera is.
     update(next: Act, seconds: number, look: THREE.Vector3, eye: THREE.Vector3) {
-      group.visible = Math.hypot(eye.x - x, eye.z - z) < farAway
+      group.visible = next.name !== 'away' && Math.hypot(eye.x - x, eye.z - z) < farAway
       if (!group.visible) return
       time += seconds
       if (next.name !== act) {
+        // She arrives already standing, so there is nothing to blend from.
+        mixing = act === 'away' ? 1 : 0
         act = next.name
         from = last
-        mixing = 0
       }
       const target = next.name === 'start' ? startMoment(next.time) : next.name === 'greet' ? greetMoment(next.progress, time) : waitMoment(time)
       mixing = Math.min(1, mixing + seconds / .35)
@@ -188,6 +190,7 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
     },
     // Freezes a moment, for photographs.
     freeze(moment: Moment, seconds = 0) {
+      group.visible = true
       show(moment, 1 / 60)
       for (let i = 0; i < seconds * 60; i++) hang(1 / 60)
     },

@@ -34,7 +34,7 @@ Every character is original, never the likeness of a real person. The maintainer
 
 | Phase | What she does |
 | --- | --- |
-| Menu | Waits with the jacket by her side and shifts her weight |
+| Menu | She is not there. She appears once the player chooses a track |
 | The car pulls out | Waves it in with her free hand |
 | 0 to 2.2 s of driving | Raises the jacket, waves it, dances on the spot and laughs |
 | 2.2 to 2.9 s | Stretches up and holds still |

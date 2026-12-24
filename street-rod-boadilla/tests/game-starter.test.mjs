@@ -43,6 +43,17 @@ test('she waves, laughs, jumps and settles without a jolt', () => {
   assert.ok(top > .15 && top < .25)
 })
 
+test('she is not there until a track is chosen', () => {
+  const starter = createStarter(course, () => 0)
+  assert.ok(!starter.group.visible)
+  starter.update({ name: 'away' }, 1 / 60, car, eye)
+  assert.ok(!starter.group.visible)
+  starter.update({ name: 'greet', progress: 0 }, 1 / 60, car, eye)
+  assert.ok(starter.group.visible)
+  starter.update({ name: 'away' }, 1 / 60, car, eye)
+  assert.ok(!starter.group.visible)
+})
+
 test('nothing is drawn or simulated once the camera is far away, and a reset brings her back', () => {
   const starter = createStarter(course, () => 0)
   starter.update({ name: 'start', time: 1 }, 1 / 60, car, eye)
@@ -50,7 +61,7 @@ test('nothing is drawn or simulated once the camera is far away, and a reset bri
   starter.update({ name: 'start', time: 30 }, 1 / 60, car, new THREE.Vector3(400, 2, 50))
   assert.ok(!starter.group.visible)
   starter.update({ name: 'wait' }, 1 / 60, eye, eye)
-  starter.reset()
   assert.ok(starter.group.visible)
+  starter.reset()
   assert.equal(starter.figure.group.rotation.y, starter.home)
 })

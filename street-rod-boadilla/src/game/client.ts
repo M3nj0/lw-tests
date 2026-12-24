@@ -438,7 +438,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
 
     function updateStarter(seconds: number) {
-      let act: Act = { name: 'wait' }
+      // She is not there until the player has chosen a track.
+      let act: Act = { name: phase === 'orbit' || phase === 'menu' || phase === 'track' ? 'away' : 'wait' }
       if (phase === 'pullout') act = { name: 'greet', progress: Math.min(1, pulloutTime / pulloutSeconds) }
       else if (phase === 'driving') act = { name: 'start', time: drive.activeTime + simulation.fraction * tickSeconds }
       starter.update(act, seconds, car.group.visible ? car.group.position : camera.position, camera.position)
