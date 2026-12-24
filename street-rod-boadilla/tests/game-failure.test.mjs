@@ -5,6 +5,7 @@ import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, fai
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects, shows, explode, fireIntensity } from '../src/game/failure-effects.ts'
 import { blastParts, enginePartShapes, lowerParts, topParts } from '../src/game/engine-parts.ts'
+import { createFlash } from '../src/game/flash.ts'
 import { createProps } from '../src/game/props.ts'
 import { createDebris } from '../src/game/debris.ts'
 import { createParticles } from '../src/game/particles.ts'
@@ -403,7 +404,7 @@ function silentBlast() {
   }
 }
 
-function stage(mask, reduced = false, live = 0) {
+function stage(mask, reduced = false, live = 0, realFlash) {
   const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], drops = [], scrapes = [], fires = [], soots = [], balls = [], stamps = [], flashes = [], launches = [], pops = [], heat = [], burning = [], pieces = {}
   const effects = createFailureEffects({
     particles: { emit: particle => particles.push({ ...particle }), stats: () => ({ live }) },
@@ -416,7 +417,7 @@ function stage(mask, reduced = false, live = 0) {
     }, update() {}, clear() {} },
     fireballs: { ignite: ball => balls.push(ball), advance() {}, clear() {} },
     decals: { stamp: kind => stamps.push(kind), advance() {}, clear() {} },
-    flash: { flash: strength => flashes.push(strength), advance() {}, clear() {} },
+    flash: realFlash ?? { flash: strength => flashes.push(strength), advance() {}, clear() {} },
     scene: new THREE.Scene(),
     ground: () => 0,
     sound: {
@@ -848,6 +849,21 @@ test('the Hollywood blast plays each step once and in order, however long the fr
   assert.equal(waiting.flashes.length, 0)
   waiting.play(.2)
   assert.equal(waiting.flashes.length, 1)
+})
+
+test('no explosion flashes on any frame under reduced motion', () => {
+  for (const mask of [bit.hollywood, bit.tankBlast]) for (const reduced of [false, true]) {
+    const flash = createFlash()
+    const { effects, drive } = stage(mask, reduced, 0, flash)
+    let lit = 0
+    for (let i = 0; i < 300; i++) {
+      effects.render(drive, 1 / 60, reduced)
+      if (flash.mesh.visible) lit++
+    }
+    if (reduced) assert.equal(lit, 0)
+    else assert.ok(lit > 5)
+    flash.dispose()
+  }
 })
 
 test('the bonnet blast throws the bonnet once with the top of the engine', () => {

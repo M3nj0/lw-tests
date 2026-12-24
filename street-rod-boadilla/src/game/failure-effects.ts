@@ -901,7 +901,8 @@ export function createFailureEffects({
     const { failureSeed: seed, failureSeverity: severity } = drive
     const context: ShowContext = {
       drive, severity, param: slot => failureParam(seed, index, slot),
-      particles, stream, burnt, debris, props, oil, fire, fireballs, decals, flash, scene, ground, sound: mixed, car, outlets, backward, reduced: reducedMotion, random,
+      flash: { flash: (strength: number) => { if (!reducedMotion) flash.flash(strength) } },
+      particles, stream, burnt, debris, props, oil, fire, fireballs, decals, scene, ground, sound: mixed, car, outlets, backward, reduced: reducedMotion, random,
       beat: beat => camera.direct(beat, .5 + .5 * severity),
       shake: (shake, shakeHold = 0) => camera.direct({ shake, shakeHold }),
       side: failureParam(seed, index, 7) < .5 ? -1 : 1,
