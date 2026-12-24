@@ -30,6 +30,7 @@ import { shiftIndicator } from './shift-indicator.ts'
 import { createSkidMarks } from './skid-marks.ts'
 import { drivingSound } from './sound.ts'
 import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
+import { createTerrainMap } from './surfaces.ts'
 import { createSuspension } from './suspension.ts'
 import { capturePose, createDrivingCar, pullOut } from './vehicle.ts'
 
@@ -213,7 +214,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       particles, debris, props: createProps(surface), oil, fire, fireballs, decals, flash, scene: map.scene,
       ground: surface, sound, car, camera: chase,
     })
-    const obstacles = createObstacles()
+    const obstacles = createObstacles(), terrain = createTerrainMap(map.surfaces)
     // The model of everything that a crash can move, by the id of its obstacle.
     const standing = new Map<number, THREE.Group>()
     function addBollard(model: THREE.Group) {
@@ -234,7 +235,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let phase: Phase = 'orbit'
     let lastHeading = 0
     let mode: Mode = 'practice'
-    let drive = createDrive(course, surface, 1, obstacles)
+    let drive = createDrive(course, surface, 1, obstacles, terrain)
     let lastPose = capturePose(drive)
     let selectedGear = drive.gear
     let clutchHeld = false
@@ -356,7 +357,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     trackButton.addEventListener('click', event => {
       if (phase !== 'track') return
       controls.clear()
-      drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles)
+      drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain)
       drive.signalAt = signalSeconds
       clearLab?.()
       exhaust.reset()
@@ -593,8 +594,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         car.restore()
         effects.reset()
       }
-      const [{ mountFailureLab }, { approach, stageImpact }, { createColliderView }] = await Promise.all([
-        import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'),
+      const [{ mountFailureLab }, { approach, stageImpact }, { createColliderView }, { besideSurface }] = await Promise.all([
+        import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'),
       ])
       active.throwIfAborted()
       const colliders = createColliderView(surface)
@@ -607,6 +608,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         drive.rpm = Math.max(900, lockedRpm(drive.forwardSpeed, gear))
         drive.shiftTime = 0
         drive.engagementPending = false
+      }
+      // Stand the car still at a place, ready to go.
+      const setDown = ({ point, direction }: { point: TrackPoint; direction: TrackPoint }) => {
+        const heading = Math.atan2(direction[1], direction[0])
+        settle(0, 0, false, 1)
+        Object.assign(drive, createSuspension(point, heading, surface, terrain), { point, heading, vx: 0, vz: 0, checkpoint: course.checkpoints.length })
+        lastPose = capturePose(drive)
+        chase.start(heading)
       }
       const unplant = ({ id, model }: { id: number; model: THREE.Group }) => {
         obstacles.remove(id)
@@ -635,12 +644,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         },
         visitBollards() {
           const spot = approach(track.legs, map.bollards.filter(({ corridor }) => corridor === 'Palace approach'))
-          if (!spot) return
-          const heading = Math.atan2(spot.direction[1], spot.direction[0])
-          settle(0, 0, false, 1)
-          Object.assign(drive, createSuspension(spot.point, heading, surface), { point: spot.point, heading, vx: 0, vz: 0, checkpoint: course.checkpoints.length })
-          lastPose = capturePose(drive)
-          chase.start(heading)
+          if (spot) setDown(spot)
+        },
+        visitSurface(id) {
+          const spot = besideSurface(track.legs, terrain, id)
+          if (spot) setDown(spot)
         },
         impact(zone, kmh, plan = 0) {
           const stage = stageImpact(zone, kmh, bollardSize.radius)

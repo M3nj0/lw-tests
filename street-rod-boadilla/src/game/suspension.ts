@@ -1,5 +1,6 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
+import { softness, surfaces, type TerrainMap } from './surfaces.ts'
 
 export const gravity = 9.81
 export const mass = 1100
@@ -20,6 +21,8 @@ export type Wheel = {
   slip: number
   skid: number
   recovering: boolean
+  surface: number                         // its row in `surfaces`
+  sink: number                            // metres that the ground may give way here. It changes over the distance rolled, without a step
 }
 
 function heightAt(ground: Elevation, [x, z]: TrackPoint, dx: number, dz: number, ahead: number, right: number) {
@@ -30,7 +33,7 @@ function valid(height: number) {
   return Number.isFinite(height) && height !== -50
 }
 
-export function createSuspension(point: TrackPoint, heading: number, ground: Elevation) {
+export function createSuspension(point: TrackPoint, heading: number, ground: Elevation, terrain?: TerrainMap) {
   const dx = Math.cos(heading), dz = Math.sin(heading)
   const center = ground(...point)
   const wheels: Wheel[] = [halfBase, -halfBase].flatMap(ahead => [-halfTrack, halfTrack].map(right => {
@@ -38,6 +41,7 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
     return {
       ahead, right, height: valid(height) ? height : valid(center) ? center : 0,
       offset: 0, contact: true, load: staticLoad, spin: 0, slip: 0, skid: 0, recovering: !valid(height),
+      surface: terrain ? terrain.surfaceAt(point[0] + ahead * dx - right * dz, point[1] + ahead * dz + right * dx) : 0, sink: 0,
     }
   }))
   const [fl, fr, rl, rr] = wheels.map(wheel => wheel.height)
@@ -46,7 +50,7 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
   const roll = Math.atan((fr + rr - fl - rl) / (4 * halfTrack))
   for (const w of wheels) w.offset = w.height - bodyY - Math.tan(pitch) * w.ahead - Math.tan(roll) * w.right
   return {
-    ground, wheels, bodyY, pitch, roll, verticalSpeed: 0, pitchRate: 0, rollRate: 0,
+    ground, terrain, wheels, bodyY, pitch, roll, verticalSpeed: 0, pitchRate: 0, rollRate: 0,
     airborne: false, flightTime: 0, landingSpeed: 0, landingCount: 0, grip: 1,
     // Metres that a broken front end sits lower. The front wheels then reach the road later.
     frontDrop: 0,
@@ -54,6 +58,16 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
 }
 
 type Suspension = ReturnType<typeof createSuspension>
+
+// What the ground under a wheel adds to the height of the map.
+function relief(terrain: TerrainMap, wheel: Wheel, x: number, z: number, travel: number) {
+  wheel.surface = terrain.surfaceAt(x, z)
+  const { sink } = surfaces[wheel.surface]
+  if (!sink && !wheel.sink) return 0
+  wheel.sink += (sink - wheel.sink) * (1 - Math.exp(-travel / .5))
+  if (wheel.sink < 1e-5) wheel.sink = 0
+  return -wheel.sink * softness(x, z)
+}
 
 export function stepSuspension(car: Suspension, point: TrackPoint, heading: number, travel: number,
   acceleration: number, lateral: number, dt: number) {
@@ -64,7 +78,8 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
   const slope = Math.tan(car.pitch), bank = Math.tan(car.roll)
   for (const wheel of car.wheels) {
     const { ahead, right, height } = wheel
-    const next = heightAt(car.ground, point, dx, dz, ahead, right)
+    let next = heightAt(car.ground, point, dx, dz, ahead, right)
+    if (car.terrain) next += relief(car.terrain, wheel, point[0] + ahead * dx - right * dz, point[1] + ahead * dz + right * dx, travel)
     // Keep the last support over holes. Rejoin a new surface gradually, without
     // passing an elevation discontinuity into the damper as an impact.
     const delta = next - height

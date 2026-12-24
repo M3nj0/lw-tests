@@ -2,6 +2,7 @@ import type { Track, TrackPoint } from '../track.ts'
 import { createMotion, lockedRpm, stepMotion, type Motion } from './dynamics.ts'
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { Obstacles } from './collision.ts'
+import type { TerrainMap } from './surfaces.ts'
 
 export { blowEngine, canShift, lockedRpm, requestShift } from './dynamics.ts'
 export type { Wheel } from './suspension.ts'
@@ -32,10 +33,10 @@ export function engineRpm({ speed, gear, rpm }: Pick<Drive, 'speed' | 'gear'> & 
   return rpm ?? Math.max(900, lockedRpm(speed, gear))
 }
 
-export function createDrive(course: Course, ground: Elevation = () => 0, seed = 1, obstacles?: Obstacles): Drive {
+export function createDrive(course: Course, ground: Elevation = () => 0, seed = 1, obstacles?: Obstacles, terrain?: TerrainMap): Drive {
   const { point: [x, z], direction: [dx, dz] } = course.start
   return {
-    ...createMotion([x - 4 * dx, z - 4 * dz], Math.atan2(dz, dx), ground, seed, obstacles),
+    ...createMotion([x - 4 * dx, z - 4 * dz], Math.atan2(dz, dx), ground, seed, obstacles, terrain),
     activeTime: 0, checkpoint: 0,
   }
 }

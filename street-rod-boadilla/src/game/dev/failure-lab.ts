@@ -4,6 +4,7 @@ import { extras, extrasIn } from '../extras.ts'
 import type { Drive, Gear } from '../course.ts'
 import { kinds, tiers, zones, type Contact, type Kind, type Outcome, type Zone } from '../collision.ts'
 import { stageSpeeds } from './crash-stage.ts'
+import { surfaces, type SurfaceId } from '../surfaces.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
 export type LabHost = {
@@ -15,6 +16,7 @@ export type LabHost = {
   repair(): void
   boom(strength: number): void
   visitBollards(): void
+  visitSurface(id: SurfaceId): void
   impact(zone: Zone, kmh: number, plan?: number): void // plant a bollard and drive into it. `plan` forces its outcome
   showColliders(on: boolean): void
   stats(): { particles: number; debris: number; calls: number }
@@ -61,6 +63,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
           <button type="button" data-lab="boom" data-strength="${strength}">${strength}</button>`).join('')}
         </div>`)}${section('Crashes', `
         <button type="button" data-lab="bollards">Go to the bollards</button>
+        <div class="srb-failure-lab-buttons">${surfaces.slice(1).map(({ id }) => `
+          <button type="button" data-lab="surface" data-surface="${id}">Go to ${id}</button>`).join('')}
+        </div>
         <div class="srb-failure-lab-crashes"><span></span>${tiers.map(tier => `<span>${tier}</span>`).join('')}${zones.map(zone => `
           <span>${zone}</span>${tiers.map(tier => `<button type="button" data-lab="impact" data-zone="${zone}" data-kmh="${stageSpeeds[tier]}"
             title="${zone}, ${tier}">${stageSpeeds[tier]}</button>`).join('')}`).join('')}
@@ -107,8 +112,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
     const armed = drive.failurePlan && `\nArmed: ${outcomesIn(drive.failurePlan).map(({ id }) => id).join(', ')}`
     const contact = drive.contacts.at(-1)
     const crash = contact && `\nContact ${contact.serial}: ${describe(contact)}`
+    const [fl, fr, rl, rr] = drive.wheels.map(({ surface }) => surfaces[surface].id)
     const { particles, debris, calls } = host.stats()
-    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
+    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
   }
 
   function act(button: HTMLButtonElement) {
@@ -157,6 +163,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         break
       case 'bollards':
         host.visitBollards()
+        break
+      case 'surface':
+        host.visitSurface(button.dataset.surface as SurfaceId)
         break
       case 'impact':
         host.impact(button.dataset.zone as Zone, Number(button.dataset.kmh), Number(button.dataset.plan ?? 0))

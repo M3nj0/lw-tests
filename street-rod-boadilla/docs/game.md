@@ -72,6 +72,10 @@ Small touches change from one failure to the next: smoke from the bonnet or in a
 
 After a failure, steer and brake while the car coasts, or return to the menu and select the track again.
 
+### Leaving the asphalt
+
+Each wheel feels its own ground. The stone of the palace avenue holds a little less than asphalt, and the pavements less again. Gravel lets the tail slide out. Grass has half the grip, slows you down and answers the steering late. With two wheels off the road, the car pulls to that side when you brake or accelerate.
+
 ### Hitting things
 
 The granite bollards on the palace approach are solid at low speed. The car stops or bounces off, and an off-centre hit turns it. From 20 km/h the bollard stays crooked, and from 40 km/h you tear it out of the ground. It tumbles away, leaves a pit in the paving and stays where it stops, where you can hit it again. Above 120 km/h it sometimes does something rarer. The harder the blow, the louder it cracks, the more the camera shakes and the more dust, chips and paving fly. You lose a little speed and nothing ends the run. Every contact scrapes the paint off your car at the spot where it happened, and the marks stay until the next drive.

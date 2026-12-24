@@ -390,5 +390,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   // The shadow map is drawn once and kept. Ask for a new one after moving something that casts a shadow.
   function refreshShadows() { sun.shadow.needsUpdate = true }
 
-  return { scene, bollards, refreshShadows, ground: corridor.surface, rallyCar, roads, locate, highlight: highlight.show, terrainAt, readJson, update, whenReady, dispose }
+  // Every traced surface, in the order in which one covers another.
+  const surfaces = [corridorSurfaces, ...bands.map(band => band.surfaces)]
+
+  return { scene, bollards, surfaces, refreshShadows, ground: corridor.surface, rallyCar, roads, locate, highlight: highlight.show, terrainAt, readJson, update, whenReady, dispose }
 }

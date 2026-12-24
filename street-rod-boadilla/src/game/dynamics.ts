@@ -6,6 +6,7 @@ import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.t
 import { pickExtras } from './extras.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
+import { surfaces, type TerrainMap } from './surfaces.ts'
 
 const radius = .34
 const ratios = { [-1]: 6, 0: 0, 1: 3.78, 2: 2.52, 3: 1.81, 4: 1.36, 5: 1.02 }
@@ -15,6 +16,10 @@ const torque = [[900, 145], [1800, 250], [3000, 380], [4200, 445], [5600, 440],
 const steering = [[0, 32], [30, 25], [60, 14]]
 const radians = Math.PI / 180
 const topSpeed = 220 / 3.6
+// m/s² that a hard turn asks of the tyres. A surface with less hold gives its share of it and no more.
+const cornering = 22
+// How much of the push that a wheel loses to its surface, and of the extra drag, turns the car towards that side.
+const pull = { push: 1, drag: 3 }
 // How much lower the centre of a front wheel sits once it lies out at 70 degrees.
 export const foldedDrop = .113
 // How far it also moves outward, so the chase camera sees it beside the car.
@@ -34,9 +39,9 @@ function curve(points: number[][], x: number) {
   return points[points.length - 1][1]
 }
 
-export function createMotion(point: TrackPoint, heading: number, ground: Elevation, seed = 1, obstacles?: Obstacles) {
+export function createMotion(point: TrackPoint, heading: number, ground: Elevation, seed = 1, obstacles?: Obstacles, terrain?: TerrainMap) {
   return {
-    ...createSuspension(point, heading, ground),
+    ...createSuspension(point, heading, ground, terrain),
     point, heading, steering: 0, speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
     rearSlide: 0, skid: 0, gear: 0 as Gear, rpm: 900, throttle: 0, clutch: 0, shiftTime: 0,
     shudder: 0, firingPhase: 0,
@@ -216,6 +221,11 @@ function landsOn({ failureAge }: Motion, moment: number, dt: number) {
   return Math.round(failureAge / dt) === Math.round(moment / dt) + 1
 }
 
+// How far the driven tyres spin on a surface that cannot take the push. Loose ground lets them spin a little under any power.
+function wheelspin(effort: number, loose: boolean, speed: number) {
+  return effort > 0 ? .35 * clamp(effort - 1) * clamp((40 - speed) / 20) + (loose ? .12 * clamp(2 * effort) * clamp((30 - speed) / 15) : 0) : 0
+}
+
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   if (car.held && (car.heldFor -= dt) <= 0) blowEngine(car, car.held, car.failureSeverity)
   if (car.failures) car.failureAge += dt
@@ -273,7 +283,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const grip = support * car.grip
   // Limit keyboard lock by both the rack and a 22 m/s² lateral acceleration
   // budget. The bicycle radius then grows with speed even at full throttle.
-  const lock = Math.min(radians * curve(steering, speed * 3.6), Math.atan2(2 * halfBase * 22, speed ** 2))
+  const lock = Math.min(radians * curve(steering, speed * 3.6), Math.atan2(2 * halfBase * cornering, speed ** 2))
   car.steering += (-input.steer * lock - car.steering) * (1 - Math.exp(-dt / (input.steer ? .075 : .055)))
   // Folded or locked front wheels barely steer.
   const steer = clamp(-car.steering / lock, -1, 1) * (splayed ? .3 : car.seized ? .35 : 1)
@@ -287,6 +297,8 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const effort = drive > 0 ? Math.min(11.6, drive) * (1 - .72 * steer ** 2) : drive
 
   let longitudinal = 0
+  // What the surfaces under the wheels change, as the mean over the loaded wheels. On asphalt none of it changes a number.
+  let hold = 1, answer = 1, tailOut = 0, resistance = 1, tug = 0
   const skidScale = clamp((speed - 2) / 4)
   for (const wheel of car.wheels) {
     if (!wheel.load) {
@@ -295,16 +307,26 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
       wheel.slip = wheel.skid = 0
       continue
     }
-    const front = wheel.ahead > 0
+    const front = wheel.ahead > 0, under = surfaces[wheel.surface], share = wheel.load / load
     const locked = front ? car.seized : input.handbrake
     const folded = front && splayed
-    const traction = 1.55 * gravity * grip * wheel.load / load * (folded ? .45 : 1)
+    const full = 1.55 * gravity * grip * wheel.load / load * (folded ? .45 : 1), traction = full * under.grip
     const demand = locked ? -traction : (input.brake ? -14 : effort) * wheel.load / load
     const push = clamp(demand, -traction, traction)
     const angle = (front ? -car.steering : 0) - Math.atan2(side + sign * car.yawRate * wheel.ahead, Math.max(4, forward))
     longitudinal += push
+    if (under.grip < 1) {
+      hold -= share * (1 - under.grip)
+      answer -= share * (1 - under.answer)
+      tailOut += share * under.slip
+      resistance += share * (under.drag - 1)
+      // The side with less hold holds the car back.
+      const lost = pull.push * Math.abs(clamp(demand, -full, full) - push) + pull.drag * (under.drag - 1) * .015 * gravity * share * support
+      tug += Math.sign(wheel.right) * lost
+    }
     const excess = locked ? -1 : folded ? -.6 : input.brake ? -.15 * clamp(-demand / traction) ** 4
       : .3 * clamp((drive - 11.6) / 3) * clamp((14 - speed) / 6) * (1 - steer ** 2)
+        + (under.grip < 1 ? wheelspin(demand / traction, under.loose, speed) : 0)
     wheel.slip += (excess - wheel.slip) * (1 - Math.exp(-dt / .065))
     wheel.spin -= sign * forward * (1 + wheel.slip) * dt / radius
     const scrub = clamp((Math.abs(wheel.slip) - .08) / .17)
@@ -316,15 +338,21 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   // When the rear steps out the nose leads the path. On release the tyres
   // pull the path back towards the nose, with little rotation in reverse.
   const rollingSlip = input.brake ? 15 : 4
-  const slipAngle = rollingSlip + (28 - rollingSlip) * car.rearSlide
+  const slipAngle = rollingSlip + (28 - rollingSlip) * car.rearSlide + tailOut * (1 - car.rearSlide)
   const targetSlip = forcedSlip || -sign * steer * clamp((speed - 3) / 10) * radians * slipAngle
   const correction = clamp((sideslip - targetSlip) / .16, -1.6, 1.6)
   const steerRate = sign * speed * Math.tan(steer * lock) / (2 * halfBase) * (1 + .15 * car.rearSlide)
   const catchUp = correction * sideslip > 0 ? .8 * correction : 0
   const maxRate = 30 / Math.max(1, speed)
-  const pathRate = clamp(steerRate - catchUp, -maxRate, maxRate)
+  let pathRate = clamp(steerRate - catchUp, -maxRate, maxRate), noseRate = pathRate
+  if (hold < 1) {
+    const enough = cornering * hold / Math.max(1, speed)
+    const drift = sign * tug * clamp(speed / 6) / Math.max(6, speed)
+    pathRate = clamp(pathRate, -enough, enough) + drift
+    noseRate = clamp(noseRate, -1.15 * enough, 1.15 * enough) + drift
+  }
   const bendRate = pathRate * grip
-  car.yawRate += (pathRate + correction - car.yawRate) * grip * (1 - Math.exp(-dt / .055))
+  car.yawRate += (noseRate + correction - car.yawRate) * grip * (1 - Math.exp(-dt * answer / .055))
   // A car that another blast throws up in mid-slide, or that something solid spins, has no grip to stop its spin. Stop it before it travels backwards.
   if ((car.failures & bit.broadside || car.contactCount) && car.yawRate * sideslip < 0) car.yawRate *= 1 - clamp((Math.abs(sideslip) - 1.1) / .3) * (1 - grip)
   const lateral = sign * speed * bendRate
@@ -332,7 +360,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const [fl, fr, rl, rr] = car.wheels
   const grade = (fl.height + fr.height - rl.height - rr.height) / (4 * halfBase)
   const slope = gravity * grade / Math.hypot(1, grade)
-  let acceleration = longitudinal - drag - support * (.015 * gravity + sign * slope) - .55 * Math.abs(lateral * sideslip)
+  let acceleration = longitudinal - drag - support * (.015 * gravity * resistance + sign * slope) - .55 * Math.abs(lateral * sideslip)
   if (load && speed > 216 / 3.6) {
     acceleration = Math.min(acceleration, Math.max(-3, (topSpeed - speed) * 2.8))
   }
@@ -359,7 +387,8 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   car.skid = 0
   for (const wheel of car.wheels) {
     if (!wheel.contact || !wheel.load || wheel.recovering) wheel.skid = 0
-    car.skid = Math.max(car.skid, wheel.skid)
+    // Tyres only squeal where the ground is firm.
+    if (!surfaces[wheel.surface].loose) car.skid = Math.max(car.skid, wheel.skid)
   }
   return travel
 }

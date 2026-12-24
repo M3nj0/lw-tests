@@ -28,6 +28,8 @@ The [failure suite](game-failure.test.mjs) checks the severity of each cause, th
 
 The [collision suite](game-collision.test.mjs) checks that no speed lets the car skip an obstacle, the zone, height and tier of a contact, what a contact does to the car, a car at rest against a bollard, repeatable crashes, every outcome of a bollard, where it lands, what it costs, the scratches on the car, the sound, camera and dust of each tier, and the obstacle grid.
 
+The [surface suite](game-surfaces.test.mjs) checks that asphalt and ground without data drive exactly like no surface at all, the raster against the polygons of the corridors, the grip and drag of each surface, the pull of two wheels on soft ground and the places that the lab goes to.
+
 The [combo suite](game-combos.test.mjs) checks which outcomes set off each combo and how often, that combos never change the draw or the drive, and what each one shows and when. It also checks the small touches that vary every failure.
 
 The [character suite](characters.test.mjs) checks the skinned mesh, its poses on the ground, one-line changes of a character and the hanging jacket. The [starter suite](game-starter.test.mjs) checks where Pamela stands and that the jacket comes down as the clock starts.

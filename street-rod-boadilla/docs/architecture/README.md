@@ -16,6 +16,8 @@ The [engine failures](engine-failures.md) page describes the seeded draw of outc
 
 The [collisions](collisions.md) page describes how the car hits the obstacles of the map, what each contact records and what it does to both sides.
 
+The [ground surfaces](surfaces.md) page describes how the car finds what lies under each wheel and how that changes its grip.
+
 The [characters](characters.md) page explains how the people in the game are built and how Pamela gives the start.
 
 The [saved drives, replay and AI driving proposal](drive-replays.md) describes how human and programmatic drivers could share the same simulation and recording format.
