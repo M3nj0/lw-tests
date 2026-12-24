@@ -1,6 +1,6 @@
 // What the car hits, where on the car, how hard, and what that does to both. Part of the simulation:
 // it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
-import { scramble } from './random.ts'
+import { detail, scramble } from './random.ts'
 
 // Changing the generator, a threshold, a weight or the draw order changes what a recorded drive does and needs a new id.
 export const generator = 'srb-crash-1'
@@ -33,7 +33,9 @@ const cellSize = 4
 const cell = (value: number) => Math.floor(value / cellSize)
 const key = (col: number, row: number) => (col + 32768) * 65536 + row + 32768
 
-export type OutcomeId = 'hold'
+// hold: stays put. lean: stays, but crooked. tear: comes out and tumbles away. launch: goes high and lands on the road ahead.
+// overhead: goes over the roof and lands behind. nudge: something loose gets knocked along.
+export type OutcomeId = 'hold' | 'lean' | 'tear' | 'launch' | 'overhead' | 'nudge'
 export type Outcome = {
   id: OutcomeId
   index: number
@@ -54,7 +56,14 @@ const outcome = (index: number, id: OutcomeId, from: number, to: number, weight 
 
 // One row for each kind of thing. A new kind is a new row and its shows.
 export const kinds = {
-  bollard: { mass: 150, restitution: .2, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  bollard: {
+    mass: 150, restitution: .2, outcomes: [
+      outcome(0, 'hold', 0, 20), outcome(1, 'lean', 20, 40), outcome(2, 'tear', 40, Infinity, 8),
+      outcome(3, 'launch', 120, Infinity, 1, true), outcome(4, 'overhead', 120, Infinity, 1, true),
+    ],
+  },
+  // A bollard that has left the ground.
+  looseBollard: { mass: 150, restitution: .35, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
 } as const satisfies Record<string, Kind>
 export type KindId = keyof typeof kinds
 
@@ -69,6 +78,24 @@ export type ObstacleInput = {
   bottom: number; top: number             // metres above that ground
 }
 export type Obstacle = Shape & { id: number; kind: KindId; base: number; bottom: number; top: number }
+
+// An obstacle that was knocked out of the ground, in flight, rolling or at rest. It keeps the id of the obstacle.
+// Its collider lies across its way, as a round shaft does when it rolls.
+export type Loose = Obstacle & {
+  x: number; y: number; z: number         // its centre
+  px: number; py: number; pz: number      // one tick earlier
+  vx: number; vy: number; vz: number
+  half: number                            // half its length
+  spin: number                            // rad/s, end over end
+  age: number
+  ghost: number                           // seconds during which the car cannot touch it again
+  bounces: number; thud: number           // how often it struck the ground, and how fast the last time, in m/s
+  rolling: boolean; resting: boolean
+  // A rare flight aims at a spot that keeps its distance from the car until shortly before it lands.
+  flight: number; aimAhead: number; aimRight: number; aimHeading: number
+}
+
+export type Leaning = { id: number; angle: number; heading: number } // radians from upright, and the way it leans
 
 // Static obstacles in cells of 4 m, so that a tick only looks at its own neighbourhood.
 export function createObstacles() {
@@ -151,6 +178,9 @@ export type CrashState = {
   crashPlan: number                       // bit of the outcome to force on the next contact, or 0
   contacts: Contact[]                     // of the whole drive, oldest first
   contactCount: number
+  gone: number[]                          // ids of the obstacles that no longer stand in their place
+  leaning: Leaning[]
+  loose: Loose[]
   touching: number                        // obstacle touched last
   touchAge: number                        // seconds since then
 }
@@ -159,7 +189,7 @@ const nothing = createObstacles()
 
 export function createCrashState(seed: number, obstacles: Obstacles = nothing): CrashState {
   // The same drive seed must not give the crashes the numbers of another generator.
-  return { obstacles, crashRng: (seed ^ 0x5C7A54ED) >>> 0, crashPlan: 0, contacts: [], contactCount: 0, touching: 0, touchAge: Infinity }
+  return { obstacles, crashRng: (seed ^ 0x5C7A54ED) >>> 0, crashPlan: 0, contacts: [], contactCount: 0, gone: [], leaning: [], loose: [], touching: 0, touchAge: Infinity }
 }
 
 export function crashTier(closing: number): CrashTier {
@@ -241,6 +271,7 @@ export type Body = CrashState & {
   point: [number, number]
   heading: number; sideslip: number; yawRate: number
   speed: number; forwardSpeed: number; vx: number; vz: number
+  ground(x: number, z: number): number
   bodyY: number; pitchRate: number; rollRate: number; grip: number
 }
 
@@ -298,53 +329,192 @@ function setVelocity(car: Body, vx: number, vz: number, limit: number, away: num
   car.vz = sign * speed * Math.sin(car.heading + slip)
 }
 
-function strike(car: Body, obstacle: Obstacle, at: Probe) {
+const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, value))
+const radians = Math.PI / 180
+const gravity = 9.81
+const missing = -50
+
+// Tear an obstacle out of the ground. `along` is the way out of the car, `closing` how hard it was pushed.
+function uproot(car: Body, obstacle: Obstacle, contact: Contact, id: OutcomeId, alongX: number, alongZ: number, slideX: number, slideZ: number) {
+  const { closing, seed, right, normalAhead } = contact
+  const chance = (slot: number) => detail(seed, 0, slot)
+  const half = (obstacle.top - obstacle.bottom) / 2, radius = obstacle.radius * .87
+  const x = (obstacle.ax + obstacle.bx) / 2, z = (obstacle.az + obstacle.bz) / 2, y = obstacle.base + obstacle.bottom + half
+  // It flies out to the side on which it was hit, clear of the car.
+  const side = Math.abs(right) > .2 ? Math.sign(right) : chance(0) < .5 ? -1 : 1
+  const wide = Math.abs(normalAhead) > .7 ? side * (2.6 + .08 * closing) * (.75 + .5 * chance(1)) : 0
+  const pace = closing * (1.02 + .2 * chance(2))
+  const body: Loose = {
+    ...obstacle, kind: 'looseBollard', radius, bottom: 0, top: 2 * radius + .05, half,
+    x, y, z, px: x, py: y, pz: z,
+    vx: alongX * pace + .25 * slideX - wide * Math.sin(car.heading), vz: alongZ * pace + .25 * slideZ + wide * Math.cos(car.heading),
+    vy: (2.8 + .13 * closing) * (.85 + .3 * chance(3)),
+    spin: (4 + .3 * closing) * (.8 + .4 * chance(4)),
+    age: 0, ghost: .35, bounces: 0, thud: 0, rolling: false, resting: false,
+    flight: 0, aimAhead: 0, aimRight: 0, aimHeading: car.heading + car.sideslip + (car.forwardSpeed < 0 ? Math.PI : 0),
+  }
+  if (id === 'launch') {
+    body.flight = 2.4 + .3 * chance(5)
+    body.aimAhead = 10 + 3 * chance(6)
+    body.aimRight = side * (1.5 + .7 * chance(7))
+    body.spin = 9 + 4 * chance(4)
+  } else if (id === 'overhead') {
+    body.flight = 1.8 + .2 * chance(5)
+    body.aimAhead = -4 - .6 * chance(6)
+    body.aimRight = side * .9 * chance(7)
+    body.spin = 7 + 4 * chance(4)
+  }
+  if (body.flight) body.vy = gravity * body.flight / 2
+  place(body)
+  car.gone.push(obstacle.id)
+  car.loose.push(body)
+}
+
+// Lay the collider across the way it moves.
+function place(body: Loose) {
+  const { x, y, z, vx, vz, half, radius } = body
+  const pace = Math.hypot(vx, vz)
+  body.base = y - radius
+  if (pace < .3 && body.ax !== body.bx) {
+    // Too slow to turn. Carry the old direction along.
+    const mx = x - (body.ax + body.bx) / 2, mz = z - (body.az + body.bz) / 2
+    body.ax += mx
+    body.bx += mx
+    body.az += mz
+    body.bz += mz
+    return
+  }
+  const arm = half - radius, ex = pace ? -vz / pace * arm : arm, ez = pace ? vx / pace * arm : 0
+  body.ax = x - ex
+  body.az = z - ez
+  body.bx = x + ex
+  body.bz = z + ez
+}
+
+// Move everything that is loose through one tick. At rest it costs nothing.
+export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 'vz'>, dt: number) {
+  for (const body of car.loose) {
+    if (body.ghost > 0) body.ghost -= dt
+    body.px = body.x
+    body.py = body.y
+    body.pz = body.z
+    if (body.resting) continue
+    body.age += dt
+    const rest = body.flight - body.age
+    if (rest > .3) {
+      const cos = Math.cos(body.aimHeading), sin = Math.sin(body.aimHeading)
+      body.vx = (car.point[0] + car.vx * rest + body.aimAhead * cos - body.aimRight * sin - body.x) / rest
+      body.vz = (car.point[1] + car.vz * rest + body.aimAhead * sin + body.aimRight * cos - body.z) / rest
+    }
+    body.vy -= gravity * dt
+    body.x += body.vx * dt
+    body.y += body.vy * dt
+    body.z += body.vz * dt
+    const height = car.ground(body.x, body.z)
+    const floor = (Number.isFinite(height) && height !== missing ? height : body.y - 1) + (body.rolling ? body.radius : 1.35 * body.radius)
+    if (body.y <= floor) {
+      body.y = floor
+      if (body.vy < -1.1) {
+        body.thud = -body.vy
+        body.bounces++
+        body.flight = 0
+        body.vy *= -.32
+        body.vx *= .7
+        body.vz *= .7
+        body.spin *= .7
+      } else {
+        body.vy = 0
+        body.rolling = true
+        // Granite rolls badly.
+        const pace = Math.hypot(body.vx, body.vz), slower = Math.max(0, pace - 5 * dt)
+        body.vx *= slower / (pace || 1)
+        body.vz *= slower / (pace || 1)
+        body.resting = slower < .12
+        if (body.resting) body.vx = body.vz = 0
+      }
+    }
+    place(body)
+  }
+}
+
+function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const { ahead, right, normalAhead, normalRight } = at
   const cos = Math.cos(car.heading), sin = Math.sin(car.heading)
   // From the obstacle to the car.
   const nx = normalRight * sin - normalAhead * cos, nz = -normalAhead * sin - normalRight * cos
   const rx = ahead * cos - right * sin, rz = ahead * sin + right * cos
-  const vx = car.vx - car.yawRate * rz, vz = car.vz + car.yawRate * rx
+  const moving = 'spin' in obstacle ? obstacle : undefined
+  const vx = car.vx - car.yawRate * rz - (moving?.vx ?? 0), vz = car.vz + car.yawRate * rx - (moving?.vz ?? 0)
   const normal = vx * nx + vz * nz, closing = Math.max(0, -normal)
   const slideX = vx - normal * nx, slideZ = vz - normal * nz, sliding = Math.hypot(slideX, slideZ)
   const kind: Kind = kinds[obstacle.kind]
   const tier = crashTier(closing)
 
-  const again = car.touching === obstacle.id && car.touchAge < separate && tier === 'scrape'
+  let done: OutcomeId = 'hold', contact: Contact
+  const again = !moving && car.touching === obstacle.id && car.touchAge < separate && tier === 'scrape'
   car.touching = obstacle.id
   car.touchAge = 0
   if (again) {
-    const contact = car.contacts[car.contacts.length - 1]
+    contact = car.contacts[car.contacts.length - 1]
     contact.toAhead = ahead
     contact.toRight = right
     contact.sliding = sliding
   } else {
     const plan = (kind.outcomes as readonly Outcome[]).find(({ bit }) => bit === car.crashPlan)
-    const drawn = drawOutcome(car, obstacle.kind, closing)
+    // A bollard that already leans gives way sooner.
+    const weak = car.leaning.some(({ id }) => id === obstacle.id)
+    const drawn = drawOutcome(car, obstacle.kind, weak ? Math.max(closing, Math.min(1.4 * closing, 60 / 3.6)) : closing)
     const seed = (nextRandom(car) * 4294967296) >>> 0
     car.crashPlan = 0
     const bottom = obstacle.base + obstacle.bottom - car.bodyY, top = obstacle.base + obstacle.top - car.bodyY
     // The obstacle passes the car in the opposite direction to the car's own.
     const pace = sliding || 1
-    car.contacts.push({
+    done = (plan ?? drawn).id
+    contact = {
       serial: ++car.contactCount, obstacle: obstacle.id, kind: obstacle.kind,
       ahead, right, toAhead: ahead, toRight: right, zone: zoneAt(ahead, right), band: heightBand(bottom, top), bottom, top,
       closing, sliding, incidence: sliding / (Math.hypot(sliding, closing) || 1),
       slideAhead: -(slideX * cos + slideZ * sin) / pace, slideRight: -(slideZ * cos - slideX * sin) / pace,
       normalAhead, normalRight, tier, outcome: (plan ?? drawn).bit, seed,
-    })
+    }
+    car.contacts.push(contact)
     if (car.contacts.length > longestList) car.contacts.shift()
   }
 
   const before = car.speed
   const lever = rx * nz - rz * nx
+  const gives = done === 'tear' || done === 'launch' || done === 'overhead'
   // A gentle push does not bounce, or a car at rest against a stone would tremble.
-  const bounce = closing > .6 ? kind.restitution : 0
-  const impulse = (1 + bounce) * closing / (1 / hatchMass + lever ** 2 / (hatchMass * gyration))
+  const bounce = closing > .6 && !gives ? kind.restitution : 0
+  const loose = gives || moving ? 1 / kind.mass : 0
+  // The harder the blow, the sooner the stone leaves the bumper, and the less of its weight the car feels.
+  const felt = gives ? .92 - .42 * clamp((closing * 3.6 - 40) / 120) : 1
+  const impulse = felt * (1 + bounce) * closing / (1 / hatchMass + lever ** 2 / (hatchMass * gyration) + loose)
   const rub = sliding > 0 ? Math.min(friction * impulse / hatchMass, sliding) / sliding : 0
-  car.yawRate = Math.max(-fastestTurn, Math.min(fastestTurn, car.yawRate + impulse * lever / (hatchMass * gyration)))
+  // The tyres catch the car within a tenth of a second, so the kick has to be sharp to show.
+  const twist = gives ? 2.6 : 1
+  car.yawRate = clamp(car.yawRate + twist * impulse * lever / (hatchMass * gyration), -fastestTurn, fastestTurn)
   setVelocity(car, car.vx + impulse * nx / hatchMass - rub * slideX, car.vz + impulse * nz / hatchMass - rub * slideZ, before, -normalAhead)
   if (closing > 1 && !again) jolt(car, normalAhead, normalRight, impulse / hatchMass)
+
+  if (gives) uproot(car, obstacle, contact, done, -nx, -nz, slideX, slideZ)
+  else if (done === 'lean') {
+    const bent = car.leaning.find(({ id }) => id === obstacle.id)
+    const angle = (8 + 17 * clamp((closing * 3.6 - 20) / 20)) * radians, heading = Math.atan2(-nz, -nx)
+    if (bent) Object.assign(bent, { heading, angle: Math.min(25 * radians, bent.angle * .5 + angle) })
+    else car.leaning.push({ id: obstacle.id, angle, heading })
+  } else if (moving) {
+    // Knock it along, a little up and out of the way of the car.
+    const push = impulse / kind.mass, side = Math.abs(right) > .1 ? Math.sign(right) : detail(contact.seed, 0, 0) < .5 ? -1 : 1
+    const wide = Math.abs(normalAhead) > .7 ? side * Math.min(2.2, .5 + .12 * closing) : 0
+    moving.vx -= nx * push + wide * sin
+    moving.vz -= nz * push - wide * cos
+    moving.vy = Math.max(moving.vy, Math.min(4, .1 * closing))
+    moving.spin = 3 + .4 * closing
+    moving.ghost = .25
+    moving.age = moving.flight = 0
+    moving.resting = moving.rolling = false
+  }
 }
 
 // The body nods towards what it hit and the tyres lose their hold for a moment.
@@ -354,6 +524,11 @@ function jolt(car: Body, normalAhead: number, normalRight: number, change: numbe
   car.grip = Math.min(car.grip, 1 - .75 * Math.min(1, change / 8))
 }
 
+// An obstacle that this very tick has torn out or knocked away.
+function struckOut(car: Body, obstacle: Obstacle) {
+  return 'spin' in obstacle ? (obstacle as Loose).ghost > 0 : car.gone.length > 0 && car.gone.includes(obstacle.id)
+}
+
 // Move the car through one tick of its own motion, from `x`, `z` and `from` to where the driving model wants it.
 export function collide(car: Body, x: number, z: number, from: number, dt: number) {
   car.touchAge += dt
@@ -361,6 +536,7 @@ export function collide(car: Body, x: number, z: number, from: number, dt: numbe
   near.length = 0
   const margin = reach + Math.hypot(dx, dz) + .1
   car.obstacles.near(x, z, margin, near)
+  for (const body of car.loose) if (body.ghost <= 0 && Math.hypot(body.x - x, body.z - z) < margin + 1) near.push(body)
   if (!near.length) return
   let heading = from, left = 1, touched = false
   // The world keeps the direction of travel while the heading changes under it.
@@ -371,9 +547,11 @@ export function collide(car: Body, x: number, z: number, from: number, dt: numbe
   for (let pass = 0; pass < 4 && left > 0; pass++) {
     let first = 2, struck: Obstacle | undefined
     for (const obstacle of near) {
+      if (struckOut(car, obstacle)) continue
       const low = obstacle.base + obstacle.bottom - car.bodyY, high = obstacle.base + obstacle.top - car.bodyY
       if (high < footprint.bottom || low > footprint.top) continue
-      const t = sweep(x, z, heading, dx, dz, turn, obstacle, seen)
+      const moving = 'spin' in obstacle ? obstacle as Loose : undefined
+      const t = sweep(x, z, heading, dx, dz, turn, obstacle, seen, (moving?.vx ?? 0) * dt * left, (moving?.vz ?? 0) * dt * left)
       if (t >= first) continue
       first = t
       struck = obstacle

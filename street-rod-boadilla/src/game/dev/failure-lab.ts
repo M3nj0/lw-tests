@@ -2,7 +2,7 @@ import './failure-lab.css'
 import { combos, combosIn } from '../combos.ts'
 import { extras, extrasIn } from '../extras.ts'
 import type { Drive, Gear } from '../course.ts'
-import { kinds, tiers, zones, type Contact, type Kind, type Zone } from '../collision.ts'
+import { kinds, tiers, zones, type Contact, type Kind, type Outcome, type Zone } from '../collision.ts'
 import { stageSpeeds } from './crash-stage.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
@@ -15,12 +15,14 @@ export type LabHost = {
   repair(): void
   boom(strength: number): void
   visitBollards(): void
-  impact(zone: Zone, kmh: number): void    // plant a bollard and drive into it
+  impact(zone: Zone, kmh: number, plan?: number): void // plant a bollard and drive into it. `plan` forces its outcome
   showColliders(on: boolean): void
   stats(): { particles: number; debris: number; calls: number }
 }
 
 const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', .77], ['180 into 1st', .92], ['220 into 1st', 1]] as const
+
+const rares = (kinds.bollard.outcomes as readonly Outcome[]).filter(({ rare }) => rare)
 
 function describe({ kind, zone, band, tier, closing, incidence, outcome }: Contact) {
   const { id } = (kinds[kind] as Kind).outcomes.find(({ bit }) => bit === outcome)!
@@ -62,6 +64,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         <div class="srb-failure-lab-crashes"><span></span>${tiers.map(tier => `<span>${tier}</span>`).join('')}${zones.map(zone => `
           <span>${zone}</span>${tiers.map(tier => `<button type="button" data-lab="impact" data-zone="${zone}" data-kmh="${stageSpeeds[tier]}"
             title="${zone}, ${tier}">${stageSpeeds[tier]}</button>`).join('')}`).join('')}
+        </div>
+        <div class="srb-failure-lab-buttons">${rares.map(({ id, bit }) => `
+          <button type="button" data-lab="impact" data-zone="front" data-kmh="${stageSpeeds.wreck}" data-plan="${bit}">Rare: ${id}</button>`).join('')}
         </div>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
@@ -154,7 +159,7 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         host.visitBollards()
         break
       case 'impact':
-        host.impact(button.dataset.zone as Zone, Number(button.dataset.kmh))
+        host.impact(button.dataset.zone as Zone, Number(button.dataset.kmh), Number(button.dataset.plan ?? 0))
         break
       case 'boom':
         host.boom(Number(button.dataset.strength))

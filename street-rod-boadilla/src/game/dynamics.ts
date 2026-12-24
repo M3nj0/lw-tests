@@ -1,7 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { collide, createCrashState, type Obstacles } from './collision.ts'
+import { collide, createCrashState, stepLoose, type Obstacles } from './collision.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
 import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
@@ -352,6 +352,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const [fromX, fromZ] = car.point, gained = car.speed - speed
   car.point = [fromX + x, fromZ + z]
   collide(car, fromX, fromZ, heading, dt)
+  if (car.loose.length) stepLoose(car, dt)
   const travel = Math.hypot(car.point[0] - fromX, car.point[1] - fromZ)
   // Keep the arcade cornering boost out of the body's roll torque.
   stepSuspension(car, car.point, car.heading, travel, sign * gained / dt, clamp(lateral, -14, 14), dt)

@@ -6,7 +6,8 @@ import { loadMap } from '../editor/map.ts'
 import { createTrack, type TrackPoint } from '../track.ts'
 import { drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit } from './chase.ts'
-import { createObstacles } from './collision.ts'
+import { createObstacles, stepLoose } from './collision.ts'
+import { createCrashEffects } from './crash-effects.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
 import { blowEngine, canShift, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
   type DriveInput, type Gear, type Mode } from './course.ts'
@@ -16,6 +17,7 @@ import { createFailureEffects } from './failure-effects.ts'
 import { createFireballs } from './fireball.ts'
 import { createFlash } from './flash.ts'
 import { createGroundDecals } from './ground-decals.ts'
+import { createGroundScars } from './ground-scars.ts'
 import { createProps } from './props.ts'
 import { endingMask } from './failure.ts'
 import { createDrivingGround } from './ground.ts'
@@ -221,6 +223,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       return id
     }
     for (const { model } of map.bollards) addBollard(model)
+    const scars = createGroundScars(surface)
+    map.scene.add(scars.group)
+    active.addEventListener('abort', scars.dispose, { once: true })
+    const crashes = createCrashEffects({ models: standing, scars, refreshShadows: map.refreshShadows })
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()
 
@@ -241,6 +247,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let pulloutTime = 0
     let fadeTime = 0
     let travelled = 0
+    let settling = 0
     let cameraAngle = initialAngle
     let pulloutAngle = initialAngle
     let pulloutTurn = 0
@@ -353,6 +360,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       clearLab?.()
       exhaust.reset()
       effects.reset()
+      crashes.reset()
       selectedGear = drive.gear
       lastPose = capturePose(drive)
       const staging = sampleCar(drive)
@@ -411,6 +419,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (beep) sound.beep(beep)
       exhaust.observe(drive, tickSeconds)
       effects.observe(drive)
+      crashes.observe(drive)
       marks.update(drive)
       sound.update(drive)
     }
@@ -466,6 +475,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (phase === 'pullout' || phase === 'driving' || phase === 'finish') particles.advance(seconds)
       if (phase === 'finish') {
         effects.render(drive, seconds, reducedMotion.matches)
+        // The run is over, but a bollard in the air still has to come down.
+        for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) stepLoose(drive, tickSeconds)
+        crashes.render(drive, seconds, settling / tickSeconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
         chase.follow(car.group.position, lastHeading, 0, 0, 0, reducedMotion.matches, seconds)
       }
@@ -476,6 +488,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           particles.clear()
           exhaust.reset()
           effects.reset()
+          crashes.reset()
           car.group.visible = false
           parked.visible = true
           starter.reset()
@@ -527,6 +540,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         lastHeading = car.render(lastPose, drive, drive.finishedAt === undefined ? simulation.fraction : 1, reducedMotion.matches)
         emitExhaust(drive.vx, drive.vz, seconds)
         effects.render(drive, seconds, reducedMotion.matches)
+        crashes.render(drive, seconds, simulation.fraction)
         chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, seconds, reducedMotion.matches)
         driveHud()
         if (drive.finishedAt !== undefined) {
@@ -596,8 +610,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const unplant = ({ id, model }: { id: number; model: THREE.Group }) => {
         obstacles.remove(id)
         standing.delete(id)
+        drive.loose = drive.loose.filter(body => body.id !== id)
         model.removeFromParent()
       }
+      const pristine = map.bollards[0].model.clone()
       const planted: { id: number; model: THREE.Group }[] = []
       clearLab = () => { for (const plant of planted.splice(0)) unplant(plant) }
       mountFailureLab(root, active, {
@@ -625,13 +641,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           lastPose = capturePose(drive)
           chase.start(heading)
         },
-        impact(zone, kmh) {
+        impact(zone, kmh, plan = 0) {
           const stage = stageImpact(zone, kmh, bollardSize.radius)
           const forward = !stage.reverse && !stage.sideslip
           settle(stage.speed, stage.sideslip, stage.reverse, forward ? ([1, 2, 3, 4, 5] as const).find(gear => lockedRpm(stage.speed, gear) < 6000) ?? 5 : 0)
           const { point: [x, z], heading } = drive, dx = Math.cos(heading), dz = Math.sin(heading)
           const px = x + stage.ahead * dx - stage.right * dz, pz = z + stage.ahead * dz + stage.right * dx
-          const model = map.bollards[0].model.clone()
+          drive.crashPlan = plan
+          const model = pristine.clone()
           model.position.set(px, surface(px, pz), pz)
           map.scene.add(model)
           map.refreshShadows()

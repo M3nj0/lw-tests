@@ -92,3 +92,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Pamela gives the start](2026-12-24-pamela-start.md)
 - [Beeps for the start](2026-12-24-start-beep.md)
 - [Make the bollards solid](2026-12-24-solid-bollards.md)
+- [Lean the bollards over and tear them out](2026-12-24-torn-out-bollards.md)

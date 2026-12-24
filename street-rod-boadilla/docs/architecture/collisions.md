@@ -2,7 +2,7 @@
 
 The car collides with the obstacles that the map declares. [collision.ts](../../src/game/collision.ts) finds the contact, names it, draws what the obstacle does and pushes the car. It is part of the simulation: it runs on the 120 Hz drive tick, reads no clock and no `Math.random`, and does not import three.js. No physics library is involved.
 
-The granite bollards are the first kind of obstacle. The map has 23 of them on the palace approach and 13 on San Babilés, away from the track. They stop the car at any speed.
+The granite bollards are the first kind of obstacle. The map has 23 of them on the palace approach and 13 on San Babilés, away from the track.
 
 A crash never ends, scores or penalises the run. Crashes and [engine failures](engine-failures.md) are separate systems. Neither sets off, feeds or changes the other.
 
@@ -50,15 +50,39 @@ The closing speed is the speed along the contact normal, including the turn of t
 
 The outcome comes from generator `srb-crash-1`. Its state is `crashRng` on the drive, apart from the `rng` of the engine failures, so neither changes the numbers of the other. `crashPlan` forces an outcome once, for the lab and the tests.
 
+| Outcome | Closing speed | What happens |
+| --- | --- | --- |
+| `hold` | below 20 km/h | The bollard does not move. |
+| `lean` | 20 to 40 km/h | It holds, but stays 8 to 25° crooked, away from the blow, over cracked ground. |
+| `tear` | from 40 km/h | It comes out in one piece, flies to the side it was hit on, bounces and rolls. A pit with broken paving remains. |
+| `launch` (rare) | from 120 km/h, 1 in 10 | It climbs 7 to 9 m, spinning, and lands on the road 10 to 13 m ahead of the car. |
+| `overhead` (rare) | from 120 km/h, 1 in 10 | It passes over the roof and lands about 4 m behind the car, in front of the camera. |
+| `nudge` | any, on a loose bollard | It is knocked along. |
+
+A bollard that already leans draws as if the blow were 40% faster, so 29 km/h tears it out. That never opens the rare outcomes.
+
+## Loose obstacles
+
+A torn-out bollard moves to `loose` on the drive, and its id goes to `gone`, so its old place is free. `stepLoose` moves it on the tick: gravity, bounces that keep 32% of the fall and 70% of the way, then rolling until it stops. It stays there for the rest of the run, at no further cost. After the finish the client keeps calling `stepLoose`, so a bollard in the air still comes down.
+
+A loose bollard is an obstacle of kind `looseBollard` with a collider that lies across its way. The car sweeps against its motion too. For a moment after each blow the car cannot touch it, so that one hit does not count several times.
+
+A rare flight has to land in view at any speed. Until 0.3 s before it lands, it aims at a spot that keeps its distance from the car.
+
+## What is shown
+
+[crash-effects.ts](../../src/game/crash-effects.ts) watches the drive for new contacts and moves the models. It never writes the drive. [ground-scars.ts](../../src/game/ground-scars.ts) holds up to 40 pits and 40 cracks in two draw calls. `reset()` puts every model back in its place for the next drive. The shadow map of the world is drawn once, so a bollard casts no shadow in flight, and a new one is drawn where it stops.
+
 ## What it does to the car
 
 The driving model keeps a speed, a heading, a turn rate and an angle of slip. The contact turns them into a velocity, applies an impulse at the contact point and turns them back.
 
 - The car counts as 1,000 kg. An obstacle that holds gives back 20% of the closing speed. Below 2 km/h it gives back nothing, so a car that leans on a stone lies still.
+- A bollard that comes out counts as 150 kg. It takes about 12% of the closing speed at 40 km/h and 6% from 160 km/h, because a harder blow throws it off the bumper sooner. Its turning kick is 2.6 times what the lever gives, or the tyres would hide it.
 - The lever of the contact point turns the car, up to 6 rad/s. Rubbing along the obstacle takes up to 18% of the impulse.
 - The body nods towards the blow, and the tyres lose part of their hold for a tenth of a second. The driving model then gathers the car.
 - The speed after a contact is never above the speed before it.
 
 ## Crash lab
 
-The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
+The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.

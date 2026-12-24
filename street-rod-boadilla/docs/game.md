@@ -74,7 +74,7 @@ After a failure, steer and brake while the car coasts, or return to the menu and
 
 ### Hitting things
 
-The granite bollards on the palace approach are solid. The car stops or bounces off, and an off-centre hit turns it. Nothing ends the run: reverse, steer around and drive on.
+The granite bollards on the palace approach are solid at low speed. The car stops or bounces off, and an off-centre hit turns it. From 20 km/h the bollard stays crooked, and from 40 km/h you tear it out of the ground. It tumbles away, leaves a pit in the paving and stays where it stops, where you can hit it again. Above 120 km/h it sometimes does something rarer. You lose a little speed and nothing ends the run.
 
 The camera pulls back as the car builds speed. When the engine fails, the camera reacts too: it leans in, jumps back or tilts, and it moves further for a more violent failure. Every explosion goes off with a deep, rolling boom and a hard shake. It stays calm when your system asks for reduced motion. The suspension follows the terrain and the car can leave the ground over a crest. With a gear engaged, transmission and wheel inertia slow the rise in RPM in the air. The engine note follows throttle and RPM. The tyres scrub and leave fading rubber traces when they slip against the ground. The car follows your steering, including beyond the road edge.
 

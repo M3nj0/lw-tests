@@ -26,7 +26,7 @@ The [effects suite](game-effects.test.mjs) checks the particle pool, exhaust smo
 
 The [failure suite](game-failure.test.mjs) checks the severity of each cause, the pinned generator, the draw rules over thousands of seeds, repeatable failures, driving on lost cylinders, how often each outcome is drawn, how the number of rare ones grows with speed, the order of any four or more of them, the show, explosion, camera move and parts of each one, and all six rare ones at once.
 
-The [collision suite](game-collision.test.mjs) checks that no speed lets the car skip an obstacle, the zone, height and tier of a contact, what a contact does to the car, a car at rest against a bollard, repeatable crashes and the obstacle grid.
+The [collision suite](game-collision.test.mjs) checks that no speed lets the car skip an obstacle, the zone, height and tier of a contact, what a contact does to the car, a car at rest against a bollard, repeatable crashes, every outcome of a bollard, where it lands, what it costs and the obstacle grid.
 
 The [combo suite](game-combos.test.mjs) checks which outcomes set off each combo and how often, that combos never change the draw or the drive, and what each one shows and when. It also checks the small touches that vary every failure.
 

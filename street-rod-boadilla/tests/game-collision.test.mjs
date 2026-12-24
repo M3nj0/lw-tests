@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createObstacles, crashTier, footprint, heightBand, kinds, tiers, zoneAt, zones } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
+import { Group, Mesh, MeshBasicMaterial, BoxGeometry, Vector3 } from 'three'
+import { createCrashEffects } from '../src/game/crash-effects.ts'
+import { createGroundScars } from '../src/game/ground-scars.ts'
 import { approach, stageImpact, stageSpeeds } from '../src/game/dev/crash-stage.ts'
 
 const dt = 1 / 120
@@ -195,4 +198,152 @@ test('the lab finds the road 60 m before the bollards', () => {
   const legs = [{ lengthMeters: 200, sample: distance => ({ point: [distance, 0], direction: [1, 0] }) }]
   const { point } = approach(legs, [{ point: [150, 5] }, { point: [180, 5] }])
   assert.ok(150 - point[0] >= 60 && 150 - point[0] < 68)
+})
+
+const outcomes = Object.fromEntries(kinds.bollard.outcomes.map(({ id, bit }) => [id, bit]))
+const hit = (zone, kmh, { seed = 1, plan = 0, ticks = 1200, input = coast } = {}) => {
+  const { car, at, obstacles } = staged(zone, kmh, seed)
+  car.crashPlan = plan
+  let before = car.speed
+  let loss
+  run(car, ticks, input, () => {
+    if (car.contactCount === 1 && loss === undefined) loss = 1 - car.speed / before
+    before = car.speed
+  })
+  return { car, at, obstacles, loss }
+}
+
+test('a bollard holds below 20 km/h, leans up to 40 and comes out above', () => {
+  for (const [kmh, expected] of [[14, 'hold'], [19, 'hold'], [22, 'lean'], [38, 'lean'], [44, 'tear'], [90, 'tear']]) {
+    const { car } = hit('front', kmh)
+    assert.equal(car.contacts[0].outcome, outcomes[expected], `${kmh} km/h`)
+    assert.equal(car.leaning.length, expected === 'lean' ? 1 : 0)
+    assert.equal(car.loose.length, expected === 'tear' ? 1 : 0)
+  }
+  const angle = kmh => hit('front', kmh).car.leaning[0].angle * 180 / Math.PI
+  assert.ok(angle(21) >= 8 && angle(21) < angle(30) && angle(30) < angle(39) && angle(39) <= 25)
+  const { car: { leaning: [{ heading }] } } = hit('front', 30)
+  assert.ok(Math.abs(heading) < .1, 'it leans away from the car')
+})
+
+test('a leaning bollard still holds, and gives way sooner', () => {
+  const { car, at } = hit('front', 30)
+  assert.ok(gap(car, at) > 0)
+  car.point = [at[0] - 2.6, at[1]]
+  Object.assign(car, { heading: 0, sideslip: 0, yawRate: 0, speed: 31 / 3.6, forwardSpeed: 31 / 3.6 })
+  run(car, 60)
+  assert.equal(car.contacts.at(-1).outcome, outcomes.tear)
+})
+
+test('tearing one out costs 6 to 12% of the speed, and the car drives on', () => {
+  for (const zone of ['front', 'front-left', 'front-right']) for (const kmh of [45, 60, 90, 120, 160, 220]) {
+    const { loss, car } = hit(zone, kmh, { ticks: 60 })
+    assert.ok(loss > .055 && loss < .125, `${zone} at ${kmh}: ${loss}`)
+    assert.ok(car.speed > .8 * kmh / 3.6)
+  }
+  const { car } = hit('front-right', 90, { ticks: 60 })
+  assert.ok(car.heading > .05, 'the kick turns the car')
+})
+
+test('a torn-out bollard frees its place, goes further the harder the blow, and stays where it stops', () => {
+  let reach = 0
+  for (const kmh of [44, 70, 110]) {
+    const { car, at } = hit('front', kmh, { plan: outcomes.tear })
+    const [body] = car.loose
+    assert.ok(body.resting && body.bounces > 0 && Math.abs(body.y - body.radius) < 1e-9)
+    const travel = Math.hypot(body.x - at[0], body.z - at[1])
+    assert.ok(travel > reach + 5, `${kmh} km/h: ${travel}`)
+    reach = travel
+    const place = [body.x, body.z]
+    // Its old place is empty.
+    const count = car.contactCount
+    Object.assign(car, { point: [at[0] - 6, at[1]], heading: 0, sideslip: 0, yawRate: 0, speed: 12, forwardSpeed: 12 })
+    run(car, 60)
+    assert.ok(car.point[0] > at[0] + 1 - 2)
+    assert.equal(car.contactCount, count)
+    assert.deepEqual([body.x, body.z], place)
+  }
+})
+
+test('a loose bollard is lighter than a standing one and gets knocked along', () => {
+  const { car } = hit('front', 60)
+  const [body] = car.loose, from = [body.x, body.z], count = car.contactCount
+  Object.assign(car, { point: [body.x - 5, body.z], heading: 0, sideslip: 0, yawRate: 0, speed: 8, forwardSpeed: 8 })
+  run(car, 480)
+  assert.ok(car.contactCount > count)
+  assert.equal(car.contacts[count].kind, 'looseBollard')
+  assert.ok(Math.hypot(body.x - from[0], body.z - from[1]) > 1.5)
+  assert.ok(body.resting)
+  assert.ok(car.speed > 4, 'it does not stop the car')
+})
+
+test('the rare flights come up about 1 time in 10 each, and only from 120 km/h', () => {
+  const count = (kmh, id) => {
+    let n = 0
+    for (let seed = 1; seed <= 1000; seed++) if (hit('front', kmh, { seed, ticks: 40 }).car.contacts[0].outcome === outcomes[id]) n++
+    return n
+  }
+  for (const id of ['launch', 'overhead']) {
+    assert.equal(count(115, id), 0)
+    const n = count(150, id)
+    assert.ok(n > 70 && n < 130, `${id}: ${n}`)
+  }
+})
+
+test('the rare flights come down in view of the camera at any speed', () => {
+  for (const kmh of [125, 160, 220]) for (const input of [coast, gas]) for (const seed of [1, 2, 3, 4]) {
+    for (const [id, near, far] of [['launch', 6.5, 17], ['overhead', -6.5, -3]]) {
+      const { car } = staged('front', kmh, seed)
+      car.gear = 4
+      car.crashPlan = outcomes[id]
+      let peak = 0
+      for (let i = 0; i < 400 && !car.loose[0]?.bounces; i++) {
+        stepDrive(course, car, input, dt)
+        peak = Math.max(peak, car.loose[0]?.y ?? 0)
+      }
+      const [{ x, z }] = car.loose, cos = Math.cos(car.heading), sin = Math.sin(car.heading)
+      const ahead = (x - car.point[0]) * cos + (z - car.point[1]) * sin, right = (z - car.point[1]) * cos - (x - car.point[0]) * sin
+      assert.ok(ahead > near && ahead < far && Math.abs(right) < 4, `${id} at ${kmh}: ${ahead}, ${right}`)
+      assert.ok(peak > (id === 'launch' ? 7 : 3.5))
+      assert.equal(car.contactCount, 1, 'it clears the car on the way')
+    }
+  }
+})
+
+function shown(kmh, plan = 0, ticks = 1200) {
+  const { car, at } = staged('front', kmh)
+  car.crashPlan = plan
+  const model = new Group().add(new Mesh(new BoxGeometry(), new MeshBasicMaterial()))
+  model.position.set(at[0], 0, at[1])
+  let shadows = 0
+  const scars = createGroundScars(() => 0)
+  const effects = createCrashEffects({ models: new Map([[1, model]]), scars, refreshShadows: () => shadows++ })
+  run(car, ticks, coast, i => {
+    effects.observe(car)
+    if (i % 2) effects.render(car, 1 / 60, 1)
+  })
+  return { car, at, model, scars, effects, shadows: () => shadows }
+}
+
+test('the model of a bollard leans, or flies and lies down where the simulation says, and goes home', () => {
+  const tilt = model => model.quaternion.angleTo(new Group().quaternion)
+  const lean = shown(32)
+  assert.ok(Math.abs(tilt(lean.model) - lean.car.leaning[0].angle) < 1e-6)
+  assert.deepEqual(lean.scars.counts, { hole: 0, crack: 1 })
+  assert.ok(lean.model.position.x === lean.at[0] && lean.shadows() > 0)
+
+  const torn = shown(70)
+  const [body] = torn.car.loose
+  assert.ok(body.resting)
+  assert.ok(Math.abs(new Vector3(0, 1, 0).applyQuaternion(torn.model.quaternion).y) < .05, 'it lies on its side')
+  assert.ok(Math.hypot(torn.model.position.x - body.x, torn.model.position.z - body.z) < .33)
+  assert.ok(Math.abs(torn.model.position.y - body.radius) < .02)
+  assert.ok(torn.model.children[0].castShadow)
+  assert.deepEqual(torn.scars.counts, { hole: 1, crack: 0 })
+
+  for (const { model, at, effects, scars } of [lean, torn]) {
+    effects.reset()
+    assert.deepEqual([model.position.toArray(), tilt(model)], [[at[0], 0, at[1]], 0])
+    assert.deepEqual(scars.counts, { hole: 0, crack: 0 })
+  }
 })
