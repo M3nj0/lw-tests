@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn } from '../src/game/failure.ts'
+import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, maxRpm } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects, shows, fireIntensity } from '../src/game/failure-effects.ts'
 import { createDebris } from '../src/game/debris.ts'
@@ -35,7 +35,7 @@ test('severity follows the cause, the shaft speed and the road speed', () => {
   for (const [cause, kmh, gear, expected, tier] of [
     ['limiter', 0, 0, .1, 'mild'], ['limiter', 200, 0, .2, 'mild'], ['forced', 70, 1, .19, 'mild'],
     ['forced', 140, 2, .45, 'serious'], ['forced', 120, 1, .56, 'serious'], ['forced', 220, 3, .67, 'serious'],
-    ['forced', 130, 1, .77, 'extreme'], ['forced', 150, 1, .82, 'extreme'], ['forced', 220, 2, .89, 'extreme'], ['forced', 200, 1, .98, 'extreme'],
+    ['forced', 130, 1, .77, 'extreme'], ['forced', 150, 1, .83, 'extreme'], ['forced', 190, 2, .69, 'serious'], ['forced', 220, 2, .89, 'extreme'], ['forced', 200, 1, .98, 'extreme'],
   ]) {
     const severity = failureSeverity(cause, gear ? lockedRpm(kmh / 3.6, gear) : 7700, kmh / 3.6)
     assert.ok(Math.abs(severity - expected) < .01, `${cause} ${kmh} in ${gear}: ${severity}`)
@@ -48,7 +48,7 @@ test('any gear forced past twice the maximum revs is extreme, and nothing below 
   for (const kmh of [0, 60, 120, 220]) {
     for (let rpm = 8000; rpm <= 30000; rpm += 50) {
       const tier = failureTier(failureSeverity('forced', rpm, kmh / 3.6))
-      assert.equal(tier === 'extreme', rpm > 2 * 7700, `${rpm} RPM at ${kmh} km/h: ${tier}`)
+      assert.equal(tier === 'extreme', rpm > 2 * maxRpm, `${rpm} RPM at ${kmh} km/h: ${tier}`)
     }
   }
   for (const [gear, below, above] of [[1, 125, 132], [2, 188, 198]]) {

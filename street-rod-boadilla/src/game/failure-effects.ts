@@ -119,7 +119,7 @@ const puff: Show = {
   frame(context, age, seconds) {
     for (const moment of [0, .12, .26]) if (reached(moment, age, seconds)) smokeBall(context)
     for (let i = born(4, .4, 5.4, age, seconds); i > 0; i--) for (const outlet of context.outlets) {
-      exhale(context, outlet, .2, 1, 0, { r: .5, g: .5, b: .5, alpha: .15, size: .1, grow: .5, life: 1.5, drag: 3, lift: .35 })
+      exhale(context, outlet, .2, 1, 0, { r: .6, g: .6, b: .6, alpha: .3, size: .14, grow: .5, life: 1.5, drag: 3, lift: .35 })
     }
     return age < 5.4
   },

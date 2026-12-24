@@ -1,7 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { bit, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask } from './failure.ts'
+import { bit, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 
 const radius = .34
@@ -147,11 +147,11 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
     car.rpm += (target - car.rpm) * (1 - Math.exp(-dt / response))
   } else car.rpm = Math.max(900, car.rpm - dt * 3500)
 
-  if (car.rpm >= 7700) car.limiterCut = true
+  if (car.rpm >= maxRpm) car.limiterCut = true
   else if (car.rpm < 7550) car.limiterCut = false
   if (!roadCoupled) return 0
   if (forced) return -5
-  if (car.limiterCut || !pedal) return -(.4 + 1.6 * car.rpm / 7700) * car.clutch
+  if (car.limiterCut || !pedal) return -(.4 + 1.6 * car.rpm / maxRpm) * car.clutch
   const health = 1 - .6 * Math.max(0, car.damage - .5)
   // Meter torque in the short reverse gear so keyboard taps permit parking.
   const throttleLimit = car.gear === -1 ? .3 : 1

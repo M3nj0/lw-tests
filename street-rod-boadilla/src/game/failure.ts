@@ -22,7 +22,7 @@ export type Outcome = {
 }
 
 // The top of the engine's working range, where the limiter cuts in.
-const maxRpm = 7700
+export const maxRpm = 7700
 const mild = 0, serious = 1, extreme = 2
 
 export const bit = Object.fromEntries(ids.map((id, i) => [id, 1 << i])) as Record<OutcomeId, number>

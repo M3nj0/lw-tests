@@ -59,6 +59,7 @@ const vertexShader = `
     depth = -mv.z;
     gl_Position = projectionMatrix * mv;
     // Pull the depth test towards the camera, so the road does not slice low puffs.
+    // A disc is a flash of light. It tests at 40% of its distance, so it also draws over nearer bodywork.
     mv.z += shape > 1.5 ? depth * 0.6 : min(min(diameter * 1.5, 1.0), depth * 0.5);
     vec4 front = projectionMatrix * mv;
     gl_Position.z = front.z / front.w * gl_Position.w;

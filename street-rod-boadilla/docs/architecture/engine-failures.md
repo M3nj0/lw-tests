@@ -52,6 +52,7 @@ Any gear that forces the engine past twice its maximum revs gives an extreme fai
 | 140 km/h into second | 11,285 | 0.45 | serious |
 | 120 km/h into first | 14,509 | 0.56 | serious |
 | 220 km/h into third | 12,737 | 0.67 | serious |
+| 190 km/h into second | 15,316 | 0.69 | serious, at the cap |
 | 130 km/h into first | 15,718 | 0.77 | extreme |
 | 150 km/h into first | 18,137 | 0.83 | extreme |
 | 220 km/h into second | 17,734 | 0.89 | extreme |
@@ -70,7 +71,7 @@ Tiers: **mild** `s < 0.35`, **serious** `0.35 ≤ s < 0.70`, **extreme** `s ≥ 
 | Serious | One normal primary from the serious column. With probability 0.6 a second normal, and with probability 0.2 a third. Then, with probability `0.25 * (s - 0.35) / 0.35`, one rare from the serious column. |
 | Extreme | Rare ones first: one, plus a second with probability `(s - 0.70) / 0.25`. At the apex: three, or with probability 1 in 8 **all six** ("the works"). Then one normal from the extreme column, plus a second with probability 0.5. |
 
-So fifth into first at 220 km/h always draws its headliners from the six rare outcomes: three of them at once, and one time in eight all six. A long stay on the limiter can only give one or two of the mild normal outcomes.
+Every extreme failure, which is any gear forced past 15,400 RPM, takes its headliners from the six rare outcomes: one or two below `s` 0.95, and three at the apex, with all six one time in eight. First gear reaches the apex from about 191 km/h, and second gear never does. A long stay on the limiter can only give one or two of the mild normal outcomes.
 
 Intensity is the second level of variation. Inside each outcome, counts, sizes and durations scale with `s` and with hashed parameters `p0, p1, …` in 0..1 from `failureSeed`.
 
