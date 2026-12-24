@@ -28,7 +28,7 @@ The [failure suite](game-failure.test.mjs) checks the severity of each cause, th
 
 The [collision suite](game-collision.test.mjs) checks that no speed lets the car skip an obstacle, the zone, height and tier of a contact, what a contact does to the car, a car at rest against a bollard, repeatable crashes, every outcome of a bollard, where it lands, what it costs, what stops it and the shadow under it, the scratches on the car, how its body rocks, a tap that marks nothing, the sound, camera and dust of each tier, and the obstacle grid.
 
-The [post suite](game-posts.test.mjs) reads the exported tiles and checks that every sign, lamp and tree near the track has its obstacle, and what the car does against each of them.
+The [post suite](game-posts.test.mjs) reads the exported tiles and checks that every sign, lamp and tree near the track has its obstacle, and what the car does against each of them. It breaks each kind in every way, follows the pieces to the ground, and checks that the presentation follows the drive without changing it.
 
 The [wall suite](game-walls.test.mjs) checks the scrape, the bounce and the stop by angle and speed, that fifty metres along a wall are one contact, that no speed or angle brings the car into a house, corners and flights, that every building within 60 m of the track is solid and none stands on the road, the walls that the lab goes to and the camera in front of a wall. It also checks hedges, the vault over a parapet, that broken pieces of the map come back, and that a car on its nose at a kerb falls over and never rests on an edge.
 

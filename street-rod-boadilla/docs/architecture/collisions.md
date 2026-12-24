@@ -130,6 +130,25 @@ A post that holds is as hard as a wall, but the car turns about it.
 | From 0.62 m to the corner | The metal folds back. `foldCorner` turns the blow to the side, and the car slips past with 20 to 70% of its speed, the less broadside the less of the post stood in its way. |
 | The flank | It scrapes past. |
 
+### Signs
+
+| Outcome | Speed | What happens |
+| --- | --- | --- |
+| `hold` | a tap | The tube quivers and the plate rattles. |
+| `lean` | 6 to 30 km/h | It stops the car and leans by 9 to 36° for good. A car that keeps pushing, or comes again, folds it. |
+| `fold` | from 30 km/h, 4 in 11 | It lies flat at its foot, and the car goes over it. |
+| `tear` | from 30 km/h, 5 in 11 | The bumper sweeps its foot away. The top comes back over the car, and the pole cartwheels off. |
+| `shear` (rare) | from 60 km/h, 1 in 11 | The pole folds, and the plate sails on ahead of the car like a disc. |
+| `hook` (rare) | from 40 km/h, 1 in 11 | The pole goes under the car and drags behind it for 2.6 to 4.2 s, sparking. |
+
+Whatever it does above 30 km/h takes about 4% of the speed, and hardly rocks the car. The blow marks the bumper, the pole scratches the bonnet, and one that comes back over the car scratches the roof as well.
+
+### Long things that fall
+
+A pole that comes out is a loose obstacle with a `rod`. [rods.ts](../../src/game/rods.ts) moves it as a stiff rod that tips in one upright plane, `lay`, by the angle `tip`, while the plane turns. Both ends strike the ground, bounce and drag, until it lies on them and slides to a stop. On the way it can come down on the car, which `comeAcross` records as a contact with the roof. Lying, it is an obstacle of its own kind, as thick as `falls` in the table says. A `ride` ties it to the car for a while.
+
+[post-effects.ts](../../src/game/post-effects.ts) draws all of this for signs, lamps and trees.
+
 ## The contact record
 
 Every touch adds a `Contact` to `contacts` on the drive, up to the last 200. Contacts with the same obstacle within 0.3 s extend the same record, unless they hit at 20 km/h or more, or a tap turns into something harder.

@@ -799,6 +799,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         const px = x + ahead * dx - right * dz, pz = z + ahead * dz + right * dx
         const post = pristinePosts.get(kind), model = (post?.model ?? pristine).clone(), base = surface(px, pz)
         model.position.set(px, base, pz)
+        // The plate of a sign faces the car.
+        const plate = kind === 'sign' && model.children.find(({ userData }) => userData.part === 'plate')
+        if (plate) model.rotation.y = Math.atan2(-dx, -dz) - plate.rotation.y
         map.scene.add(model)
         map.refreshShadows()
         let id: number

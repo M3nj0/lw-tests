@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { gunzipSync } from 'node:zlib'
+import * as THREE from 'three'
 import { streetBands } from '../src/editor/corridor-catalog.ts'
 import { besideAsphalt, createJunctionFixtures, createRoundaboutFurniture } from '../src/editor/corridor-furniture.ts'
 import { corridorSurfaceAt } from '../src/editor/corridor-surfaces.ts'
@@ -11,6 +12,7 @@ import { createDrive, stepDrive } from '../src/game/course.ts'
 import { facingPost, postKinds, stageImpact } from '../src/game/dev/crash-stage.ts'
 import { addPosts, alongLine } from '../src/game/posts.ts'
 import { centreline, tilesAlong } from '../src/game/walls.ts'
+import { createCrashEffects } from '../src/game/crash-effects.ts'
 import { createTrack } from '../src/track.ts'
 
 const read = path => JSON.parse(readFileSync(`public/${path}`, 'utf8'))
@@ -90,10 +92,10 @@ const coast = { throttle: false, brake: false, steer: 0 }
 const sizes = { sign: [.035, 2.6], lamppost: [.13, 4.3], tallLamp: [.12, 5.6], tree: [.22, 8.4], youngTree: [.12, 4.4] }
 
 // Send the car at a post that stands `right` metres off its middle.
-export function meet(kind, kmh, { right = 0, seed = 1, seconds = 3, input = coast, plan = 0, each } = {}) {
+export function meet(kind, kmh, { right = 0, seed = 1, seconds = 3, input = coast, plan = 0, gear = 4, each } = {}) {
   const obstacles = createObstacles(), [radius, height] = sizes[kind], speed = kmh / 3.6
   const id = obstacles.add({ kind, at: [footprint.length + radius + .1 * speed, right], radius, base: 0, bottom: 0, top: height, crown: kind.endsWith('ree') ? .4 * height : undefined })
-  const car = Object.assign(createDrive(course, undefined, seed, obstacles), { point: [0, 0], heading: 0, speed, forwardSpeed: speed, vx: speed, gear: 4, crashPlan: plan })
+  const car = Object.assign(createDrive(course, undefined, seed, obstacles), { point: [0, 0], heading: 0, speed, forwardSpeed: speed, vx: speed, gear, crashPlan: plan })
   for (let i = 0; i < seconds * 120; i++) {
     stepDrive(course, car, input, dt)
     each?.(car, i)
@@ -133,4 +135,113 @@ test('the lab can plant every kind of post, and finds a real one ahead of the ro
   const way = [100 - spot.point[0], 6 - spot.point[1]], long = Math.hypot(...way)
   assert.ok(long > 20 && long < 35 && Math.abs(way[0] / long - spot.direction[0]) < 1e-9)
   assert.equal(facingPost([{ ax: 100, az: 6 }], line, () => .5, [0, 0]), undefined)
+})
+
+const bitOf = (kind, id) => kinds[kind].outcomes.find(outcome => outcome.id === id).bit
+
+test('a sign quivers at a tap, leans for good when pushed and gives way when the car keeps pushing', () => {
+  const tap = meet('sign', 4)
+  assert.equal(tap.contact.tier, 'tap')
+  assert.equal(tap.car.leaning.length + tap.car.gone.length, 0)
+  const lean = meet('sign', 22), softer = meet('sign', 10)
+  assert.ok(lean.car.leaning[0].angle > softer.car.leaning[0].angle && softer.car.leaning[0].angle > .1)
+  assert.equal(lean.car.gone.length, 0)
+  const pushed = meet('sign', 10, { input: { ...coast, throttle: true }, gear: 1, seconds: 5 })
+  assert.deepEqual(pushed.car.gone, [pushed.id])
+  assert.ok(pushed.car.leaning[0].angle > 1.4 && pushed.car.point[0] > 5, 'flat, and the car goes on over it')
+})
+
+test('from 30 km/h a sign folds or flies and takes 2 to 5% of the speed', () => {
+  const drawn = new Set()
+  for (let seed = 1; seed <= 40; seed++) for (const kmh of [40, 90, 150]) {
+    const { car, contact } = meet('sign', kmh, { seed, seconds: .4 + .1 }), id = kinds.sign.outcomes.find(({ bit }) => bit === contact.outcome).id
+    drawn.add(id)
+    assert.ok(id !== 'hold' && id !== 'lean')
+    assert.ok(car.speed * 3.6 > .92 * kmh, `${car.speed * 3.6} of ${kmh} km/h left after ${id}`)
+    assert.ok(!car.flight.flying)
+  }
+  assert.deepEqual([...drawn].sort(), ['fold', 'hook', 'shear', 'tear'])
+})
+
+test('a torn-out pole cartwheels, comes to lie on the ground and stays an obstacle', () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    let highest = 0, turned = 0
+    const { car } = meet('sign', 90, { seed, seconds: 9, plan: bitOf('sign', 'tear'), each: ({ loose: [body] }) => {
+      if (!body) return
+      highest = Math.max(highest, body.y)
+      turned = Math.max(turned, Math.abs(body.rod.tip))
+    } })
+    const [body] = car.loose
+    assert.ok(body.resting && body.y < .12, `seed ${seed}: at rest ${body.y} m up`)
+    assert.ok(Math.abs(Math.cos(body.rod.tip)) < .05, 'flat')
+    assert.ok(highest > 2 && turned > 1.5, `${highest} m, ${turned} rad`)
+    assert.ok(body.top < .2, 'low enough to drive over')
+  }
+})
+
+test('the plate of a sign can sail on ahead, and the pole can hang on for a while', () => {
+  const shear = meet('sign', 90, { plan: bitOf('sign', 'shear'), seconds: 8 }), [plate] = shear.car.loose
+  assert.equal(plate.kind, 'plate')
+  assert.ok(plate.resting && plate.x > 30 && shear.car.leaning[0].angle > 1.4)
+  let carried = 0
+  const hook = meet('sign', 90, { plan: bitOf('sign', 'hook'), seconds: 9, each: ({ loose: [body] }) => { if (body?.rod.ride) carried++ } })
+  assert.ok(carried > 2 * 120 && carried < 5 * 120, `${carried} ticks`)
+  assert.ok(hook.car.loose[0].resting && hook.car.loose[0].x < hook.car.point[0] - 10, 'left behind')
+})
+
+test('the same seed breaks a post in the same way', () => {
+  const run = () => JSON.stringify(meet('sign', 90, { seed: 7, seconds: 5 }).car.loose)
+  assert.equal(run(), run())
+})
+
+// Play a crash with its presentation, on a post made of plain parts.
+export function stagePost(kind, kmh, options = {}) {
+  const calls = {}, note = name => (...args) => { (calls[name] ??= []).push(args) }, model = new THREE.Group(), material = new THREE.MeshBasicMaterial()
+  model.position.set(options.x ?? 0, 0, 0)
+  for (const [name, y] of [[undefined, 1], ['head', 3], ['glass', 3.1], ['plate', 2.3], ['crown', 3]]) {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .1), material)
+    part.position.y = y
+    part.castShadow = true
+    if (name) part.userData.part = name
+    model.add(part)
+  }
+  const scene = new THREE.Group()
+  scene.add(model)
+  const sound = Object.fromEntries(['knock', 'thud', 'grate', 'bang', 'clang', 'boom', 'screech', 'tube', 'brush', 'scrape', 'glass', 'wood', 'iron'].map(name => [name, note(name)]))
+  const effects = createCrashEffects({
+    models: { get: () => model }, scars: { mark: note('scar'), clear() {} }, car: { scratch: note('scratch'), polish: note('polish') }, particles: { emit: note('emit') },
+    debris: { throw: note('throw') }, shadows: { cast: note('shadow'), clear() {} }, sound, camera: { direct: note('camera') }, refreshShadows: note('refresh'), random: () => .5,
+  })
+  let ticks = 0
+  const result = meet(kind, kmh, { ...options, each: (car, i) => {
+    if (!i) model.position.copy({ x: car.obstacles.near(0, 0, 200, [])[0].ax, y: 0, z: options.right ?? 0 })
+    const before = options.pure && JSON.stringify([car.loose, car.leaning, car.vx, car.contacts])
+    effects.observe(car)
+    if (++ticks % 2 === 0) effects.render(car, 1 / 60, 1)
+    if (options.pure) assert.equal(JSON.stringify([car.loose, car.leaning, car.vx, car.contacts]), before)
+    options.watch?.(car, model, i)
+  } })
+  return { ...result, model, scene, effects, calls }
+}
+const topOf = model => new THREE.Vector3(0, 1, 0).applyQuaternion(model.quaternion)
+
+test('a sign shows what became of it, and stands again for the next drive', () => {
+  let most = 0
+  const tap = stagePost('sign', 4, { seconds: 3, pure: true, watch: (_, model) => { most = Math.max(most, 1 - topOf(model).y) } })
+  assert.ok(most > 1e-5 && topOf(tap.model).y > .9999, 'it quivers and is still again')
+  assert.ok(tap.calls.tube && !tap.calls.scratch)
+  const lean = stagePost('sign', 22)
+  assert.ok(topOf(lean.model).x > .3, 'it leans away from the car')
+  const fold = stagePost('sign', 50, { plan: bitOf('sign', 'fold') })
+  assert.ok(topOf(fold.model).x > .8 && topOf(fold.model).y < .1 && fold.calls.scratch.length > 1)
+  const tear = stagePost('sign', 90, { plan: bitOf('sign', 'tear'), seconds: 9, pure: true })
+  assert.ok(Math.abs(topOf(tear.model).y) < .05 && tear.model.children.every(({ castShadow }) => castShadow))
+  const shear = stagePost('sign', 90, { plan: bitOf('sign', 'shear') })
+  assert.equal(shear.scene.children.length, 2, 'the plate has a model of its own')
+  assert.ok(stagePost('sign', 90, { plan: bitOf('sign', 'hook') }).calls.scrape.length > 60)
+  for (const { model, effects, scene } of [lean, fold, tear, shear]) {
+    effects.reset()
+    assert.ok(topOf(model).y > .99999 && model.position.y === 0 && scene.children.length === 1)
+    assert.ok(model.children.length === 5 && model.children.every(({ visible }) => visible))
+  }
 })

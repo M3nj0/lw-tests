@@ -105,7 +105,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const crack = gain(bed), thump = gain(bed), grind = gain(bed)
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
   const knock = gain(bed), thud = gain(bed), grate = gain(bed), screech = gain(bed)
-  const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), kerb = gain(bed), leaves = gain(bed)
+  const cobbles = gain(bed), crunch = gain(bed), turf = gain(bed), kerb = gain(bed), leaves = gain(bed), tube = gain(bed)
   const drag = gain(bed), fire = gain(bed), beep = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
@@ -227,6 +227,15 @@ export function createVoices(ctx: BaseAudioContext) {
   // Leaves and twigs whipping along the car: a dry rush.
   noise.connect(filter('bandpass', 2600, leaves))
   noise.connect(filter('highpass', 4200, leaves))
+  // A hollow steel pole: higher, longer partials than a panel has.
+  const pipe = [623, 1716, 3364].map((frequency, i) => {
+    const partial = ctx.createOscillator(), share = ctx.createGain()
+    partial.frequency.value = frequency
+    share.gain.value = [1, .6, .35][i]
+    partial.connect(share)
+    share.connect(tube)
+    return partial
+  })
   // The start signal: a clear note with its octave.
   const tones = [[1, 1], [2, .35]].map(([octave, level]) => {
     const tone = ctx.createOscillator(), share = ctx.createGain()
@@ -277,11 +286,11 @@ export function createVoices(ctx: BaseAudioContext) {
     again.connect(delay)
     delay.connect(wall)
   }
-  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...stone, weight, wander, ...tones]
+  const sources = [pulse, rumble, skip, noise, sub, crackle, ...sheet, ...stone, ...pipe, weight, wander, ...tones]
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, screech.gain, cobbles.gain, crunch.gain, turf.gain, kerb.gain, leaves.gain, ...tones.map(tone => tone.frequency),
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, knock.gain, thud.gain, grate.gain, screech.gain, cobbles.gain, crunch.gain, turf.gain, kerb.gain, leaves.gain, tube.gain, ...tones.map(tone => tone.frequency),
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
   let ringing: Required<BangLevels> & { at: number } = { at: -1, crack: 0, thump: 0, decay: 0, hold: 0 }
@@ -310,7 +319,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, screech, cobbles, crunch, turf, kerb, leaves, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, beep, knock, thud, grate, screech, cobbles, crunch, turf, kerb, leaves, tube, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       ringing.at = -1
@@ -415,6 +424,11 @@ export function createVoices(ctx: BaseAudioContext) {
       const at = Math.max(time, last)
       leaves.gain.setTargetAtTime(.32 * level, at, .012)
       leaves.gain.setTargetAtTime(0, at + .09, .09)
+    },
+    tube(level: number, time = ctx.currentTime) {
+      const at = Math.max(time, last)
+      tube.gain.setTargetAtTime(.2 * level, at, .001)
+      tube.gain.setTargetAtTime(0, at + .008, .1 + .16 * level)
     },
     // A tyre running over a kerb. Short and quiet, because it is no impact.
     kerb(level: number, time = ctx.currentTime) {
@@ -543,6 +557,9 @@ export function drivingSound(signal: AbortSignal) {
     },
     brush(level: number) {
       if (playing && context?.state === 'running') voices?.brush(level)
+    },
+    tube(level: number) {
+      if (playing && context?.state === 'running') voices?.tube(level)
     },
     kerb(level: number) {
       if (playing && context?.state === 'running') voices?.kerb(level)
