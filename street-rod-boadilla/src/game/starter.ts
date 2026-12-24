@@ -9,6 +9,12 @@ import type { Course } from './course.ts'
 // Seconds of driving until the jacket comes down and the clock starts.
 export const signalSeconds = 3
 
+// The beep that sounds between two moments of the drive: two to count in, a second apart, and the third with the jacket.
+export function startBeep(from: number, to: number) {
+  const falls = (time: number) => from < time - 1e-6 && to >= time - 1e-6
+  return falls(signalSeconds) ? 'go' : falls(signalSeconds - 1) || falls(signalSeconds - 2) ? 'ready' : undefined
+}
+
 // Metres to the right of the start point, so on the left end of the crossing, and her turn from the car towards the road.
 const across = -3.6
 const turned = 25 * Math.PI / 180

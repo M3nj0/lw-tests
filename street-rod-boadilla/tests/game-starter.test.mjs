@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
-import { createStarter, signalSeconds, startMoment } from '../src/game/starter.ts'
+import { createStarter, signalSeconds, startBeep, startMoment } from '../src/game/starter.ts'
 
 const course = { start: { point: [100, 50], direction: [1, 0] }, checkpoints: [], finish: { point: [200, 50], direction: [1, 0] } }
 const eye = new THREE.Vector3(90, 2.6, 50), car = new THREE.Vector3(96, 0, 50)
@@ -165,4 +165,15 @@ test('nothing is drawn or simulated once the camera is far away, and a reset bri
   assert.ok(starter.group.visible)
   starter.reset()
   assert.equal(starter.figure.group.rotation.y, starter.home)
+})
+
+test('two beeps count in and the third falls on the signal, once each', () => {
+  const heard = []
+  let time = 0
+  for (let i = 0; i < 1200; i++) {
+    const next = time + 1 / 120, beep = startBeep(time, next)
+    if (beep) heard.push([beep, Math.round(next * 100) / 100])
+    time = next
+  }
+  assert.deepEqual(heard, [['ready', 1], ['ready', 2], ['go', signalSeconds]])
 })

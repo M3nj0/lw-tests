@@ -25,7 +25,7 @@ import { raceMusic } from './race-music.ts'
 import { shiftIndicator } from './shift-indicator.ts'
 import { createSkidMarks } from './skid-marks.ts'
 import { drivingSound } from './sound.ts'
-import { createStarter, signalSeconds, type Act } from './starter.ts'
+import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
 import { capturePose, createDrivingCar, pullOut } from './vehicle.ts'
 
 const pulloutSeconds = 2.5
@@ -389,9 +389,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         requestShift(drive, gear)
         if (gear === selectedGear) selectedGear = drive.gear
       }
-      const waiting = drive.startedAt === undefined
+      const before = drive.activeTime
       stepDrive(course, drive, input, tickSeconds)
-      if (waiting && drive.startedAt !== undefined) sound.beep()
+      const beep = startBeep(before, drive.activeTime)
+      if (beep) sound.beep(beep)
       exhaust.observe(drive, tickSeconds)
       effects.observe(drive)
       marks.update(drive)

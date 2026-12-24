@@ -63,6 +63,9 @@ export function boomLevels(strength: number) {
     ring: 1.2 + over, duck: 1 - .75 * level, lull: .25 + .5 * over, second: over ? .55 + .3 * over : 0 }
 }
 
+// Two low notes count her in. The third is an octave higher and long: the jacket comes down and the clock starts.
+export const beepNotes = { ready: { pitch: 523.25, seconds: .35 }, go: { pitch: 1046.5, seconds: .95 } }
+
 // All sources run continuously. This also lets an OfflineAudioContext render the
 // exact same graph as the client, including fast changes between video frames.
 export function createVoices(ctx: BaseAudioContext) {
@@ -168,9 +171,9 @@ export function createVoices(ctx: BaseAudioContext) {
     return partial
   })
   // The start signal: a clear note with its octave.
-  const tones = [[1046.5, 1], [2093, .35]].map(([frequency, level]) => {
+  const tones = [[1, 1], [2, .35]].map(([octave, level]) => {
     const tone = ctx.createOscillator(), share = ctx.createGain()
-    tone.frequency.value = frequency
+    tone.frequency.value = beepNotes.go.pitch * octave
     share.gain.value = level
     tone.connect(share)
     share.connect(beep)
@@ -215,7 +218,7 @@ export function createVoices(ctx: BaseAudioContext) {
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain,
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain, beep.gain, ...tones.map(tone => tone.frequency),
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
   let ringing: Required<BangLevels> & { at: number } = { at: -1, crack: 0, thump: 0, decay: 0, hold: 0 }
@@ -336,11 +339,11 @@ export function createVoices(ctx: BaseAudioContext) {
       whistle.gain.setTargetAtTime(.12 * level, at, .02)
       whistle.gain.setTargetAtTime(0, at + 2.2, .3)
     },
-    // The jacket comes down and the clock starts.
-    beep(time = ctx.currentTime) {
-      const at = Math.max(time, last)
+    beep(kind: keyof typeof beepNotes, time = ctx.currentTime) {
+      const at = Math.max(time, last), { pitch, seconds } = beepNotes[kind]
+      tones.forEach((tone, i) => tone.frequency.setValueAtTime(pitch * (i + 1), at))
       beep.gain.setTargetAtTime(.3, at, .004)
-      beep.gain.setTargetAtTime(0, at + .42, .03)
+      beep.gain.setTargetAtTime(0, at + seconds, .03)
     },
     // A loose part touching the road.
     tick(level: number, time = ctx.currentTime) {
@@ -427,8 +430,8 @@ export function drivingSound(signal: AbortSignal) {
     tick(level: number) {
       if (playing && context?.state === 'running') voices?.tick(level)
     },
-    beep() {
-      if (playing && context?.state === 'running') voices?.beep()
+    beep(kind: keyof typeof beepNotes) {
+      if (playing && context?.state === 'running') voices?.beep(kind)
     },
     pop(strength: number) {
       if (playing && context?.state === 'running') voices?.pop(strength)
