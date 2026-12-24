@@ -2,7 +2,7 @@ import './failure-lab.css'
 import { combos, combosIn } from '../combos.ts'
 import { extras, extrasIn } from '../extras.ts'
 import type { Drive, Gear } from '../course.ts'
-import { kinds, tiers, zones, type Contact, type Kind, type Outcome, type Zone } from '../collision.ts'
+import { kinds, tiers, zones, type Contact, type Kind, type Outcome, type Side } from '../collision.ts'
 import { stageSpeeds } from './crash-stage.ts'
 import { surfaces, type SurfaceId } from '../surfaces.ts'
 import { stunts, type Stunt } from '../chassis.ts'
@@ -19,7 +19,7 @@ export type LabHost = {
   visitBollards(): void
   visitSurface(id: SurfaceId): void
   visitKerb(angle: number): void // degrees between the car and the kerb
-  impact(zone: Zone, kmh: number, plan?: number): void // plant a bollard and drive into it. `plan` forces its outcome
+  impact(zone: Side, kmh: number, plan?: number): void // plant a bollard and drive into it. `plan` forces its outcome
   vault(kmh: number): void // plant six bollards in a row and drive through them
   stunt(id: Stunt): void // hit a bollard and do this in the air
   tripKerb(kmh: number): void
@@ -190,7 +190,7 @@ ${[60, 100].map(kmh => `
         host.visitKerb(Number(button.dataset.angle))
         break
       case 'impact':
-        host.impact(button.dataset.zone as Zone, Number(button.dataset.kmh), Number(button.dataset.plan ?? 0))
+        host.impact(button.dataset.zone as Side, Number(button.dataset.kmh), Number(button.dataset.plan ?? 0))
         break
       case 'vault':
         host.vault(Number(button.dataset.kmh))

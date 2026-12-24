@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { outcomeOf, type Contact, type CrashTier, type Loose, type OutcomeId } from './collision.ts'
 import type { Drive } from './course.ts'
-import type { Scratch } from '../rally-car.ts'
+import { centre as carCentre, toCar, toWay, toWorld, type Place } from './chassis.ts'
+import type { Graze, Scratch } from '../rally-car.ts'
 import type { Beat } from './chase.ts'
 import type { Debris } from './debris.ts'
 import type { Particles } from './particles.ts'
@@ -54,6 +55,37 @@ export function scratchOf(contact: Contact, ahead: number, right: number, toAhea
     x: right, z: -ahead, normalX, normalZ, from: 0, to: end, low: Math.max(.16, high - height), high,
     spread: .1 + .13 * depth, depth, seed: seed % 997,
   }
+}
+
+// The same from the air, where the stone may lie on any side of the car and pass it in any direction.
+export function grazeOf(contact: Contact): Graze {
+  const { ahead, right, up, normalAhead, normalRight, normalUp, slideAhead, slideRight, slideUp, tier, sliding, seed } = contact
+  const { depth, height } = wounds[tier === 'tap' ? 'scrape' : tier]
+  const long = Math.max(.5 * height, Math.min(.8, .02 * sliding + .12)), lid = Math.abs(normalUp) > .7
+  return grazeAt(
+    // The paint ends at the belt line. What strikes the glass or its frame marks the panel below or the roof above.
+    right + long * slideRight, lid ? up : Math.min(up, .72), -ahead - long * slideAhead,
+    normalRight, normalUp, -normalAhead, slideRight, slideUp, -slideAhead, long, lid ? .08 + .2 * depth : .5 * height, depth, seed % 997)
+}
+
+function grazeAt(x: number, y: number, z: number, normalX: number, normalY: number, normalZ: number, slideX: number, slideY: number, slideZ: number,
+  long: number, wide: number, depth: number, seed: number): Graze {
+  // The lines run along the panel.
+  const inward = slideX * normalX + slideY * normalY + slideZ * normalZ
+  let wayX = slideX - inward * normalX, wayY = slideY - inward * normalY, wayZ = slideZ - inward * normalZ
+  const length = Math.hypot(wayX, wayY, wayZ)
+  if (length < .05) {
+    // A blow without a slide. Any direction along the panel will do.
+    const level = Math.hypot(normalX, normalZ)
+    wayX = level > .1 ? -normalZ / level : 1
+    wayY = 0
+    wayZ = level > .1 ? normalX / level : 0
+  } else {
+    wayX /= length
+    wayY /= length
+    wayZ /= length
+  }
+  return { x, y, z, normalX, normalY, normalZ, wayX, wayY, wayZ, long, wide, depth, seed }
 }
 
 export type CrashSound = {
@@ -114,7 +146,7 @@ const flights: Partial<Record<OutcomeId, Beat>> = {
 export function createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera, refreshShadows, random = Math.random }: {
   models: ReadonlyMap<number, THREE.Object3D>  // of the obstacles, by id
   scars: Pick<GroundScars, 'mark' | 'clear'>
-  car: { scratch(mark: Scratch): unknown; polish(): void }
+  car: { scratch(mark: Scratch | Graze): unknown; polish(): void }
   particles: Pick<Particles, 'emit'>
   debris: Pick<Debris, 'throw'>
   shadows: Pick<FallShadows, 'cast' | 'clear'>
@@ -127,7 +159,8 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
   const axis = new THREE.Vector3(), own = new THREE.Vector3(), step = new THREE.Quaternion(), centre = new THREE.Vector3()
   const smear = smears(), carPaint = new THREE.MeshLambertMaterial({ color: 0x13899b, side: THREE.DoubleSide })
   const streaks: THREE.Mesh[] = []
-  let seen = 0, lineAhead = 0, lineRight = 0
+  const place: Place = { x: 0, y: 0, z: 0 }, way: Place = { x: 0, y: 0, z: 0 }
+  let seen = 0, lineAhead = 0, lineRight = 0, slams = 0, rubbed = 0
 
   function take(id: number, half = .32) {
     let entry = moved.get(id)
@@ -165,12 +198,10 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
 
   // Everything that a blow throws about, wherever it lands on the car.
   function burst(drive: Drive, contact: Contact) {
-    const { ahead, right, normalAhead, normalRight, tier, top, closing, sliding } = contact
+    const { ahead, right, up, normalAhead, normalRight, normalUp, tier, closing, sliding } = contact
     const { knock, thud, clang, boom, bang, grate, beat, puffs, chips, sparks } = impacts[showOf(contact)]
     const cos = Math.cos(drive.heading), sin = Math.sin(drive.heading)
-    const x = drive.point[0] + ahead * cos - right * sin, z = drive.point[1] + ahead * sin + right * cos
-    const y = drive.bodyY + Math.max(.25, Math.min(.6, top - .1))
-    const outX = normalAhead * cos - normalRight * sin, outZ = normalAhead * sin + normalRight * cos
+    const { x, y, z } = toWorld(drive, right, up, -ahead, place), { x: outX, z: outZ } = toWay(drive, normalRight, normalUp, -normalAhead, way)
 
     // The gentlest touches only tick.
     const force = tier === 'tap' ? Math.max(.12, Math.min(1, closing / 1.4)) : tier === 'scrape' ? Math.max(.5, Math.min(1, (closing + .5 * sliding) / 3)) : 1
@@ -233,12 +264,12 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     rubble('graniteChip', Math.round(5 * force), body.x, body.y, body.z, .5 * body.vx, .5 * body.vz, 2, 1.6)
   }
 
-  function streak(drive: Drive, { obstacle, normalAhead, normalRight }: Contact) {
+  function streak(drive: Drive, { obstacle, normalAhead, normalRight, normalUp }: Contact) {
     const model = models.get(obstacle)
     if (!model || streaks.filter(({ parent }) => parent === model).length >= streaksPerModel) return
     // From the stone towards the car, as the stone sees it.
-    const cos = Math.cos(drive.heading), sin = Math.sin(drive.heading)
-    own.set(normalRight * sin - normalAhead * cos, 0, -normalAhead * sin - normalRight * cos).applyQuaternion(step.copy(model.quaternion).invert())
+    toWay(drive, normalRight, normalUp, -normalAhead, way)
+    own.set(-way.x, -way.y, -way.z).applyQuaternion(step.copy(model.quaternion).invert())
     const mesh = new THREE.Mesh(smear, carPaint)
     mesh.rotation.y = Math.atan2(own.x, own.z)
     model.add(mesh)
@@ -251,7 +282,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     streak(drive, contact)
     const { ahead, right, sliding } = contact
     // One tick is too short to see how far the stone slid, so a glancing blow leaves a line that grows with its speed.
-    car.scratch(scratchOf(contact, ahead, right, ahead, right, Math.min(1.1, .035 * sliding)))
+    car.scratch(contact.aloft ? grazeOf(contact) : scratchOf(contact, ahead, right, ahead, right, Math.min(1.1, .035 * sliding)))
     lineAhead = ahead
     lineRight = right
     const id = contact.obstacle, outcome = outcomeOf(contact)
@@ -275,6 +306,46 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
       if (flight) camera.direct(flight)
       scars.mark('hole', entry.position.x, entry.position.z, Math.atan2(body.vz, body.vx), 1 + .25 * Math.min(1, contact.closing / 40))
     }
+  }
+
+  // The road takes the paint off whatever lies on it: a patch for each blow, and one more for every bit of the slide.
+  function chafe(drive: Drive) {
+    const { flight } = drive
+    if (!flight.flying) {
+      slams = flight.slams
+      return
+    }
+    const struck = flight.slams !== slams && flight.slamY > .2
+    slams = flight.slams
+    rubbed += flight.rub / 120
+    if (!struck && rubbed < .5) return
+    const { x: downX, y: downY, z: downZ } = down(drive)
+    const pace = struck ? flight.slam : flight.rub
+    // The road passes the car the other way.
+    toCar(drive, flight.x - drive.vx, flight.y, flight.z - drive.vz, way)
+    const slideX = way.x, slideY = way.y - carCentre, slideZ = way.z
+    const seed = (drive.seed + flight.launches * 31 + flight.slams) % 997
+    const depth = Math.min(struck ? 1 : .62, struck ? .35 + .07 * pace : .3 + .02 * pace)
+    if (downY > .8) {
+      // On its roof the whole top lies on the road, and the lines run its full length.
+      car.scratch(grazeAt(0, 1.46, .5, 0, 1, 0, slideX, slideY, slideZ, 1.1, .72, Math.min(.55, depth), seed))
+      rubbed = 0
+      return
+    }
+    const x = struck ? flight.slamX : flight.rubX, y = struck ? flight.slamY : flight.rubY, z = struck ? flight.slamZ : flight.rubZ
+    // An edge marks each panel that meets at it and that looks at the road.
+    if (downY > .3) car.scratch(grazeAt(x, y, z, 0, 1, 0, slideX, slideY, slideZ, .45, .2, depth, seed))
+    if (Math.abs(downX) > .35) car.scratch(grazeAt(Math.sign(downX) * .88, Math.min(y, .62), z, Math.sign(downX), 0, 0, slideX, slideY, slideZ, .5, .3, depth, seed))
+    if (Math.abs(downZ) > .4) car.scratch(grazeAt(x, Math.min(y, .6), Math.sign(downZ) * 2, 0, 0, Math.sign(downZ), slideX, slideY, slideZ, .4, .25, depth, seed))
+    rubbed = 0
+  }
+
+  // The way down as the car sees it.
+  function down(drive: Drive) {
+    const { x, y, z } = drive.flight
+    toCar(drive, x, y - 1, z, place)
+    place.y -= carCentre
+    return place
   }
 
   function fly(entry: Moved, body: Loose, seconds: number, fraction: number) {
@@ -308,10 +379,11 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
   return {
     observe(drive: Drive) {
       idle = 0
+      chafe(drive)
       if (drive.contactCount === seen) {
         // A lasting contact draws its line as it goes.
         const contact = drive.contacts[drive.contacts.length - 1]
-        if (!contact || contact.tier === 'tap' || Math.hypot(contact.toAhead - lineAhead, contact.toRight - lineRight) < .06) return
+        if (!contact || contact.tier === 'tap' || contact.aloft || Math.hypot(contact.toAhead - lineAhead, contact.toRight - lineRight) < .06) return
         car.scratch(scratchOf(contact, lineAhead, lineRight, contact.toAhead, contact.toRight))
         lineAhead = contact.toAhead
         lineRight = contact.toRight
@@ -354,7 +426,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     },
     // Put everything back in its place for the next drive.
     reset() {
-      seen = 0
+      seen = slams = rubbed = 0
       if (grating) sound.grate(0)
       grating = false
       for (const { model, position, quaternion } of moved.values()) {

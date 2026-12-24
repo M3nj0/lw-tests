@@ -1,4 +1,4 @@
-import { footprint, type CrashTier, type Zone } from '../collision.ts'
+import { footprint, type CrashTier, type Side } from '../collision.ts'
 import type { Stunt } from '../chassis.ts'
 import type { TrackPoint } from '../../track.ts'
 
@@ -8,7 +8,7 @@ export const stageSpeeds: Record<CrashTier, number> = { tap: 4, scrape: 14, hit:
 const slide = 1.1
 
 // How the car has to move, and where a bollard has to stand in car space, for the car to hit it with a zone at a closing speed.
-export function stageImpact(zone: Zone, kmh: number, radius: number) {
+export function stageImpact(zone: Side, kmh: number, radius: number) {
   const closing = kmh / 3.6
   if (zone === 'left' || zone === 'right') {
     // The car slides sideways into the stone.
@@ -24,7 +24,7 @@ export function stageImpact(zone: Zone, kmh: number, radius: number) {
 }
 
 // A blow that sets each stunt off.
-export const stuntStages: Record<Stunt, { zone: Zone; kmh: number }> = {
+export const stuntStages: Record<Stunt, { zone: Side; kmh: number }> = {
   barrel: { zone: 'front-right', kmh: 130 }, flip: { zone: 'front', kmh: 140 }, corkscrew: { zone: 'front-left', kmh: 140 },
   side: { zone: 'front-right', kmh: 110 }, roof: { zone: 'front', kmh: 130 },
 }

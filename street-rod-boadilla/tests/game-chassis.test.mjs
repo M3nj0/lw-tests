@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { energyOf, stepFlight, stunts, takeOff, toWorld } from '../src/game/chassis.ts'
 import { createObstacles, kinds } from '../src/game/collision.ts'
+import { createCrashEffects } from '../src/game/crash-effects.ts'
 import { coastOut, createDrive, stepDrive } from '../src/game/course.ts'
 import { stageImpact, stageRow, stuntStages } from '../src/game/dev/crash-stage.ts'
 import { createTerrainMap, surfaceNumber } from '../src/game/surfaces.ts'
+import { createRallyCar } from '../src/rally-car.ts'
 
 const dt = 1 / 120
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
@@ -12,9 +14,9 @@ const coast = { throttle: false, brake: false, steer: 0 }
 const radius = .15
 const tear = kinds.bollard.outcomes.find(({ id }) => id === 'tear').bit
 
-function plant(places) {
+function plant(places, top = .64) {
   const obstacles = createObstacles()
-  for (const { ahead, right } of places) obstacles.add({ kind: 'bollard', at: [ahead, right], radius, base: 0, bottom: 0, top: .64 })
+  for (const { ahead, right } of places) obstacles.add({ kind: 'bollard', at: [ahead, right], radius, base: 0, bottom: 0, top })
   return obstacles
 }
 
@@ -258,5 +260,85 @@ test('each forced stunt does what its name says', () => {
     if (id === 'side') assert.ok(car.flight.asleep && Math.abs(upright(car)) < .5, name)
     if (id === 'roof') assert.ok(car.flight.asleep && upright(car) < -.9, name)
     assert.equal(car.flight.plan, undefined)
+  }
+})
+
+test('a car above a bollard clears it, and a lower one clips it with what hangs down', () => {
+  const over = (height, extra = {}) => {
+    const car = aloft({ height, kmh: 150, climb: .8, places: [{ ahead: 8, right: .2 }], ...extra })
+    run(car, .3)
+    return car
+  }
+  // The box starts .18 m above the tyres, and the stone is .64 m high.
+  assert.equal(over(.75).contactCount, 0)
+  const [floor] = over(.75, { climb: -1 }).contacts
+  assert.equal(floor.zone, 'floor')
+  assert.equal(floor.band, 'under')
+  const [roof] = over(2.45, { roll: Math.PI - .05, climb: -1.5 }).contacts
+  assert.equal(roof.zone, 'roof')
+  assert.ok(roof.up > 1.45 && roof.normalUp > .7)
+  // On its left side the right flank looks at the sky, and the left one meets the stone.
+  const [side] = over(1.85, { roll: Math.PI / 2, climb: -1, places: [{ ahead: 8, right: -.6 }] }).contacts
+  assert.equal(side.zone, 'left')
+  assert.ok(side.aloft && side.normalRight < -.7)
+})
+
+test('nothing jumps over a stone in the air, at any speed and attitude', () => {
+  for (let i = 0; i < 60; i++) {
+    const car = aloft({ height: .35, kmh: 220, roll: i / 60 * 2 * Math.PI, rollRate: 6, yawRate: i % 7 - 3, seed: i })
+    // A tall post, so that every pose has to meet it.
+    car.obstacles = plant([{ ahead: 12.3 + i * .031, right: 0 }], 3)
+    car.bodyY += car.flight.y < .9 ? .9 - car.flight.y : 0
+    car.flight.y = Math.max(car.flight.y, .9)
+    run(car, .35)
+    assert.ok(car.contactCount > 0, `${i}`)
+  }
+})
+
+// What the presentation paints on the real car while a drive runs.
+function painted(car, seconds) {
+  const model = createRallyCar(true), nothing = () => {}
+  const meshes = model.group.children.filter(child => child.geometry)
+  const clean = meshes.map(({ geometry }) => geometry.attributes.color.array.slice())
+  const effects = createCrashEffects({
+    models: new Map(), scars: { mark: nothing, clear: nothing }, particles: { emit: nothing }, debris: { throw: nothing }, shadows: { cast: nothing, clear: nothing },
+    sound: { knock: nothing, thud: nothing, grate: nothing, bang: nothing, clang: nothing, boom: nothing }, camera: { direct: nothing }, refreshShadows: nothing,
+    car: { scratch: mark => 'wayX' in mark ? model.graze(mark) : model.scratch(mark), polish: model.polish },
+  })
+  const marks = { roof: 0, left: 0, right: 0, under: 0 }
+  let half
+  const count = () => {
+    for (const side in marks) marks[side] = 0
+    meshes.forEach(({ geometry: { attributes: { color, position, normal } }, position: home }, m) => {
+      for (let i = 0; i < color.count; i++) {
+        if (color.array[3 * i] === clean[m][3 * i]) continue
+        const x = position.getX(i) + home.x, y = position.getY(i) + home.y
+        if (normal.getY(i) > .7 && y > 1.4) marks.roof++
+        else if (Math.abs(normal.getX(i)) > .5) marks[x < 0 ? 'left' : 'right']++
+      }
+    })
+    return marks.roof
+  }
+  run(car, seconds, i => {
+    effects.observe(car)
+    if (half === undefined && car.flight.rub > 1 && car.speed < 8) half = count()
+  })
+  count()
+  return { marks, half, meshes, clean, effects }
+}
+
+test('a slide on the roof scratches the roof, more the longer it goes, and leaves the flanks alone', () => {
+  const { marks, half, meshes, clean, effects } = painted(aloft({ height: 1.7, kmh: 90, roll: Math.PI }), 8)
+  assert.ok(marks.roof > 400 && half > 0 && marks.roof >= half, `${half}, ${marks.roof}`)
+  assert.ok(marks.left + marks.right < .2 * marks.roof, JSON.stringify(marks))
+  effects.reset()
+  meshes.forEach(({ geometry }, m) => assert.deepEqual(geometry.attributes.color.array, clean[m]))
+})
+
+test('a slide on one side scratches that side', () => {
+  for (const [name, roll] of [['left', Math.PI / 2], ['right', -Math.PI / 2]]) {
+    const { marks } = painted(aloft({ height: 1.1, kmh: 70, roll }), 6)
+    const other = name === 'left' ? 'right' : 'left'
+    assert.ok(marks[name] > 300 && marks[name] > 3 * marks[other], `${name}: ${JSON.stringify(marks)}`)
   }
 })

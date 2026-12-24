@@ -166,6 +166,10 @@ A rollover needs a cause, and the sideways speed decides how far it goes.
 
 The [failures of the engine](engine-failures.md) never see any of this, and a car on its roof keeps its healthy engine.
 
+### Hitting things from the air
+
+`fly` moves the box in steps of 10 cm at most, so nothing slips through at any speed. It finds the point on the box or on a wheel that is nearest to the obstacle, whatever way the car lies. A bollard is 0.64 m high and the body starts 0.18 m above the tyres, so a car whose tyres clear 0.5 m passes over it, unless a hanging wheel or a tail that hangs low catches it. The contact goes into the same list as any other, with `aloft`. Its zone and its height come from the point on the car: a hit from below is on the `floor`, and one on a car upside down on the `roof`.
+
 A car that crosses the finish in the air keeps flying, and `coastOut` brakes it to a stop once it is down. Its time does not change.
 
 ## Marks on the car
@@ -179,9 +183,13 @@ Every contact from a scrape up scratches the car where it happened. `scratchOf` 
 | `crash` | 0.48 m | Most of the paint is gone. |
 | `wreck` | 0.58 m | The same over a larger area. |
 
+A contact from the air leaves a patch on the side that it touched, the roof included. `grazeOf` lays its lines along the way the stone went. A blow on the glass marks the panel under it, because the glass keeps no scratches. The floor shows none.
+
+The road scratches too. Each slam of bodywork leaves a patch on the panels that meet at that corner, and a slide adds one every half metre, with the lines along the slide. On its roof the car rubs the paint off the whole top, a little less than from a hard blow. `chafe` does this from what the box reports, so the simulation knows nothing about paint.
+
 [car-paintwork.ts](../../src/car-paintwork.ts) draws the marks on the vertex colours of the body. The colour that shows is the paint, which scratches replace for good, darkened by the soot of an engine failure. `restore()` cleans the soot only, and `polish()` gives the paint back at the start of a new drive.
 
-The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangles of up to 7 cm by 3.5 cm. That adds 40,000 triangles and no draw call. The parked car does without them.
+The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangles of up to 7 cm by 3.5 cm. The roof, the bonnet and the wing at the back are cut a little coarser. That adds about 50,000 triangles and no draw call. The parked car does without them.
 
 ## Crash lab
 

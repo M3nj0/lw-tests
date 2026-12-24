@@ -9,8 +9,10 @@ export const generator = 'srb-crash-1'
 
 export type CrashTier = 'tap' | 'scrape' | 'hit' | 'crash' | 'wreck'
 export const tiers: readonly CrashTier[] = ['tap', 'scrape', 'hit', 'crash', 'wreck']
-export type Zone = 'front' | 'front-left' | 'front-right' | 'left' | 'right' | 'rear-left' | 'rear-right' | 'rear'
-export const zones: readonly Zone[] = ['front-left', 'front', 'front-right', 'left', 'right', 'rear-left', 'rear', 'rear-right']
+export type Side = 'front' | 'front-left' | 'front-right' | 'left' | 'right' | 'rear-left' | 'rear-right' | 'rear'
+// From the air it can also come down on something, or scrape along it upside down.
+export type Zone = Side | 'floor' | 'roof'
+export const zones: readonly Side[] = ['front-left', 'front', 'front-right', 'left', 'right', 'rear-left', 'rear', 'rear-right']
 export type HeightBand = 'under' | 'bumper' | 'body' | 'above'
 
 // The outline of the hatch seen from above, and the heights between which it can touch something.
@@ -170,8 +172,9 @@ export type Contact = {
   closing: number                         // m/s along the contact normal
   sliding: number                         // m/s along the surface of the car
   incidence: number                       // 0 head-on, 1 glancing
-  slideAhead: number; slideRight: number  // unit direction in which the obstacle moves past the car
-  normalAhead: number; normalRight: number // unit vector out of the car, towards the obstacle
+  slideAhead: number; slideRight: number; slideUp: number // unit direction in which the obstacle moves past the car
+  normalAhead: number; normalRight: number; normalUp: number // unit vector out of the car, towards the obstacle
+  aloft: boolean                          // the car was off its wheels
   tier: CrashTier
   outcome: number                         // bit of the obstacle's outcome
   seed: number                            // every fixed detail of the contact is a hash of it
@@ -208,7 +211,7 @@ export function crashTier(closing: number, sliding = 0): CrashTier {
   return kmh < 20 ? 'scrape' : kmh < 60 ? 'hit' : kmh < 120 ? 'crash' : 'wreck'
 }
 
-export function zoneAt(ahead: number, right: number): Zone {
+export function zoneAt(ahead: number, right: number): Side {
   const end = Math.abs(ahead) > .66 * footprint.length, side = Math.abs(right) > .6 * footprint.width
   const along = ahead > 0 ? 'front' : 'rear', across = right > 0 ? 'right' : 'left'
   // Whatever stands close to a side touches the front first and then the flank.
@@ -556,7 +559,8 @@ function record(car: Body, obstacle: Obstacle, at: Omit<Contact, 'serial' | 'obs
   const seed = (nextRandom(car) * 4294967296) >>> 0
   car.crashPlan = 0
   const contact: Contact = {
-    ...at, serial: ++car.contactCount, obstacle: obstacle.id, kind: obstacle.kind, toAhead: ahead, toRight: right, band: heightBand(bottom, top),
+    ...at, serial: ++car.contactCount, obstacle: obstacle.id, kind: obstacle.kind, toAhead: ahead, toRight: right,
+    band: at.zone === 'floor' ? 'under' : at.zone === 'roof' ? 'above' : heightBand(bottom, top),
     incidence: sliding / (Math.hypot(sliding, closing) || 1), outcome: (plan ?? drawn).bit, seed,
   }
   car.contacts.push(contact)
@@ -635,7 +639,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     contact = record(car, obstacle, {
       ahead, right, up: clamp(top - .1, .25, .6), zone: zoneAt(ahead, right), bottom: lift + obstacle.bottom, top, closing, sliding,
       slideAhead: -(slideX * cos + slideZ * sin) / pace, slideRight: -(slideZ * cos - slideX * sin) / pace,
-      normalAhead, normalRight, tier,
+      slideUp: 0, normalAhead, normalRight, normalUp: 0, aloft: false, tier,
     })
   }
   const done = again ? 'hold' : outcomeOf(contact)
@@ -793,8 +797,8 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
     const bottom = Math.max(Math.min(low.y, high.y) - reach, y - .35), top = Math.min(Math.max(low.y, high.y) + reach, y + .35)
     toCarWay(car, slideX, slideY, slideZ)
     const contact = record(car, obstacle, {
-      ahead, right: x, up: y, zone: zoneAt(ahead, x), bottom, top, closing, sliding,
-      slideAhead: aside.z / pace, slideRight: -aside.x / pace, normalAhead: -oz, normalRight: ox, tier,
+      ahead, right: x, up: y, zone: oy > .7 ? 'roof' : oy < -.7 ? 'floor' : zoneAt(ahead, x), bottom, top, closing, sliding,
+      slideAhead: aside.z / pace, slideRight: -aside.x / pace, slideUp: -aside.y / pace, normalAhead: -oz, normalRight: ox, normalUp: oy, aloft: true, tier,
     })
     done = outcomeOf(contact)
     seed = contact.seed

@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paintwork, refine } from './car-paintwork.ts'
 
-export type { Scratch, SootArea } from './car-paintwork.ts'
+export type { Graze, Scratch, SootArea } from './car-paintwork.ts'
 
 const radius = .34
 const paint = 0x13899b, highlight = 0x35afb7, cream = 0xffedc4, gold = 0xffa634
@@ -225,14 +225,14 @@ function engineBlock() {
 }
 
 // Local forward is -Z. Steering is yaw in radians, positive to the driver's left.
-// `fine` cuts the lower bodywork finely, so that it can show scratches.
+// `fine` cuts the lower bodywork and the tops finely, so that it can show scratches.
 export function createRallyCar(fine = false) {
   const group = new THREE.Group()
   group.name = 'Rally hatch'
   const shell = body(), pipes = exhausts(), muffler = silencer()
   pipes.add(muffler)
   const bonnet = bonnetPanel(), engine = engineBlock(), rearBumper = rearBumperBar()
-  if (fine) for (const mesh of [shell, rearBumper]) mesh.geometry = refine(mesh.geometry, mesh.position)
+  if (fine) for (const mesh of [shell, bonnet, rearBumper]) mesh.geometry = refine(mesh.geometry, mesh.position)
   group.add(shell, pipes, bonnet, engine, rearBumper)
   const tyre = wheel()
   const wheels = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => {

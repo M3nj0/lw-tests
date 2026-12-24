@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createRallyCar, tailpipes, type Scratch, type SootArea } from '../rally-car.ts'
+import { createRallyCar, tailpipes, type Graze, type Scratch, type SootArea } from '../rally-car.ts'
 import type { TrackPoint } from '../track.ts'
 import { angleBetween } from './chase.ts'
 import type { Drive } from './course.ts'
@@ -155,9 +155,10 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   // Scratches outlast a repair of the engine. Only polish() takes them off.
-  function scratch(mark: Scratch) {
+  function scratch(mark: Scratch | Graze) {
     // A bumper lying on the road is no longer part of the car.
-    return car.scratch(mark, mesh => mesh.parent === car.group)
+    const attached = (mesh: THREE.Object3D) => mesh.parent === car.group
+    return 'wayX' in mark ? car.graze(mark, attached) : car.scratch(mark, attached)
   }
 
   // Put the engine that comes back on the roof, askew.

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { footprint, type Obstacle } from '../collision.ts'
+import { toWay, toWorld, type Place } from '../chassis.ts'
 import type { Drive } from '../course.ts'
 
 const sides = 16
@@ -19,6 +20,7 @@ export function createColliderView(ground: (x: number, z: number) => number) {
   lines.visible = false
   const found: Obstacle[] = []
   const green = new THREE.Color(0x40ff70), white = new THREE.Color(0xffffff), red = new THREE.Color(0xff3020)
+  const spots: Place[] = Array.from({ length: 8 }, () => ({ x: 0, y: 0, z: 0 })), here: Place = { x: 0, y: 0, z: 0 }, there: Place = { x: 0, y: 0, z: 0 }, way: Place = { x: 0, y: 0, z: 0 }
   let count = 0
 
   function line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, color: THREE.Color) {
@@ -45,24 +47,23 @@ export function createColliderView(ground: (x: number, z: number) => number) {
     update(drive: Drive) {
       if (!lines.visible) return
       count = 0
-      const { point: [x, z], heading, bodyY } = drive
-      const cos = Math.cos(heading), sin = Math.sin(heading)
-      const at = (ahead: number, right: number) => [x + ahead * cos - right * sin, z + ahead * sin + right * cos] as const
+      const { point: [x, z] } = drive
       found.length = 0
       for (const obstacle of drive.obstacles.near(x, z, 40, found)) obstacleLines(obstacle)
       const { length, width, bottom, top } = footprint
-      const corners = [at(length, -width), at(length, width), at(-length, width), at(-length, -width)]
-      for (const y of [bodyY + bottom, bodyY + top]) corners.forEach(([cx, cz], i) => {
-        const [nx, nz] = corners[(i + 1) % 4]
-        line(cx, y, cz, nx, y, nz, white)
+      spots.forEach((spot, i) => toWorld(drive, i % 4 === 0 || i % 4 === 3 ? -width : width, i < 4 ? bottom : top, i % 4 < 2 ? -length : length, spot))
+      spots.forEach((a, i) => {
+        const b = spots[i % 4 === 3 ? i - 3 : i + 1]
+        line(a.x, a.y, a.z, b.x, b.y, b.z, white)
       })
       const contact = drive.contacts[drive.contacts.length - 1]
       if (contact) {
-        const { ahead, right, toAhead, toRight, normalAhead, normalRight } = contact
-        const y = bodyY + .5, [px, pz] = at(ahead, right), [qx, qz] = at(toAhead, toRight)
-        const [ex, ez] = at(ahead + normalAhead, right + normalRight)
-        line(px, y, pz, ex, y, ez, red)
-        line(px, y, pz, qx, y, qz, red)
+        const { ahead, right, up, toAhead, toRight, normalAhead, normalRight, normalUp } = contact
+        const { x: px, y, z: pz } = toWorld(drive, right, up, -ahead, here)
+        toWorld(drive, toRight, up, -toAhead, there)
+        toWay(drive, normalRight, normalUp, -normalAhead, way)
+        line(px, y, pz, px + way.x, y + way.y, pz + way.z, red)
+        line(px, y, pz, there.x, there.y, there.z, red)
         line(px, ground(px, pz), pz, px, y + 1, pz, red)
       }
       geometry.setDrawRange(0, count)
