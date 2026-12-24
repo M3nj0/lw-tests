@@ -113,3 +113,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Trim the rollovers](2026-12-24-trimmed-rollovers.md)
 - [Add temporary options to the driving lab](2026-12-24-lab-options.md)
 - [Tune suspension travel and damping](2026-12-24-suspension-travel.md)
+- [Make the walls solid](2026-12-24-solid-walls.md)

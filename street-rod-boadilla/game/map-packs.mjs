@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { posix, relative, resolve, sep } from 'node:path'
 import { streetBands } from '../src/editor/corridor-catalog.ts'
+import { createTrack } from '../src/track.ts'
+import { centreline, tilesAlong } from '../src/game/walls.ts'
 import { isAssetPath, manifestPayload, mapSchema, packPath, packUrlPattern, parseMapManifest } from '../src/game/map-manifest.ts'
 
 const packSize = 32
-const runtimeDirectories = ['map-details', 'trees', 'tracks']
+const runtimeDirectories = ['map-details', 'trees', 'tracks', 'buildings']
 const immutable = 'public, max-age=31536000, immutable'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -24,15 +26,18 @@ async function indexedPaths(root, directory, ids, extension) {
 export async function buildMapPacks(publicRoot) {
   const read = path => readFile(resolve(publicRoot, path))
   const json = async path => JSON.parse(await read(path))
-  const [detail, trees, tracks] = await Promise.all([
+  const [detail, trees, tracks, built] = await Promise.all([
     json('map-details/index.json'),
     json('trees/index.json'),
     json('tracks/index.json'),
+    json('buildings/index.json'),
   ])
   const trackIds = Array.isArray(tracks.tracks) && tracks.tracks.map(track => track.id)
   if (!trackIds || !trackIds.includes(tracks.active) || trackIds.some(id => typeof id !== 'string' || !/^[a-z0-9-]+$/.test(id))) {
     throw new Error('Invalid game track index')
   }
+  // The outlines of the houses along the tracks, which make them solid.
+  const near = new Set((await Promise.all(trackIds.map(async id => tilesAlong(centreline(createTrack(await json(`tracks/${id}.json`)).legs))))).flat())
   const paths = [
     'map-details/index.json', 'map-details/elevations.bin', 'map-details/lighting.json',
     'map-details/overview.webp', 'map-details/sky.webp', 'map-details/water.webp', 'map-details/tree-canopy.png',
@@ -40,7 +45,8 @@ export async function buildMapPacks(publicRoot) {
     ...streetBands.flatMap(([id]) => [
       `map-details/corridors/${id}-surfaces.json`, `map-details/corridors/${id}-frontage.json`,
     ]),
-    'trees/index.json', 'tracks/index.json', ...trackIds.map(id => `tracks/${id}.json`),
+    'trees/index.json', 'tracks/index.json', 'buildings/index.json', ...trackIds.map(id => `tracks/${id}.json`),
+    ...built.filter(id => near.has(id)).map(id => `buildings/${id}.json`),
     ...(await Promise.all([
       indexedPaths(publicRoot, 'map-details/terrain', detail.terrain, '.webp'),
       indexedPaths(publicRoot, 'map-details/objects', detail.objects, '.glb.gz'),

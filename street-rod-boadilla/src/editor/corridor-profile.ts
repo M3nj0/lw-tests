@@ -3,6 +3,17 @@ import type { Point } from './roads.ts'
 // Metres across a kerb and above the ground on both sides of it.
 export const kerbSize = { width: .21, height: .105 }
 export type Kerb = readonly [Point, Point]
+// The outer outline of a part of a building, for whatever must not pass through it. Heights are those of the map.
+export type Footprint = {
+  building: string
+  ring: Point[]
+  bottom: number; top: number
+  front: number                           // metres that the drawn face stands out from the outline
+  plinth: { top: number; front: number }  // and the same for its foot
+  color: string
+}
+// A low wall that the corridors draw between two points, with its height above the ground.
+export type Barrier = { kind: 'wall' | 'parapet'; from: Point; to: Point; width: number; height: number }
 export type Elevation = (x: number, z: number) => number
 export type RoadVertex = { point: Point; width: number; street?: string | null }
 export type BridgeSurvey = {

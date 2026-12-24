@@ -1,4 +1,4 @@
-import { footprint, type CrashTier, type Side } from '../collision.ts'
+import { footprint, type CrashTier, type LineOfSight, type Obstacle, type Side } from '../collision.ts'
 import type { Stunt } from '../chassis.ts'
 import type { TrackPoint } from '../../track.ts'
 
@@ -43,4 +43,48 @@ export function approach(legs: readonly { lengthMeters: number; sample(distance:
     const { point: [x, z] } = leg.sample(along)
     if (bollards.some(({ point }) => Math.hypot(point[0] - x, point[1] - z) < 8)) return leg.sample(Math.max(0, along - before))
   }
+}
+
+// Angles in degrees and speeds in km/h of the grid of hits on a wall.
+export const wallAngles = [5, 15, 30, 60, 90] as const, wallSpeeds = [30, 60, 100, 160] as const
+
+export type Face = { from: TrackPoint; way: TrackPoint; out: TrackPoint; long: number } // unit vectors along a wall and out of it
+type Terrain = { surfaceAt(x: number, z: number): number }
+
+// The longest wall of its kind near the track with firm, open ground in front of it, seen from the side of the road.
+export function openWall(walls: readonly Obstacle[], terrain: Terrain, road: readonly TrackPoint[], sight: LineOfSight, near: TrackPoint, deep = 13): Face | undefined {
+  let best: Face | undefined, most = -Infinity
+  for (const { ax, az, bx, bz } of walls) {
+    const dx = bx - ax, dz = bz - az, long = Math.hypot(dx, dz), mx = (ax + bx) / 2, mz = (az + bz) / 2
+    if (long < 3 || !road.some(([x, z]) => Math.hypot(x - mx, z - mz) < 30)) continue
+    const score = Math.min(long, 30) - .02 * Math.hypot(mx - near[0], mz - near[1])
+    if (score <= most) continue
+    for (const side of [1, -1]) {
+      const way: TrackPoint = [side * dx / long, side * dz / long], out: TrackPoint = [-way[1], way[0]], from: TrackPoint = side > 0 ? [ax, az] : [bx, bz]
+      // The way in, and the length of the wall itself, with room for the car.
+      const at = (along: number, away: number): [number, number, number] => [from[0] + along * way[0] + away * out[0], 0, from[1] + along * way[1] + away * out[1]]
+      let clear = [.7, 2.4].every(away => sight(...at(-14, away), ...at(long + 6, away)) === 1) && sight(...at(-14, 5), ...at(2, .7)) === 1
+      for (let along = 1; along < long && clear; along += 2) {
+        const x = from[0] + along * way[0], z = from[1] + along * way[1]
+        for (let away = 4; away <= deep && clear; away += 3) clear = [1, 2, 3].includes(terrain.surfaceAt(x + away * out[0], z + away * out[1]))
+        clear &&= sight(x + .6 * out[0], 0, z + .6 * out[1], x + deep * out[0], 0, z + deep * out[1]) === 1
+      }
+      if (!clear) continue
+      most = score
+      best = { from, way, out, long }
+      break
+    }
+  }
+  return best
+}
+
+// Where the car has to start, and which way it has to go, to meet a wall at an angle after a moment of driving.
+export function stageWall({ from, way, out, long }: Face, degrees: number, kmh: number, radius: number, lead = .3) {
+  const angle = degrees * Math.PI / 180, sin = Math.sin(angle), cos = Math.cos(angle), run = Math.max(1, kmh / 3.6 * lead)
+  // At a flat angle it needs the length of the wall ahead of it.
+  const at = long * (degrees > 45 ? .5 : .25)
+  const direction: TrackPoint = [cos * way[0] - sin * out[0], cos * way[1] - sin * out[1]]
+  const away = footprint.length * sin + footprint.width * cos + radius + run * sin
+  const back = at - run * cos - footprint.length * cos
+  return { point: [from[0] + back * way[0] + away * out[0], from[1] + back * way[1] + away * out[1]] as TrackPoint, direction }
 }

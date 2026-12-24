@@ -390,7 +390,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const bendRate = pathRate * grip
   car.yawRate += (noseRate + correction - car.yawRate) * grip * (1 - Math.exp(-dt * answer / .055))
   // A car that another blast throws up in mid-slide, or that something solid spins, has no grip to stop its spin. Stop it before it travels backwards.
-  if ((car.failures & bit.broadside || car.contactCount) && car.yawRate * sideslip < 0) car.yawRate *= 1 - clamp((Math.abs(sideslip) - 1.1) / .3) * (1 - grip)
+  if ((car.failures & bit.broadside || car.contactCount && !car.stun) && car.yawRate * sideslip < 0) car.yawRate *= 1 - clamp((Math.abs(sideslip) - 1.1) / .3) * (1 - grip)
   const lateral = sign * speed * bendRate
   const drag = .47 * speed * speed / mass
   const [fl, fr, rl, rr] = car.wheels

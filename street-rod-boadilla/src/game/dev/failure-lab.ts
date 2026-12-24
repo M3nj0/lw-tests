@@ -3,10 +3,12 @@ import { combos, combosIn } from '../combos.ts'
 import { extras, extrasIn } from '../extras.ts'
 import type { Drive, Gear } from '../course.ts'
 import { kinds, tiers, zones, type Contact, type Kind, type Outcome, type Side } from '../collision.ts'
-import { stageSpeeds } from './crash-stage.ts'
+import { stageSpeeds, wallAngles, wallSpeeds } from './crash-stage.ts'
 import { surfaces, type SurfaceId } from '../surfaces.ts'
 import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
+
+export type WallKind = 'wall' | 'parapet'
 
 export type LabHost = {
   drive(): Drive
@@ -23,6 +25,8 @@ export type LabHost = {
   vault(kmh: number): void // plant six bollards in a row and drive through them
   stunt(id: Stunt): void // hit a bollard and do this in the air
   tripKerb(kmh: number): void
+  visitWall(kind: WallKind): void
+  hitWall(kind: WallKind, angle: number, kmh: number, plan?: number): void // drive into the nearest one at an angle. `plan` forces its outcome
   rightCar(): void
   showColliders(on: boolean): void
   openOptions(): void
@@ -90,6 +94,12 @@ ${[70, 100].map(kmh => `
           <button type="button" data-lab="trip" data-kmh="${kmh}">Side trip on a kerb at ${kmh}</button>`).join('')}${stunts.map(id => `
           <button type="button" data-lab="stunt" data-stunt="${id}">${stuntNames[id]}</button>`).join('')}
           <button type="button" data-lab="right">Put the car back on its wheels</button>
+        </div>
+        <button type="button" data-lab="walls" data-kind="wall">Go to a wall</button>
+        <button type="button" data-lab="walls" data-kind="parapet">Go to the bridge parapet</button>
+        <div class="srb-failure-lab-crashes" title="Angle to the wall, and km/h"><span></span>${wallSpeeds.map(kmh => `<span>${kmh}</span>`).join('')}<span></span>${wallAngles.map(angle => `
+          <span>${angle}°</span>${wallSpeeds.map(kmh => `<button type="button" data-lab="wall" data-kind="wall" data-angle="${angle}" data-kmh="${kmh}"
+            title="${angle}° at ${kmh}">${kmh}</button>`).join('')}<span></span>`).join('')}
         </div>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
@@ -199,6 +209,12 @@ ${[70, 100].map(kmh => `
         break
       case 'trip':
         host.tripKerb(Number(button.dataset.kmh))
+        break
+      case 'walls':
+        host.visitWall(button.dataset.kind as WallKind)
+        break
+      case 'wall':
+        host.hitWall(button.dataset.kind as WallKind, Number(button.dataset.angle), Number(button.dataset.kmh), Number(button.dataset.plan ?? 0))
         break
       case 'stunt':
         host.stunt(button.dataset.stunt as Stunt)

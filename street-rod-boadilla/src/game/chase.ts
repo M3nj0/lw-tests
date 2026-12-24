@@ -1,4 +1,5 @@
 import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
+import type { LineOfSight } from './collision.ts'
 
 export function introOrbit() {
   const duration = 5.8
@@ -115,9 +116,11 @@ const plain = { push: 0, rise: 0, slide: 0, yaw: 0, roll: 0, look: 0, fov: 0, pa
 // A car off its wheels, for the camera: from the road under its tyres to the point it turns about, and how high it is.
 export type Aloft = { flying: boolean; x: number; y: number; z: number; altitude: number }
 
-export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: number) => number) {
+export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: number) => number, sight?: LineOfSight) {
   let heading = 0, speed = 0
   let baseY: number | undefined
+  // The share of its distance that the walls leave the camera.
+  let room = 1
   // How far the camera has gone over to a car in the air, 0 to 1, and how high it follows it.
   let air = 0, high = 0
   const director = cameraDirector()
@@ -134,6 +137,7 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       speed = 0
       baseY = undefined
       air = high = 0
+      room = 1
       director.clear()
       lens(60)
     },
@@ -176,8 +180,14 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
           break
         }
       }
-      const x = px - backX * radius - backZ * move.slide
-      const z = pz - backZ * radius + backX * move.slide
+      if (sight) {
+        // A wall between the car and the eye pushes the eye in at once. It backs off again slowly, so a corner that flits past does not pump the picture.
+        const clear = sight(px, baseY + 1.2, pz, px - backX * radius - backZ * move.slide, y, pz - backZ * radius + backX * move.slide)
+        room = clear < room ? clear : Math.min(clear, MathUtils.damp(room, 1, 2.5, seconds))
+        radius = Math.max(1.2, radius * room)
+      }
+      const x = px - backX * radius - backZ * move.slide * room
+      const z = pz - backZ * radius + backX * move.slide * room
       const floor = ground(x, z)
       camera.position.set(x, Number.isFinite(floor) ? Math.max(floor + .85, y) : y, z)
       camera.lookAt(px + dx * ahead, baseY + .87 + move.look, pz + dz * ahead)

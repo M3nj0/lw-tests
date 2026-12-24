@@ -2,7 +2,7 @@
 
 The car collides with the obstacles that the map declares. [collision.ts](../../src/game/collision.ts) finds the contact, names it, draws what the obstacle does and pushes the car. It is part of the simulation: it runs on the 120 Hz drive tick, reads no clock and no `Math.random`, and does not import three.js. No physics library is involved.
 
-The granite bollards are the first kind of obstacle. The map has 23 of them on the palace approach and 13 on San Babilés, away from the track.
+Granite bollards, the walls of the buildings and low walls are obstacles. The map has 23 bollards on the palace approach and 13 on San Babilés, away from the track. [Walls](#walls) stop the car, turn it or throw it off.
 
 A crash never ends, scores or penalises the run. Crashes and [engine failures](engine-failures.md) are separate systems. Neither sets off, feeds or changes the other.
 
@@ -17,6 +17,39 @@ The tick asks the grid for the cells around the car and looks at nothing else. T
 The car is an oriented rectangle of 4.10 by 1.82 m, the outline of the bumpers and the wheel arches. Its lowest and highest points are 0.18 and 1.5 m above the wheels. An obstacle outside that band does not touch it, so a car in the air can pass over a bollard.
 
 At 220 km/h the car covers 0.51 m in a tick, more than the width of a bollard. `sweep` therefore follows the motion of the tick. From the gap between both shapes and the highest speed of any point of the car, it computes how far it can advance without a collision, and repeats until they touch or the tick ends. Up to four contacts are resolved in one tick, and the car then covers the rest of its motion.
+
+## Walls
+
+[walls.ts](../../src/game/walls.ts) turns the map into walls when the game loads.
+
+| What | Kind | Where it comes from |
+| --- | --- | --- |
+| The rebuilt blocks and frontages | `wall` | [corridor-frontage.ts](../../src/editor/corridor-frontage.ts) hands over the outline of every part it draws, with the height and the distance of the drawn face. |
+| The exported buildings within 80 m of the track | `wall` | The [cadastral tiles](../../public/buildings/index.json), from which their meshes were made. The game loads the seven tiles along the track. |
+| The masonry walls and the gate posts of the garden | `wall` | [corridor-mesh.ts](../../src/editor/corridor-mesh.ts), 1.3 and 1.41 m high. |
+| The bridge parapets, the garden boundary and the brick walls of San Babilés | `parapet` | The same file, 0.84, 0.96 and 0.45 m high. |
+
+An edge that stands against another part or another house is left out. A building that stands on the centreline of the track would be wrong data, so it is left out and the development build logs it. There is none today. Walls reach 6 m above the roof, because the ground under a house would let a car fall into it. Buildings further away, the wooden footbridge and garden plots are not solid.
+
+All the walls of a building share a `run`. As long as the car touches the same run, and the wall does not turn away by more than about 25°, it is one contact.
+
+At the contact the velocity splits into the part into the wall and the part along it.
+
+- The wall gives back 10% of the part into it, and up to 20% more when the car only nudges it.
+- A hard blow at less than 45° gives back up to 25% more, because a corner of the car deflects where a flat nose crushes. That makes the car bounce off.
+- Rubbing takes 35% of the push into the wall from the speed along it. A brush at a flat angle therefore costs little.
+- A corner turns the car with half its lever, so the blow throws the whole car off and not only its nose. The tail comes round and often hits the wall as well.
+- A flank or a nose that lies nearly flat against the wall takes the push along its whole length. Without that, the car would rattle along the wall.
+- From 11 km/h into the wall the tyres hardly hold for up to 1.1 s, `stun` on the drive. The car slides, spins or rolls back until they catch it, whatever way it points.
+
+| Angle, at 100 km/h | What happens |
+| --- | --- |
+| 5 to 15° | The car scrapes, turns parallel and keeps 90% of its speed. The driver can steer away. |
+| 30° | It bounces off at about 70 km/h, the tail swings out and it crosses the road. |
+| 45° | It leaves at 45 km/h, broadside. |
+| 60° and more | It stops and rolls back a metre or two. |
+
+The chase camera looks for walls between it and the car, and moves in front of them.
 
 ## The contact record
 
@@ -33,6 +66,9 @@ Every touch adds a `Contact` to `contacts` on the drive, up to the last 200. Con
 | `slideAhead`, `slideRight` | The direction in which the obstacle moves past the car. |
 | `normalAhead`, `normalRight` | The direction out of the car, towards the obstacle. |
 | `tier` | How hard it was, below. |
+| `faceX`, `faceZ`, `x`, `z` | The way out of the obstacle and the place where the car touches it now, on the map. |
+| `rubbed`, `pressed` | How far the car has rubbed along it, in metres, and what that took from its speed, in m/s. |
+| `spanFrom`, `spanTo` | The part of the flank that has lain against it, in metres ahead of the centre. |
 | `outcome`, `seed` | What the obstacle did, and the number behind every fixed detail of the contact. |
 
 | Tier | Closing speed |
@@ -204,4 +240,4 @@ The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangle
 
 ## Crash lab
 
-The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 70 and 100, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
+The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. **Go to a wall** and **Go to the bridge parapet** put the car in front of one, and a table drives it into the wall at 5 to 90° and 30 to 160 km/h. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 70 and 100, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.

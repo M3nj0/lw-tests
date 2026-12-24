@@ -251,7 +251,8 @@ test('production packs reconstruct every indexed file, including gzipped self-co
     assert.ok(paths.has(`map-details/corridors/repair-2-${sector}-surfaces.json`))
     assert.ok(paths.has(`map-details/corridors/repair-2-${sector}-frontage.json`))
   }
-  assert.equal(paths.size, 1131)
+  assert.equal(paths.size, 1139)
+  assert.ok(paths.has('buildings/1_-1.json'))
   assert.ok(paths.has('tracks/index.json'))
   assert.ok(paths.has('tracks/track-1-v1-draft.json'))
   assert.ok(![...paths].some(path => path.startsWith('geo/')))

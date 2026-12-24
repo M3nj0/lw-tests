@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createJunctionFixtures, createRoundaboutFurniture, type Bollard, type FixtureAnimation } from './corridor-furniture.ts'
-import { bridgeCoordinates, correctedRoadElevation, kerbSize, type CorridorSurvey, type Elevation, type Kerb, type RoadVertex } from './corridor-profile.ts'
+import { bridgeCoordinates, correctedRoadElevation, kerbSize, type Barrier, type CorridorSurvey, type Elevation, type Kerb, type RoadVertex } from './corridor-profile.ts'
 import { applyCorridorSurfaceLayers, remainingKerbSpans, type CorridorSurfaceLayer, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createPavementMaterial } from './pavement.ts'
 import type { Point } from './roads.ts'
@@ -214,7 +214,7 @@ function roadMarkings(polygons: Point[][], ground: Elevation, color = 0xeee9da) 
   return markings
 }
 
-export function createStreetDetails(name: string, surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[], kerbs?: Kerb[]) {
+export function createStreetDetails(name: string, surfaces: CorridorSurfaces, ground: Elevation, animations?: FixtureAnimation[], bollards?: Omit<Bollard, 'corridor'>[], kerbs?: Kerb[], barriers?: Barrier[]) {
   const group = new THREE.Group()
   group.name = name + ' street details'
   group.add(roadMarkings(surfaces.paint, ground), createJunctionFixtures(surfaces, ground, animations, bollards))
@@ -229,7 +229,10 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
   if (surfaces.brickWalls?.length) {
     const brick = lit(0xc78665, brickTexture())
     for (const run of surfaces.brickWalls) {
-      for (const [a, b] of segments(run)) wall(batch, brick, a, b, .26, ground, .45)
+      for (const [a, b] of segments(run)) {
+        wall(batch, brick, a, b, .26, ground, .45)
+        barriers?.push({ kind: 'parapet', from: a, to: b, width: .26, height: .45 })
+      }
     }
   }
   const roundabout = surfaces.flagRoundabout?.kerb
@@ -260,7 +263,7 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
   return group
 }
 
-export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, surfaces: CorridorSurfaces, streetSurface: CorridorSurfaceLayer, kerbClearings: Point[][], kerbs?: Kerb[]) {
+export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, surfaces: CorridorSurfaces, streetSurface: CorridorSurfaceLayer, kerbClearings: Point[][], kerbs?: Kerb[], barriers?: Barrier[]) {
   const group = new THREE.Group()
   group.name = 'Nacedero streets and bridge'
   const batch = new CorridorMeshes()
@@ -314,6 +317,7 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
     [809, 119], [825, 137], [893, 90], garden(21, 11.6), garden(15.7, 11.6)])) {
     const n = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / 2)
     const p = (i: number): Point => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]
+    barriers?.push({ kind: 'parapet', from: a, to: b, width: .57, height: .96 })
     for (let i = 0; i < n; i++) {
       wall(batch, masonry, p(i), p(i + 1), .57, ground, .47)
       wall(batch, hedge, p(i), p(i + 1), .49, ground, .96 + .045 * Math.sin(i))
@@ -321,6 +325,7 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
   }
   for (const t of [12.7, 15.7]) {
     wall(batch, masonry, garden(t - .21, 11.6), garden(t + .21, 11.6), .65, ground, 1.32)
+    barriers?.push({ kind: 'wall', from: garden(t - .1, 11.6), to: garden(t + .1, 11.6), width: .65, height: 1.41 })
     wall(batch, stoneCap, garden(t - .26, 11.6), garden(t + .26, 11.6), .75, (x, z) => ground(x, z) + 1.32, .09)
   }
   for (let depth = 9.2; depth < 14.2; depth++) {
@@ -361,6 +366,7 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
     const a = frame.point(-1.6, verge)
     const b = frame.point(frame.length + 1.6, verge)
     wall(batch, masonry, a, b, .43, surface, .76)
+    barriers?.push({ kind: 'parapet', from: a, to: b, width: .5, height: .84 })
     wall(batch, stoneCap, a, b, .56, (x, z) => surface(x, z) + .73, .11)
     const point = side < 0 ? a : b
     const finial = new THREE.Mesh(new THREE.LatheGeometry([
@@ -392,7 +398,10 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
     }
   }
   for (const fence of survey.walls) {
-    for (const [a, b] of segments(fence.points)) wall(batch, masonry, a, b, fence.width, ground, fence.height)
+    for (const [a, b] of segments(fence.points)) {
+      wall(batch, masonry, a, b, fence.width, ground, fence.height)
+      barriers?.push({ kind: 'wall', from: a, to: b, width: fence.width, height: fence.height })
+    }
   }
 
   const meshes = batch.attach(group, new Set([brick, masonry, stoneCap, wood]))

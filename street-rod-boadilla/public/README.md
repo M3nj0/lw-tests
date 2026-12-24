@@ -5,7 +5,7 @@ Vite serves these files from the app's public base. The map includes a municipal
 | Layer | Contents |
 | --- | --- |
 | [Geography](geo/index.json) | Municipal outline, roads, crossings, surface rail and land cover |
-| [Buildings](buildings/index.json) | Building volumes and residential plots |
+| [Buildings](buildings/index.json) | Building volumes and residential plots. The game loads the tiles along its tracks to make the exported buildings solid |
 | [Terrain](terrain/index.json) | Indexed ground tiles, elevation grid and painted overview |
 | [Trees](trees/index.json) | Tree locations and estimated canopy heights |
 | [Textures](textures) | Sky, sand, rock and asphalt images |

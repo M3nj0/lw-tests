@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import type { Elevation, Frontage } from './corridor-profile.ts'
+import type { Elevation, Footprint, Frontage } from './corridor-profile.ts'
 import type { Point } from './roads.ts'
 
 type BuildingPart = { rings: Point[][]; floors: number; roof?: [number, number, number][][]; portalEdge?: number }
-type CorridorBuilding = { id: string; parts: BuildingPart[] }
+export type CorridorBuilding = { id: string; parts: BuildingPart[] }
 type BlockTile = {
   buildings: CorridorBuilding[]
   remove: { count: number; ranges: [number, number][] }[]
@@ -93,7 +93,7 @@ function facadeMaterial(finish: Finish) {
   return material
 }
 
-export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: CorridorBlocks, ground: Elevation) {
+export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: CorridorBlocks, ground: Elevation, footprints?: Footprint[]) {
   const placements: Record<Finish, Detail[]> = { plain: [], brick: [], lattice: [] }
   const stone = new THREE.Color(0xb9ae9c)
   const roofGroups = new Map<string | number, number[]>()
@@ -126,6 +126,8 @@ export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: 
       const samples = ring.map(point => ground(...point)).sort((a, b) => a - b)
       const base = samples[Math.floor(samples.length / 2)]
       const top = base + part.floors * 3.08 + .32
+      const plinthTop = Math.min(top - .25, base + (style.style === 'library' ? 1.68 : style.style === 'shopfront' ? 2.46 : streetDetails && style.style === 'stone' ? 2.87 : .34))
+      footprints?.push({ building: style.id, ring, bottom: samples[0] - 1, top, front: .115, plinth: { top: plinthTop, front: .16 }, color: `#${color.getHexString()}` })
       const rim = ring.map(([x, z]) => [x, top, z])
       if (hero) {
         // Hip ends meet the ridge one half-span in from each short face.
@@ -178,7 +180,7 @@ export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: 
         const library = style.style === 'library'
         const shopfront = style.style === 'shopfront'
         const lowerFace = streetDetails && style.style === 'stone'
-        const plinth = Math.min(top - .25, base + (library ? 1.68 : shopfront ? 2.46 : lowerFace ? 2.87 : .34))
+        const plinth = plinthTop
         box(length / 2, (wallFoot + plinth) / 2, .08, span, plinth - wallFoot, .16, lowerFace ? lowerWall : stone)
         const finish: Finish = library ? 'lattice' : style.style === 'stone' || streetDetails === 'convent' ? 'plain' : 'brick'
         box(length / 2, (plinth + top) / 2, .055, span, top - plinth, .12, color, finish)

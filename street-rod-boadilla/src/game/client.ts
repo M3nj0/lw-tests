@@ -7,7 +7,7 @@ import { createTrack, type TrackPoint } from '../track.ts'
 import { drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit, type Aloft } from './chase.ts'
 import { centre as centreHeight, createFlight } from './chassis.ts'
-import { createObstacles, stepLoose } from './collision.ts'
+import { createObstacles, lineOfSight, stepLoose } from './collision.ts'
 import { createCrashEffects } from './crash-effects.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
 import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
@@ -31,6 +31,7 @@ import { raceMusic } from './race-music.ts'
 import { shiftIndicator } from './shift-indicator.ts'
 import { createSkidMarks } from './skid-marks.ts'
 import { drivingSound } from './sound.ts'
+import { addBarriers, addBuildings, centreline, sourceFootprints, tilesAlong, type SourceBuilding } from './walls.ts'
 import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
 import { createSurfaceEffects } from './surface-effects.ts'
 import { createTerrainMap } from './surfaces.ts'
@@ -237,6 +238,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     active.throwIfAborted()
     const course = createCourse(track)
     trackButton.querySelector('strong')!.textContent = entry.name
+    const road = centreline(track.legs), built = new Set(await map.readJson<string[]>('buildings/index.json'))
+    const houses = (await Promise.all(tilesAlong(road).filter(id => built.has(id)).map(id => map.readJson<SourceBuilding[]>(`buildings/${id}.json`)))).flat()
+    active.throwIfAborted()
 
     const parked = map.rallyCar
     const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(parked.quaternion)
@@ -248,7 +252,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       return map.terrainAt(ray)?.y ?? ground
     })
     const car = createDrivingCar(surface, surface)
-    const chase = chaseCamera(camera, surface)
+    const obstacles = createObstacles()
+    const chase = chaseCamera(camera, surface, lineOfSight(obstacles))
     const intro = introOrbit()
     vehicle = car
     car.group.visible = false
@@ -279,7 +284,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       particles, debris, props: createProps(surface), oil, fire, fireballs, decals, flash, scene: map.scene,
       ground: surface, sound, car, camera: chase,
     })
-    const obstacles = createObstacles(), terrain = createTerrainMap(map.surfaces, map.kerbs)
+    const terrain = createTerrainMap(map.surfaces, map.kerbs)
     // The model of everything that a crash can move, by the id of its obstacle.
     const standing = new Map<number, THREE.Group>()
     function addBollard(model: THREE.Group) {
@@ -289,6 +294,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       return id
     }
     for (const { model } of map.bollards) addBollard(model)
+    const faces = addBuildings(obstacles, [...map.footprints, ...sourceFootprints(houses, map.replaced, map.ground)], road, building => {
+      if (import.meta.env.DEV) console.warn(`Building ${building} stands on the road, so the car passes through it`)
+    })
+    const pieces = addBarriers(obstacles, map.barriers, surface)
     const scars = createGroundScars(surface)
     const shadows = createFallShadows(surface)
     map.scene.add(scars.group, shadows.mesh)
@@ -700,7 +709,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         car.restore()
         effects.reset()
       }
-      const [{ mountFailureLab }, { approach, stageImpact, stageRow, stuntStages }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
+      const [{ mountFailureLab }, { approach, openWall, stageImpact, stageRow, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
         import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'),
       ])
       active.throwIfAborted()
@@ -751,6 +760,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         if (planted.length > 16) unplant(planted.shift()!)
       }
       const cruise = (speed: number): Gear => ([1, 2, 3, 4, 5] as const).find(gear => lockedRpm(speed, gear) < 6000) ?? 5
+      const clearSight = lineOfSight(obstacles)
+      const wallFor = (kind: 'wall' | 'parapet') => {
+        const ids = kind === 'wall' ? [...faces].filter(([, { front }]) => front).map(([id]) => id) : [...pieces.keys()].filter(id => obstacles.get(id)!.kind === kind)
+        const walls = ids.map(id => obstacles.get(id)!)
+        return kind === 'wall' ? openWall(walls, terrain, road, clearSight, drive.point) : openWall(walls, terrain, road, clearSight, road[0], 5)
+      }
       clearLab = () => { for (const plant of planted.splice(0)) unplant(plant) }
       mountFailureLab(root, active, {
         drive: () => drive,
@@ -805,6 +820,18 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           settle(stage.speed, stage.sideslip, stage.reverse, forward ? cruise(stage.speed) : 0)
           drive.crashPlan = plan
           plant(stage.ahead, stage.right)
+        },
+        visitWall(kind) {
+          const face = wallFor(kind)
+          if (face) setDown(stageWall(face, kind === 'wall' ? 30 : 90, 60, .16, kind === 'wall' ? .8 : .1))
+        },
+        hitWall(kind, angle, kmh, plan = 0) {
+          const face = wallFor(kind)
+          if (!face) return
+          setDown(stageWall(face, angle, kmh, .16))
+          const speed = kmh / 3.6
+          settle(speed, 0, false, cruise(speed))
+          Object.assign(drive, { vx: speed * Math.cos(drive.heading), vz: speed * Math.sin(drive.heading), crashPlan: plan })
         },
         showColliders: colliders.show,
         rightCar,
