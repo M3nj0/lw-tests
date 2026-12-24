@@ -51,6 +51,7 @@ function outcome(id: OutcomeId, weights: Outcome['weights'], ends: Outcome['ends
 // The outcomes that exist so far, in index order.
 export const catalogue: readonly Outcome[] = [
   outcome('puff', [30, 6, 0], 'now'),
+  outcome('limp', [25, 10, 0], 'never'),
   outcome('backfireBlast', [25, 12, 6], 'now'),
 ]
 

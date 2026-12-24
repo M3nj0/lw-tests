@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { bit } from '../src/game/failure.ts'
 import test from 'node:test'
 import { bridgeCoordinates, correctedRoadElevation } from '../src/editor/corridor-profile.ts'
 import { createTerrain } from '../src/editor/terrain.ts'
@@ -194,6 +195,7 @@ test('holding the lever frees the engine until release, even without changing ge
 test('the limiter allows a brief burst but sustained revs can destroy an uncoupled engine', () => {
   for (const clutch of [false, true]) {
     const car = createDrive(straight)
+    car.failurePlan = bit.puff
     if (clutch) requestShift(car, 1)
     const input = { ...throttle, clutch }
     driveTicks(car, 210, input)
@@ -248,6 +250,7 @@ test('shifting disengages the clutch and drops RPM without removing momentum', (
 
 test('a short limiter touch is harmless, sustained abuse permanently disables only this engine', () => {
   const car = createDrive(straight)
+  car.failurePlan = bit.puff
   requestShift(car, 1)
   for (let i = 0; i < 300 && !car.limiterCut; i++) driveTicks(car, 1)
   assert.ok(car.limiterCut)
@@ -274,6 +277,7 @@ test('a short limiter touch is harmless, sustained abuse permanently disables on
 test('forecasting does no harm and one mechanical hit is applied at clutch bite', () => {
   for (const [kmh, gear, rpm, damage] of [[120, 3, 6948, 0], [160, 3, 9263, .51], [140, 2, 11285, 1]]) {
     const car = rolling(kmh)
+    car.failurePlan = bit.puff
     assert.ok(Math.abs(lockedRpm(car.speed, gear) - rpm) < 3)
     assert.equal(car.damage, 0)
     requestShift(car, gear)
@@ -443,6 +447,7 @@ test('airborne wheels load the engine until neutral or an open clutch frees it',
 
 test('a midair downshift, steering and braking cannot affect horizontal travel until contact', () => {
   const car = rolling(140)
+  car.failurePlan = bit.puff
   car.bodyY += 1
   driveTicks(car, 1, coast)
   requestShift(car, 2)

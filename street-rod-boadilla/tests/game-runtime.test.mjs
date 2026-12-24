@@ -5,7 +5,7 @@ import { drivingClock, tickSeconds } from '../src/game/clock.ts'
 import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { chaseCamera, introOrbit } from '../src/game/chase.ts'
 import { createDrivingCar, capturePose } from '../src/game/vehicle.ts'
-import { audioLevels, drivingSound, popLevels } from '../src/game/sound.ts'
+import { audioLevels, drivingSound, misfireLevels, popLevels } from '../src/game/sound.ts'
 
 const gas = { throttle: true, brake: false, steer: 0 }
 
@@ -203,6 +203,16 @@ test('lugging pulses the engine and rocks the body without shaking the camera or
   }
   assert.ok(volume[1] > volume[0] * 1.5)
   car.dispose()
+})
+
+test('each lost cylinder weakens the engine note and deepens its missing beat', () => {
+  const [four, three, two] = [4, 3, 2].map(misfireLevels)
+  assert.equal(four.depth, 0)
+  assert.ok(two.depth > three.depth && three.depth > 0)
+  assert.equal(three.divisor, 2 * two.divisor)
+  const drive = { rpm: 3000, throttle: 1, skid: 0, airborne: false, engineFailed: false, limiterCut: false }
+  const [full, weak, weaker] = [undefined, 3, 2].map(cylinders => audioLevels({ ...drive, cylinders }).engine)
+  assert.ok(full > weak && weak > weaker && weaker > 0)
 })
 
 test('a backfire cracks louder and rings longer with its strength', () => {

@@ -1,7 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { drawFailure, failureSeverity, nextRandom, outcomesIn } from './failure.ts'
+import { bit, drawFailure, failureParam, failureSeverity, nextRandom, outcomesIn } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 
 const radius = .34
@@ -35,7 +35,7 @@ export function createMotion(point: TrackPoint, heading: number, ground: Elevati
     shudder: 0, firingPhase: 0,
     engagementPending: false, limiterCut: false, limiterExposure: 0, damage: 0, engineFailed: false,
     seed: seed >>> 0, rng: seed >>> 0,
-    failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, cylinders: 4,
+    failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, cylinders: 4, missPhase: 0,
   }
 }
 
@@ -65,6 +65,12 @@ export function blowEngine(car: Motion, mask: number, severity: number) {
   car.failureAge = 0
   car.damage = 1
   car.engineFailed = outcomesIn(mask).some(outcome => outcome.ends === 'now')
+  if (mask & bit.limp) {
+    const two = car.cylinders === 3 || failureParam(car.failureSeed, 1, 0) < clamp((severity - .12) / .5)
+    car.cylinders = two ? 2 : 3
+    car.damage = two ? .8 : .6
+    car.limiterExposure = 0
+  }
   if (!car.engineFailed) return
   car.throttle = car.clutch = 0
   car.limiterCut = false
@@ -143,8 +149,18 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
   const health = 1 - .6 * Math.max(0, car.damage - .5)
   // Meter torque in the short reverse gear so keyboard taps permit parking.
   const throttleLimit = car.gear === -1 ? .3 : 1
-  const output = curve(torque, car.rpm) * torqueFactor * throttleLimit * health * car.clutch
+  // Lost cylinders cost power and top speed. The pull fades out below the limit and never brakes.
+  const power = car.cylinders === 4 ? 1 : car.cylinders === 3 ? .5 : .2
+  const taper = car.cylinders === 4 ? 1 : clamp((topSpeed * power - Math.abs(forward)) / 2)
+  const output = curve(torque, car.rpm) * torqueFactor * throttleLimit * health * car.clutch * power * taper
   return output * ratio * finalDrive * .9 / (mass * radius)
+}
+
+// The missing beat rocks the body and colours the sound. The torque already lost its share.
+function misfire(car: Motion, dt: number) {
+  car.missPhase = (car.missPhase + dt * car.rpm / 120) % 1
+  const depth = (car.cylinders === 3 ? .3 : .5) * clamp((3000 - car.rpm) / 2000)
+  car.shudder = clamp(car.shudder + depth * Math.sin(2 * Math.PI * car.missPhase), -1, 1)
 }
 
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
@@ -157,6 +173,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const forward = speed * Math.cos(sideslip), side = speed * Math.sin(sideslip)
   const load = car.wheels.reduce((sum, w) => sum + w.load, 0)
   const torqueDemand = powertrain(car, input, forward, load > 0, dt)
+  if (car.cylinders < 4 && !car.engineFailed) misfire(car, dt)
   const drive = sign === gearSign ? torqueDemand : -Math.abs(torqueDemand)
   const support = clamp(load / (mass * gravity))
   const grip = support * car.grip

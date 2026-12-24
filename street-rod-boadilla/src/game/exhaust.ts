@@ -3,12 +3,14 @@ import type { Particle, Particles } from './particles.ts'
 
 type Vec = { x: number; y: number; z: number }
 type Pop = { delay: number; strength: number; both: boolean }
-export type ExhaustFrame = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'damage' | 'shudder' | 'gear' | 'speed'>
+export type ExhaustFrame = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'damage' | 'shudder' | 'gear' | 'speed'> & { cylinders?: number }
 
 const smokeCap = 12
 const popCap = 4
 const queueCap = 8
 const puff = 5
+// Misfire smoke leaves during this share of each beat.
+const chuffShare = .35
 // Keep the light flashes below three per second.
 const flashGap = .34
 
@@ -17,20 +19,28 @@ function clamp(value: number) {
 }
 
 // Smoke leaving each pipe. The look is the mean of its sources, weighted by their rates.
-export function exhaustLevels({ rpm, throttle, engineFailed, damage = 0, shudder = 0, speed }: ExhaustFrame) {
-  const levels = { rate: 0, shade: 0, blue: 0, alpha: 0, oil: 0 }
+export function exhaustLevels({ rpm, throttle, engineFailed, damage = 0, shudder = 0, speed, cylinders = 4 }: ExhaustFrame, pipe = 0) {
+  // Misfire smoke has its own rate and look, because it leaves in chuffs.
+  const levels = { rate: 0, misfire: 0, shade: 0, blue: 0, alpha: 0, oil: 0 }
   if (engineFailed) return levels
-  const oil = levels.oil = clamp((damage - .15) / .85)
+  const oil = clamp((damage - .15) / .85)
+  // A standing car sits in its own smoke, so it needs far less than one that drives away from it.
+  const away = .25 + .75 * clamp(speed / 15)
+  levels.oil = oil * away
   function add(rate: number, shade: number, blue: number, alpha: number) {
     levels.rate += rate
     levels.shade += rate * shade
     levels.blue += rate * blue
     levels.alpha += rate * alpha
   }
-  add(5 * clamp(1 - speed / 4) * clamp((1600 - rpm) / 500), .78, 0, .16)
-  add(16 * clamp((Math.abs(shudder) - .15) / .5), .02, 0, .6)
+  add(5 * (1 - oil) * clamp(1 - speed / 4) * clamp((1600 - rpm) / 500), .78, 0, .16)
+  // A misfire also shakes the engine, but has its own smoke.
+  if (cylinders === 4) add(16 * clamp((Math.abs(shudder) - .15) / .5), .02, 0, .6)
   if (throttle > 0 && rpm > 6200) add(3, .5, 0, .1)
-  add(34 * oil, .42, .08, .4 + .5 * oil)
+  // A limping engine leaves room for its chuffs.
+  add(34 * oil * away * (cylinders < 4 ? .5 : 1), .42, .08, (.4 + .5 * oil) * away)
+  if (cylinders === 2) levels.misfire = 16
+  else if (cylinders === 3 && pipe === 0) levels.misfire = 10
   if (levels.rate) {
     levels.shade /= levels.rate
     levels.blue /= levels.rate
@@ -61,14 +71,15 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 1, age: 0, size: 1, grow: 1,
     r: 1, g: 1, b: 1, alpha: 1, drag: 0, lift: 0, shape: 0, glow: 0,
   }
-  let levels = { rate: 0, shade: 0, blue: 0, alpha: 0, oil: 0 }
-  let debt = 0, puffs = 0, cooldown = 0, flash = 0
+  const pipes = [0, 1].map(() => ({ debt: 0, chuffs: 0, levels: { rate: 0, misfire: 0, shade: 0, blue: 0, alpha: 0, oil: 0 } }))
+  let chuff = 0, misfireShade = 0, misfireAlpha = 0, puffs = 0, cooldown = 0, flash = 0
   let previous: { throttle: number; gear: number; rpm: number } | undefined
   let placed = false, right = false
 
   function silence() {
     queue.length = fired.length = 0
-    debt = puffs = 0
+    for (const pipe of pipes) pipe.debt = pipe.chuffs = 0
+    puffs = 0
   }
 
   function fire(strength: number, both = false) {
@@ -117,7 +128,8 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
     particles.emit(particle)
   }
 
-  function smoke(from: Vec, to: Vec, backward: Vec, vx: number, vz: number, seconds: number, tipIn: boolean) {
+  function smoke(from: Vec, to: Vec, backward: Vec, vx: number, vz: number, seconds: number,
+    shade: number, blue: number, alpha: number, oil: number) {
     const u = random()
     const push = 1.5 + 2 * random()
     place(to, .2 * vx + backward.x * push + spread(.3), backward.y * push + .3 + spread(.3),
@@ -127,9 +139,7 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
     particle.y = from.y + (to.y - from.y) * u
     particle.z = from.z + (to.z - from.z) * u
     particle.age = (1 - u) * seconds
-    const { oil } = levels
-    const shade = tipIn ? .03 : levels.shade
-    look(0, 0, shade, shade, shade + (tipIn ? 0 : levels.blue), tipIn ? .6 : levels.alpha)
+    look(0, 0, shade, shade, shade + blue, alpha)
     send(.14 + .26 * oil, .7 + .9 * random() + .6 * oil, 1.6 + 1.2 * random() + .8 * oil, 3, .35)
   }
 
@@ -158,13 +168,19 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
 
   return {
     observe(frame: ExhaustFrame, seconds: number) {
-      const { throttle, gear, rpm, damage = 0 } = frame
+      const { throttle, gear, rpm, damage = 0, cylinders = 4 } = frame
       const before = previous ?? { throttle, gear, rpm }
       previous = { throttle, gear, rpm }
-      levels = exhaustLevels(frame)
+      pipes.forEach((pipe, i) => { pipe.levels = exhaustLevels(frame, i) })
       if (frame.engineFailed) return silence()
 
-      debt += levels.rate * seconds
+      chuff = (chuff + seconds * Math.max(2.5, Math.min(9, rpm / 360))) % 1
+      misfireShade = cylinders === 2 ? .02 : .35
+      misfireAlpha = cylinders === 2 ? .5 : .35
+      for (const pipe of pipes) {
+        pipe.debt += pipe.levels.rate * seconds
+        if (chuff < chuffShare) pipe.chuffs += pipe.levels.misfire / chuffShare * seconds
+      }
       if (throttle > 0 && before.throttle === 0 && rpm < 4000) puffs += puff
       cooldown -= seconds
       for (let i = queue.length - 1; i >= 0; i--) {
@@ -188,26 +204,33 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
       }
       if (before.gear > 0 && gear > before.gear && before.rpm > 6300 && before.throttle > 0) schedule(.05, .8, true)
       if (damage > .5 && throttle > 0 && random() < seconds * (.5 + 3 * (damage - .5))) fire(.3 + .3 * random())
+      if (cylinders < 4 && throttle > 0 && random() < seconds * (cylinders === 3 ? 1.2 : 4)) fire(.3 + .3 * random())
     },
     emit(outlets: readonly Vec[], backward: Vec, vx: number, vz: number, seconds: number, reduced: boolean) {
-      const count = Math.min(smokeCap, Math.floor(debt) + puffs)
-      const tipIn = Math.min(puffs, count)
       flash -= seconds
       for (let i = 0; i < trail.length; i++) {
-        const from = trail[i], to = outlets[i]
+        const from = trail[i], to = outlets[i], pipe = pipes[i]
+        const { shade, blue, alpha, oil } = pipe.levels
+        const dark = Math.min(smokeCap, puffs + Math.floor(pipe.chuffs))
+        const count = Math.min(smokeCap, dark + Math.floor(pipe.debt))
         if (!placed || Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) > 5) {
           from.x = to.x
           from.y = to.y
           from.z = to.z
         }
-        for (let j = 0; j < count; j++) smoke(from, to, backward, vx, vz, seconds, j < tipIn)
+        for (let j = 0; j < count; j++) {
+          if (j < puffs) smoke(from, to, backward, vx, vz, seconds, .03, 0, .6, oil)
+          else if (j < dark) smoke(from, to, backward, vx, vz, seconds, misfireShade, 0, misfireAlpha, oil)
+          else smoke(from, to, backward, vx, vz, seconds, shade, blue, alpha, oil)
+        }
+        // A stalled frame drops the smoke above its cap instead of saving it up.
+        pipe.debt %= 1
+        pipe.chuffs %= 1
         from.x = to.x
         from.y = to.y
         from.z = to.z
       }
       placed = true
-      // A stalled frame drops the smoke above its cap instead of saving it up.
-      debt %= 1
       puffs = 0
       for (const { strength, left, right } of fired) {
         if (left) backfire(outlets[0], backward, vx, vz, strength, reduced)
@@ -219,7 +242,7 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
       silence()
       previous = undefined
       placed = right = false
-      cooldown = flash = 0
+      cooldown = flash = chuff = 0
     },
   }
 }

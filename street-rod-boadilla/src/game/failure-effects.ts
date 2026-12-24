@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Drive } from './course.ts'
 import { emitSparks } from './exhaust.ts'
-import { catalogue, failureParam, type Outcome, type OutcomeId } from './failure.ts'
+import { bit, catalogue, failureParam, type Outcome, type OutcomeId } from './failure.ts'
 import type { Particle, Particles } from './particles.ts'
 import type { BangLevels } from './sound.ts'
 
@@ -59,24 +59,35 @@ function exhale({ drive, particles, backward, random }: ShowContext, outlet: THR
   })
 }
 
+function smokeBall(context: ShowContext) {
+  const { outlets, random } = context
+  for (const outlet of outlets) for (let i = 0; i < 6; i++) {
+    exhale(context, outlet, .25, 2.5 + 1.5 * random(), .5, {
+      r: .02, g: .02, b: .02, alpha: .7, size: .25, grow: 1.1 + .3 * random(), life: 2.2 + .5 * random(), drag: 2.5, lift: .5,
+    }, 0, .6 + .4 * random())
+  }
+}
+
 const puff: Show = {
   start({ sound }) {
     sound.bang({ crack: 0, thump: .5, decay: .09 })
   },
   frame(context, age, seconds) {
-    const { outlets, random } = context
-    for (const moment of [0, .12, .26]) {
-      if (!reached(moment, age, seconds)) continue
-      for (const outlet of outlets) for (let i = 0; i < 6; i++) {
-        exhale(context, outlet, .25, 2.5 + 1.5 * random(), .5, {
-          r: .02, g: .02, b: .02, alpha: .7, size: .25, grow: 1.1 + .3 * random(), life: 2.2 + .5 * random(), drag: 2.5, lift: .5,
-        }, 0, .6 + .4 * random())
-      }
-    }
-    for (let i = born(4, .4, 5.4, age, seconds); i > 0; i--) for (const outlet of outlets) {
+    for (const moment of [0, .12, .26]) if (reached(moment, age, seconds)) smokeBall(context)
+    for (let i = born(4, .4, 5.4, age, seconds); i > 0; i--) for (const outlet of context.outlets) {
       exhale(context, outlet, .2, 1, 0, { r: .5, g: .5, b: .5, alpha: .15, size: .1, grow: .5, life: 1.5, drag: 3, lift: .35 })
     }
     return age < 5.4
+  },
+}
+
+// The lasting look of a limping engine belongs to the exhaust.
+const limp: Show = {
+  start(context) {
+    const { drive, sound, particles, outlets, backward, random } = context
+    sound.bang({ crack: .6, thump: .5, decay: .06 })
+    smokeBall(context)
+    for (const outlet of outlets) emitSparks(particles, random, outlet, backward, drive.vx, drive.vz, 8)
   },
 }
 
@@ -129,7 +140,7 @@ const backfireBlast: Show = {
   },
 }
 
-const shows: Partial<Record<OutcomeId, Show>> = { puff, backfireBlast }
+const shows: Partial<Record<OutcomeId, Show>> = { puff, limp, backfireBlast }
 
 // Presentation only. It watches the drive for new outcomes and plays one show for each.
 export function createFailureEffects({ particles, sound, car, random = Math.random }: {
@@ -141,7 +152,7 @@ export function createFailureEffects({ particles, sound, car, random = Math.rand
   const outlets = [new THREE.Vector3(), new THREE.Vector3()] as const
   const backward = new THREE.Vector3()
   const running: { show: Show; context: ShowContext; age: number }[] = []
-  let seen = 0, reducedMotion = false
+  let seen = 0, cylinders = 4, reducedMotion = false
 
   function aim() {
     outlets.forEach((outlet, i) => car.tailpipe(i, outlet, backward))
@@ -161,7 +172,10 @@ export function createFailureEffects({ particles, sound, car, random = Math.rand
 
   return {
     observe(drive: Drive) {
-      const fresh = drive.failures & ~seen
+      let fresh = drive.failures & ~seen
+      // A limping engine can lose another cylinder. The outcome is the same one again.
+      if (drive.cylinders < cylinders) fresh |= drive.failures & bit.limp
+      cylinders = drive.cylinders
       if (!fresh) return
       seen |= fresh
       aim()
@@ -182,6 +196,7 @@ export function createFailureEffects({ particles, sound, car, random = Math.rand
     reset() {
       running.length = 0
       seen = 0
+      cylinders = 4
       car.setExhaustHeat(0)
     },
     get running() { return running.length },

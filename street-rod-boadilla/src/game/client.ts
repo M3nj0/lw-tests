@@ -387,7 +387,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function driveHud() {
       updateInstruments(drive.speed * 3.6, drive.rpm, {
         gear: drive.gear, damage: drive.damage, time: drive.activeTime,
-        limiter: drive.limiterCut || drive.limiterExposure > 0, failed: drive.engineFailed,
+        limiter: drive.limiterCut || drive.limiterExposure > 0, failed: drive.engineFailed, misfire: drive.cylinders < 4,
       })
       shifter.refresh()
       cue.hidden = drive.activeTime >= driveCueSeconds
@@ -511,7 +511,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const repair = () => {
         Object.assign(drive, {
           engineFailed: false, damage: 0, limiterExposure: 0, rpm: 900,
-          failures: 0, failureAge: 0, failureSeverity: 0, cylinders: 4,
+          failures: 0, failureAge: 0, failureSeverity: 0, cylinders: 4, missPhase: 0,
         })
         car.restore()
         effects.reset()

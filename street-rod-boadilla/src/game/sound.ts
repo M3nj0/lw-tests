@@ -1,13 +1,21 @@
 import type { Drive } from './course.ts'
 
-type Motor = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'skid' | 'airborne' | 'shudder'>
+type Motor = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'skid' | 'airborne' | 'shudder'> & { cylinders?: number }
 type SoundFrame = Motor & Pick<Drive, 'speed' | 'landingCount' | 'landingSpeed'>
+
+// One beat in four goes missing on three cylinders, and two in four on two.
+export function misfireLevels(cylinders = 4) {
+  return cylinders === 3 ? { depth: .45, divisor: 120, level: .85 }
+    : cylinders === 2 ? { depth: .7, divisor: 60, level: .7 }
+    : { depth: 0, divisor: 120, level: 1 }
+}
 
 export function audioLevels(frame: Motor) {
   return {
     // Two firings per revolution in a four-stroke inline four.
     frequency: frame.rpm / 30,
-    engine: frame.engineFailed || frame.limiterCut ? 0 : (.125 + .15 * frame.throttle) * (1 + .55 * (frame.shudder ?? 0)),
+    engine: frame.engineFailed || frame.limiterCut ? 0 : (.125 + .15 * frame.throttle) * (1 + .55 * (frame.shudder ?? 0))
+      * misfireLevels(frame.cylinders).level,
     skid: frame.airborne ? 0 : frame.skid,
   }
 }
@@ -60,12 +68,18 @@ export function createVoices(ctx: BaseAudioContext) {
   const motor = gain(volume), mechanical = gain(volume), intake = gain(volume)
   const scrub = gain(volume), squeal = gain(volume), impact = gain(volume)
   const crack = gain(volume), thump = gain(volume)
-  const exhaust = filter('lowpass', 240, motor)
-  const pulse = ctx.createOscillator(), rumble = ctx.createOscillator()
+  const miss = gain(motor)
+  miss.gain.value = 1
+  const exhaust = filter('lowpass', 240, miss)
+  const pulse = ctx.createOscillator(), rumble = ctx.createOscillator(), skip = ctx.createOscillator()
+  const missDepth = ctx.createGain()
+  missDepth.gain.value = 0
+  missDepth.connect(miss.gain)
   const harmonics = new Float32Array([0, 1, .52, .31, .19, .11, .13, .07, .04, .06, .02, .03, .02])
   pulse.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics))
   pulse.connect(exhaust)
   rumble.connect(mechanical)
+  skip.connect(missDepth)
 
   const noise = ctx.createBufferSource()
   noise.buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
@@ -92,10 +106,11 @@ export function createVoices(ctx: BaseAudioContext) {
   snap.Q.value = 1.1
   noise.connect(snap)
   noise.connect(filter('lowpass', 220, thump))
-  const sources = [pulse, rumble, noise]
+  const sources = [pulse, rumble, skip, noise]
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
-    motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain]
+    motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain,
+    skip.frequency, missDepth.gain]
   let landings = 0, last = 0
 
   function bang(levels: BangLevels, time = ctx.currentTime) {
@@ -114,6 +129,8 @@ export function createVoices(ctx: BaseAudioContext) {
       for (const param of parameters) param.cancelScheduledValues(last)
       pulse.frequency.setValueAtTime(rpm / 30, last)
       rumble.frequency.setValueAtTime(rpm / 60, last)
+      skip.frequency.setValueAtTime(rpm / 120, last)
+      missDepth.gain.setValueAtTime(0, last)
       for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump]) node.gain.setValueAtTime(0, last)
       volume.gain.setTargetAtTime(1, last, .018)
     },
@@ -124,6 +141,9 @@ export function createVoices(ctx: BaseAudioContext) {
       const { frequency, engine, skid } = audioLevels(frame)
       pulse.frequency.setTargetAtTime(frequency, at, .012)
       rumble.frequency.setTargetAtTime(frequency / 2, at, .018)
+      const { depth, divisor } = misfireLevels(frame.cylinders)
+      skip.frequency.setTargetAtTime(frame.rpm / divisor, at, .012)
+      missDepth.gain.setTargetAtTime(depth, at, .05)
       exhaust.frequency.setTargetAtTime(190 + frequency * 1.6 + frame.throttle * 2100, at, .02)
       motor.gain.setTargetAtTime(engine, at, engine ? .012 : .005)
       intake.gain.setTargetAtTime(engine * frame.throttle * .26, at, .012)

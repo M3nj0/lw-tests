@@ -2,7 +2,7 @@
 
 When engine `damage` reaches 1, the simulation measures how violent the cause was and draws one or more outcomes from a seeded catalogue. [failure.ts](../../src/game/failure.ts) holds the catalogue, the severity and the draw. [dynamics.ts](../../src/game/dynamics.ts) applies them on the 120 Hz tick. [failure-effects.ts](../../src/game/failure-effects.ts) plays one show per outcome.
 
-`puff` and `backfireBlast` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
+`puff`, `limp` and `backfireBlast` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
 
 ## Simulation and presentation
 
@@ -24,6 +24,7 @@ All new state is flat numbers on `Motion`, so the existing shallow copies in tes
 | `failureAge` | Seconds since the last event. Timed physical effects are pure functions of the mask, the seed and this age. |
 | `failurePlan` | Mask to use for the next failure instead of drawing. 0 means draw. Only tests and the development panel write it. |
 | `cylinders` | 4, 3 or 2. |
+| `missPhase` | Phase of the missing beat of a limping engine, 0 to 1. |
 
 `engineFailed` keeps its meaning: the engine is dead. An engine that limps or is still dying has `engineFailed` false. A drive whose `engineFailed` is set by hand with `failures` 0, as one existing test does, behaves exactly as today.
 
@@ -107,6 +108,15 @@ Weights are per tier column: mild / serious / extreme. "Add-on" means never draw
 When one event mixes delayed and immediate endings, the engine dies at once and the delayed outcome keeps only its visuals.
 
 **Second failures.** `limp` leaves the engine running with `damage` reset to 0.6 (3 cylinders) or 0.8 (2 cylinders). More abuse brings a second event. A 3-cylinder engine can drop to 2. A 2-cylinder engine cannot draw `limp` again, so its next failure ends it.
+
+## Limping on 3 or 2 cylinders
+
+| Cylinders | Torque | Top speed | `damage` after the event |
+| --- | --- | --- | --- |
+| 3 | × 0.5 | 110 km/h | 0.6 |
+| 2 | × 0.2 | 44 km/h | 0.8 |
+
+The torque fades out over the last 2 m/s below the top speed and never brakes the car. A car that loses a cylinder at speed coasts down, and it can pass the limit downhill.
 
 ## Failure lab
 

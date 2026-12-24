@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bit, catalogue, drawFailure, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn } from '../src/game/failure.ts'
-import { createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
+import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects } from '../src/game/failure-effects.ts'
 import { tickSeconds } from '../src/game/clock.ts'
 
@@ -106,8 +106,11 @@ test('a real money shift and real limiter abuse fail with their own severity', (
   const shifted = moneyShift(rolling(220))
   assert.ok(shifted.engineFailed && shifted.failures)
   assert.ok(shifted.failureSeverity > .99)
-  const abused = overrev(createDrive(course))
-  assert.ok(abused.engineFailed && abused.failures)
+  assert.ok(overrev(createDrive(course)).failures)
+  const abused = createDrive(course)
+  abused.failurePlan = bit.puff
+  overrev(abused)
+  assert.ok(abused.engineFailed)
   assert.ok(Math.abs(abused.failureSeverity - .1) < 1e-9)
   assert.equal(abused.throttle, 0)
   assert.equal(abused.limiterCut, false)
@@ -142,6 +145,128 @@ test('the failure state is flat numbers that survive a shallow copy', () => {
     assert.equal(copy[key], car[key])
   }
   assert.equal(car.cylinders, 4)
+})
+
+// Drive with timely shifts and return the top speed in km/h.
+function topSpeed(car, seconds) {
+  let peak = 0
+  for (let i = 0; i < seconds * 120; i++) {
+    if (car.rpm >= 7300 && car.gear < 5 && !car.shiftTime) requestShift(car, car.gear + 1)
+    stepDrive(course, car, gas, tickSeconds)
+    peak = Math.max(peak, car.speed * 3.6)
+  }
+  return peak
+}
+
+function limping(cylinders, kmh = 0, gear = 1) {
+  const car = rolling(kmh)
+  car.gear = gear
+  car.rpm = Math.max(900, lockedRpm(car.speed, gear))
+  if (cylinders < 4) {
+    blowEngine(car, bit.limp, .1)
+    if (cylinders === 2) blowEngine(car, bit.limp, .1)
+  }
+  assert.equal(car.cylinders, cylinders)
+  return car
+}
+
+test('limiter abuse can cost one cylinder and leave a car that tops out at 110 km/h', () => {
+  let car
+  // Mild severity still drops a second cylinder for some seeds.
+  for (let seed = 1; !car || car.cylinders !== 3; seed++) {
+    car = createDrive(course, undefined, seed)
+    car.failurePlan = bit.limp
+    overrev(car)
+  }
+  assert.equal(car.engineFailed, false)
+  assert.equal(car.damage, .6)
+  assert.ok(Math.abs(car.failureSeverity - .1) < 1e-9)
+  requestShift(car, 1)
+  const peak = topSpeed(car, 40)
+  assert.ok(peak > 100 && peak <= 111, `${peak} km/h`)
+  assert.equal(car.engineFailed, false)
+})
+
+test('a harder failure drops two cylinders and the car crawls', () => {
+  let seed = 1, car
+  for (; ; seed++) {
+    car = createDrive(course, undefined, seed)
+    blowEngine(car, bit.limp, .6)
+    if (failureParam(car.failureSeed, 1, 0) < .96) break
+  }
+  assert.equal(car.cylinders, 2)
+  assert.equal(car.damage, .8)
+  assert.equal(car.engineFailed, false)
+  requestShift(car, 1)
+  const peak = topSpeed(car, 40)
+  assert.ok(peak > 38 && peak <= 45, `${peak} km/h`)
+})
+
+test('lost cylinders cost half and then four fifths of the pull', () => {
+  function gain(cylinders, kmh, gear) {
+    const car = limping(cylinders, kmh, gear)
+    const start = car.speed
+    for (let i = 0; i < 60; i++) stepDrive(course, car, gas, tickSeconds)
+    return car.speed - start
+  }
+  const three = gain(3, 80, 3) / gain(4, 80, 3), two = gain(2, 25, 1) / gain(4, 25, 1)
+  assert.ok(three > .4 && three < .58, `${three}`)
+  assert.ok(two > .12 && two < .28, `${two}`)
+})
+
+test('a limping engine can lose another cylinder, and on two cylinders it dies', () => {
+  const car = limping(3)
+  car.failurePlan = bit.limp
+  car.failures = 0
+  requestShift(car, 0)
+  overrev(car)
+  assert.equal(car.cylinders, 2)
+  assert.equal(car.engineFailed, false)
+  for (let seed = 1; seed <= 200; seed++) {
+    const last = createDrive(course, undefined, seed)
+    last.cylinders = 2
+    last.damage = .999
+    last.limiterExposure = 5
+    last.limiterCut = true
+    last.rpm = 7700
+    overrev(last)
+    assert.equal(last.engineFailed, true)
+  }
+})
+
+test('losing a cylinder at speed never brakes the car', () => {
+  const lame = limping(3, 180, 5), coasting = rolling(180)
+  for (let i = 0; i < 240; i++) {
+    stepDrive(course, lame, gas, tickSeconds)
+    stepDrive(course, coasting, coast, tickSeconds)
+  }
+  assert.ok(lame.speed < 180 / 3.6 && lame.speed >= coasting.speed - 1e-6)
+})
+
+test('a missing cylinder shakes the idle', () => {
+  function swing(cylinders) {
+    const car = limping(cylinders)
+    requestShift(car, 0)
+    const values = []
+    for (let i = 0; i < 240; i++) {
+      stepDrive(course, car, coast, tickSeconds)
+      values.push(car.shudder)
+    }
+    return Math.max(...values) - Math.min(...values)
+  }
+  assert.equal(swing(4), 0)
+  assert.ok(swing(3) > .4)
+  assert.ok(swing(2) > swing(3))
+})
+
+test('limping only ever joins a dropped exhaust', () => {
+  for (const { id, excludes } of catalogue) if (id === 'limp') {
+    assert.equal(excludes, 0xffff & ~bit.limp & ~bit.exhaustDrop)
+  }
+  assert.ok(catalogue.some(({ id }) => id === 'limp'))
+  for (let seed = 1; seed <= 2000; seed++) {
+    assert.ok(!(drawFailure({ rng: seed, cylinders: 2 }, .1) & bit.limp))
+  }
 })
 
 function stage(mask, reduced = false) {
@@ -202,6 +327,20 @@ test('the backfire blast shoots flames, heats the pipes and respects reduced mot
     assert.equal(heat.at(-1), 0)
     assert.equal(effects.running, 0)
   }
+})
+
+test('losing a second cylinder plays the limp show again', () => {
+  const { effects, drive, bangs } = stage(0)
+  drive.failures = bit.limp
+  drive.cylinders = 3
+  effects.observe(drive)
+  effects.observe(drive)
+  assert.equal(bangs.length, 1)
+  drive.cylinders = 2
+  drive.failureSeed = 9
+  effects.observe(drive)
+  effects.observe(drive)
+  assert.equal(bangs.length, 2)
 })
 
 test('reset stops every show and lets the same outcome play again', () => {

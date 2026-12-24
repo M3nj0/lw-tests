@@ -84,6 +84,8 @@ test('smoke follows idling, lugging and damage and stops with the engine', () =>
   const worn = levels({ ...cruising, damage: .4 }), broken = levels({ ...cruising, damage: .9 })
   assert.ok(broken.rate > worn.rate && worn.rate > 0)
   assert.ok(broken.alpha > worn.alpha && worn.blue > 0)
+  const standing = levels({ rpm: 900, damage: .9 })
+  assert.ok(standing.rate > 0 && standing.rate < broken.rate / 2 && standing.alpha < broken.alpha / 2)
   const lugging = levels({ rpm: 1300, speed: 8, throttle: 1, shudder: -.7 })
   assert.ok(lugging.rate > 10 && lugging.shade < .2)
 })
@@ -118,13 +120,13 @@ test('smoke fills the gap between two frames with matching ages', () => {
   let u = 0
   const { run, emit } = rig(() => (u = (u + .37) % 1))
   emit()
-  run({ damage: .99, rpm: 3000 }, .3)
+  run({ damage: .99, rpm: 3000, speed: 30 }, .3)
   const moved = outlets.map(outlet => ({ ...outlet, x: 1 }))
   const trail = left(smoke(emit(.1, moved)))
   assert.ok(trail.length > 5)
   assert.ok(Math.max(...trail.map(p => p.x)) - Math.min(...trail.map(p => p.x)) > .5)
   for (const p of trail) assert.ok(Math.abs(p.age - (1 - p.x) * .1) < 1e-9)
-  run({ damage: .99, rpm: 3000 }, .3)
+  run({ damage: .99, rpm: 3000, speed: 30 }, .3)
   const teleported = outlets.map(outlet => ({ ...outlet, x: 40 }))
   assert.ok(smoke(emit(.1, teleported)).every(p => p.x === 40))
 })
@@ -193,6 +195,29 @@ test('a badly damaged engine misfires under throttle only', () => {
   run({ rpm: 3000, damage: .8, gear: 3 }, .5)
   assert.equal(pops.length, 0)
   run({ rpm: 3000, damage: .8, gear: 3, throttle: 1 }, .1)
+  assert.ok(pops.length > 0)
+})
+
+test('a lost cylinder smokes from one pipe, two lost cylinders from both, with pops under throttle', () => {
+  const cruising = { rpm: 3000, speed: 20, gear: 3 }
+  const rate = (cylinders, pipe) => exhaustLevels({ ...idle, ...cruising, cylinders }, pipe).misfire
+  assert.deepEqual([rate(4, 0), rate(4, 1), rate(3, 1)], [0, 0, 0])
+  assert.ok(rate(3, 0) > 0)
+  assert.ok(rate(2, 0) > rate(3, 0) && rate(2, 1) === rate(2, 0))
+  for (const [cylinders, sides] of [[3, 1], [2, 2]]) {
+    const { run, emit } = rig()
+    let born = []
+    for (let i = 0; i < 120; i++) {
+      run({ ...cruising, cylinders }, 1 / 60)
+      born = born.concat(smoke(emit()))
+    }
+    assert.ok(born.length >= 16 * sides)
+    assert.equal(new Set(born.map(p => Math.sign(p.z))).size, sides)
+  }
+  const { run, pops } = rig(() => .01)
+  run({ ...cruising, cylinders: 2 }, 1)
+  assert.equal(pops.length, 0)
+  run({ ...cruising, cylinders: 2, throttle: 1 }, 1)
   assert.ok(pops.length > 0)
 })
 
