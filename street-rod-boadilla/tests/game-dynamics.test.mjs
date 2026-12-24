@@ -461,6 +461,66 @@ test('a midair downshift, steering and braking cannot affect horizontal travel u
   assert.equal(car.engineFailed, true)
 })
 
+function seized(kmh = 140) {
+  const car = rolling(kmh)
+  car.failurePlan = bit.seize
+  requestShift(car, 2)
+  driveTicks(car, 8, coast)
+  assert.equal(car.engineFailed, true)
+  assert.equal(car.rpm, 0)
+  return car
+}
+
+function deceleration(car, ticks, input) {
+  const { speed } = car
+  driveTicks(car, ticks, input)
+  return (speed - car.speed) / (ticks * dt)
+}
+
+test('a seized engine locks the driven wheels until the clutch or neutral frees them', () => {
+  const car = seized()
+  driveTicks(car, 30, coast)
+  assert.equal(car.seized, true)
+  for (const { ahead, slip, skid } of car.wheels) {
+    if (ahead > 0) assert.ok(slip < -.8 && skid > .8)
+    else assert.ok(Math.abs(slip) < .05)
+  }
+  const locked = deceleration(car, 60, coast)
+  assert.ok(locked > 6 && locked < 12, `${locked} m/s²`)
+  const open = { ...coast, clutch: true }
+  driveTicks(car, 30, open)
+  assert.equal(car.seized, false)
+  assert.equal(car.skid, 0)
+  assert.ok(car.wheels.every(({ slip }) => slip > -.2))
+  assert.ok(deceleration(car, 30, open) < 1.5)
+  driveTicks(car, 12, coast)
+  assert.equal(car.seized, true)
+  requestShift(car, 0)
+  driveTicks(car, 60, coast)
+  assert.equal(car.seized, false)
+  assert.equal(car.skid, 0)
+})
+
+test('locked front wheels barely steer', () => {
+  const turned = [false, true].map(clutch => {
+    const car = seized()
+    driveTicks(car, 60, { ...coast, steer: 1, clutch })
+    return Math.abs(car.heading)
+  })
+  assert.ok(turned[0] > 0 && turned[0] < turned[1] / 2, `${turned}`)
+})
+
+test('a seized car skids straight to a complete stop', () => {
+  const car = seized()
+  driveTicks(car, 120 * 8, coast)
+  assert.equal(car.heading, 0)
+  assert.equal(car.speed, 0)
+  assert.equal(car.skid, 0)
+  const [x] = car.point
+  driveTicks(car, 60)
+  assert.equal(car.point[0], x)
+})
+
 test('gate timing follows the path of a sliding, airborne car after engine failure', () => {
   const car = rolling(100)
   car.bodyY += 1

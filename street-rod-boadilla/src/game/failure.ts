@@ -27,6 +27,9 @@ const mild = 0, serious = 1, extreme = 2
 
 export const bit = Object.fromEntries(ids.map((id, i) => [id, 1 << i])) as Record<OutcomeId, number>
 
+// Outcomes that lock the driven wheels through the gearbox.
+export const seizedMask = bit.seize | bit.broadside
+
 const rares: OutcomeId[] = ['hollywood', 'bonnetBlast', 'engineEject', 'fireTrails', 'broadside', 'tankBlast']
 const exclusions: [OutcomeId, OutcomeId[]][] = [
   ['limp', ids.filter(id => id !== 'limp' && id !== 'exhaustDrop')],
@@ -53,6 +56,7 @@ export const catalogue: readonly Outcome[] = [
   outcome('puff', [30, 6, 0], 'now'),
   outcome('limp', [25, 10, 0], 'never'),
   outcome('backfireBlast', [25, 12, 6], 'now'),
+  outcome('seize', [5, 18, 8], 'now'),
 ]
 
 function clamp(value: number) {

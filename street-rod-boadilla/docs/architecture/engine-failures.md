@@ -2,7 +2,7 @@
 
 When engine `damage` reaches 1, the simulation measures how violent the cause was and draws one or more outcomes from a seeded catalogue. [failure.ts](../../src/game/failure.ts) holds the catalogue, the severity and the draw. [dynamics.ts](../../src/game/dynamics.ts) applies them on the 120 Hz tick. [failure-effects.ts](../../src/game/failure-effects.ts) plays one show per outcome.
 
-`puff`, `limp` and `backfireBlast` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
+`puff`, `limp`, `backfireBlast` and `seize` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
 
 ## Simulation and presentation
 
@@ -25,6 +25,7 @@ All new state is flat numbers on `Motion`, so the existing shallow copies in tes
 | `failurePlan` | Mask to use for the next failure instead of drawing. 0 means draw. Only tests and the development panel write it. |
 | `cylinders` | 4, 3 or 2. |
 | `missPhase` | Phase of the missing beat of a limping engine, 0 to 1. |
+| `seized` | Whether the engine holds the driven wheels locked on this tick. Written every tick, read by presentation. |
 
 `engineFailed` keeps its meaning: the engine is dead. An engine that limps or is still dying has `engineFailed` false. A drive whose `engineFailed` is set by hand with `failures` 0, as one existing test does, behaves exactly as today.
 
@@ -117,6 +118,12 @@ When one event mixes delayed and immediate endings, the engine dies at once and 
 | 2 | × 0.2 | 44 km/h | 0.8 |
 
 The torque fades out over the last 2 m/s below the top speed and never brakes the car. A car that loses a cylinder at speed coasts down, and it can pass the limit downhill.
+
+## Seized engine
+
+`seize` stops the crank at once and locks the front wheels, which drive the hatch. They stay locked while a gear is engaged and the clutch is closed. The clutch pedal or neutral frees them on the same tick, and the lock returns at the clutch's usual bite point. The locked wheels use all the grip of the front axle, so the car slows at 6 to 12 m/s² and keeps 35% of its steering.
+
+The tyre marks and the squeal follow from each wheel's `skid`, as in a handbrake slide. The show adds the clunk, sparks under the engine, a grinding sound and white smoke from both front tyres while `seized` is true and the car moves.
 
 ## Camera direction
 

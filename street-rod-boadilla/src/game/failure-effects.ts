@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { anchors } from '../rally-car.ts'
 import type { Beat } from './chase.ts'
 import type { Drive } from './course.ts'
 import { emitSparks } from './exhaust.ts'
@@ -148,7 +149,43 @@ const backfireBlast: Show = {
   },
 }
 
-export const shows: Partial<Record<OutcomeId, Show>> = { puff, limp, backfireBlast }
+const spot = new THREE.Vector3()
+
+// The front tyres smoke for as long as they stay locked. The marks and the squeal follow from the drive itself.
+const seize: Show = {
+  start({ drive, sound, car, particles, random, beat }) {
+    sound.bang({ crack: .3, thump: 1, decay: .1 })
+    beat({ shake: .3, push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 })
+    const { x, y, z } = car.anchor(anchors.sump, spot)
+    for (let i = 0; i < 20; i++) {
+      // Sideways is square to the direction the car faces.
+      const aside = (random() * 2 - 1) * 3
+      particles.emit({
+        x, y, z, shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: 1, size: .03, grow: .03, life: .3 + .4 * random(),
+        vx: .8 * drive.vx - Math.sin(drive.heading) * aside, vy: 2 * random(), vz: .8 * drive.vz + Math.cos(drive.heading) * aside,
+        drag: .6, lift: -9.8,
+      })
+    }
+  },
+  frame({ drive, car, particles, random }, _age, seconds) {
+    if (!drive.seized || drive.speed <= 2) return true
+    const jitter = () => (random() * 2 - 1) * .4
+    // The puffs follow the distance covered, so that they join into a trail at any speed.
+    const count = Math.floor(Math.min(110, 30 + 2.5 * drive.speed) * seconds + random())
+    for (let i = 0; i < count; i++) for (const contact of anchors.frontContacts) {
+      const { x, y, z } = car.anchor(contact, spot)
+      const past = random() * seconds
+      particles.emit({
+        x: x - drive.vx * past, y, z: z - drive.vz * past, age: past,
+        vx: .3 * drive.vx + jitter(), vy: .5 + jitter(), vz: .3 * drive.vz + jitter(),
+        r: .8, g: .8, b: .8, alpha: .3, size: .45, grow: 1.6 + .6 * random(), life: 1.2 + .6 * random(), drag: 2, lift: .4,
+      })
+    }
+    return true
+  },
+}
+
+export const shows: Partial<Record<OutcomeId, Show>> = { puff, limp, backfireBlast, seize }
 
 // Presentation only. It watches the drive for new outcomes and plays one show for each.
 export function createFailureEffects({ particles, sound, car, camera, random = Math.random }: {

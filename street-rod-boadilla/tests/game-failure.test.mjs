@@ -335,6 +335,7 @@ test('each failure moves the camera once, by an amount that follows its severity
     puff: { push: .4, hold: .5, attack: .25, release: 1.2 },
     backfireBlast: { shake: .3, push: -.5, fov: 2, hold: .15, attack: .04, release: .5 },
     limp: { shake: .12, rise: -.15, hold: .4, release: .8 },
+    seize: { shake: .3, push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 },
   })) {
     const { beats, play } = stage(bit[id])
     play(2)
@@ -354,6 +355,26 @@ test('a failure leans to one side, fixed by its seed', t => {
   }
   for (let i = 0; i < 100; i += 2) assert.equal(sides[i], sides[i + 1])
   assert.deepEqual([...new Set(sides)].sort(), [-1, 1])
+})
+
+test('a seizure throws sparks once and smokes only while the wheels are locked and moving', () => {
+  const { drive, particles, bangs, play } = stage(bit.seize)
+  assert.equal(bangs.length, 1)
+  assert.equal(particles.filter(p => p.glow && p.shape === 1).length, 20)
+  function smoke(seized, speed) {
+    Object.assign(drive, { seized, speed })
+    const before = particles.length
+    play(1)
+    return particles.length - before
+  }
+  assert.equal(smoke(false, 20), 0)
+  const locked = smoke(true, 20)
+  assert.ok(locked > 100 && locked < 200, `${locked}`)
+  assert.ok(particles.slice(-locked).every(p => !p.glow && Math.abs(p.r - .8) < .1))
+  assert.equal(smoke(true, 1), 0)
+  assert.equal(smoke(false, 20), 0)
+  assert.ok(smoke(true, 20) > 50)
+  assert.equal(bangs.length, 1)
 })
 
 test('losing a second cylinder plays the limp show again', () => {

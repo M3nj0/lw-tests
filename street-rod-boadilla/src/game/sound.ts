@@ -1,6 +1,6 @@
 import type { Drive } from './course.ts'
 
-type Motor = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'skid' | 'airborne' | 'shudder'> & { cylinders?: number }
+type Motor = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'skid' | 'airborne' | 'shudder'> & { cylinders?: number; seized?: boolean; speed?: number }
 type SoundFrame = Motor & Pick<Drive, 'speed' | 'landingCount' | 'landingSpeed'>
 
 // One beat in four goes missing on three cylinders, and two in four on two.
@@ -17,6 +17,8 @@ export function audioLevels(frame: Motor) {
     engine: frame.engineFailed || frame.limiterCut ? 0 : (.125 + .15 * frame.throttle) * (1 + .55 * (frame.shudder ?? 0))
       * misfireLevels(frame.cylinders).level,
     skid: frame.airborne ? 0 : frame.skid,
+    // Metal dragging inside a locked engine and gearbox.
+    grind: frame.seized ? .12 * Math.min(1, (frame.speed ?? 0) / 20) : 0,
   }
 }
 
@@ -67,7 +69,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const volume = gain(master)
   const motor = gain(volume), mechanical = gain(volume), intake = gain(volume)
   const scrub = gain(volume), squeal = gain(volume), impact = gain(volume)
-  const crack = gain(volume), thump = gain(volume)
+  const crack = gain(volume), thump = gain(volume), grind = gain(volume)
   const miss = gain(motor)
   miss.gain.value = 1
   const exhaust = filter('lowpass', 240, miss)
@@ -106,10 +108,13 @@ export function createVoices(ctx: BaseAudioContext) {
   snap.Q.value = 1.1
   noise.connect(snap)
   noise.connect(filter('lowpass', 220, thump))
+  const scrape = filter('bandpass', 2200, grind)
+  scrape.Q.value = 3
+  noise.connect(scrape)
   const sources = [pulse, rumble, skip, noise]
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
-    motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain,
+    motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
     skip.frequency, missDepth.gain]
   let landings = 0, last = 0
 
@@ -131,14 +136,14 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind]) node.gain.setValueAtTime(0, last)
       volume.gain.setTargetAtTime(1, last, .018)
     },
     update(frame: SoundFrame, time = ctx.currentTime) {
       // Separate ticks pumped in the same audio quantum while bounding latency
       // after a long frame. No stale events survive a pause.
       const at = last = Math.min(time + .055, Math.max(time, last + .003))
-      const { frequency, engine, skid } = audioLevels(frame)
+      const { frequency, engine, skid, grind: scraping } = audioLevels(frame)
       pulse.frequency.setTargetAtTime(frequency, at, .012)
       rumble.frequency.setTargetAtTime(frequency / 2, at, .018)
       const { depth, divisor } = misfireLevels(frame.cylinders)
@@ -148,6 +153,7 @@ export function createVoices(ctx: BaseAudioContext) {
       motor.gain.setTargetAtTime(engine, at, engine ? .012 : .005)
       intake.gain.setTargetAtTime(engine * frame.throttle * .26, at, .012)
       mechanical.gain.setTargetAtTime(frame.engineFailed ? 0 : .035, at, frame.engineFailed ? .065 : .015)
+      grind.gain.setTargetAtTime(scraping, at, .03)
       const tyre = tyreLevels(skid, frame.speed)
       hiss.frequency.setTargetAtTime(480 + 640 * tyre.slip, at, .026)
       lower.frequency.setTargetAtTime(620 + 235 * tyre.slip, at, .032)

@@ -7,6 +7,12 @@ const paint = 0x13899b, highlight = 0x35afb7, cream = 0xffedc4, gold = 0xffa634
 const rubber = 0x20212a, trim = 0x303443, glass = 0x365568, steel = 0x989baa
 type Point = [number, number, number]
 
+// Places on the car where failure effects start.
+export const anchors = {
+  frontContacts: [[-.754, .03, -1.22], [.754, .03, -1.22]],
+  sump: [0, .2, -1.45],
+} as const satisfies Record<string, Point | readonly Point[]>
+
 // Outlet centres in car space. Smoke and flames leave along +Z.
 export const tailpipes: readonly Point[] = [[-.42, .205, 2.14], [.42, .205, 2.14]]
 

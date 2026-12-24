@@ -46,3 +46,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Draw engine failures from a seeded catalogue](2026-12-24-failure-core.md)
 - [Let a damaged engine limp on 3 or 2 cylinders](2026-12-24-limp-mode.md)
 - [Direct the chase camera during engine failures](2026-12-24-camera-direction.md)
+- [Lock the driven wheels when the engine seizes](2026-12-24-seized-engine.md)

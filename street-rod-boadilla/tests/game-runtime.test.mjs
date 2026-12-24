@@ -277,6 +277,14 @@ test('engine follows firing order, skid requires contact and combustion stops af
   assert.equal(audioLevels({ ...drive, engineFailed: true }).engine, 0)
 })
 
+test('a seized engine grinds louder with road speed', () => {
+  const drive = { rpm: 0, throttle: 0, skid: 1, airborne: false, engineFailed: true, limiterCut: false }
+  const grind = (seized, speed) => audioLevels({ ...drive, seized, speed }).grind
+  assert.equal(grind(false, 20), 0)
+  assert.equal(grind(true, 0), 0)
+  assert.ok(grind(true, 20) > grind(true, 5) && grind(true, 5) > 0)
+})
+
 test('lugging pulses the engine and rocks the body without shaking the camera or lifting wheels', () => {
   const drive = createDrive({ start: { point: [4, 0], direction: [1, 0] } })
   const car = createDrivingCar(() => 0, () => 0)

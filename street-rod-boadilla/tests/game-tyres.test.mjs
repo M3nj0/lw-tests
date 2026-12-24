@@ -1,6 +1,7 @@
 ﻿import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createDrive, stepDrive } from '../src/game/course.ts'
+import { blowEngine, createDrive, stepDrive } from '../src/game/course.ts'
+import { bit } from '../src/game/failure.ts'
 import { tickSeconds } from '../src/game/clock.ts'
 import { createSkidMarks } from '../src/game/skid-marks.ts'
 import { tyreLevels } from '../src/game/sound.ts'
@@ -67,6 +68,29 @@ test('rubber tracks follow only the locked rears and conform to the driving surf
     assert.ok(clearance > 0 && clearance < .025)
   }
   assert.ok(Math.abs(position.getX(vertices - 1) - (car.point[0] - 1.22)) < .001)
+  assert.ok(position.getZ(vertices - 1) * position.getZ(vertices - 5) < 0)
+  marks.dispose()
+})
+
+test('a seized engine draws rubber from the front wheels only while the clutch is closed', () => {
+  const marks = createSkidMarks()
+  const car = rolling()
+  car.gear = 3
+  blowEngine(car, bit.seize, .5)
+  function run(input) {
+    for (let i = 0; i < 30; i++) {
+      stepDrive(course, car, input, tickSeconds)
+      marks.update(car)
+    }
+  }
+  run({ ...coast, clutch: true })
+  const { geometry } = marks.mesh
+  assert.equal(geometry.drawRange.count, 0)
+  run(coast)
+  const { position } = geometry.attributes
+  const vertices = geometry.drawRange.count / 6 * 4
+  assert.ok(vertices > 20)
+  assert.ok(Math.abs(position.getX(vertices - 1) - (car.point[0] + 1.22)) < .001)
   assert.ok(position.getZ(vertices - 1) * position.getZ(vertices - 5) < 0)
   marks.dispose()
 })

@@ -1,7 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { bit, drawFailure, failureParam, failureSeverity, nextRandom, outcomesIn } from './failure.ts'
+import { bit, drawFailure, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 
 const radius = .34
@@ -36,6 +36,7 @@ export function createMotion(point: TrackPoint, heading: number, ground: Elevati
     engagementPending: false, limiterCut: false, limiterExposure: 0, damage: 0, engineFailed: false,
     seed: seed >>> 0, rng: seed >>> 0,
     failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, cylinders: 4, missPhase: 0,
+    seized: false,
   }
 }
 
@@ -74,6 +75,7 @@ export function blowEngine(car: Motion, mask: number, severity: number) {
   if (!car.engineFailed) return
   car.throttle = car.clutch = 0
   car.limiterCut = false
+  if (mask & seizedMask) car.rpm = 0
 }
 
 function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boolean, dt: number) {
@@ -173,6 +175,9 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const forward = speed * Math.cos(sideslip), side = speed * Math.sin(sideslip)
   const load = car.wheels.reduce((sum, w) => sum + w.load, 0)
   const torqueDemand = powertrain(car, input, forward, load > 0, dt)
+  // A seized engine holds the driven wheels through the gearbox. The clutch
+  // pedal, neutral, or a clutch that has not bitten yet lets them roll.
+  car.seized = (car.failures & seizedMask) !== 0 && car.gear !== 0 && !input.clutch && car.shiftTime < .1
   if (car.cylinders < 4 && !car.engineFailed) misfire(car, dt)
   const drive = sign === gearSign ? torqueDemand : -Math.abs(torqueDemand)
   const support = clamp(load / (mass * gravity))
@@ -181,7 +186,8 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   // budget. The bicycle radius then grows with speed even at full throttle.
   const lock = Math.min(radians * curve(steering, speed * 3.6), Math.atan2(2 * halfBase * 22, speed ** 2))
   car.steering += (-input.steer * lock - car.steering) * (1 - Math.exp(-dt / (input.steer ? .075 : .055)))
-  const steer = clamp(-car.steering / lock, -1, 1)
+  // Locked front tyres barely steer.
+  const steer = clamp(-car.steering / lock, -1, 1) * (car.seized ? .35 : 1)
   const sliding = input.handbrake && car.wheels.some(w => w.ahead < 0 && w.load > 0)
   car.rearSlide += ((sliding ? 1 : 0) - car.rearSlide) * (1 - Math.exp(-dt / (sliding ? .085 : .16)))
   // Reserve grip for steering instead of letting full power saturate the tyres.
@@ -197,7 +203,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
       continue
     }
     const front = wheel.ahead > 0
-    const locked = !front && input.handbrake
+    const locked = front ? car.seized : input.handbrake
     const traction = 1.55 * gravity * grip * wheel.load / load
     const demand = locked ? -traction : (input.brake ? -14 : effort) * wheel.load / load
     const push = clamp(demand, -traction, traction)
