@@ -28,6 +28,7 @@ export type LabHost = {
   visitWall(kind: WallKind): void
   hitWall(kind: WallKind, angle: number, kmh: number, plan?: number): void // drive into the nearest one at an angle. `plan` forces its outcome
   rightCar(): void
+  freeCar(): void
   showColliders(on: boolean): void
   openOptions(): void
   stats(): { particles: number; debris: number; calls: number }
@@ -94,6 +95,7 @@ ${[70, 100].map(kmh => `
           <button type="button" data-lab="trip" data-kmh="${kmh}">Side trip on a kerb at ${kmh}</button>`).join('')}${stunts.map(id => `
           <button type="button" data-lab="stunt" data-stunt="${id}">${stuntNames[id]}</button>`).join('')}
           <button type="button" data-lab="right">Put the car back on its wheels</button>
+          <button type="button" data-lab="free">Free the car</button>
         </div>
         <button type="button" data-lab="walls" data-kind="wall">Go to a wall</button>
         <button type="button" data-lab="walls" data-kind="parapet">Go to the bridge parapet</button>
@@ -221,6 +223,9 @@ ${[70, 100].map(kmh => `
         break
       case 'stunt':
         host.stunt(button.dataset.stunt as Stunt)
+        break
+      case 'free':
+        host.freeCar()
         break
       case 'right':
         host.rightCar()

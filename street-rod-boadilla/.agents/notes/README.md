@@ -116,3 +116,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Make the walls solid](2026-12-24-solid-walls.md)
 - [Show the long scrape](2026-12-24-long-scrape.md)
 - [Break the walls](2026-12-24-wall-damage.md)
+- [Make a square hit throw the tail up](2026-12-24-square-hits.md)

@@ -4,7 +4,7 @@ import test from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { createCorridorFrontage } from '../src/editor/corridor-frontage.ts'
 import { chaseCamera } from '../src/game/chase.ts'
-import { takeOff } from '../src/game/chassis.ts'
+import { takeOff, toWorld } from '../src/game/chassis.ts'
 import { createObstacles, footprint, lineOfSight } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { openWall, stageWall, wallAngles } from '../src/game/dev/crash-stage.ts'
@@ -124,9 +124,10 @@ test('no speed or angle brings the car into a house, corners included', () => {
     const angle = i * Math.PI / 24, aim = [6 * Math.cos(i * 1.7), 4 * Math.sin(i * 1.7)]
     const car = driving([aim[0] - 16 * Math.cos(angle), aim[1] - 16 * Math.sin(angle)], angle, kmh, obstacles, i + 1)
     run(car, 240, i % 2 ? gas : coast, () => {
-      const { point: [x, z], heading } = car, cos = Math.cos(heading), sin = Math.sin(heading)
-      for (const ahead of [-1.9, 0, 1.9]) for (const right of [-.8, .8]) {
-        const at = [x + ahead * cos - right * sin, z + ahead * sin + right * cos]
+      // Only the nose of a car that is stuck in a wall is inside.
+      for (const ahead of [-1.9, 0, car.pinned ? 1 : 1.9]) for (const right of [-.8, .8]) for (const up of [.4, 1.3]) {
+        if (up > 1 && Math.abs(ahead) > 1) continue
+        const { x, z } = toWorld(car, right, up, -ahead, {}), at = [x, z]
         assert.ok(!insideRing(at, house.ring), `${kmh} km/h, ${i}: ${at}`)
       }
     })

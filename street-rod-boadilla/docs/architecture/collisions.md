@@ -65,11 +65,26 @@ The outcome is drawn like that of a bollard, from the table of the kind. The spe
 | `chip` | 20 to 60 km/h | The plaster comes off and the brick shows. |
 | `crack` | 60 to 120 km/h | A larger patch, with cracks that run out from it, and bricks and slabs on the pavement. |
 | `breach` | from 120 km/h | A hole. Bricks burst out, more follow for 1.3 s, a heap grows below and the dust hangs for a few seconds. |
-| `cornice` (rare) | from 120 km/h, 1 in 9 | A hole, and 0.6 to 1 s later a piece of the roof edge falls, two times in three on the car. |
+| `embed` (rare) | from 120 km/h and straight in, 1 in 10 | The nose goes 0.8 m into the hole and stays there. At any other angle it is a `breach`. |
+| `cornice` (rare) | from 120 km/h, 1 in 10 | A hole, and 0.6 to 1 s later a piece of the roof edge falls, two times in three on the car. |
 
 The scars are quads with a shader that breaks plaster along a ragged edge and brick along its bond, 60 at most. Up to 10 holes have a rim of broken bricks and a heap. Full sets reuse the oldest one. The damage changes nothing about the wall as an obstacle.
 
 The piece of cornice is a loose obstacle of kind `masonry`. It aims at where the car is when it lets go. On the car it counts as a contact with the roof, pushes the springs down and slides off to one side. A wall lower than 2.6 m has none.
+
+### Square on
+
+From 55 km/h a wall that stops the car throws its other end up. `topple` sets how fast the car pitches, and `rearUp` hands it to the [box of the flights](#off-its-wheels), so the ground and the wall do the rest. It gets its wheels back once the end has come down.
+
+| Speed | What happens |
+| --- | --- |
+| 45 km/h | The nose dips and the car rolls back a little. |
+| 60 to 120 km/h | The tail rises 11 to 25° and drops, and the car ends a metre or two from the wall. |
+| from 120 km/h | Of ten wrecks, about three throw the tail up to 25 to 50°, two and a half spin away, two and a half stand on the nose at 50 to 75° and fall back on the wheels, and two turn half round up there and fall on the roof. |
+
+In reverse the nose goes up the same way, without the rare endings. While an end is up, the chase camera moves round to show the flank.
+
+A car that is stuck has `pinned` above 0. The driving model then only runs the engine, the steering and the springs. The driven wheels spin and take it nowhere, and the revs stay below the limiter, so being stuck never breaks the engine. A restart frees it, and so does **Free the car** in the lab.
 
 ## The contact record
 
@@ -260,4 +275,4 @@ The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangle
 
 ## Crash lab
 
-The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. **Go to a wall** and **Go to the bridge parapet** put the car in front of one, and a table drives it into the wall at 5 to 90° and 30 to 160 km/h. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 70 and 100, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
+The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. **Go to a wall** and **Go to the bridge parapet** put the car in front of one, and a table drives it into the wall at 5 to 90° and 30 to 160 km/h. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 70 and 100, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. **Free the car** pulls it out of a wall. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.

@@ -262,6 +262,29 @@ function soar(car: Motion, input: DriveInput, dt: number) {
   return Math.hypot(car.point[0] - fromX, car.point[1] - fromZ)
 }
 
+// Stuck in a wall. The driven wheels spin and take the car nowhere. The revs stay below the limiter, so the engine survives it.
+function struggle(car: Motion, input: DriveInput, dt: number) {
+  car.pinned += dt
+  car.touchAge += dt
+  powertrain(car, { ...input, throttle: input.throttle && car.rpm < 6200 }, 0, false, dt)
+  if (car.cylinders < 4 && !car.engineFailed) misfire(car, dt)
+  car.steering += (-input.steer * radians * steering[0][1] - car.steering) * (1 - Math.exp(-dt / .12))
+  car.speed = car.forwardSpeed = car.vx = car.vz = car.yawRate = car.sideslip = car.stun = 0
+  stepSuspension(car, car.point, car.heading, 0, 0, 0, dt)
+  const turned = Math.min(26, Math.abs(idle(car, input, 0))) * Math.sign(car.gear)
+  const pulls = !car.engineFailed && car.gear !== 0 && !input.clutch && input.throttle && !input.brake
+  car.skid = 0
+  for (const wheel of car.wheels) {
+    const driven = wheel.ahead > 0 && pulls
+    if (driven) wheel.spin -= turned * dt / radius
+    wheel.slip = driven ? .4 : 0
+    wheel.skid = driven && wheel.contact ? .8 : 0
+    if (!surfaces[wheel.surface].loose) car.skid = Math.max(car.skid, wheel.skid)
+  }
+  if (car.loose.length) stepLoose(car, dt)
+  return 0
+}
+
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   if (car.held && (car.heldFor -= dt) <= 0) blowEngine(car, car.held, car.failureSeverity)
   if (car.failures) car.failureAge += dt
@@ -303,6 +326,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
     car.limiterCut = false
   }
   if (car.flight.flying && !landed(car)) return soar(car, input, dt)
+  if (car.pinned) return struggle(car, input, dt)
   const { speed, heading, sideslip } = car
   // Integrate speed along the current path. A direction change has to pass
   // through zero, even when the opposite gear engages at a crawl.

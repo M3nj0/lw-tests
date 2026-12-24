@@ -80,7 +80,7 @@ Each wheel feels its own ground. The stone of the palace avenue holds a little l
 
 ### Hitting things
 
-Buildings, bridge parapets and garden walls are solid. A wall that lies almost along your way scrapes the car and turns it along the wall, and you keep most of your speed. At a steeper angle the car bounces off with its tail swinging. Square on, it stops. For as long as the car rubs it throws sparks, and it leaves its paint on the wall and a scratch along its flank until the next run.
+Buildings, bridge parapets and garden walls are solid. A wall that lies almost along your way scrapes the car and turns it along the wall, and you keep most of your speed. At a steeper angle the car bounces off with its tail swinging. Square on, it stops. From 60 km/h its tail rises off the ground and drops, and above 120 km/h it may stand on its nose, fall on its roof or get stuck in the wall. A new run frees it. For as long as the car rubs it throws sparks, and it leaves its paint on the wall and a scratch along its flank until the next run.
 
 Walls show what hit them. Plaster comes off and shows the brick, harder blows crack it, and from 120 km/h into the wall you break a hole in it and bricks pile up below. Now and then a piece of the cornice comes down after that. The damage stays until the next run.
 

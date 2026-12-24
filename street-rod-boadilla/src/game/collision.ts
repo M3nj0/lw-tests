@@ -1,6 +1,6 @@
 // What the car hits, where on the car, how hard, and what that does to both. Part of the simulation:
 // it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
-import { calmTilt, perform, push, steadiness, tiltOf, stepFlight, takeOff, toCar, toWay, yieldAt, centre, type Place, type Stunt, type Vehicle } from './chassis.ts'
+import { calmTilt, perform, push, rearUp, steadiness, tiltOf, stepFlight, takeOff, toCar, toWay, yieldAt, centre, type Place, type Stunt, type Vehicle } from './chassis.ts'
 import { detail, scramble } from './random.ts'
 import { shake } from './suspension.ts'
 
@@ -40,8 +40,8 @@ const key = (col: number, row: number) => (col + 32768) * 65536 + row + 32768
 // hold: stays put. lean: stays, but crooked. tear: comes out and tumbles away. launch: goes high and lands on the road ahead.
 // overhead: goes over the roof and lands behind. nudge: something loose gets knocked along.
 // Of a wall: scuff: paint on it. chip: the plaster comes off. crack: it cracks and sheds rubble. breach: a hole.
-// cornice: a hole, and a piece of the roof edge comes down a moment later.
-export type OutcomeId = 'hold' | 'lean' | 'tear' | 'launch' | 'overhead' | 'nudge' | 'scuff' | 'chip' | 'crack' | 'breach' | 'cornice'
+// cornice: a hole, and a piece of the roof edge comes down a moment later. embed: the car stays stuck in the hole.
+export type OutcomeId = 'hold' | 'lean' | 'tear' | 'launch' | 'overhead' | 'nudge' | 'scuff' | 'chip' | 'crack' | 'breach' | 'cornice' | 'embed'
 export type Outcome = {
   id: OutcomeId
   index: number
@@ -76,7 +76,7 @@ export const kinds = {
   // Houses and anything as high as the car.
   wall: {
     mass: Infinity, restitution: .1, solid: true, friction: .35, lift: 0, outcomes: [
-      outcome(0, 'scuff', 0, 20), outcome(1, 'chip', 20, 60), outcome(2, 'crack', 60, 120), outcome(3, 'breach', 120, Infinity, 8), outcome(4, 'cornice', 120, Infinity, 1, true),
+      outcome(0, 'scuff', 0, 20), outcome(1, 'chip', 20, 60), outcome(2, 'crack', 60, 120), outcome(3, 'breach', 120, Infinity, 8), outcome(4, 'cornice', 120, Infinity, 1, true), outcome(5, 'embed', 120, Infinity, 1, true),
     ],
   },
   // A piece that came down from one.
@@ -243,6 +243,7 @@ export type CrashState = {
   loose: Loose[]
   touching: number                        // wall or obstacle touched last
   touchAge: number                        // seconds since then
+  pinned: number                          // seconds for which it has been stuck in a wall, 0 when it is not
   stun: number                            // seconds for which the tyres hardly hold after a hard blow against something solid
 }
 
@@ -250,7 +251,7 @@ const nothing = createObstacles()
 
 export function createCrashState(seed: number, obstacles: Obstacles = nothing): CrashState {
   // The same drive seed must not give the crashes the numbers of another generator.
-  return { obstacles, crashRng: (seed ^ 0x5C7A54ED) >>> 0, crashPlan: 0, contacts: [], contactCount: 0, gone: [], leaning: [], loose: [], touching: 0, touchAge: Infinity, stun: 0 }
+  return { obstacles, crashRng: (seed ^ 0x5C7A54ED) >>> 0, crashPlan: 0, contacts: [], contactCount: 0, gone: [], leaning: [], loose: [], touching: 0, touchAge: Infinity, stun: 0, pinned: 0 }
 }
 
 // km/h. A touch that closes slower than this is a tap. It knocks and rocks, and it marks neither the car nor the obstacle.
@@ -465,24 +466,39 @@ function comeDown(car: Body, body: Loose, dt: number) {
     body.vx = wx * slower
     body.vz = wz * slower
   }
+  if (car.flight.flying) {
+    // It meets a car whose tail is still up.
+    const { x, y, z } = toCar(car, body.x, body.y, body.z, spot)
+    if (Math.abs(x) > footprint.width + .1 || Math.abs(z) > footprint.length || y < box.middle || y - body.radius > lid.roof) return
+    const { x: ux, y: uy, z: uz } = toWay(car, 0, 1, 0, way)
+    if (uy > .2) return dent(car, body, -z, x, lid.roof, () => push(car, ux * .3, uy * .3, uz * .3, 0, body.vy * .1, 0))
+    return
+  }
   const ox = body.x - car.point[0], oz = body.z - car.point[1], ahead = ox * cos + oz * sin, right = oz * cos - ox * sin
-  if (Math.abs(ahead) > footprint.length || Math.abs(right) > footprint.width + .1 || car.flight.flying) return
+  if (Math.abs(ahead) > footprint.length || Math.abs(right) > footprint.width + .1) return
   const top = ahead > .95 || ahead < -1.6 ? lid.bonnet : lid.roof
   if (body.y - body.radius > car.bodyY + Math.tan(car.pitch) * ahead + Math.tan(car.roll) * right + top) return
+  dent(car, body, ahead, right, top, closing => {
+    // The springs go down under it.
+    car.verticalSpeed -= .16 * closing
+    car.pitchRate -= .09 * closing * ahead
+    car.rollRate -= .16 * closing * right
+  })
+}
+
+// The piece strikes the roof or the bonnet, and slides off to the side.
+function dent(car: Body, body: Loose, ahead: number, right: number, top: number, give: (closing: number) => void) {
   const closing = Math.max(0, car.verticalSpeed - body.vy), side = Math.sign(right) || 1
   record(car, body, {
     ahead, right: clamp(right, -.8, .8), up: top, zone: 'roof', bottom: top, top: top + .2, closing, sliding: 0, slideAhead: 0, slideRight: side, slideUp: 0,
     normalAhead: 0, normalRight: 0, normalUp: 1, aloft: true, tier: crashTier(closing), faceX: 0, faceZ: 0, x: body.x, z: body.z,
   })
-  // The springs go down under it.
-  car.verticalSpeed -= .16 * closing
-  car.pitchRate -= .09 * closing * ahead
-  car.rollRate -= .16 * closing * right
+  give(closing)
   body.drop = false
   body.ghost = .8
   body.vy = .16 * closing
-  body.vx = -side * lid.off * sin
-  body.vz = side * lid.off * cos
+  body.vx = -side * lid.off * Math.sin(car.heading)
+  body.vz = side * lid.off * Math.cos(car.heading)
   body.spin = 5
 }
 
@@ -761,6 +777,28 @@ function spread(car: Body, obstacle: Obstacle, at: Probe) {
 }
 const laid = { from: 0, to: 0 }
 
+const breach = kinds.wall.outcomes.find(({ id }) => id === 'breach')!.bit
+
+// How the free end goes up when a wall stops the car, in rad/s and m/s.
+const tumble = { pitch: 0, twist: 0, yaw: 0, up: 0 }
+
+// A blow square on lifts the other end. From 120 km/h the car may stand on its nose, turn over from there, or spin away.
+function topple({ closing, sliding, normalAhead, right, seed }: Contact) {
+  const kmh = closing * 3.6, square = clamp((Math.abs(normalAhead) - .8) / .15) * clamp(1.6 - 2 * sliding / closing)
+  if (kmh < 55 || !square) return
+  const chance = detail(seed, 0, 60), vary = .92 + .16 * detail(seed, 0, 61), side = Math.abs(right) > .25 ? Math.sign(right) : detail(seed, 0, 62) < .5 ? -1 : 1
+  // Faster than this it would go past the upright and lean on the wall.
+  const stands = kmh > 120 && normalAhead > 0 && chance < .45
+  let rate = 1 + .55 * clamp((kmh - 55) / 65) + .75 * clamp((kmh - 120) / 80)
+  tumble.twist = tumble.yaw = 0
+  if (stands) rate = 2.6
+  if (stands && chance < .2) tumble.twist = side * 3.8
+  else if (!stands && kmh > 120 && normalAhead > 0 && chance < .7) tumble.yaw = side * 3
+  rate *= (stands ? Math.min(1, vary) : vary) * square
+  tumble.pitch = -Math.sign(normalAhead) * rate
+  tumble.up = 1.9 * rate
+}
+
 // A blow against something solid leaves the tyres sliding for a while, by how hard it was.
 const dazed = { from: 3, full: 24, longest: 1.1 } // m/s, m/s and seconds
 
@@ -808,6 +846,8 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     contact.spanFrom = Math.min(contact.spanFrom, ahead, laid.from || ahead)
     contact.spanTo = Math.max(contact.spanTo, ahead, laid.to || ahead)
   }
+  // Only a car that goes in straight gets stuck.
+  if (!again && outcomeOf(contact) === 'embed' && (normalAhead < .9 || contact.incidence > .3 || obstacle.top < 1.2)) contact.outcome = breach
   const done = again ? 'hold' : outcomeOf(contact)
 
   const before = car.speed
@@ -835,6 +875,11 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   }
 
   if (done === 'cornice') crumble(car, obstacle, contact)
+  if (done === 'embed') {
+    setVelocity(car, 0, 0, 0, 0)
+    car.yawRate = car.stun = 0
+    car.pinned = 1e-6
+  } else if (kind.solid && !again) topple(contact)
   if (gives) uproot(car, obstacle, contact, done, -nx, -nz, slideX, slideZ)
   else if (done === 'lean') {
     const bent = car.leaning.find(({ id }) => id === obstacle.id)
@@ -1068,6 +1113,8 @@ function beyond({ ax, az, bx, bz, radius }: Obstacle, x: number, z: number, marg
   return Math.hypot(ax + t * dx - x, az + t * dz - z) > margin + radius
 }
 
+const stuck = { deep: .8 } // metres
+
 function meetGround(car: Body, x: number, z: number, from: number, dt: number) {
   car.touchAge += dt
   let dx = car.point[0] - x, dz = car.point[1] - z, turn = car.heading - from
@@ -1076,6 +1123,7 @@ function meetGround(car: Body, x: number, z: number, from: number, dt: number) {
   car.obstacles.near(x, z, margin, near)
   for (const body of car.loose) if (body.ghost <= 0 && Math.hypot(body.x - x, body.z - z) < margin + 1) near.push(body)
   if (!near.length) return
+  tumble.pitch = 0
   let heading = from, left = 1, touched = false, last: Obstacle | undefined
   toss.up = toss.pitch = toss.roll = 0
   toss.stunt = undefined
@@ -1115,6 +1163,7 @@ function meetGround(car: Body, x: number, z: number, from: number, dt: number) {
     car.point[0] = x
     car.point[1] = z
     strike(car, struck, best)
+    if (car.pinned) break
     left *= 1 - first
     dx = car.vx * dt * left
     dz = car.vz * dt * left
@@ -1122,6 +1171,11 @@ function meetGround(car: Body, x: number, z: number, from: number, dt: number) {
   }
   if (!touched) return
   face(heading)
+  if (car.pinned) {
+    // The nose goes in.
+    car.point = [x + stuck.deep * Math.cos(heading), z + stuck.deep * Math.sin(heading)]
+    return
+  }
   // A flank pressed against a wall touches it at every turn of the car. Without this last slide it would use up the tick on the spot.
   if (left > 1e-6 && last) {
     const cos = Math.cos(heading), sin = Math.sin(heading)
@@ -1139,6 +1193,11 @@ function meetGround(car: Body, x: number, z: number, from: number, dt: number) {
   }
   car.point = [x, z]
   car.forwardSpeed = Math.sign(car.forwardSpeed) * car.speed * Math.cos(car.sideslip)
+  if (tumble.pitch) {
+    rearUp(car, tumble.pitch, car.yawRate + tumble.yaw, tumble.up, tumble.twist)
+    tumble.pitch = 0
+    return
+  }
   if (!toss.up) return
   car.verticalSpeed += toss.up
   car.pitchRate += toss.pitch

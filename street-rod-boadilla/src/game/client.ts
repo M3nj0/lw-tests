@@ -315,7 +315,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const backward = new THREE.Vector3()
 
     let phase: Phase = 'orbit'
-    let lastHeading = 0
+    let lastHeading = 0, lastFacing = 0
     let mode: Mode = 'practice'
     let drive = createDrive(course, surface, 1, obstacles, terrain)
     let lastPose = capturePose(drive)
@@ -568,7 +568,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function showCar(fraction: number) {
       const facing = car.render(lastPose, drive, fraction, reducedMotion.matches)
       // Off its wheels the car may point anywhere. The eye stays on its way.
-      if (!drive.flight.flying) lastHeading = facing
+      if (!drive.flight.flying) lastHeading = lastFacing = facing
+      // A car that a wall stops shows its flank while its tail is up.
+      else if (drive.flight.rears) lastHeading = lastFacing + (drive.contactCount % 2 ? 1.1 : -1.1)
       else if (drive.speed > 2) lastHeading = Math.atan2(drive.vz, drive.vx)
     }
 
@@ -723,6 +725,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       inspect = () => colliders.update(drive)
       const settle = (speed: number, sideslip: number, reverse: boolean, gear: Gear) => {
         if (drive.flight.flying) rightCar()
+        drive.pinned = 0
         Object.assign(drive, { speed, sideslip, forwardSpeed: (reverse ? -1 : 1) * speed * Math.cos(sideslip), yawRate: 0, steering: 0, rearSlide: 0 })
         drive.gear = selectedGear = gear
         drive.rpm = Math.max(900, lockedRpm(drive.forwardSpeed, gear))
@@ -732,7 +735,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       // Put the car back on its wheels where it lies.
       const rightCar = () => {
         Object.assign(drive, createSuspension(drive.point, drive.heading, surface, terrain), {
-          flight: createFlight(), speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
+          flight: createFlight(), pinned: 0, stun: 0, speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
         })
         lastPose = capturePose(drive)
       }
@@ -839,6 +842,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         },
         showColliders: colliders.show,
         rightCar,
+        // Pull it back out of the wall it is stuck in.
+        freeCar() {
+          if (!drive.pinned) return
+          const back = 2
+          drive.point = [drive.point[0] - back * Math.cos(drive.heading), drive.point[1] - back * Math.sin(drive.heading)]
+          rightCar()
+        },
         repair,
         boom: effects.boom,
         openOptions: () => showOptions('sound', true),

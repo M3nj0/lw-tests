@@ -34,7 +34,7 @@ const looks: Partial<Record<OutcomeId, Look>> = {
   crack: { harm: 'crack', from: .52, more: .36, bricks: 9, slabs: 9, chips: 12, dust: 18 },
   breach: { harm: 'breach', from: 1.05, more: .5, bricks: 16, slabs: 9, chips: 10, dust: 26 },
 }
-looks.cornice = looks.breach
+looks.cornice = looks.embed = looks.breach
 // m/s at which each of them has reached its most.
 const fullest: Record<Harm, number> = { scuff: 6, chip: 17, crack: 33, breach: 58 }
 
