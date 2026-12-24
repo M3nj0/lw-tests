@@ -1,12 +1,13 @@
 import './failure-lab.css'
 import { combos, combosIn } from '../combos.ts'
+import { extras, extrasIn } from '../extras.ts'
 import type { Drive, Gear } from '../course.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
 export type LabHost = {
   drive(): Drive
   driving(): boolean
-  blow(mask: number, severity: number, combos?: number): void
+  blow(mask: number, severity: number, combos?: number, extras?: number): void
   arm(mask: number): void
   place(kmh: number, gear: Gear): void
   repair(): void
@@ -28,6 +29,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
       </fieldset>
       <div class="srb-failure-lab-presets">Combo ${combos.map(({ id, index }) => `
         <button type="button" data-lab="combo" data-combo="${index}">${id}</button>`).join('')}
+      </div>
+      <div class="srb-failure-lab-presets">Extra ${extras.map(({ id, index }) => `
+        <button type="button" data-lab="extra" data-extra="${index}">${id}</button>`).join('')}
       </div>
       <label class="srb-failure-lab-severity">Severity <output></output>
         <input type="range" min="0" max="1" step="0.01" value="0.45"></label>
@@ -68,7 +72,8 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
     const drive = host.drive()
     const names = outcomesIn(drive.failures).map(({ id }) => id).join(', ')
     const together = combosIn(drive.combos).map(({ id }) => id).join(', ')
-    const event = names && `\n${drive.failureSeverity.toFixed(2)} · ${failureTier(drive.failureSeverity)} · ${names}${together && `\nCombo: ${together}`}`
+    const touches = extrasIn(drive.extras).map(({ id }) => id).join(', ')
+    const event = names && `\n${drive.failureSeverity.toFixed(2)} · ${failureTier(drive.failureSeverity)} · ${names}${together && `\nCombo: ${together}`}${touches && `\nExtra: ${touches}`}`
     const armed = drive.failurePlan && `\nArmed: ${outcomesIn(drive.failurePlan).map(({ id }) => id).join(', ')}`
     const { particles, debris, calls } = host.stats()
     readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
@@ -100,6 +105,9 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         host.blow(mask | needs | extra || drawFailure(host.drive(), severity), severity, bit)
         break
       }
+      case 'extra':
+        host.blow(mask || catalogue[0].bit, severity, 0, extras[Number(button.dataset.extra)].bit)
+        break
       case 'random':
         host.blow(drawFailure(host.drive(), severity), severity)
         break

@@ -68,6 +68,8 @@ Some failures react to each other, and then you see something that neither does 
 - **False alarm (rare).** The engine dies with a puff. Two seconds of silence. Then the real failure comes.
 - **Return to sender (rare).** The engine shoots up into the sky and comes back down on the roof of the car.
 
+Small touches change from one failure to the next: smoke from the bonnet or in another colour, a late flame, a line of oil, a few lost parts or a burst of sparks.
+
 After a failure, steer and brake while the car coasts, or return to the menu and select the track again.
 
 The camera pulls back as the car builds speed. When the engine fails, the camera reacts too: it leans in, jumps back or tilts, and it moves further for a more violent failure. Every explosion goes off with a deep, rolling boom and a hard shake. It stays calm when your system asks for reduced motion. The suspension follows the terrain and the car can leave the ground over a crest. With a gear engaged, transmission and wheel inertia slow the rise in RPM in the air. The engine note follows throttle and RPM. The tyres scrub and leave fading rubber traces when they slip against the ground. The car follows your steering, including beyond the road edge.

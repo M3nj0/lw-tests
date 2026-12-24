@@ -3,6 +3,8 @@ import { comboShows } from './combo-shows.ts'
 import { combosIn, comboSlot } from './combos.ts'
 import type { Debris } from './debris.ts'
 import type { Drive } from './course.ts'
+import { extraShows } from './extra-shows.ts'
+import { extraSlot, extrasIn } from './extras.ts'
 import { bit, catalogue, failureParam } from './failure.ts'
 import { explode, shows, type FailureCamera, type FailureCar, type FailureSound, type Show, type ShowContext } from './failure-shows.ts'
 import type { Fireballs } from './fireball.ts'
@@ -113,6 +115,7 @@ export function createFailureEffects({
       const replaced = combos.reduce((mask, combo) => mask | combo.replaces, 0)
       for (const outcome of catalogue) if (fresh & outcome.bit & ~replaced) begin(drive, shows[outcome.id], outcome.index)
       for (const combo of combos) begin(drive, comboShows[combo.id], comboSlot + combo.index)
+      if (fresh) for (const extra of extrasIn(drive.extras)) begin(drive, extraShows[extra.id], extraSlot + extra.index)
     },
     render(drive: Drive, seconds: number, reduced: boolean) {
       reducedMotion = reduced

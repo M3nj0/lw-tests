@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { combos, combosIn, comboBit, cryWolf, pickCombos, returnMoment } from '../src/game/combos.ts'
 import { blowEngine, createDrive, requestShift, stepDrive } from '../src/game/course.ts'
+import { extras, extrasIn, pickExtras } from '../src/game/extras.ts'
 import { bit, catalogue, drawFailure, failureMoment } from '../src/game/failure.ts'
 import { createFailureEffects } from '../src/game/failure-effects.ts'
 import { tickSeconds } from '../src/game/clock.ts'
@@ -15,7 +16,7 @@ const outcomesOf = ({ needs, spark }) => needs | (spark & -spark)
 const drawn = combos.filter(({ needs }) => needs)
 
 // Play a forced combo and note what it asks for, with the age at which it did.
-function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, each = () => {} } = {}) {
+function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, extras = 0, each = () => {} } = {}) {
   const log = [], at = { x: 0, y: 0, z: 0 }
   let age = 0, live = 0
   const note = name => (...args) => { log.push({ name, age, args }) }
@@ -46,6 +47,7 @@ function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, ea
   })
   const combo = combos.find(entry => entry.id === id)
   drive.comboPlan = combo.bit
+  drive.extraPlan = extras
   blowEngine(drive, outcomesOf(combo) | extra, .6)
   effects.observe(drive)
   for (; age < seconds; age += 1 / 60) {
@@ -275,6 +277,40 @@ test('the engine comes back down on the roof, and the car sags and recovers', ()
     assert.ok(sag < -.8 || spark === rareMask, `${sag}`)
     assert.ok(!car.airborne && Math.abs(car.pitch) < .2 && Math.abs(car.roll) < .2)
   }
+})
+
+test('up to two touches vary a failure, all of them as often, and never where they would not show', () => {
+  const seen = extras.map(() => 0), sizes = [0, 0, 0]
+  for (let seed = 1; seed <= 6000; seed++) {
+    const picked = extrasIn(pickExtras(0, Math.imul(seed, 2654435761) >>> 0))
+    sizes[picked.length]++
+    for (const { index } of picked) seen[index]++
+  }
+  assert.ok(sizes[2] > 3500 && sizes[0] < 500, `${sizes}`)
+  assert.ok(Math.max(...seen) / Math.min(...seen) < 1.15, `${seen}`)
+  for (const { hidden, bit: one } of extras) for (const outcome of catalogue) if (hidden & outcome.bit) {
+    for (let seed = 1; seed <= 200; seed++) assert.equal(pickExtras(outcome.bit, seed) & one, 0)
+  }
+})
+
+test('every touch shows something of its own, ends and leaves the drive alone', () => {
+  const marks = { wisps: 'particle', colouredSmoke: 'particle', lastGasp: 'pop', dribble: 'oil', droppedParts: 'part', underSparks: 'scrape' }
+  for (const { id, bit: one } of extras) {
+    const { of, effects, drive } = play('falseAlarm', 16, { extra: bit.puff, extras: one })
+    assert.equal(drive.extras, one)
+    const mark = of(marks[id]).filter(({ age }) => age > 2.5)
+    assert.ok(mark.length > (['lastGasp', 'droppedParts'].includes(id) ? 0 : 10), `${id}: ${mark.length}`)
+    assert.equal(effects.running, 0, id)
+  }
+  const [plain, touched] = [extras[0].bit, extras[3].bit].map(plan => {
+    const car = createDrive(course, undefined, 5)
+    Object.assign(car, { speed: 40, forwardSpeed: 40, gear: 4, extraPlan: plan })
+    blowEngine(car, bit.seize, .5)
+    for (let i = 0; i < 480; i++) stepDrive(course, car, coast, tickSeconds)
+    const { ground: _, extras: __, combos: ___, ...state } = car
+    return JSON.stringify(state)
+  })
+  assert.equal(plain, touched)
 })
 
 test('every combo ends clean after a reset and stays inside the pools', () => {

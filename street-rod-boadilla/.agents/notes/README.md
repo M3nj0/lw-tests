@@ -82,3 +82,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Shoot a piston into the sky](2026-12-24-combo-piston-shot.md)
 - [Hide a failure behind a false alarm](2026-12-24-combo-false-alarm.md)
 - [Drop the engine back on its own car](2026-12-24-combo-return-to-sender.md)
+- [Vary every failure with small touches](2026-12-24-small-touches.md)

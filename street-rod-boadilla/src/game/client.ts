@@ -538,7 +538,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const repair = () => {
         Object.assign(drive, {
           engineFailed: false, damage: 0, frontDrop: 0, limiterExposure: 0, rpm: 900,
-          failures: 0, combos: 0, held: 0, failureAge: 0, failureSeverity: 0, cylinders: 4, missPhase: 0,
+          failures: 0, combos: 0, held: 0, extras: 0, failureAge: 0, failureSeverity: 0, cylinders: 4, missPhase: 0,
         })
         car.restore()
         effects.reset()
@@ -548,10 +548,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       mountFailureLab(root, active, {
         drive: () => drive,
         driving,
-        blow(mask, severity, combos = 0) {
+        blow(mask, severity, combos = 0, extras = 0) {
           // Mend a dead or dying engine first, so the same outcome can play again.
           if (drive.engineFailed || drive.failures & endingMask) repair()
           drive.comboPlan = combos
+          drive.extraPlan = extras
           blowEngine(drive, mask, severity)
           // An outcome that leaves the engine running must not draw a real failure on the next tick.
           if (!(drive.failures & endingMask) && drive.damage === 1) drive.damage = 0

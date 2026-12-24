@@ -30,6 +30,7 @@ All new state is flat numbers on `Motion`, so the existing shallow copies in tes
 | `combos` | Bit mask of the [combos](#combos) of this drive. Bit `i` is index `i` of their list. |
 | `comboPlan` | Combos to force at the next failure instead of rolling them. 0 means roll. Only tests and the development panel write it. |
 | `held` | Outcomes that a false alarm holds back, or 0. `heldFor` counts down the seconds until they happen. |
+| `extras` | Bit mask of the [small touches](#small-touches) of the last failure. `extraPlan` forces them once. |
 
 `engineFailed` keeps its meaning: the engine is dead. An engine that limps or is still dying has `engineFailed` false. A drive whose `engineFailed` is set by hand with `failures` 0, as one existing test does, behaves exactly as today.
 
@@ -235,6 +236,21 @@ A combo is what happens when outcomes of the same failure react to each other: s
 
 `engineEject` plays `returnToSender` itself, because it holds the engine. Every other combo has a show. A combo starts after the shows of its outcomes and runs after them in each frame, so it has the last word about the car. `replaces` names the outcomes whose own show it plays itself. A show can also step aside for a combo, as `smokeScreen`, `tankBlast` and the oil of `rodThrow` do. Give a new combo the next free bit and never move the old ones.
 
+## Small touches
+
+Every failure also gets up to two small touches, so that two failures with the same outcomes still look different. [extras.ts](../../src/game/extras.ts) picks them with a hash of the failure seed, from slot 63 on, and [extra-shows.ts](../../src/game/extra-shows.ts) plays them. Each has a chance of 40%. Nine mild failures in ten get at least one, and a finale with all six rare outcomes one in four. They are presentation only.
+
+| Touch | What it adds | Left out with |
+| --- | --- | --- |
+| `wisps` | White or black smoke from the seams of the bonnet for 6 to 12 s | anything else that comes out of the bonnet |
+| `colouredSmoke` | Blue, brown or black smoke from both pipes for 3 to 6 s | `smokeScreen`, `fireTrails`, `puff` |
+| `lastGasp` | One to three late flames from the pipes, 2.6 to 5 s after the failure | `limp`, `fireTrails`, `tankBlast` |
+| `dribble` | A thin, crooked line of oil on the road | `rodThrow` |
+| `droppedParts` | Two to four engine parts that fall out behind the car, one by one | `rodThrow`, `hollywood` |
+| `underSparks` | Sparks and scraping in fits and starts under one side | `exhaustDrop`, `seize`, `broadside` |
+
+Each touch starts at its own seeded moment, so the first bang does not hide it.
+
 ## Size of each outcome
 
 | Outcome | Explosion | Engine parts thrown |
@@ -276,6 +292,6 @@ Beats are written for severity 1 and `context.beat` scales their amounts by `0.5
 
 ## Failure lab
 
-`npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, draws a random failure for limiter abuse, 140 km/h into second and 130, 180 and 220 km/h into first, forces each combo, arms outcomes for the next real failure, plays all six rare ones with **The works**, shows live particles, loose parts and draw calls, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
+`npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, draws a random failure for limiter abuse, 140 km/h into second and 130, 180 and 220 km/h into first, forces each combo and each small touch, arms outcomes for the next real failure, plays all six rare ones with **The works**, shows live particles, loose parts and draw calls, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
 
 A failure forced from the lab is not part of the recorded input. The production build leaves the lab out.
