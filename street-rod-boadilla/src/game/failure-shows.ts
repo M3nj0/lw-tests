@@ -27,7 +27,7 @@ export type FailureSound = {
   scrape(level: number): void
   fire(level: number): void
 }
-type CarPart = 'bonnet' | 'engine' | 'rearBumper'
+type CarPart = 'bonnet' | 'engine' | 'rearBumper' | 'exhausts'
 export type FailureCar = {
   tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3): void
   anchor(point: readonly [number, number, number], target: THREE.Vector3): THREE.Vector3

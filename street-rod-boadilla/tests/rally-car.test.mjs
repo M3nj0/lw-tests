@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRallyCar, tailpipes } from '../src/rally-car.ts'
 import { readFileSync } from 'node:fs'
-import { Box3, Texture, Vector3 } from 'three'
+import { Box3, Group, Texture, Vector3 } from 'three'
 import { parkedRallyCar } from '../src/editor/parked-car.ts'
+import { createDrivingCar } from '../src/game/vehicle.ts'
 import { createTerrain } from '../src/editor/terrain.ts'
 
 test('all four wheels roll signed distances while only the front pair steer', () => {
@@ -43,6 +44,30 @@ test('twin tailpipes stick out under the rear bumper on the driving and the park
   assert.deepEqual([-left[0], left[1], left[2]], right)
   assert.ok(max.z - left[2] < .02)
   assert.ok(parkedRallyCar(() => 0).getObjectByName('Exhausts').isMesh)
+})
+
+test('an exhaust that leaves the car shows its silencer and comes back without it', () => {
+  const car = createDrivingCar(() => 0, () => 0), scene = new Group()
+  scene.add(car.group)
+  const outlet = new Vector3(), backward = new Vector3()
+  car.tailpipe(0, outlet, backward)
+  const home = outlet.clone(), pipes = car.detach('exhausts'), silencer = pipes.getObjectByName('Silencer')
+  assert.equal(silencer.visible, true)
+  scene.attach(pipes)
+  pipes.position.x = 50
+  car.setExhaustDrop(.4)
+  assert.ok(Math.abs(pipes.rotation.x) < 1e-9)
+  assert.equal(car.detach('exhausts'), undefined)
+  scene.updateMatrixWorld(true)
+  car.tailpipe(0, outlet, backward)
+  assert.ok(outlet.distanceTo(home) < 1.2, 'the smoke stays with the car')
+  car.restore()
+  assert.equal(pipes.parent, car.group)
+  assert.equal(silencer.visible, false)
+  scene.updateMatrixWorld(true)
+  car.tailpipe(0, outlet, backward)
+  assert.ok(outlet.distanceTo(home) < 1e-6)
+  car.dispose()
 })
 
 test('the bonnet opens over the engine and closes flush with the old silhouette', () => {

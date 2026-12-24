@@ -179,6 +179,15 @@ test('the torch burns over the roof until the bonnet tears off', () => {
   assert.ok(flames.length > 200, `${flames.length}`)
 })
 
+test('the exhaust cannon shoots the pipes past the camera once', () => {
+  const { of } = play('exhaustCannon', 4)
+  const [[mesh, , flight], ...others] = of('launch').map(({ args }) => args)
+  assert.equal(mesh.name, 'exhausts')
+  assert.equal(others.length, 0)
+  assert.ok(flight.vx < 100 / 3.6 - 6 && flight.vy > 4 && Math.abs(flight.vz) > .8)
+  assert.equal(of('scrape').length, 0)
+})
+
 test('every combo ends clean after a reset and stays inside the pools', () => {
   for (const { id } of combos) {
     const { effects, of } = play(id, 3)

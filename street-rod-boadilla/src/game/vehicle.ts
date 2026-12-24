@@ -87,15 +87,19 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   // Hand over a part that is about to fly off, or nothing if the car has already lost it.
-  function detach(part: 'bonnet' | 'engine' | 'rearBumper') {
+  function detach(part: 'bonnet' | 'engine' | 'rearBumper' | 'exhausts') {
     const mesh = car.parts[part]
     if (mesh.parent !== car.group) return
-    if (part !== 'rearBumper') car.parts.engine.visible = true
+    if (part === 'exhausts') car.silencer.visible = true
+    else if (part !== 'rearBumper') car.parts.engine.visible = true
     return mesh
   }
 
   // Radians that the pipes hang down from their front hanger. At .43 the tips almost touch the road.
-  function setExhaustDrop(angle: number) { car.parts.exhausts.rotation.x = angle }
+  // An exhaust that has left the car keeps its own turn.
+  function setExhaustDrop(angle: number) {
+    if (car.parts.exhausts.parent === car.group) car.parts.exhausts.rotation.x = angle
+  }
 
   // Repainting takes a pass over every vertex, so do it only on a change.
   // Soot at both ends adds up. Only 'none' cleans it.
@@ -115,6 +119,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
       part.rotation.copy(rotation)
       part.scale.setScalar(1)
     }
+    car.silencer.visible = false
     setExhaustHeat(0)
     car.setBonnet(0)
     setExhaustDrop(0)
@@ -173,6 +178,12 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3) {
       const { exhausts } = car.parts
       const [x, y, z] = tailpipes[index]
+      if (exhausts.parent !== car.group) {
+        // Without the exhaust, the engine breathes out under the middle of the car.
+        car.group.localToWorld(position.set(.4 * x, y + .03, z - .9))
+        backward.set(0, 0, 1).transformDirection(car.group.matrixWorld)
+        return
+      }
       exhausts.localToWorld(position.set(x, y - .205, z - 1.72))
       backward.set(0, 0, 1).transformDirection(exhausts.matrixWorld)
     },

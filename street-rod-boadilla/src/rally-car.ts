@@ -185,6 +185,17 @@ function exhausts() {
   return mesh
 }
 
+// The silencer that joins both pipes. The body hides it, so it only shows on an exhaust that has left the car.
+function silencer() {
+  const { box, disc, finish } = assembly()
+  box(0x6f727b, [0, .02, -.1], [1.02, .13, .34])
+  disc(steel, [0, 0, -.5], .05, .5)
+  const mesh = finish()
+  mesh.name = 'Silencer'
+  mesh.visible = false
+  return mesh
+}
+
 // Built around its hinge line under the windscreen. A positive turn about X lifts the front edge.
 function bonnetPanel() {
   const { box, finish } = assembly()
@@ -235,7 +246,8 @@ function sootable(meshes: readonly THREE.Mesh[]) {
 export function createRallyCar() {
   const group = new THREE.Group()
   group.name = 'Rally hatch'
-  const shell = body(), pipes = exhausts()
+  const shell = body(), pipes = exhausts(), muffler = silencer()
+  pipes.add(muffler)
   const bonnet = bonnetPanel(), engine = engineBlock(), rearBumper = rearBumperBar()
   group.add(shell, pipes, bonnet, engine, rearBumper)
   const tyre = wheel()
@@ -248,7 +260,7 @@ export function createRallyCar() {
     return { pivot, axle }
   }))
   return {
-    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, setSoot: sootable([shell, bonnet, rearBumper]),
+    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, setSoot: sootable([shell, bonnet, rearBumper]),
     // Radians from shut. The engine only shows while something uncovers it.
     setBonnet(angle: number) {
       bonnet.rotation.x = angle

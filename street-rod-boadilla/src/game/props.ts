@@ -21,7 +21,7 @@ type Prop = Flight & {
 }
 
 const gravity = 9.81
-const limit = 3
+const limit = 4
 const missing = -50
 
 // Pieces of the car itself that fly off, bounce and stay on the road.

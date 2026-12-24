@@ -322,8 +322,30 @@ function torch(): Show {
   }
 }
 
+// The bang shoots the loose exhaust out past the camera. What is left breathes fire under the car.
+const shot = .3
+const exhaustCannon: Show = {
+  start({ sound, car }) {
+    sound.clang(.7)
+    car.setExhaustDrop(.2)
+  },
+  frame(context, age, seconds) {
+    const { drive, sound, car, outlets, particles, side, random } = context
+    if (reached(shot, age, seconds)) {
+      const { x, y, z } = outlets[0]
+      const pipes = car.detach('exhausts')
+      if (pipes) context.props.launch(pipes, context.scene, { ...launch(drive, 1, 1.1 * side, 5.6, -8.5), spin: [7, 2, 4], radius: .12 })
+      explode(context, 1, { fov: 6, push: -1, roll: .06 * side, attack: .04, hold: .4, release: .9 })
+      sound.clang(1)
+      sparks(drive, particles, random, { x, y, z }, 30)
+    }
+    if (age > shot && age < shot + .5) for (const outlet of outlets) flameJet(context, outlet, Math.ceil(260 * seconds), seconds)
+    return age < 1
+  },
+}
+
 export const comboShows: Record<ComboId, Show> = {
-  smokeRings, pressureCooker,
+  smokeRings, pressureCooker, exhaustCannon,
   // These remember what they did, so every failure gets its own.
   get oilFire() { return oilFire() },
   get machineGun() { return machineGun() },
