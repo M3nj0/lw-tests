@@ -85,7 +85,7 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
         </div>
         <div class="srb-failure-lab-buttons">${[90, 150, 220].map(kmh => `
           <button type="button" data-lab="vault" data-kmh="${kmh}">Six bollards at ${kmh}</button>`).join('')}
-${[100, 150].map(kmh => `
+${[70, 100].map(kmh => `
           <button type="button" data-lab="trip" data-kmh="${kmh}">Side trip on a kerb at ${kmh}</button>`).join('')}${stunts.map(id => `
           <button type="button" data-lab="stunt" data-stunt="${id}">${stuntNames[id]}</button>`).join('')}
           <button type="button" data-lab="right">Put the car back on its wheels</button>
