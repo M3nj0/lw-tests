@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { corniceShape, heapShape, rimShape } from './wall-pieces.ts'
 
 // Where a mark goes on a wall: the point at its middle, the way out of the wall, and the colour of its plaster.
 export type Spot = { x: number; y: number; z: number; outX: number; outZ: number; color: THREE.ColorRepresentation }
@@ -135,18 +136,167 @@ function createStrokes(capacity: number) {
   }
 }
 
+// What a blow has done to a wall: scuffed it with paint, knocked its plaster off, cracked it, or gone through it.
+export type Harm = 'scuff' | 'chip' | 'crack' | 'breach'
+const harms: readonly Harm[] = ['scuff', 'chip', 'crack', 'breach']
+
+// One quad for each blow. Its shader breaks plaster along a ragged edge, and brick along the bricks.
+function createPatches(capacity: number) {
+  const geometry = new THREE.PlaneGeometry(2, 2), patch = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4), plaster = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
+  geometry.setAttribute('harm', patch)
+  geometry.setAttribute('plaster', plaster)
+  const material = marked('wall patches', `
+    attribute vec4 harm;
+    attribute vec3 plaster;
+    varying vec4 vHarm;
+    varying vec3 vPlaster;
+    varying vec2 vAt;`, 'vHarm = harm; vPlaster = plaster; vAt = position.xy * harm.y;', `
+    // What it is, half the size of the quad and the top of the wall in metres, and a seed.
+    float kind = vHarm.x, half_ = vHarm.y, seed = vHarm.w;
+    vec2 at = vAt;
+    if (at.y > vHarm.z) discard;
+    float far = length(at), size = kind > 0.5 ? half_ / (kind > 1.5 ? 2.1 : 1.25) : half_;
+    float rough = 0.6 * noise(at * 3.2 / size + seed) + 0.4 * noise(at * 9.0 / size + seed);
+    float edge = far * (1.0 + 0.12 * sin(3.0 * atan(at.y, at.x) + seed)) - size * (0.55 + 0.7 * rough);
+    vec4 color = vec4(0.0);
+    if (kind < 0.5) {
+      float line = noise(vec2(at.x * 2.0 + seed, floor(at.y * 26.0) * 3.7));
+      float cover = smoothstep(0.1, -0.1, edge / size) * smoothstep(0.42, 0.55, line);
+      color = vec4(mix(vPlaster * 0.6, vec3(0.012, 0.2, 0.26), step(0.55, line)), cover * 0.9);
+    } else {
+      // Running bond, larger than life.
+      vec2 brick = at / vec2(0.27, 0.1) + seed;
+      float row = floor(brick.y);
+      brick.x += 0.5 * mod(row, 2.0);
+      vec2 cell = vec2(floor(brick.x), row), inside = fract(brick);
+      float joint = 1.0 - step(0.05, inside.x) * step(0.13, inside.y), chance = hash(cell + 3.0);
+      vec3 clay = mix(vec3(0.3, 0.075, 0.035), vec3(0.47, 0.17, 0.085), chance) * (0.85 + 0.3 * noise(at * 30.0));
+      vec3 bare = mix(clay, vec3(0.36, 0.31, 0.25), joint);
+      // The broken edge of the plaster is pale, and throws a shadow on the brick below it.
+      float lip = step(-0.028, edge), shade = smoothstep(-0.12, -0.03, edge) * smoothstep(-0.2, 0.3, at.y / size);
+      vec3 broken = mix(bare * (1.0 - 0.55 * shade), vPlaster * 1.2 + 0.08, lip);
+      color = vec4(broken, step(edge, 0.0));
+      if (kind > 1.5) {
+        // Cracks that run out from the blow and fork.
+        for (int i = 0; i < 9; i++) {
+          float n = float(i), a = n * 0.698 + 0.5 * hash(vec2(n, seed)), span = half_ * (0.62 + 0.36 * hash(vec2(seed, n)));
+          vec2 ray = vec2(cos(a), sin(a));
+          float along = dot(at, ray), across = dot(at, vec2(-ray.y, ray.x));
+          float bend = 0.2 * (noise(vec2(along * 4.0, n * 9.0 + seed)) - 0.5) + 0.07 * (noise(vec2(along * 17.0, n * 5.0 + seed)) - 0.5);
+          float wide = 0.028 * (1.0 - along / span);
+          if (along > 0.0 && along < span && abs(across - bend * min(1.0, along * 2.0)) < wide && edge > -0.02) color = vec4(vec3(0.035, 0.028, 0.022), 1.0);
+        }
+      }
+      if (kind > 2.5) {
+        // The hole follows the bricks.
+        vec2 middle = vec2((cell.x + 0.5 - 0.5 * mod(row, 2.0) - seed) * 0.27, (row + 0.5 - seed) * 0.1);
+        float hole = length(middle * vec2(1.0, 1.08)) - size * (0.5 + 0.16 * chance);
+        if (hole < 0.0) {
+          // Its lower edge catches some light, and behind it is darkness.
+          float deep = smoothstep(0.0, 0.5, -hole / size), low = smoothstep(-0.15, -0.55, at.y / size);
+          color = vec4(mix(vec3(0.075, 0.045, 0.03) * (1.0 + 2.2 * low), vec3(0.008), deep), 1.0);
+        }
+      }
+    }
+    if (color.a < 0.02) discard;
+    diffuseColor = color;`)
+  material.polygonOffsetFactor = -3
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity)
+  mesh.name = 'Wall patches'
+  mesh.receiveShadow = true
+  mesh.renderOrder = 2
+  return { mesh, patch, plaster }
+}
+
+// What stands out of a hole, and what lies below it.
+function solidPieces(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, capacity: number) {
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity)
+  mesh.name = name
+  mesh.receiveShadow = true
+  return mesh
+}
+
+const patchCount = 60, breachCount = 10
+
 // Everything that a crash leaves on the walls. It stays for the rest of the drive.
 export function createWallMarks() {
-  const group = new THREE.Group(), strokes = createStrokes(1600)
+  const group = new THREE.Group(), strokes = createStrokes(1600), { mesh: patches, patch, plaster } = createPatches(patchCount)
+  const masonry = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true })
+  const rims = solidPieces('Broken edges', rimShape(), masonry, breachCount), heaps = solidPieces('Heaps', heapShape(), masonry, breachCount)
+  const falling = corniceShape(), dropped: THREE.Group[] = []
+  const matrix = new THREE.Matrix4(), at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color()
+  let harmed = 0, breaches = 0
+  const place = (mesh: THREE.InstancedMesh, i: number, scale?: number) => {
+    if (scale !== undefined) size.setScalar(scale)
+    mesh.setMatrixAt(i, matrix.compose(at, turn, size))
+    mesh.instanceMatrix.needsUpdate = true
+  }
+  const recount = () => {
+    patches.count = Math.min(harmed, patchCount)
+    rims.count = heaps.count = Math.min(breaches, breachCount)
+    patches.visible = harmed > 0
+    rims.visible = heaps.visible = breaches > 0
+  }
+  for (const mesh of [patches, rims, heaps]) mesh.frustumCulled = false
+  recount()
   group.name = 'Wall marks'
-  group.add(strokes.mesh)
+  group.add(strokes.mesh, patches, rims, heaps)
   strokes.clear()
   return {
     group, strokes,
-    clear() { strokes.clear() },
+    // Harm a wall `radius` metres round a spot. `head` is what is left of the wall above it. A hole returns its number.
+    harm(harm: Harm, spot: Spot, radius: number, head: number, seed: number) {
+      const i = harmed++ % patchCount, kind = harms.indexOf(harm), wide = radius * (kind > 1 ? 2.1 : kind ? 1.25 : 1)
+      turn.setFromAxisAngle(up, Math.atan2(spot.outX, spot.outZ))
+      // The later one lies on top.
+      const stand = lift + .0005 * (i % 12)
+      at.set(spot.x + stand * spot.outX, spot.y, spot.z + stand * spot.outZ)
+      place(patches, i, wide)
+      patch.setXYZW(i, kind, wide, head, seed % 97)
+      tint.set(spot.color).toArray(plaster.array, 3 * i)
+      patch.needsUpdate = plaster.needsUpdate = true
+      let hole = -1
+      if (harm === 'breach') {
+        hole = breaches++ % breachCount
+        place(rims, hole, .62 * radius)
+        place(heaps, hole, 0)
+      }
+      recount()
+      return hole
+    },
+    // Let the heap below a hole grow, 0 to 1. `y` is the ground.
+    heap(hole: number, spot: Spot, y: number, wide: number, share: number) {
+      turn.setFromAxisAngle(up, Math.atan2(spot.outX, spot.outZ))
+      at.set(spot.x, y, spot.z)
+      size.set(wide * (.55 + .45 * share), wide * share, wide * (.4 + .6 * share))
+      place(heaps, hole)
+    },
+    // A piece of cornice, to be moved like anything else that comes loose.
+    cornice() {
+      const piece = new THREE.Group(), mesh = new THREE.Mesh(falling, masonry)
+      mesh.receiveShadow = true
+      piece.add(mesh)
+      group.add(piece)
+      dropped.push(piece)
+      return piece
+    },
+    get counts() { return { patches: patches.count, breaches: rims.count, dropped: dropped.length } },
+    clear() {
+      strokes.clear()
+      harmed = breaches = 0
+      recount()
+      for (const piece of dropped.splice(0)) piece.removeFromParent()
+    },
     dispose() {
       group.removeFromParent()
       strokes.dispose()
+      for (const mesh of [patches, rims, heaps]) {
+        mesh.geometry.dispose()
+        mesh.dispose()
+      }
+      ;(patches.material as THREE.Material).dispose()
+      masonry.dispose()
+      falling.dispose()
     },
   }
 }

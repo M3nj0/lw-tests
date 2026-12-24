@@ -40,6 +40,14 @@ const builders = {
   }),
   clod: () => chunk(new THREE.IcosahedronGeometry(.08), soil, soil, (p, i) => { p.multiplyScalar(1 + .25 * Math.sin(i * 3.1)) }),
   turf: sod,
+  // Larger than a real one, like the rest.
+  brick: () => chunk(new THREE.BoxGeometry(.3, .1, .15), 0xa4532f, 0x8a4024, (p, i) => { p.x *= 1 - .22 * (i % 3 === 0 ? 1 : 0) }),
+  halfBrick: () => chunk(new THREE.BoxGeometry(.17, .1, .15), 0x95492a, 0xb5643c, (p, i) => { p.x += .05 * Math.sin(i * 2.3) }),
+  plasterSlab: () => chunk(new THREE.CylinderGeometry(.22, .23, .045, 6), 0xd9c7a8, 0xeadfca, (p, i) => {
+    p.x *= 1 + .4 * Math.sin(i * 3.7)
+    p.z *= .7 + .25 * Math.cos(i * 4.9)
+  }),
+  plasterChip: () => chunk(new THREE.CylinderGeometry(.08, .09, .03, 5), 0xd9c7a8, 0xeadfca, (p, i) => { p.x *= 1 + .4 * Math.sin(i * 2.1) }),
 }
 
 // A sod: grass on top and soil below.

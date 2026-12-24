@@ -37,7 +37,7 @@ const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', 
 
 const stuntNames: Record<Stunt, string> = { barrel: 'Barrel roll', flip: 'End over end', corkscrew: 'Corkscrew', side: 'Rest on its side', roof: 'Rest on its roof', hero: 'Hero landing', teeter: 'Balance on its side' }
 
-const rares = (kinds.bollard.outcomes as readonly Outcome[]).filter(({ rare }) => rare)
+const rares = (kinds.bollard.outcomes as readonly Outcome[]).filter(({ rare }) => rare), wallRares = (kinds.wall.outcomes as readonly Outcome[]).filter(({ rare }) => rare)
 
 function describe({ kind, zone, band, tier, closing, incidence, outcome }: Contact) {
   const { id } = (kinds[kind] as Kind).outcomes.find(({ bit }) => bit === outcome)!
@@ -100,6 +100,9 @@ ${[70, 100].map(kmh => `
         <div class="srb-failure-lab-crashes" title="Angle to the wall, and km/h"><span></span>${wallSpeeds.map(kmh => `<span>${kmh}</span>`).join('')}<span></span>${wallAngles.map(angle => `
           <span>${angle}°</span>${wallSpeeds.map(kmh => `<button type="button" data-lab="wall" data-kind="wall" data-angle="${angle}" data-kmh="${kmh}"
             title="${angle}° at ${kmh}">${kmh}</button>`).join('')}<span></span>`).join('')}
+        </div>
+        <div class="srb-failure-lab-buttons">${wallRares.map(({ id, bit }) => `
+          <button type="button" data-lab="wall" data-kind="wall" data-angle="90" data-kmh="${stageSpeeds.wreck}" data-plan="${bit}">Wall: ${id}</button>`).join('')}
         </div>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>

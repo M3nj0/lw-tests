@@ -88,7 +88,7 @@ export function addBuildings(obstacles: Obstacles, footprints: readonly Footprin
       const outX = Math.sign(area) * dz / long * .15, outZ = -Math.sign(area) * dx / long * .15
       if ([.08, .3, .5, .7, .92].every(t => around.some(other => holds(other, [from[0] + t * dx + outX, from[1] + t * dz + outZ])))) return
       const id = obstacles.add({
-        kind: 'wall', at: from, to, radius: Math.max(.05, front, plinth.front), base: bottom, bottom: 0, top: top - bottom + beyondRoof, run: runs.get(building),
+        kind: 'wall', at: from, to, radius: Math.max(.05, front, plinth.front), base: bottom, bottom: 0, top: top - bottom + beyondRoof, eaves: top - bottom, run: runs.get(building),
       })
       faces.set(id, box)
     })

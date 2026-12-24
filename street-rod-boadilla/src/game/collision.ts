@@ -39,7 +39,9 @@ const key = (col: number, row: number) => (col + 32768) * 65536 + row + 32768
 
 // hold: stays put. lean: stays, but crooked. tear: comes out and tumbles away. launch: goes high and lands on the road ahead.
 // overhead: goes over the roof and lands behind. nudge: something loose gets knocked along.
-export type OutcomeId = 'hold' | 'lean' | 'tear' | 'launch' | 'overhead' | 'nudge'
+// Of a wall: scuff: paint on it. chip: the plaster comes off. crack: it cracks and sheds rubble. breach: a hole.
+// cornice: a hole, and a piece of the roof edge comes down a moment later.
+export type OutcomeId = 'hold' | 'lean' | 'tear' | 'launch' | 'overhead' | 'nudge' | 'scuff' | 'chip' | 'crack' | 'breach' | 'cornice'
 export type Outcome = {
   id: OutcomeId
   index: number
@@ -72,7 +74,13 @@ export const kinds = {
   // A bollard that has left the ground.
   looseBollard: { mass: 150, restitution: .35, lift: .5, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   // Houses and anything as high as the car.
-  wall: { mass: Infinity, restitution: .1, solid: true, friction: .35, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
+  wall: {
+    mass: Infinity, restitution: .1, solid: true, friction: .35, lift: 0, outcomes: [
+      outcome(0, 'scuff', 0, 20), outcome(1, 'chip', 20, 60), outcome(2, 'crack', 60, 120), outcome(3, 'breach', 120, Infinity, 8), outcome(4, 'cornice', 120, Infinity, 1, true),
+    ],
+  },
+  // A piece that came down from one.
+  masonry: { mass: 90, restitution: .2, lift: .2, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   // Low walls. They reach the bumper and the wings, not the glass.
   parapet: { mass: Infinity, restitution: .1, solid: true, friction: .35, lift: 0, outcomes: [outcome(0, 'hold', 0, Infinity)] },
 } as const satisfies Record<string, Kind>
@@ -87,9 +95,10 @@ export type ObstacleInput = {
   radius: number
   base: number                            // height of the ground at its foot
   bottom: number; top: number             // metres above that ground
+  eaves?: number                          // metres above that ground of the edge of the roof, from which a piece can fall
   run?: number                            // the wall that it is a piece of, from `run()`
 }
-export type Obstacle = Shape & { id: number; run: number; kind: KindId; base: number; bottom: number; top: number }
+export type Obstacle = Shape & { id: number; run: number; kind: KindId; base: number; bottom: number; top: number; eaves?: number }
 
 // An obstacle that was knocked out of the ground, in flight, rolling or at rest. It keeps the id of the obstacle.
 // Its collider lies across its way, as a round shaft does when it rolls.
@@ -106,6 +115,8 @@ export type Loose = Obstacle & {
   rolling: boolean; resting: boolean
   // A rare flight aims at a spot that keeps its distance from the car until shortly before it lands.
   flight: number; aimAhead: number; aimRight: number; aimHeading: number
+  // A piece of a house waits up there while its age is below 0, and strikes the car at most once.
+  drop?: boolean
 }
 
 export type Leaning = { id: number; angle: number; heading: number } // radians from upright, and the way it leans
@@ -130,8 +141,8 @@ export function createObstacles() {
   }
 
   return {
-    add({ kind, at: [ax, az], to: [bx, bz] = [ax, az], radius, base, bottom, top, run }: ObstacleInput) {
-      const id = next++, obstacle: Obstacle = { id, run: run ?? id, kind, ax, az, bx, bz, radius, base, bottom, top }
+    add({ kind, at: [ax, az], to: [bx, bz] = [ax, az], radius, base, bottom, top, run, eaves }: ObstacleInput) {
+      const id = next++, obstacle: Obstacle = { id, run: run ?? id, kind, ax, az, bx, bz, radius, base, bottom, top, eaves }
       all.set(obstacle.id, obstacle)
       covered(obstacle, at => {
         const list = cells.get(at)
@@ -425,6 +436,56 @@ function uproot(car: Body, obstacle: Obstacle, contact: Contact, id: OutcomeId, 
   car.loose.push(body)
 }
 
+// Metres of the piece that falls from a house.
+const cornice = { half: .85, radius: .22, highest: 6.2 }
+
+// Break a piece off the edge of the roof above the blow. It comes down a moment later.
+function crumble(car: Body, { eaves = 0, base, ax, az, bx, bz }: Obstacle, { x, z, faceX, faceZ, seed, serial }: Contact) {
+  if (eaves < 2.6) return
+  const { half, radius } = cornice, arm = (half - radius) / (Math.hypot(bx - ax, bz - az) || 1), px = x + .5 * faceX, pz = z + .5 * faceZ, y = base + Math.min(eaves - .1, cornice.highest)
+  car.loose.push({
+    id: -serial, run: -serial, kind: 'masonry', radius, bottom: 0, top: 2 * radius, base: y - radius, half,
+    ax: px - arm * (bx - ax), az: pz - arm * (bz - az), bx: px + arm * (bx - ax), bz: pz + arm * (bz - az),
+    x: px, y, z: pz, px, py: y, pz, vx: 0, vy: 0, vz: 0, spin: 1.2 + detail(seed, 0, 53),
+    age: -.6 - .4 * detail(seed, 0, 50), ghost: 9, bounces: 0, thud: 0, knocks: 0, clout: 0, rolling: false, resting: false,
+    flight: 0, aimAhead: -.7 + 1.1 * detail(seed, 0, 51), aimRight: detail(seed, 0, 52) < .7 ? .5 * detail(seed, 0, 54) : 1.6 + .4 * detail(seed, 0, 54), aimHeading: 0, drop: true,
+  })
+}
+
+// Heights of the bonnet and the roof above the road, and m/s to the side with which a piece slides off them.
+const lid = { bonnet: .95, roof: 1.45, off: 1.9 }
+
+// Let the piece go so that it comes down where the car is now, and strike the car with it.
+function comeDown(car: Body, body: Loose, dt: number) {
+  const cos = Math.cos(car.heading), sin = Math.sin(car.heading)
+  if (body.age <= dt) {
+    const fall = Math.sqrt(2 * Math.max(.1, body.y - body.radius - (car.bodyY + 1.2)) / gravity)
+    const wx = (car.point[0] + body.aimAhead * cos - body.aimRight * sin - body.x) / fall, wz = (car.point[1] + body.aimAhead * sin + body.aimRight * cos - body.z) / fall
+    const slower = Math.min(1, 4.5 / (Math.hypot(wx, wz) || 1))
+    body.vx = wx * slower
+    body.vz = wz * slower
+  }
+  const ox = body.x - car.point[0], oz = body.z - car.point[1], ahead = ox * cos + oz * sin, right = oz * cos - ox * sin
+  if (Math.abs(ahead) > footprint.length || Math.abs(right) > footprint.width + .1 || car.flight.flying) return
+  const top = ahead > .95 || ahead < -1.6 ? lid.bonnet : lid.roof
+  if (body.y - body.radius > car.bodyY + Math.tan(car.pitch) * ahead + Math.tan(car.roll) * right + top) return
+  const closing = Math.max(0, car.verticalSpeed - body.vy), side = Math.sign(right) || 1
+  record(car, body, {
+    ahead, right: clamp(right, -.8, .8), up: top, zone: 'roof', bottom: top, top: top + .2, closing, sliding: 0, slideAhead: 0, slideRight: side, slideUp: 0,
+    normalAhead: 0, normalRight: 0, normalUp: 1, aloft: true, tier: crashTier(closing), faceX: 0, faceZ: 0, x: body.x, z: body.z,
+  })
+  // The springs go down under it.
+  car.verticalSpeed -= .16 * closing
+  car.pitchRate -= .09 * closing * ahead
+  car.rollRate -= .16 * closing * right
+  body.drop = false
+  body.ghost = .8
+  body.vy = .16 * closing
+  body.vx = -side * lid.off * sin
+  body.vz = side * lid.off * cos
+  body.spin = 5
+}
+
 // Lay the collider across the way it moves.
 function place(body: Loose) {
   const { x, y, z, vx, vz, half, radius } = body
@@ -542,6 +603,8 @@ export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 
     body.pz = body.z
     if (body.resting) continue
     body.age += dt
+    if (body.age < 0) continue
+    if (body.drop) comeDown(car as Body, body, dt)
     const rest = body.flight - body.age
     if (rest > .3) {
       const cos = Math.cos(body.aimHeading), sin = Math.sin(body.aimHeading)
@@ -559,6 +622,8 @@ export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 
       body.y = floor
       if (body.vy < -1.1) {
         body.thud = -body.vy
+        if (body.drop) body.ghost = .3
+        body.drop = false
         body.bounces++
         body.flight = 0
         body.vy *= -.32
@@ -569,7 +634,7 @@ export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 
         body.vy = 0
         body.rolling = true
         // Granite rolls badly.
-        const pace = Math.hypot(body.vx, body.vz), slower = Math.max(0, pace - 5 * dt)
+        const pace = Math.hypot(body.vx, body.vz), slower = Math.max(0, pace - (body.kind === 'masonry' ? 14 : 5) * dt)
         body.vx *= slower / (pace || 1)
         body.vz *= slower / (pace || 1)
         body.resting = slower < .12
@@ -769,6 +834,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     if (kind.solid) car.stun = Math.max(car.stun, dazed.longest * clamp((closing - dazed.from) / (dazed.full - dazed.from)))
   }
 
+  if (done === 'cornice') crumble(car, obstacle, contact)
   if (gives) uproot(car, obstacle, contact, done, -nx, -nz, slideX, slideZ)
   else if (done === 'lean') {
     const bent = car.leaning.find(({ id }) => id === obstacle.id)

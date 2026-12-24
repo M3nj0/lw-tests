@@ -55,6 +55,22 @@ The chase camera looks for walls between it and the car, and moves in front of t
 
 [wall-marks.ts](../../src/game/wall-marks.ts) holds all the lines in one mesh of 1,600 pieces of half a metre, 6 mm off the drawn face. A full mesh overwrites its oldest piece. The marks stay for the rest of the run.
 
+### What a blow does to a wall
+
+The outcome is drawn like that of a bollard, from the table of the kind. The speeds are those into the wall.
+
+| Outcome | Speed | What happens |
+| --- | --- | --- |
+| `scuff` | below 20 km/h | A smear of paint. A tap leaves nothing. |
+| `chip` | 20 to 60 km/h | The plaster comes off and the brick shows. |
+| `crack` | 60 to 120 km/h | A larger patch, with cracks that run out from it, and bricks and slabs on the pavement. |
+| `breach` | from 120 km/h | A hole. Bricks burst out, more follow for 1.3 s, a heap grows below and the dust hangs for a few seconds. |
+| `cornice` (rare) | from 120 km/h, 1 in 9 | A hole, and 0.6 to 1 s later a piece of the roof edge falls, two times in three on the car. |
+
+The scars are quads with a shader that breaks plaster along a ragged edge and brick along its bond, 60 at most. Up to 10 holes have a rim of broken bricks and a heap. Full sets reuse the oldest one. The damage changes nothing about the wall as an obstacle.
+
+The piece of cornice is a loose obstacle of kind `masonry`. It aims at where the car is when it lets go. On the car it counts as a contact with the roof, pushes the springs down and slides off to one side. A wall lower than 2.6 m has none.
+
 ## The contact record
 
 Every touch adds a `Contact` to `contacts` on the drive, up to the last 200. Contacts with the same obstacle within 0.3 s extend the same record, unless they hit at 20 km/h or more, or a tap turns into something harder.

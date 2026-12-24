@@ -163,11 +163,11 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
   let grating = false, idle = 0
 
   // Granite dust, or the darker dust of the soil under the paving.
-  function dust(x: number, y: number, z: number, count: number, vx: number, vz: number, up: number, wide: number, earthy = false, size = 1) {
+  function dust(x: number, y: number, z: number, count: number, vx: number, vz: number, up: number, wide: number, earthy = false, size = 1, pale = 1) {
     for (let i = 0; i < count; i++) particles.emit({
       x: x + spread(.2), y: y + .1 * random(), z: z + spread(.2),
       vx: vx + spread(wide), vy: up * (.35 + .8 * random()), vz: vz + spread(wide),
-      r: earthy ? .34 : .95, g: earthy ? .21 : .8, b: earthy ? .11 : .58, alpha: .9,
+      r: earthy ? .34 : .95 * pale, g: earthy ? .21 : .8 * pale, b: earthy ? .11 : .58 * pale, alpha: .9,
       size: .45 * size, grow: (1.4 + .9 * random()) * size, life: 1.1 + .9 * random(), drag: 2.2, lift: -.15,
     })
   }
@@ -203,12 +203,13 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     // Dust that rises over the bonnet has to travel with the car, or it passes the camera before it shows.
     const lift = 1.2 + 2.6 * Math.min(1, closing / 30)
     // The body of the car hides a blow on either end, so most of that dust squirts out to both sides.
+    const masonry = isSolid(contact) || contact.kind === 'masonry', mortar = masonry ? .66 : 1
     const squirt = Math.abs(normalAhead) * (tier === 'tap' ? 3 : 6 + 1.6 * Math.min(1, closing / 25)), size = tier === 'tap' ? .5 : 1
     for (let i = 0; i < puffs * force; i++) {
       const fan = (i % 2 ? 1 : -1) * squirt * (.25 + .85 * random()) - right * Math.abs(normalAhead)
-      dust(x, y, z, 1, .72 * drive.vx + outX - fan * sin, .72 * drive.vz + outZ + fan * cos, lift, .7, false, size)
+      dust(x, y, z, 1, .72 * drive.vx + outX - fan * sin, .72 * drive.vz + outZ + fan * cos, lift, .7, false, size, mortar)
     }
-    rubble('graniteChip', Math.floor(chips * force), x, y, z, drive.vx + 2 * outX, drive.vz + 2 * outZ, 1.6 * lift, 1.8)
+    rubble(masonry ? 'plasterChip' : 'graniteChip', Math.floor(chips * force), x, y, z, drive.vx + 2 * outX, drive.vz + 2 * outZ, 1.6 * lift, 1.8)
     // A slow scrape throws few sparks, so each has to show.
     const glint = tier === 'scrape' ? .055 : .035
     // Sparks leave along the bodywork. From a blow on either end they shoot out past both flanks, where the car does not hide them.
@@ -235,8 +236,8 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     sound.thud(Math.min(1, 1.6 * force * near))
     sound.knock(.9 * force * near)
     if (force * near > .12) camera.direct({ shake: .9 * force * near + .15 })
-    dust(body.x, body.y - body.radius, body.z, 4 + Math.round(12 * force), .35 * body.vx, .35 * body.vz, .8 + 1.4 * force, 1 + force, false, .8 + .4 * force)
-    if (force > .3) rubble('graniteChip', Math.round(5 * force), body.x, body.y, body.z, .5 * body.vx, .5 * body.vz, 2 + 2 * force, 1.4)
+    dust(body.x, body.y - body.radius, body.z, 4 + Math.round(12 * force), .35 * body.vx, .35 * body.vz, .8 + 1.4 * force, 1 + force, false, .8 + .4 * force, body.kind === 'masonry' ? .66 : 1)
+    if (force > .3) rubble(body.kind === 'masonry' ? 'halfBrick' : 'graniteChip', Math.round(5 * force), body.x, body.y, body.z, .5 * body.vx, .5 * body.vz, 2 + 2 * force, 1.4)
   }
 
   // Granite against granite.
@@ -262,7 +263,8 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
   function show(drive: Drive, contact: Contact) {
     burst(drive, contact)
     if (contact.tier === 'tap') return
-    streak(drive, contact)
+    if (isSolid(contact)) rubbing.strike(drive, contact)
+    else streak(drive, contact)
     const { ahead, right, sliding } = contact
     // One tick is too short to see how far the stone slid, so a glancing blow leaves a line that grows with its speed.
     car.scratch(contact.aloft ? grazeOf(contact) : scratchOf(contact, ahead, right, ahead, right, Math.min(1.1, .035 * sliding)))
@@ -289,6 +291,23 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
       if (flight) camera.direct(flight)
       scars.mark('hole', entry.position.x, entry.position.z, Math.atan2(body.vz, body.vx), 1 + .25 * Math.min(1, contact.closing / 40))
     }
+  }
+
+  // A piece of cornice that lets go shows itself, with a trickle of dust.
+  function breakOff(body: Loose) {
+    if (body.age < 0) {
+      if (random() < .3) dust(body.x, body.y, body.z, 1, 0, 0, -.6, .3, false, .5, .66)
+      return
+    }
+    const model = wallMarks.cornice(), long = Math.hypot(body.bx - body.ax, body.bz - body.az) || 1
+    model.quaternion.setFromUnitVectors(up, own.set((body.bx - body.ax) / long, 0, (body.bz - body.az) / long))
+    const entry: Moved = { model, position: model.position.clone(), quaternion: model.quaternion.clone(), turn: model.quaternion.clone(), age: 0, half: body.half, bounces: 0, knocks: 0 }
+    moved.set(body.id, entry)
+    sound.knock(.5)
+    // Look up at it.
+    camera.direct({ look: .9, push: -.8, hold: .8, attack: .25, release: .6 })
+    dust(body.x, body.y, body.z, 12, 0, 0, .8, .9, false, 1.1, .66)
+    return entry
   }
 
   function fly(entry: Moved, body: Loose, seconds: number, fraction: number) {
@@ -349,7 +368,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
       const rubs = !held && idle < .05 && drive.touchAge < .05 && drive.contacts.length ? Math.min(1, drive.contacts[drive.contacts.length - 1].sliding / 12) : 0
       if (!held && (rubs > .05 || grating)) sound.grate(.8 * rubs)
       grating = rubs > .05
-      if (!moved.size) return
+      if (!moved.size && !drive.loose.length) return
       shadows.clear()
       for (const [, entry] of moved) {
         if (!entry.target) continue
@@ -363,7 +382,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
         refreshShadows()
       }
       for (const body of drive.loose) {
-        const entry = moved.get(body.id)
+        const entry = moved.get(body.id) ?? (body.kind === 'masonry' ? breakOff(body) : undefined)
         if (!entry) continue
         fly(entry, body, seconds, fraction)
         if (body.knocks > entry.knocks) clack(drive, body)
