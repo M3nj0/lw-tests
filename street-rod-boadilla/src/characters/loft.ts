@@ -127,7 +127,7 @@ export function skinnedAssembly(joints: readonly string[], paint: (name: string)
         const point: Point = [x + (rx + .35 * extra) * side, y, z + (ahead > 0 ? front : back) * ahead + extra]
         // Front and back share both thighs, so a stride never creases the cloth between them.
         const left = THREE.MathUtils.smoothstep(side, -.55, .55)
-        const pull = legs * (.55 + .45 * Math.abs(side))
+        const pull = legs * (.8 + .2 * Math.abs(side))
         const binding: Binding = pull ? [['hips', 1 - pull], ['thighL', pull * left], ['thighR', pull * (1 - left)]] : bones
         return { point, binding }
       })

@@ -21,11 +21,13 @@ test('the jacket stays up until the signal and passes her shoulder as the clock 
     starter.freeze(startMoment(time))
     return starter.figure.bones.fingersL.getWorldPosition(new THREE.Vector3()).y
   }
-  for (let time = .6; time < signalSeconds - .15; time += .05) assert.ok(height(time) > 1.75, `up at ${time.toFixed(2)}`)
-  const shoulder = 1.33
+  // The heights are for her as she is drawn, and grow with her.
+  const { scale } = starter.figure
+  for (let time = .6; time < signalSeconds - .15; time += .05) assert.ok(height(time) > 1.75 * scale, `up at ${time.toFixed(2)}`)
+  const shoulder = 1.33 * scale
   assert.ok(height(signalSeconds - .05) > shoulder)
   assert.ok(height(signalSeconds + .05) < shoulder)
-  assert.ok(height(signalSeconds + .2) < .9)
+  assert.ok(height(signalSeconds + .2) < .9 * scale)
   assert.deepEqual(startMoment(2.1), startMoment(2.1))
 })
 
@@ -41,6 +43,29 @@ test('she waves, laughs, jumps and settles without a jolt', () => {
     }
   }
   assert.ok(top > .15 && top < .25)
+})
+
+test('she dances with her whole body while she waves: the pelvis travels over planted feet', () => {
+  const starter = createStarter(course, () => 0)
+  const { bones, scale } = starter.figure
+  const at = bone => bone.getWorldPosition(new THREE.Vector3())
+  // Across her own left and right, whatever way she faces.
+  const left = new THREE.Vector3(Math.cos(starter.home), 0, -Math.sin(starter.home))
+  const toes = foot => foot.localToWorld(new THREE.Vector3(0, -.09, .174))
+  starter.freeze(startMoment(1))
+  const firstL = toes(bones.footL), firstR = toes(bones.footR)
+  let low = Infinity, high = -Infinity, headLow = Infinity, headHigh = -Infinity
+  for (let time = 1; time < 1.9; time += 1 / 60) {
+    starter.freeze(startMoment(time))
+    const pelvis = at(bones.hips).dot(left), head = at(bones.head).y
+    low = Math.min(low, pelvis)
+    high = Math.max(high, pelvis)
+    headLow = Math.min(headLow, head)
+    headHigh = Math.max(headHigh, head)
+    assert.ok(toes(bones.footL).distanceTo(firstL) < .01 && toes(bones.footR).distanceTo(firstR) < .01, `a foot slides at ${time.toFixed(2)}`)
+  }
+  assert.ok(high - low > .12 * scale, `the pelvis travels ${(high - low).toFixed(3)} m`)
+  assert.ok(headHigh - headLow < .04 * scale, 'her head stays level')
 })
 
 test('she is not there until a track is chosen', () => {

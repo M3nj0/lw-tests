@@ -15,6 +15,14 @@ The game has a story, so it has people. Pamela is the first one and the model fo
 
 Characters use metres, face +Z and have their left along +X. In the bind pose they stand straight with the arms hanging. [pose.ts](../../src/characters/pose.ts) explains the sign of each turn. A pose puts the lowest foot on the ground by itself.
 
+## How a character moves
+
+- A pose turns joints. It can also move the pelvis with `sway` and an ankle with `steps`. Give the figure a `pelvis` and its `legs`, and the legs bend by themselves to keep the feet where the pose put them. Without that the body hangs from a fixed pelvis and only the limbs move, which the maintainer rejected.
+- Move weight from the ground up. The hips go first and carry the pelvis over the standing foot. The trunk leans back the other way a moment later, then the shoulder, the arm and the hand follow, each a little later than the one before. The head stays level. `danceStep` in [starter.ts](../../src/game/starter.ts) is the example.
+- The feet of a pose are placed with the pelvis level, so a turn of the pelvis never drags them. Lift a heel with `tiptoe`, which leaves the toes in place.
+- Distances in a pose and in a character file are in the metres it is drawn in. `height` scales all of them, and `figure.scale` and `sized` do the same for what surrounds the character: its prop, shadow, eye height and photo views. Pamela is 1.9 m so that the roof of the car, which is drawn large, reaches her shoulder as a real hatchback would.
+- Judge motion on a strip of frames from the front, from behind and from the driving camera, never on one still.
+
 ## Colours
 
 The sunset sun is strong and nothing limits the exposure. Write colours darker and less orange than you want them on screen, then check them in the game. `tone` darkens or lightens a whole character.
@@ -36,7 +44,7 @@ Every character is original, never the likeness of a real person. The maintainer
 | --- | --- |
 | Menu | She is not there. She appears once the player chooses a track |
 | The car pulls out | Waves it in with her free hand |
-| 0 to 2.2 s of driving | Raises the jacket, waves it, dances on the spot and laughs |
+| 0 to 2.2 s of driving | Raises the jacket, waves it and laughs, dancing from foot to foot with her hips |
 | 2.2 to 2.9 s | Stretches up and holds still |
 | 3 s | Brings the jacket down, a beep sounds and the clock starts |
 | After | Jumps, turns after the car and waves goodbye |

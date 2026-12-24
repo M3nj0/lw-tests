@@ -58,9 +58,9 @@ test('every pose stands on the ground, and the jacket goes from her side to abov
     assert.ok(Math.abs(lowest) < 1e-4, name)
   }
   figure.setPose(poses.idle)
-  assert.ok(hand() < .93)
+  assert.ok(hand() < .93 * figure.scale)
   figure.setPose(poses.raised)
-  assert.ok(hand() > 1.85)
+  assert.ok(hand() > 1.85 * figure.scale)
 })
 
 test('the jacket hangs from the hand and keeps its size', () => {

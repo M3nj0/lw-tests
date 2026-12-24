@@ -300,15 +300,16 @@ for (const [side, x] of [['L', 1], ['R', -1]] as const) {
 }
 
 export const pamela: Figure = {
-  name: 'Pamela', height: 1.68, drawnHeight: 1.686, detail: 2, tone: 1,
+  name: 'Pamela', height: 2.11, drawnHeight: 1.686, detail: 2, tone: 1,
   palette, joints, lofts, pieces, scales: { head: 1.07 },
   faces: { smile: ['smile', 'open'], laugh: ['laugh', 'open'], blink: ['smile', 'blink'], laughBlink: ['laugh', 'blink'] },
   soles: ['L', 'R'].flatMap(side => [[0, -.062], [0, .174], [.044, .03], [-.044, .03]].map(([dx, z]) => (
     { joint: `foot${side}`, at: [(side === 'L' ? .085 : -.085) + dx, 0, z] as const }))),
+  pelvis: 'hips', legs: ['L', 'R'].map(side => ({ thigh: `thigh${side}`, shin: `shin${side}`, foot: `foot${side}` })),
   tail: ['tail0', 'tail1', 'tail2', 'tail3'], tailTip: [-.112, 1.4, -.15],
 }
 
-// Her own jacket, the flag of the race.
+// Her own jacket, the flag of the race. Its size is for the height she is drawn at.
 export const jacket: Garment = {
   size: [.5, .56], grid: [9, 9], grip: [3, 4, 5], sleeve: { width: .13, length: .48, rows: 7 },
   colors: { outside: 0xc4327a, inside: 0xbf9f30, trim: 0xb9b4ad }, tone: 1,
@@ -317,8 +318,10 @@ export const jacket: Garment = {
 export const poses = {
   // The jacket hangs by her side.
   idle: {
+    // Her weight is on her right leg, so that hip is the higher one and the pelvis sits over that foot.
+    sway: [-.04, -.012, 0],
     turns: {
-      hips: [0, 0, 3], spine: [1, 0, -4], chest: [-3, 0, -1], neck: [2, 0, 0], head: [-1, 0, 3],
+      hips: [0, 0, -4], spine: [1, 0, 5], chest: [-3, 0, 1], neck: [2, 0, 0], head: [-1, 0, -2],
       thighL: [-9, 9, 6], shinL: [13, 0, 0], footL: [-4, 8, -4], thighR: [0, -5, -4], footR: [0, -5, 1],
       upperArmL: [-4, 0, 17], foreArmL: [-14, 0, 0], fingersL: [0, 0, -75],
       upperArmR: [6, 0, -13], foreArmR: [-20, 0, 0], fingersR: [0, 0, 22],
@@ -326,8 +329,9 @@ export const poses = {
   },
   // The same with her weight on the other leg.
   idleOther: {
+    sway: [.04, -.012, 0],
     turns: {
-      hips: [0, 0, -3], spine: [1, 0, 4], chest: [-3, 0, 1], neck: [2, 0, 0], head: [-1, 0, -3],
+      hips: [0, 0, 4], spine: [1, 0, -5], chest: [-3, 0, -1], neck: [2, 0, 0], head: [-1, 0, 2],
       thighR: [-9, -9, -6], shinR: [13, 0, 0], footR: [-4, -8, 4], thighL: [0, 5, 4], footL: [0, 5, -1],
       upperArmL: [-2, 0, 19], foreArmL: [-10, 0, 0], fingersL: [0, 0, -75],
       upperArmR: [2, 0, -12], foreArmR: [-26, 0, 0], fingersR: [0, 0, 22],
@@ -371,8 +375,9 @@ export const poses = {
   },
   // Greets the car as it arrives, with her free hand.
   greet: {
+    sway: [-.04, -.012, 0],
     turns: {
-      hips: [0, 0, 3], spine: [0, 0, 1], chest: [-4, 0, 3], head: [-2, 0, -3],
+      hips: [0, 0, -4], spine: [0, 0, 5], chest: [-4, 0, 3], head: [-2, 0, -4],
       thighL: [-9, 9, 6], shinL: [13, 0, 0], footL: [-4, 8, -4], thighR: [0, -5, -4], footR: [0, -5, 1],
       upperArmL: [-4, 0, 17], foreArmL: [-14, 0, 0], fingersL: [0, 0, -75],
       shoulderR: [0, 0, -10], upperArmR: [-10, 0, -118], foreArmR: [-20, 0, -40], fingersR: [0, 0, 8],

@@ -26,9 +26,11 @@ export function photographCharacter(query: URLSearchParams, starter: Starter, ca
     starter.freeze({ pose: poses[name], face: name === 'idle' || name === 'ready' ? 'smile' : 'laugh' }, 1.5)
   }
   const { x, y, z } = starter.figure.group.position
+  // The views are framed for her drawn height.
+  const size = starter.figure.scale
   const angle = starter.home + view.angle * Math.PI / 180
   camera.fov = view.fov
   camera.updateProjectionMatrix()
-  camera.position.set(x + Math.sin(angle) * view.distance, y + view.height, z + Math.cos(angle) * view.distance)
-  camera.lookAt(x, y + view.aim, z)
+  camera.position.set(x + Math.sin(angle) * view.distance * size, y + view.height * size, z + Math.cos(angle) * view.distance * size)
+  camera.lookAt(x, y + view.aim * size, z)
 }

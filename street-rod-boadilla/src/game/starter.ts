@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { createGarment } from '../characters/cloth.ts'
+import { createGarment, sized } from '../characters/cloth.ts'
 import { buildFigure } from '../characters/figure.ts'
 import { jacket, pamela, poses } from '../characters/pamela.ts'
-import { add, blend, type Pose } from '../characters/pose.ts'
+import { add, blend, tiptoe, type Pose } from '../characters/pose.ts'
 import { angleBetween } from './chase.ts'
 import type { Course } from './course.ts'
 
@@ -20,19 +20,33 @@ const wave = (hertz: number, time: number) => Math.sin(2 * Math.PI * hertz * tim
 type Face = 'smile' | 'laugh'
 type Moment = { pose: Pose; face: Face }
 
+const ankleHeight = pamela.joints.footL.at[1], toeAhead = Math.max(...pamela.soles.map(({ at }) => at[2]))
+
+// A dance step on the spot. `weight` goes from -1, all of it on her right foot, to 1, on her left. `late` is the same beat a
+// moment later. The hips lead and carry the pelvis over the standing foot, the free heel lifts and its knee bends, the
+// trunk leans back the other way after them and the head stays level. `flat` takes her down from her toes, in degrees.
+function danceStep(pose: Pose, weight: number, late: number, amount: number, flat = 0): Pose {
+  const side = weight * (1.5 - .5 * weight * weight) * amount, after = late * amount
+  const heelL = 14 * Math.max(0, -side), heelR = 14 * Math.max(0, side)
+  return add(pose, {
+    hips: [0, 5 * side, 7 * side], spine: [2 * amount, -2 * after, -6 * after], chest: [3 * amount, -6 * after, -4 * after], neck: [0, 0, 1.5 * after], head: [0, 0, 1.5 * after],
+    footL: [heelL - flat * amount, 0, 0], footR: [heelR - flat * amount, 0, 0],
+  }, [.075 * side, -.006 * amount - .008 * side * side, 0], {
+    footL: tiptoe(heelL, ankleHeight, toeAhead), footR: tiptoe(heelR, ankleHeight, toeAhead),
+  })
+}
+
 // The start, by the time of the drive. The same time always gives the same pose.
 export function startMoment(time: number): Moment {
   if (time < waving) {
     let pose = blend(poses.idle, poses.raised, THREE.MathUtils.smoothstep(time, 0, raising))
     const swing = ease(raising - .1, raising + .25, time) * (1 - ease(waving - .25, waving, time))
-    const beat = wave(1.82, time - raising), late = wave(1.82, time - raising - .08)
-    // She dances on the spot with the wave, one heel at a time.
-    const left = Math.max(0, beat) * swing, right = Math.max(0, -beat) * swing
+    // She dances with the wave. Each part follows the one below it: hips, trunk, arm, forearm, hand.
+    const beat = (delay: number) => wave(1.82, time - raising - delay)
+    pose = danceStep(pose, beat(0), beat(.07), swing, 23)
     pose = add(pose, {
-      upperArmL: [0, 0, 24 * beat * swing], foreArmL: [0, 0, 18 * late * swing], handL: [0, 0, 16 * late * swing],
-      hips: [0, 0, 3 * beat * swing], spine: [0, 0, -4 * beat * swing], chest: [0, 8 * beat * swing, 0],
-      upperArmR: [0, 0, 10 * late * swing], foreArmR: [-14 * left, 0, 0],
-      thighL: [-16 * left, 0, 0], shinL: [30 * left, 0, 0], thighR: [-16 * right, 0, 0], shinR: [30 * right, 0, 0],
+      upperArmL: [0, 0, 24 * beat(.12) * swing], foreArmL: [0, 0, 18 * beat(.19) * swing], handL: [0, 0, 16 * beat(.25) * swing],
+      upperArmR: [0, 0, 10 * beat(.12) * swing], foreArmR: [-10 * swing * (1 + beat(.19)), 0, 0],
     })
     return { pose, face: time > .8 ? 'laugh' : 'smile' }
   }
@@ -46,10 +60,10 @@ export function startMoment(time: number): Moment {
     return { pose: { ...pose, lift: .8 * air * (1 - air) }, face: 'laugh' }
   }
   const goodbye = Math.min(1, after - 1) * (1 - ease(6, 7, after))
-  const beat = wave(1.2, after - 1)
-  const pose = blend(poses.raised, poses.idle, ease(6, 7, after))
+  const beat = (delay: number) => wave(1.2, after - 1 - delay)
+  const pose = danceStep(blend(poses.raised, poses.idle, ease(6, 7, after)), beat(0), beat(.1), .75 * goodbye, 23)
   return {
-    pose: add(pose, { upperArmL: [0, 0, 20 * beat * goodbye], foreArmL: [0, 0, 14 * wave(1.2, after - 1.1) * goodbye], hips: [0, 0, 2 * beat * goodbye] }),
+    pose: add(pose, { upperArmL: [0, 0, 20 * beat(.16) * goodbye], foreArmL: [0, 0, 14 * beat(.26) * goodbye], handL: [0, 0, 10 * beat(.34) * goodbye] }),
     face: after < 5 ? 'laugh' : 'smile',
   }
 }
@@ -65,7 +79,9 @@ function waitMoment(time: number): Moment {
 // Waves the car in while it pulls out of its bay.
 function greetMoment(progress: number, time: number): Moment {
   const up = ease(.15, .4, progress) * (1 - ease(.82, 1, progress))
-  return { pose: add(blend(poses.idle, poses.greet, up), { foreArmR: [0, 0, 24 * wave(2.2, time) * up], handR: [0, 0, 14 * wave(2.2, time - .06) * up] }), face: up > .3 ? 'laugh' : 'smile' }
+  // Her body rocks with the hand, at half its pace.
+  const pose = danceStep(blend(poses.idle, poses.greet, up), wave(1.1, time), wave(1.1, time - .1), .35 * up)
+  return { pose: add(pose, { foreArmR: [0, 0, 24 * wave(2.2, time) * up], handR: [0, 0, 14 * wave(2.2, time - .06) * up] }), face: up > .3 ? 'laugh' : 'smile' }
 }
 
 function blobShadow() {
@@ -74,7 +90,6 @@ function blobShadow() {
   colors[3] = .5
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4))
   const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
-  mesh.scale.set(.42, 1, .34)
   return mesh
 }
 
@@ -85,7 +100,11 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
   const { point: [startX, startZ], direction: [dx, dz] } = course.start
   const x = startX - dz * across, z = startZ + dx * across, y = ground(x, z)
   const home = Math.atan2(-dx * Math.cos(turned) - dz * Math.sin(turned), -dz * Math.cos(turned) + dx * Math.sin(turned))
-  const figure = buildFigure(pamela), flag = createGarment(jacket), shadow = blobShadow()
+  const figure = buildFigure(pamela), shadow = blobShadow()
+  // The distances below were measured on her as she is drawn. They grow with her.
+  const size = figure.scale
+  const flag = createGarment(sized(jacket, size))
+  shadow.scale.set(.42 * size, 1, .34 * size)
   const { group: person, bones } = figure
   const group = new THREE.Group()
   group.name = 'Starter'
@@ -109,14 +128,14 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
     grip.normalize()
     breeze.set(-dz, 0, dx).multiplyScalar(.5)
     flag.update(seconds, hand, grip, breeze, y, [
-      { x, z, low: y + .3, high: y + 1.4, radius: .22 }, { x, z, low: y + 1.4, high: y + 1.8, radius: .15 },
+      { x, z, low: y + .3 * size, high: y + 1.4 * size, radius: .22 * size }, { x, z, low: y + 1.4 * size, high: y + 1.8 * size, radius: .15 * size },
     ])
   }
 
   // The ponytail lags behind the head like a spring.
   function swingTail(seconds: number) {
     bones.head.getWorldPosition(head)
-    motion.copy(head).sub(before).divideScalar(Math.max(seconds, 1e-3)).applyQuaternion(bones.head.getWorldQuaternion(turn).invert())
+    motion.copy(head).sub(before).divideScalar(Math.max(seconds, 1e-3) * size).applyQuaternion(bones.head.getWorldQuaternion(turn).invert())
     before.copy(head)
     if (fresh) motion.set(0, 0, 0)
     const steps = Math.ceil(seconds * 120), dt = seconds / Math.max(1, steps)
@@ -134,7 +153,7 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
     if (look) {
       const away = Math.hypot(look.x - x, look.z - z)
       const side = THREE.MathUtils.clamp(angleBetween(yaw, Math.atan2(look.x - x, look.z - z)), -1.1, 1.1)
-      const down = THREE.MathUtils.clamp(-Math.atan2(look.y - y - 1.55, Math.max(1, away)), -.35, .3)
+      const down = THREE.MathUtils.clamp(-Math.atan2(look.y - y - 1.55 * size, Math.max(1, away)), -.35, .3)
       lookYaw = THREE.MathUtils.damp(lookYaw, side, 7, seconds)
       lookPitch = THREE.MathUtils.damp(lookPitch, down, 7, seconds)
     }
@@ -147,6 +166,9 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
       neck: [.4 * lookPitch * degrees, .4 * lookYaw * degrees, 0], head: [.6 * lookPitch * degrees - (face === 'laugh' ? 4 : 0), .6 * lookYaw * degrees, 0],
     }))
     shadow.material.opacity = 1 / (1 + 4 * (pose.lift ?? 0))
+    // The shadow follows her weight.
+    bones.hips.getWorldPosition(hand)
+    shadow.position.set(hand.x, y + .02, hand.z)
     swingTail(seconds)
     hang(seconds)
     fresh = false

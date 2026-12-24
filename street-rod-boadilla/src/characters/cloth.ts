@@ -9,6 +9,11 @@ export type Garment = {
   colors: { outside: number; inside: number; trim: number }
   tone: number
 }
+// The same garment for a taller or shorter character.
+export const sized = (garment: Garment, scale: number): Garment => ({
+  ...garment, size: [garment.size[0] * scale, garment.size[1] * scale],
+  sleeve: { ...garment.sleeve, width: garment.sleeve.width * scale, length: garment.sleeve.length * scale },
+})
 export type Capsule = { x: number; z: number; low: number; high: number; radius: number }
 
 // A jacket held by its collar: a body panel and two sleeves that hang free.
