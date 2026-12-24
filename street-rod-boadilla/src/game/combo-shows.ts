@@ -1,6 +1,7 @@
 import { anchors } from '../rally-car.ts'
 import { oilFlood, type ComboId } from './combos.ts'
-import { explode, launch, paint, reached, sparks, spot, type Show, type ShowContext } from './failure-shows.ts'
+import { emitSparks } from './exhaust.ts'
+import { exhale, explode, flameJet, launch, paint, reached, sparks, spot, type Show, type ShowContext } from './failure-shows.ts'
 
 // A line of fuel or oil behind the car. It lights where a front of flame passes over it.
 function fuelLine(track: number, half: number) {
@@ -114,7 +115,62 @@ function oilFire(): Show {
   }
 }
 
+// Every lift of the throttle fires a volley through the broken exhaust.
+function machineGun(): Show {
+  const flames = [0, 0] // seconds that the flame of each pipe still lasts
+  let open = false, rest = 0, volley: number[] = [], hop = 0, heat = 0
+  return {
+    frame(context, age, seconds) {
+      const { drive, sound, car, particles, outlets, backward, reduced, random, param, shake } = context
+      if (drive.engineFailed) {
+        car.setExhaustHeat(heat = Math.max(0, heat - seconds / 6))
+        return heat > 0
+      }
+      rest -= seconds
+      const lifted = open && drive.throttle < .1
+      open = drive.throttle > .4
+      // The first volley comes with the failure, so nobody has to find out how.
+      const first = reached(.45, age, seconds)
+      if (first || (lifted && rest <= 0 && drive.rpm > 2200)) {
+        const shots = first ? 9 : 5 + Math.floor(5 * random())
+        volley = Array.from({ length: shots }, (_, i) => i * (.075 + .02 * param(1)) + .012 * random())
+        rest = .6
+      }
+      const due = volley.filter(delay => delay <= 0).length
+      volley = volley.filter(delay => delay > 0).map(delay => delay - seconds)
+      for (let i = 0; i < due; i++) {
+        const pipe = (volley.length + i) % 2, outlet = outlets[pipe]
+        flames[pipe] = .09
+        sound.pop(.65)
+        shake(.16)
+        emitSparks(particles, random, outlet, backward, drive.vx, drive.vz, 5)
+        exhale(context, outlet, .6, 2, .4, { r: .03, g: .03, b: .03, alpha: .4, size: .2, grow: 1.1, life: 1, drag: 1.5, lift: .5 }, 0, 1)
+        if (!reduced) particles.emit({
+          x: outlet.x, y: outlet.y, z: outlet.z, vx: drive.vx, vy: 0, vz: drive.vz,
+          shape: 2, glow: 1, r: 1, g: .6, b: .25, alpha: .35, size: 2.6, grow: 2.6, life: .06,
+        })
+        hop = 1
+        heat = Math.min(1, heat + .12)
+      }
+      flames.forEach((left, pipe) => {
+        if (left <= 0) return
+        flames[pipe] -= seconds
+        flameJet(context, outlets[pipe], Math.ceil(420 * seconds), seconds)
+      })
+      // The recoil throws the loose pipes up off the road.
+      if (hop > .02) {
+        car.setExhaustDrop(.43 - .2 * hop)
+        hop *= Math.exp(-seconds / .05)
+      }
+      heat = Math.max(0, heat - seconds / 14)
+      car.setExhaustHeat(heat)
+      return true
+    },
+  }
+}
+
 export const comboShows: Record<ComboId, Show> = {
   // These remember what they did, so every failure gets its own.
   get oilFire() { return oilFire() },
+  get machineGun() { return machineGun() },
 }

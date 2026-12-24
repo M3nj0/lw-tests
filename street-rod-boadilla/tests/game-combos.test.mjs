@@ -82,6 +82,15 @@ test('a combo needs its outcomes, plays as often as its chance and never moves t
     }
     assert.ok(Math.abs(played / 4000 - chance) < .04, `${played}`)
   }
+  const [plain, forced] = [0, comboBit.machineGun].map(plan => {
+    const car = createDrive(course, undefined, 11)
+    car.comboPlan = plan
+    blowEngine(car, bit.limp | bit.exhaustDrop, .2)
+    return car
+  })
+  assert.equal(forced.combos, comboBit.machineGun)
+  assert.equal(forced.comboPlan, 0)
+  for (const key of ['rng', 'failureSeed', 'failures', 'cylinders']) assert.equal(plain[key], forced[key])
 })
 
 test('a combo does not change how the car drives', () => {
@@ -108,6 +117,21 @@ test('burning oil chases the car along its own trail and then burns under it', (
   assert.ok(chasing.at(-1).args[1] > chasing[0].args[1] + 50)
   assert.ok(of('boom').some(({ args }) => args[0] === .7), 'it reaches the car')
   assert.ok(log.filter(({ name, age, args }) => name === 'particle' && age > 3 && args[0].glow && args[0].vx > 15).length > 100)
+})
+
+test('the machine gun fires at once and again at each lift of the throttle, until the engine dies', () => {
+  const { of } = play('machineGun', 9, { each: (drive, age) => {
+    drive.throttle = age > 2 && age < 3 || age > 5 && age < 6 ? 1 : 0
+    if (age > 7) drive.engineFailed = true
+  } })
+  const shots = of('pop')
+  const within = (from, to) => shots.filter(({ age }) => age >= from && age < to).length
+  assert.equal(within(0, 2), 9)
+  assert.equal(within(2, 3), 0)
+  for (const [from, to] of [[3, 5], [6, 7]]) assert.ok(within(from, to) >= 5 && within(from, to) <= 9, `${within(from, to)}`)
+  assert.equal(within(7.1, 9), 0)
+  assert.ok(of('pipes').some(({ age, args }) => age > .5 && args[0] < .3), 'the pipes hop')
+  assert.ok(of('heat').some(({ args }) => args[0] > .6), 'the pipes glow')
 })
 
 test('every combo ends clean after a reset and stays inside the pools', () => {

@@ -57,6 +57,7 @@ How bad it gets depends on what you did to the engine. A long stay on the rev li
 Some failures react to each other, and then you see something that neither does alone:
 
 - **Oil fire.** The spilled oil catches fire behind the car, and the flames chase you along your own trail.
+- **Machine gun.** A limping engine with a loose exhaust fires a volley of shots every time you lift off the throttle.
 
 After a failure, steer and brake while the car coasts, or return to the menu and select the track again.
 
