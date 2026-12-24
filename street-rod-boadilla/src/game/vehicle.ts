@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createRallyCar, tailpipes } from '../rally-car.ts'
+import { createRallyCar, tailpipes, type SootArea } from '../rally-car.ts'
 import type { TrackPoint } from '../track.ts'
 import { angleBetween } from './chase.ts'
 import type { Drive } from './course.ts'
@@ -69,14 +69,27 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     car.parts.exhausts.material.emissive.setRGB(1, .22, .04).multiplyScalar(1.6 * level)
   }
 
+  // Radians that the pipes hang down from their front hanger. At .43 the tips almost touch the road.
+  function setExhaustDrop(angle: number) { car.parts.exhausts.rotation.x = angle }
+
+  // Repainting takes a pass over every vertex, so do it only on a change.
+  let soot: SootArea = 'none'
+  function setSoot(area: SootArea) {
+    if (area === soot) return
+    soot = area
+    car.setSoot(area)
+  }
+
   // Undo everything a failed engine did to the car.
   function restore() {
     setExhaustHeat(0)
     car.setBonnet(0)
+    setExhaustDrop(0)
+    setSoot('none')
   }
 
   return {
-    group: car.group, setExhaustHeat, restore, setBonnet: car.setBonnet,
+    group: car.group, setExhaustHeat, setExhaustDrop, setSoot, restore, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)
@@ -123,8 +136,10 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     },
     // World position of a tailpipe outlet and the unit vector pointing out of it.
     tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3) {
-      car.group.localToWorld(position.fromArray(tailpipes[index]))
-      backward.set(0, 0, 1).transformDirection(car.group.matrixWorld)
+      const { exhausts } = car.parts
+      const [x, y, z] = tailpipes[index]
+      exhausts.localToWorld(position.set(x, y - .205, z - 1.72))
+      backward.set(0, 0, 1).transformDirection(exhausts.matrixWorld)
     },
     dispose() {
       car.group.removeFromParent()

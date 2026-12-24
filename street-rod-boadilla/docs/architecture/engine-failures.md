@@ -133,6 +133,12 @@ The tyre marks and the squeal follow from each wheel's `skid`, as in a handbrake
 
 Smoke and steam at speed have to keep most of the car's speed. Otherwise they pass the camera before they spread.
 
+## Dragging exhaust and fire
+
+`exhaustDrop` never happens alone, and it is the only outcome that can join `limp`. The pipes turn about their front hanger until the tips almost touch the road. Smoke, flames and sparks leave from wherever the tips are.
+
+`burn` in the [failure effects](../../src/game/failure-effects.ts) draws a lasting fire from a list of places on the car: flames, black smoke, embers and a glow. Use it for every fire. `engineFire` burns at the rear edge of the bonnet and in both front arches. It builds for 3 s, burns until 25 s and then smoulders for the rest of the drive. `setSoot` blackens the front, the rear or all of the car's panels, and `restore()` cleans them.
+
 ## Bonnet and debris
 
 The [hatch](../../src/rally-car.ts) has a separate bonnet, hinged under the windscreen, over an engine bay cut out of the shell. The engine is its own mesh and stays hidden while the bonnet is shut. `bonnetPop` swings the bonnet to 72°, so that it stands above the roof line from the chase camera, and throws parts, steam and oil. `restore()` in [vehicle.ts](../../src/game/vehicle.ts) puts every part back.

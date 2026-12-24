@@ -61,6 +61,8 @@ export const catalogue: readonly Outcome[] = [
   outcome('bonnetPop', [0, 20, 10], 'now'),
   outcome('seize', [5, 18, 8], 'now'),
   outcome('rodThrow', [0, 14, 8], 'now'),
+  outcome('exhaustDrop', [10, 14, 12], 'never', true),
+  outcome('engineFire', [0, 10, 12], 'now'),
 ]
 
 // Outcomes that end the engine sooner or later. A drive gets only one such failure.

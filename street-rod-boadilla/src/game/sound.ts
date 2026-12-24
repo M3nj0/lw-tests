@@ -1,5 +1,5 @@
 import type { Drive } from './course.ts'
-import { dyingFraction } from './failure.ts'
+import { bit, dyingFraction } from './failure.ts'
 
 type Motor = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'skid' | 'airborne' | 'shudder'>
   & Partial<Pick<Drive, 'cylinders' | 'seized' | 'speed' | 'failures' | 'failureSeed' | 'failureAge'>>
@@ -14,11 +14,14 @@ export function misfireLevels(cylinders = 4) {
 
 export function audioLevels(frame: Motor) {
   const { engineFailed, failures = 0, failureSeed = 0, failureAge = 0 } = frame
+  const open = Boolean(failures & bit.exhaustDrop)
   return {
     // Two firings per revolution in a four-stroke inline four.
     frequency: frame.rpm / 30,
     engine: frame.engineFailed || frame.limiterCut ? 0 : (.125 + .15 * frame.throttle) * (1 + .55 * (frame.shudder ?? 0))
-      * misfireLevels(frame.cylinders).level,
+      * misfireLevels(frame.cylinders).level * (open ? 1.35 : 1),
+    // Without its silencer the engine rasps.
+    rasp: open ? 1.8 : 1,
     skid: frame.airborne ? 0 : frame.skid,
     // A dying engine stumbles more and more.
     miss: Math.max(misfireLevels(frame.cylinders).depth, .5 * dyingFraction({ engineFailed, failures, failureSeed, failureAge })),
@@ -86,6 +89,7 @@ export function createVoices(ctx: BaseAudioContext) {
   const scrub = gain(bed), squeal = gain(bed), impact = gain(bed)
   const crack = gain(bed), thump = gain(bed), grind = gain(bed)
   const clang = gain(bed), hot = gain(bed), tick = gain(bed), whistle = gain(bed)
+  const drag = gain(bed), fire = gain(bed)
   const miss = gain(motor)
   miss.gain.value = 1
   const exhaust = filter('lowpass', 240, miss)
@@ -134,6 +138,16 @@ export function createVoices(ctx: BaseAudioContext) {
   const spout = filter('bandpass', 2600, whistle)
   spout.Q.value = 18
   noise.connect(spout)
+  const metal = filter('bandpass', 3100, drag)
+  metal.Q.value = 4
+  noise.connect(metal)
+  // The level of the flames wanders with slow noise, so they flutter.
+  const flames = ctx.createGain(), flicker = ctx.createGain()
+  flames.connect(fire)
+  noise.connect(filter('lowpass', 380, flames))
+  flicker.gain.value = 9
+  noise.connect(filter('lowpass', 16, flicker))
+  flicker.connect(flames.gain)
   // Three partials that do not line up ring like sheet metal.
   const sheet = [410, 1132, 2214].map(frequency => {
     const partial = ctx.createOscillator()
@@ -181,7 +195,7 @@ export function createVoices(ctx: BaseAudioContext) {
   for (const source of sources) source.start()
   const parameters = [pulse.frequency, rumble.frequency, lower.frequency, upper.frequency, exhaust.frequency, hiss.frequency,
     motor.gain, mechanical.gain, intake.gain, scrub.gain, squeal.gain, impact.gain, crack.gain, thump.gain, grind.gain,
-    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency,
+    clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain,
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
   let landings = 0, last = 0, boomed = { at: -1, strength: 0 }
@@ -204,7 +218,7 @@ export function createVoices(ctx: BaseAudioContext) {
       rumble.frequency.setValueAtTime(rpm / 60, last)
       skip.frequency.setValueAtTime(rpm / 120, last)
       missDepth.gain.setValueAtTime(0, last)
-      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
+      for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
       volume.gain.setTargetAtTime(1, last, .018)
@@ -213,12 +227,12 @@ export function createVoices(ctx: BaseAudioContext) {
       // Separate ticks pumped in the same audio quantum while bounding latency
       // after a long frame. No stale events survive a pause.
       const at = last = Math.min(time + .055, Math.max(time, last + .003))
-      const { frequency, engine, skid, miss: missing, grind: scraping } = audioLevels(frame)
+      const { frequency, engine, skid, miss: missing, grind: scraping, rasp } = audioLevels(frame)
       pulse.frequency.setTargetAtTime(frequency, at, .012)
       rumble.frequency.setTargetAtTime(frequency / 2, at, .018)
       skip.frequency.setTargetAtTime(frame.rpm / misfireLevels(frame.cylinders).divisor, at, .012)
       missDepth.gain.setTargetAtTime(missing, at, .05)
-      exhaust.frequency.setTargetAtTime(190 + frequency * 1.6 + frame.throttle * 2100, at, .02)
+      exhaust.frequency.setTargetAtTime((190 + frequency * 1.6 + frame.throttle * 2100) * rasp, at, .02)
       motor.gain.setTargetAtTime(engine, at, engine ? .012 : .005)
       intake.gain.setTargetAtTime(engine * frame.throttle * .26, at, .012)
       mechanical.gain.setTargetAtTime(frame.engineFailed ? 0 : .035, at, frame.engineFailed ? .065 : .015)
@@ -268,6 +282,13 @@ export function createVoices(ctx: BaseAudioContext) {
     },
     steam(level: number, time = ctx.currentTime) {
       hot.gain.setTargetAtTime(.1 * level, Math.max(time, last), .1)
+    },
+    // Loose metal dragging along the road.
+    scrape(level: number, time = ctx.currentTime) {
+      drag.gain.setTargetAtTime(.15 * level, Math.max(time, last), .04)
+    },
+    fire(level: number, time = ctx.currentTime) {
+      fire.gain.setTargetAtTime(.22 * level, Math.max(time, last), .15)
     },
     // Steam forced through a crack. The pitch falls as the pressure drops.
     whistle(level: number, time = ctx.currentTime) {
@@ -349,6 +370,12 @@ export function drivingSound(signal: AbortSignal) {
     },
     steam(level: number) {
       if (playing && context?.state === 'running') voices?.steam(level)
+    },
+    scrape(level: number) {
+      if (playing && context?.state === 'running') voices?.scrape(level)
+    },
+    fire(level: number) {
+      if (playing && context?.state === 'running') voices?.fire(level)
     },
     whistle(level: number) {
       if (playing && context?.state === 'running') voices?.whistle(level)

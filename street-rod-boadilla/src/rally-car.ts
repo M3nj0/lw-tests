@@ -13,8 +13,12 @@ export const anchors = {
   grille: [0, .72, -2],
   nose: [0, .95, -1.9],
   sump: [0, .2, -1.45],
+  cowl: [0, .95, -1.14],
+  arches: [[-.9, .55, -1.22], [.9, .55, -1.22]],
   frontContacts: [[-.754, .03, -1.22], [.754, .03, -1.22]],
 } as const satisfies Record<string, Point | readonly Point[]>
+
+export type SootArea = 'none' | 'front' | 'rear' | 'all'
 
 // Outlet centres in car space. Smoke and flames leave along +Z.
 export const tailpipes: readonly Point[] = [[-.42, .205, 2.14], [.42, .205, 2.14]]
@@ -190,13 +194,33 @@ function engineBlock() {
   return mesh
 }
 
+// Blacken the painted panels towards one end of the car, or give back their clean colours.
+function sootable(meshes: readonly THREE.Mesh[]) {
+  const panels = meshes.map(({ geometry, position }) => {
+    const { color, position: points } = geometry.attributes
+    return { color, clean: color.array.slice(), points, home: position.z }
+  })
+  return (area: SootArea) => {
+    for (const { color, clean, points, home } of panels) {
+      for (let i = 0; i < color.count; i++) {
+        const z = points.getZ(i) + home
+        const front = area === 'front' || area === 'all' ? THREE.MathUtils.smoothstep(-z, .5, 1.6) : 0
+        const rear = area === 'rear' || area === 'all' ? THREE.MathUtils.smoothstep(z, .6, 1.7) : 0
+        const shade = 1 - .84 * Math.max(front, rear)
+        color.setXYZ(i, clean[3 * i] * shade, clean[3 * i + 1] * shade, clean[3 * i + 2] * shade)
+      }
+      color.needsUpdate = true
+    }
+  }
+}
+
 // Local forward is -Z. Steering is yaw in radians, positive to the driver's left.
 export function createRallyCar() {
   const group = new THREE.Group()
   group.name = 'Rally hatch'
-  const pipes = exhausts()
+  const shell = body(), pipes = exhausts()
   const bonnet = bonnetPanel(), engine = engineBlock()
-  group.add(body(), pipes, bonnet, engine)
+  group.add(shell, pipes, bonnet, engine)
   const tyre = wheel()
   const wheels = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => {
     const pivot = new THREE.Group()
@@ -207,7 +231,7 @@ export function createRallyCar() {
     return { pivot, axle }
   }))
   return {
-    group, wheels, parts: { exhausts: pipes, bonnet, engine },
+    group, wheels, parts: { exhausts: pipes, bonnet, engine }, setSoot: sootable([shell, bonnet]),
     // Radians from shut. The engine only shows while something uncovers it.
     setBonnet(angle: number) {
       bonnet.rotation.x = angle

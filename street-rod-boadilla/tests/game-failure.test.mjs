@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
-import { createFailureEffects, shows } from '../src/game/failure-effects.ts'
+import { createFailureEffects, shows, fireIntensity } from '../src/game/failure-effects.ts'
 import { createDebris } from '../src/game/debris.ts'
 import { createParticles } from '../src/game/particles.ts'
 import { createDrivingCar } from '../src/game/vehicle.ts'
@@ -276,7 +276,7 @@ test('limping only ever joins a dropped exhaust', () => {
 })
 
 function stage(mask, reduced = false) {
-  const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], pops = [], heat = []
+  const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], drops = [], scrapes = [], fires = [], soots = [], pops = [], heat = []
   const effects = createFailureEffects({
     particles: { emit: particle => particles.push({ ...particle }) },
     debris: { throw: chunk => chunks.push(chunk), update() {}, clear() { chunks.length = 0 } },
@@ -284,7 +284,7 @@ function stage(mask, reduced = false) {
     ground: () => 0,
     sound: {
       bang: levels => bangs.push(levels), boom: strength => booms.push(strength), pop: strength => pops.push(strength), clang: level => clangs.push(level), steam() {}, tick: level => ticks.push(level),
-      whistle: level => whistles.push(level),
+      whistle: level => whistles.push(level), scrape: level => scrapes.push(level), fire: level => fires.push(level),
     },
     car: {
       tailpipe(index, position, backward) {
@@ -294,6 +294,8 @@ function stage(mask, reduced = false) {
       anchor: (_, target) => target,
       setExhaustHeat: level => heat.push(level),
       setBonnet: angle => bonnet.push(angle),
+      setExhaustDrop: angle => drops.push(angle),
+      setSoot: area => soots.push(area),
       restore() {
         heat.push(0)
         bonnet.push(0)
@@ -311,7 +313,7 @@ function stage(mask, reduced = false) {
   effects.observe(drive)
   effects.observe(drive)
   return {
-    effects, drive, beats, laid, ticks, whistles, chunks, clangs, bonnet, particles, bangs, booms, pops, heat,
+    effects, drive, beats, laid, ticks, whistles, chunks, clangs, bonnet, particles, bangs, booms, drops, scrapes, fires, soots, pops, heat,
     play(seconds) { for (let i = 0; i < Math.round(seconds * 60); i++) effects.render(drive, 1 / 60, reduced) },
   }
 }
@@ -354,6 +356,8 @@ test('each failure moves the camera once, by an amount that follows its severity
     geyser: { push: -1, look: 1.2, attack: .3, hold: 2.5, release: 1.5 },
     rodThrow: { roll: -.05, rise: -.3, hold: 1.5, release: 1.2 },
     bonnetPop: { push: .8, look: .4, roll: .03, hold: .3, release: .9 },
+    exhaustDrop: { rise: -.5, push: .6, attack: .25, hold: 1.2, release: 1.5 },
+    engineFire: { yaw: -.35, push: -.5, attack: 1.2, hold: 4, release: 2 },
     seize: { push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 },
   })) {
     const { beats, play } = stage(bit[id])
@@ -363,8 +367,8 @@ test('each failure moves the camera once, by an amount that follows its severity
 })
 
 test('every explosion booms and shakes the camera, and nothing else booms', () => {
-  // These two are a soft puff and a leaking gasket.
-  const quiet = ['puff', 'smokeScreen']
+  // A soft puff, a leaking gasket and a falling pipe.
+  const quiet = ['puff', 'smokeScreen', 'exhaustDrop']
   for (const { id, bit: mask } of catalogue) {
     const { beats, booms } = stage(mask)
     const explodes = !quiet.includes(id)
@@ -431,6 +435,7 @@ test('the bonnet springs open while parts, steam and oil fly', () => {
 function describe(car) {
   return car.group.children.map(child => ({
     name: child.name, visible: child.visible, position: child.position.toArray(), rotation: child.rotation.toArray(),
+    colors: child.geometry?.attributes.color?.array.slice(),
   }))
 }
 
@@ -441,7 +446,7 @@ test('restore gives back the car as it was before every failure', () => {
     const effects = createFailureEffects({
       particles: { emit: quiet }, debris: createDebris(() => 0), ground: () => 0,
       oil: { lay: quiet, lift: quiet, advance: quiet, clear: quiet }, camera: { direct: quiet }, car,
-      sound: { bang: quiet, boom: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet, whistle: quiet },
+      sound: { bang: quiet, boom: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet, whistle: quiet, scrape: quiet, fire: quiet },
     })
     const drive = createDrive(course)
     drive.failures = outcome.bit
@@ -521,15 +526,16 @@ test('a thrown rod oils the road only while the car moves', () => {
   }
 })
 
-test('the three fluid failures together stay within their particle budget', () => {
+for (const mix of [['smokeScreen', 'geyser', 'rodThrow'], ['engineFire', 'exhaustDrop', 'smokeScreen']]) test(`${mix.join(', ')} together stay within the particle budget`, () => {
   const quiet = () => {}, particles = createParticles()
   const effects = createFailureEffects({
     particles, debris: createDebris(() => 0), ground: () => 0, camera: { direct: quiet }, car: createDrivingCar(() => 0, () => 0),
     oil: { lay: quiet, lift: quiet, advance: quiet, clear: quiet },
-    sound: { bang: quiet, boom: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet, whistle: quiet },
+    sound: { bang: quiet, boom: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet, whistle: quiet, scrape: quiet, fire: quiet },
   })
   const drive = createDrive(course)
-  drive.failures = bit.smokeScreen | bit.geyser | bit.rodThrow
+  drive.failures = mix.reduce((mask, id) => mask | bit[id], 0)
+  drive.speed = 20
   effects.observe(drive)
   let peak = 0
   for (let i = 0; i < 60 * 8; i++) {
@@ -538,6 +544,56 @@ test('the three fluid failures together stay within their particle budget', () =
     peak = Math.max(peak, particles.stats().live)
   }
   assert.ok(peak > 300 && peak < 700, `${peak}`)
+})
+
+test('a dropped exhaust hangs, and sparks and scrapes only while it moves', () => {
+  const { effects, drive, particles, drops, scrapes, play } = stage(bit.exhaustDrop)
+  const sparks = () => particles.filter(p => p.shape === 1).length
+  play(.5)
+  assert.ok(Math.abs(drops.at(-1) - .43) < .05)
+  assert.equal(sparks(), 0)
+  assert.ok(scrapes.every(level => level === 0))
+  drive.speed = 20
+  play(1)
+  assert.ok(sparks() > 150 && sparks() < 300, `${sparks()}`)
+  assert.equal(scrapes.at(-1), .8)
+  drive.airborne = true
+  const count = particles.length
+  play(1)
+  assert.equal(particles.length, count)
+  assert.equal(scrapes.at(-1), 0)
+  assert.ok(Math.max(...drops) <= .47)
+  assert.equal(effects.running, 1)
+  effects.reset()
+  assert.equal(effects.running, 0)
+})
+
+test('the engine fire builds, burns, smoulders and blackens the nose once', () => {
+  for (const [age, level] of [[0, 0], [3, 1], [25, 1], [31, .12], [60, .12]]) assert.ok(Math.abs(fireIntensity(age) - level) < 1e-9)
+  for (const reduced of [false, true]) {
+    const { particles, fires, soots, play } = stage(bit.engineFire, reduced)
+    play(1.9)
+    assert.deepEqual(soots, [])
+    play(2)
+    assert.deepEqual(soots, ['front'])
+    assert.equal(fires.at(-1), 1)
+    assert.ok(particles.filter(p => p.glow && !p.shape).length > 90)
+    assert.equal(particles.some(p => p.shape === 2), !reduced)
+    play(30)
+    assert.equal(fires.at(-1), .12)
+    assert.equal(soots.length, 1)
+  }
+})
+
+test('a dropped exhaust only ever joins another failure', () => {
+  let joined = 0
+  for (const severity of [.1, .5, .9, 1]) for (let seed = 1; seed <= 2000; seed++) {
+    const mask = drawFailure({ rng: seed, cylinders: 4 }, severity)
+    assert.notEqual(mask, bit.exhaustDrop)
+    if (mask & bit.limp) assert.equal(mask & ~(bit.limp | bit.exhaustDrop), 0)
+    if (mask === (bit.limp | bit.exhaustDrop)) joined++
+  }
+  assert.ok(joined > 0)
 })
 
 test('losing a second cylinder plays the limp show again', () => {

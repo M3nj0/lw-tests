@@ -5,6 +5,7 @@ import { drivingClock, tickSeconds } from '../src/game/clock.ts'
 import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { chaseCamera, introOrbit } from '../src/game/chase.ts'
 import { createDrivingCar, capturePose } from '../src/game/vehicle.ts'
+import { bit } from '../src/game/failure.ts'
 import { audioLevels, boomLevels, drivingSound, misfireLevels, popLevels } from '../src/game/sound.ts'
 
 const gas = { throttle: true, brake: false, steer: 0 }
@@ -285,6 +286,14 @@ test('a stronger explosion is louder, deeper and longer, and quiets everything e
   assert.equal(boomLevels(0).duck, 1)
 })
 
+test('a dropped exhaust makes a running engine louder and raspier', () => {
+  const drive = { rpm: 3000, throttle: 1, skid: 0, airborne: false, engineFailed: false, limiterCut: false }
+  const whole = audioLevels(drive), open = audioLevels({ ...drive, failures: bit.exhaustDrop })
+  assert.ok(Math.abs(open.engine / whole.engine - 1.35) < 1e-9)
+  assert.ok(open.rasp > whole.rasp)
+  assert.equal(audioLevels({ ...drive, failures: bit.exhaustDrop, engineFailed: true }).engine, 0)
+})
+
 test('a seized engine grinds louder with road speed', () => {
   const drive = { rpm: 0, throttle: 0, skid: 1, airborne: false, engineFailed: true, limiterCut: false }
   const grind = (seized, speed) => audioLevels({ ...drive, seized, speed }).grind
@@ -329,6 +338,20 @@ test('a backfire cracks louder and rings longer with its strength', () => {
   assert.ok(hard.crack > soft.crack && hard.thump > soft.thump && hard.decay > soft.decay)
   assert.equal(popLevels(0).crack, 0)
   assert.equal(popLevels(0).thump, 0)
+})
+
+test('a dropped exhaust hangs just above the road and its outlets go with it', () => {
+  const car = createDrivingCar(() => 0, () => 0)
+  const pipes = car.group.getObjectByName('Exhausts')
+  car.setExhaustDrop(.43)
+  car.group.updateMatrixWorld(true)
+  const { min } = new THREE.Box3().setFromObject(pipes, true)
+  assert.ok(min.y > -.03 && min.y < .06, `${min.y}`)
+  const outlet = new THREE.Vector3(), backward = new THREE.Vector3()
+  car.tailpipe(0, outlet, backward)
+  assert.ok(outlet.y < .06 && outlet.y > 0 && Math.abs(outlet.z - 2.1) < .02)
+  assert.ok(backward.y < -.4 && backward.z > .9)
+  car.dispose()
 })
 
 test('the tailpipe outlets follow the turned and pitched car', () => {

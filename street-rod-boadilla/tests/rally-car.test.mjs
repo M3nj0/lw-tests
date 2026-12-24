@@ -65,6 +65,22 @@ test('the bonnet opens over the engine and closes flush with the old silhouette'
   assert.equal(parkedRallyCar(() => 0).getObjectByName('Bonnet').rotation.x, 0)
 })
 
+test('soot blackens one end of the car and comes off without a trace', () => {
+  const { group, setSoot } = createRallyCar()
+  const { position, color } = group.children[0].geometry.attributes
+  const clean = color.array.slice()
+  const at = side => Array.from({ length: position.count }, (_, i) => i).filter(i => side * position.getZ(i) > 1.7)
+  const middle = Array.from({ length: position.count }, (_, i) => i).filter(i => Math.abs(position.getZ(i)) < .5)
+  const share = i => color.getY(i) / clean[3 * i + 1]
+  for (const [area, dark, kept] of [['front', [-1], [1]], ['rear', [1], [-1]], ['all', [-1, 1], []]]) {
+    setSoot(area)
+    for (const side of dark) assert.ok(at(side).every(i => share(i) < .25), area)
+    for (const i of [...kept.flatMap(at), ...middle]) assert.equal(color.getY(i), clean[3 * i + 1])
+  }
+  setSoot('none')
+  assert.deepEqual(color.array, clean)
+})
+
 test('the parked hatch faces out of the first bay with all four tyres on the pavement', () => {
   const grid = readFileSync('public/map-details/elevations.bin')
   const { ground } = createTerrain(grid.buffer, [], new Texture())

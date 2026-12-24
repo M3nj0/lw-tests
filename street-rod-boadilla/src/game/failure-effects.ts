@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { anchors } from '../rally-car.ts'
+import { anchors, type SootArea } from '../rally-car.ts'
 import type { Beat } from './chase.ts'
 import type { Debris } from './debris.ts'
 import type { Drive } from './course.ts'
@@ -18,12 +18,16 @@ type FailureSound = {
   steam(level: number): void
   tick(level: number): void
   whistle(level: number): void
+  scrape(level: number): void
+  fire(level: number): void
 }
 type FailureCar = {
   tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3): void
   anchor(point: readonly [number, number, number], target: THREE.Vector3): THREE.Vector3
   setExhaustHeat(level: number): void
   setBonnet(angle: number): void
+  setExhaustDrop(angle: number): void
+  setSoot(area: SootArea): void
   restore(): void
 }
 
@@ -388,8 +392,93 @@ const rodThrow: Show = {
   },
 }
 
+const exhaustDrop: Show = {
+  start({ sound, beat, shake }) {
+    sound.clang(.7)
+    sound.bang({ crack: .3, thump: .4, decay: .05 })
+    shake(.5)
+    beat({ rise: -.5, push: .6, attack: .25, hold: 1.2, release: 1.5 })
+  },
+  frame({ drive, car, sound, particles, outlets, reduced, random }, age, seconds) {
+    const bounce = .43 * (1 - Math.exp(-age / .06) * Math.cos(18 * age))
+    car.setExhaustDrop(Math.min(.47, bounce + .03 * Math.sin(40 * age) * Math.min(1, drive.speed / 20)))
+    const dragging = drive.speed > 3 && !drive.airborne
+    sound.scrape(dragging ? Math.min(1, drive.speed / 25) : 0)
+    if (!dragging) return true
+    for (const { x, y, z } of outlets) {
+      for (let i = Math.floor((40 + 110 * Math.min(1, drive.speed / 30)) * seconds + random()); i > 0; i--) {
+        const past = random() * seconds
+        particles.emit({
+          x: x - drive.vx * past, y, z: z - drive.vz * past, age: past,
+          ...launch(drive, .8, (random() * 2 - 1) * 3, 1 + 3.5 * random(), 0),
+          shape: 1, glow: 1, r: 1, g: .75, b: .35, alpha: 1, size: .035, grow: .035, life: .35 + .5 * random(), drag: .5, lift: -9.8,
+        })
+      }
+      // A steady light where the metal touches the road.
+      if (!reduced) particles.emit({
+        x, y, z, vx: drive.vx, vy: 0, vz: drive.vz,
+        shape: 2, glow: 1, r: 1, g: .6, b: .25, alpha: .2, size: .4, grow: .4, life: .05,
+      })
+    }
+    return true
+  },
+}
+
+// A lasting fire. The first source gives half of the flames and all of the smoke.
+function burn({ drive, severity, car, particles, reduced, random }: ShowContext, intensity: number, seconds: number,
+  sources: readonly (readonly [number, number, number])[]) {
+  const spread = (reach: number) => (random() * 2 - 1) * reach
+  const births = (rate: number) => Math.floor(rate * intensity * seconds + random())
+  // Fire spreads across the width of its source.
+  function from([across, up, along]: readonly [number, number, number], raised = 0, width = 0) {
+    const { x, y, z } = car.anchor([across + spread(width), up, along], spot)
+    const past = random() * seconds
+    return { x: x - drive.vx * past, y: y + raised, z: z - drive.vz * past, age: past }
+  }
+  const [main, ...others] = sources
+  const source = () => !others.length || random() < .5 ? main : others[Math.floor(random() * others.length)]
+  const fast = Math.min(1, drive.speed / 15), thicker = 1 + drive.speed / 12
+  for (let i = births(150); i > 0; i--) particles.emit({
+    ...from(source(), 0, .35), ...launch(drive, .85 + .1 * fast, spread(.5), 2.2 + 2.6 * random(), spread(.5)),
+    glow: 1, r: 1, g: .3 + .3 * random(), b: .06, alpha: 1, size: .4, grow: (.7 + .5 * random()) * (.7 + .4 * severity),
+    life: .3 + .4 * random(), drag: 1.2, lift: 3,
+  })
+  for (let i = births(25 * Math.min(3, thicker)); i > 0; i--) particles.emit({
+    ...from(main, .5, .4), ...launch(drive, .3 + .6 * fast, 0, 2 + random() + drive.speed / 25, 0),
+    r: .025, g: .025, b: .025, alpha: .7, size: .5 + .4 * fast, grow: 3 + random(), life: 3.5 - 1.7 * fast + random(), drag: 1.2, lift: .8,
+  })
+  for (let i = births(6); i > 0; i--) particles.emit({
+    ...from(source()), ...launch(drive, .5, spread(2), 3 + 2 * random(), spread(2)),
+    shape: 1, glow: 1, r: 1, g: .6, b: .2, alpha: 1, size: .02, grow: .02, life: 1 + random(), drag: .8, lift: -2,
+  })
+  if (!reduced && intensity > 0) particles.emit({
+    ...from(main), vx: drive.vx, vy: 0, vz: drive.vz, age: 0,
+    shape: 2, glow: 1, r: 1, g: .5, b: .15, alpha: .12 * intensity, size: 2.5, grow: 2.5, life: .05,
+  })
+}
+
+// It builds for 3 s, burns until 25 s and settles to a smoulder.
+export function fireIntensity(age: number) {
+  if (age < 3) return Math.max(0, age / 3)
+  return Math.max(.12, 1 - .88 * Math.max(0, age - 25) / 6)
+}
+
+const engineFire: Show = {
+  start(context) {
+    context.sound.bang({ crack: 0, thump: .6, decay: .25 })
+    explode(context, .6, { yaw: .35 * context.side, push: -.5, attack: 1.2, hold: 4, release: 2 })
+  },
+  frame(context, age, seconds) {
+    const intensity = fireIntensity(age)
+    burn(context, intensity, seconds, [anchors.cowl, ...anchors.arches])
+    context.sound.fire(intensity)
+    if (reached(2, age, seconds)) context.car.setSoot('front')
+    return true
+  },
+}
+
 export const shows: Partial<Record<OutcomeId, Show>> = {
-  puff, limp, backfireBlast, smokeScreen, geyser, bonnetPop, seize, rodThrow,
+  puff, limp, backfireBlast, smokeScreen, geyser, bonnetPop, seize, rodThrow, exhaustDrop, engineFire,
 }
 
 // Presentation only. It watches the drive for new outcomes and plays one show for each.
@@ -471,6 +560,8 @@ export function createFailureEffects({ particles, debris, oil, ground, sound, ca
       debris.clear()
       oil.clear()
       sound.steam(0)
+      sound.scrape(0)
+      sound.fire(0)
       car.restore()
     },
     get running() { return running.length },
