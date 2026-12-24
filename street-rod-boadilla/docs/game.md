@@ -13,7 +13,7 @@ Choose **Calentar** to practice or **Competir** to race. Select **track 1** to s
 | Hold left mouse, move and release | Grab the shifter and disengage the clutch, then select the indicated gear on release. |
 | **Escape** | Return to the mode menu from selection or driving |
 
-The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The knob snaps into the indicated gear once you move past halfway along a slot. Release to engage it, or release on the crossbar to select neutral.
+The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
 
 For **2 → 3**, sweep up and slightly right. The middle column catches the lever as you cross neutral, even on a diagonal. A straight upward pull goes from second to first. For **4 → 5**, sweep up and right into the outer column. Mouse travel stays the same at every window size.
 
@@ -27,7 +27,7 @@ For **2 → 3**, sweep up and slightly right. The middle column catches the leve
 
 Brake to a stop before changing direction. Select **R** in the bottom-right slot and use **W** or **↑** to back up. Use **S** or **↓** to brake before selecting a forward gear.
 
-The outer tachometer follows engine RPM and the inner speedometer shows kilometres per hour. As the clutch engages, the revs follow wheel speed through the selected ratio. At low revs under load, the engine shudders and loses pull. Shift down to bring the revs back up. The tuned hatch can reach 220 km/h in fifth on a long straight.
+The outer tachometer follows engine RPM and the inner speedometer shows kilometres per hour. As the clutch engages, the revs follow wheel speed through the selected ratio. Build revs in neutral or with the clutch open before you select a gear to launch harder. At low revs under load, the engine shudders and loses pull. Shift down to bring the revs back up. The tuned hatch can reach 220 km/h in fifth on a long straight.
 
 Throttle can rev the engine without driving the wheels while in neutral or while you hold the shifter open. Sustained rev limiter use in either state can damage the engine, as can downshifts that force it above its safe speed. See [when the engine blows](#when-the-engine-blows).
 

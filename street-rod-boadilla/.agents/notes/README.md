@@ -66,3 +66,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Let simultaneous bangs and camera moves finish properly](2026-12-24-failure-review-2.md)
 - [Keep the flash off under reduced motion](2026-12-24-reduced-motion-flash.md)
 - [Guard the HUD and settle the final failure review](2026-12-24-hud-guard.md)
+- [Widen the neutral range on the shifter](2026-12-24-wider-neutral.md)
+- [Launch harder from high revs](2026-12-24-high-rpm-launch.md)

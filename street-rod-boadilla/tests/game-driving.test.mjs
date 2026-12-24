@@ -143,20 +143,20 @@ function shifter(t) {
 
 // Reference mouse positions in CSS pixels. The board keeps its own percentage layout.
 const positions = {
-  1: [168, 180], 3: [200, 180], 5: [232, 180],
+  1: [168, 176], 3: [200, 176], 5: [232, 176],
   0: [200, 200],
-  2: [168, 220], 4: [200, 220], [-1]: [232, 220],
+  2: [168, 224], 4: [200, 224], [-1]: [232, 224],
 }
 const gearLabel = gear => gear === -1 ? 'R' : String(gear || 'N')
 
 test('second to third catches short diagonals, curved strokes and both edges of the centre magnet', t => {
   const { state, canvas, lever, candidate } = shifter(t)
-  const diagonal = Array.from({ length: 18 }, (_, i) => [i + 1, -2 * (i + 1)])
+  const diagonal = Array.from({ length: 22 }, (_, i) => [i + 1, -2 * (i + 1)])
   for (const path of [
-    [[18, -36]], diagonal,
-    [[0, -13], [14, -19], [23, -29], [26, -35]],
-    [[1, -19], [11, -21], [11, -33]],
-    [[0, -20], [54, -20], [53, -33]],
+    [[22, -44]], diagonal,
+    [[0, -16], [14, -23], [23, -35], [26, -42]],
+    [[1, -23], [11, -25], [11, -41]],
+    [[0, -24], [54, -24], [53, -41]],
   ]) {
     state.gear = 2
     state.events = []
@@ -174,10 +174,10 @@ test('second to third catches short diagonals, curved strokes and both edges of 
 test('short gestures distinguish a straight downshift, the outer slots and neutral jitter', t => {
   const { state, canvas, candidate } = shifter(t)
   for (const [from, to, path] of [
-    [2, 1, [[3, -18], [4, -35]]],
-    [4, 5, [[0, -13], [18, -19], [35, -29], [37, -37]]],
-    [1, 5, [[0, 20], [60, 20], [62, 1]]],
-    [5, 2, [[0, 20], [-61, 20], [-62, 36]]],
+    [2, 1, [[3, -22], [4, -43]]],
+    [4, 5, [[0, -16], [18, -23], [35, -35], [37, -45]]],
+    [1, 5, [[0, 24], [60, 24], [62, 1]]],
+    [5, 2, [[0, 24], [-61, 24], [-62, 44]]],
     [0, -1, [[32, 1], [32, 18]]],
     [0, 0, [[2, -2], [4, -3], [3, 0]]],
   ]) {
@@ -219,16 +219,16 @@ test('the H gate keeps the lever in its branch until it reaches the crossbar', t
   send(canvas, 'pointermove', 378, 203)
   send(canvas, 'pointermove', 378, 200)
   assert.deepEqual(lever.style, { left: '25%', top: '32%' })
-  send(canvas, 'pointermove', 382, 210)
+  send(canvas, 'pointermove', 382, 212)
   assert.deepEqual(lever.style, { left: '25%', top: '45%' })
   assert.equal(candidate(), 'N')
-  send(canvas, 'pointermove', 382, 220)
-  send(canvas, 'pointermove', 408, 220)
+  send(canvas, 'pointermove', 382, 224)
+  send(canvas, 'pointermove', 408, 224)
   assert.deepEqual(lever.style, { left: '55%', top: '58%' })
-  send(canvas, 'pointermove', 411, 230)
+  send(canvas, 'pointermove', 411, 236)
   assert.deepEqual(lever.style, { left: '55%', top: '71%' })
   assert.equal(candidate(), 'N')
-  send(canvas, 'pointerup', 411, 233)
+  send(canvas, 'pointerup', 411, 240)
   assert.deepEqual(state.events, [true, 4, false])
   assert.equal(frame.classList.has('is-grabbed'), false)
 })
@@ -239,33 +239,33 @@ test('a sideways stroke from either side snaps to the middle without precise ali
     for (const distance of [10, 57]) {
       state.gear = from
       send(canvas, 'pointerdown', 250, 200)
-      send(canvas, 'pointermove', 250, 216)
+      send(canvas, 'pointermove', 250, 220)
       const x = 250 + direction * distance
-      send(canvas, 'pointermove', x, 220)
+      send(canvas, 'pointermove', x, 224)
       assert.deepEqual(lever.style, { left: '55%', top: '58%' })
-      send(canvas, 'pointermove', x, 236)
+      send(canvas, 'pointermove', x, 242)
       assert.equal(candidate(), '4')
-      send(canvas, 'pointerup', x, 236)
+      send(canvas, 'pointerup', x, 242)
       assert.equal(state.gear, 4)
     }
   }
 })
 
-test('release selects neutral through the halfway point and engages a gear past it', t => {
+test('release selects neutral up to 14 pixels from the crossbar and engages a gear past it', t => {
   const { state, canvas, lever, candidate } = shifter(t)
   for (const direction of [-1, 1]) {
     const gear = direction < 0 ? 3 : 4
-    for (const distance of [9, 10, 11]) {
+    for (const distance of [13, 14, 15]) {
       state.gear = 0
       state.events = []
       send(canvas, 'pointerdown', 200, 200)
       send(canvas, 'pointermove', 200, 200 + direction * distance)
-      const visibleTravel = distance > 10 ? 26 : 26 * (distance / 20)
+      const visibleTravel = distance > 14 ? 26 : 26 * (distance / 24)
       assert.deepEqual(lever.style, { left: '55%', top: 58 + direction * visibleTravel + '%' })
-      assert.equal(candidate(), distance > 10 ? String(gear) : undefined)
+      assert.equal(candidate(), distance > 14 ? String(gear) : undefined)
       assert.equal(state.gear, 0)
       send(canvas, 'pointerup', 200, 200 + direction * distance)
-      assert.deepEqual(state.events, distance > 10 ? [true, gear, false] : [true, false])
+      assert.deepEqual(state.events, distance > 14 ? [true, gear, false] : [true, false])
     }
   }
 })
@@ -282,7 +282,7 @@ test('both axes reverse immediately after overshooting their stops', t => {
   send(canvas, 'pointermove', 892, 88)
   assert.deepEqual(lever.style, { left: '85%', top: '32%' })
   assert.equal(candidate(), '5')
-  send(canvas, 'pointermove', 892, 90)
+  send(canvas, 'pointermove', 892, 92)
   assert.deepEqual(lever.style, { left: '85%', top: '45%' })
   send(canvas, 'pointermove', 892, 200)
   assert.deepEqual(lever.style, { left: '85%', top: '84%' })
@@ -315,7 +315,7 @@ test('releasing without moving preserves each gear and a new gesture can reach e
       assert.deepEqual(state.events, [true])
       send(canvas, 'pointerup', x, y)
       send(window, 'mouseup', x, y)
-      assert.deepEqual(lever.style, { left: 55 + (toX - 200) / 32 * 30 + '%', top: 58 + (toY - 200) / 20 * 26 + '%' })
+      assert.deepEqual(lever.style, { left: 55 + (toX - 200) / 32 * 30 + '%', top: 58 + (toY - 200) / 24 * 26 + '%' })
       assert.deepEqual(state.events, from === to ? [true, false] : [true, to, false])
       assert.equal(canvas.captured, undefined)
       assert.equal(frame.hidden, true)

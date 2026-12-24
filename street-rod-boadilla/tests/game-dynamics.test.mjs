@@ -109,6 +109,18 @@ test('a loaded tall gear bogs and pulses under throttle, then recovers on downsh
   }
 })
 
+test('spare revs at the start pull harder than a start from idle', () => {
+  const [idle, revved] = [900, 7000].map(rpm => {
+    const car = rolling(0, 1)
+    car.rpm = rpm
+    driveTicks(car, 24)
+    return car
+  })
+  assert.ok(revved.speed > idle.speed * 1.8)
+  assert.ok(revved.rpm > 3900, 'the clutch drains the revs gradually')
+  assert.ok(idle.rpm > 2500, 'the engine still flares from idle')
+})
+
 test('a change at crawling speed brakes the old direction before powering the new one', () => {
   for (const sign of [-1, 1]) {
     const car = createDrive(straight)
