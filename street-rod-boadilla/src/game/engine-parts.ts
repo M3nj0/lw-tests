@@ -106,3 +106,6 @@ export const looseParts: readonly EnginePart[] = [
   'airFilter', 'carburettor', 'piston', 'rod', 'piston', 'rod', 'rockerCover', 'piston', 'rod', 'camshaft', 'piston', 'rod',
   'sparkPlug', 'valve', 'valve', 'sparkPlug', 'valve', 'valve', 'sparkPlug', 'valve', 'valve', 'sparkPlug', 'valve', 'valve',
 ]
+
+// All of it, with a few more valves as shrapnel.
+export const blastParts: readonly EnginePart[] = [...looseParts, 'valve', 'valve', 'valve', 'valve', 'valve', 'valve']

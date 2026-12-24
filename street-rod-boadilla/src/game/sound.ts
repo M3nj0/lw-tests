@@ -252,8 +252,11 @@ export function createVoices(ctx: BaseAudioContext) {
     bang,
     boom(strength: number, time = ctx.currentTime) {
       const at = Math.max(time, last)
-      // Of two explosions at the same moment, the stronger one is heard.
-      if (at - boomed.at < .25 && strength <= boomed.strength) return
+      // A smaller explosion during a bigger one only adds its crack.
+      const since = at - boomed.at
+      if (strength < boomed.strength ? since < 1.2 : strength === boomed.strength && since < .1) {
+        return bang({ crack: 1.2 * strength, thump: .8 * strength, decay: .06 }, at)
+      }
       boomed = { at, strength }
       const levels = boomLevels(strength)
       for (const { gain: param } of [subGain, blast, debris, echo, bed]) param.cancelScheduledValues(at)

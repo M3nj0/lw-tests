@@ -11,6 +11,10 @@ import { blowEngine, canShift, createCourse, createDrive, lockedRpm, requestShif
 import { createDebris } from './debris.ts'
 import { createExhaust } from './exhaust.ts'
 import { createFailureEffects } from './failure-effects.ts'
+import { createFireballs } from './fireball.ts'
+import { createFlash } from './flash.ts'
+import { createGroundDecals } from './ground-decals.ts'
+import { createProps } from './props.ts'
 import { endingMask } from './failure.ts'
 import { createDrivingGround } from './ground.ts'
 import { drivingInstruments } from './instruments.ts'
@@ -190,7 +194,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     map.scene.add(oil.mesh)
     active.addEventListener('abort', oil.dispose, { once: true })
     const exhaust = createExhaust(particles, { pop: strength => sound.pop(strength) })
-    const effects = createFailureEffects({ particles, debris, oil, ground: surface, sound, car, camera: chase })
+    const fireballs = createFireballs(), decals = createGroundDecals(surface), flash = createFlash()
+    map.scene.add(fireballs.group, decals.mesh, flash.mesh)
+    for (const { dispose } of [fireballs, decals, flash]) active.addEventListener('abort', dispose, { once: true })
+    const effects = createFailureEffects({
+      particles, debris, props: createProps(surface), oil, fireballs, decals, flash, scene: map.scene,
+      ground: surface, sound, car, camera: chase,
+    })
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()
 

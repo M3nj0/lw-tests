@@ -1,7 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { bit, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm } from './failure.ts'
+import { bit, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 
 const radius = .34
@@ -170,9 +170,21 @@ function misfire(car: Motion, dt: number) {
   car.shudder = clamp(car.shudder + depth * Math.sin(2 * Math.PI * car.missPhase), -1, 1)
 }
 
+// Whether the blow of an outcome lands on this tick. A moment of 0 is the tick after the failure.
+function struck({ failures, failureSeed, failureAge }: Motion, id: 'hollywood', dt: number) {
+  return (failures & bit[id]) !== 0 && Math.round(failureAge / dt) === Math.round(failureMoment(failures, failureSeed, id) / dt) + 1
+}
+
 export function stepMotion(car: Motion, input: DriveInput, dt: number) {
-  const { speed, heading, sideslip } = car
   if (car.failures) car.failureAge += dt
+  // The blast throws the car up. From there the suspension handles the flight and the landing.
+  if (struck(car, 'hollywood', dt)) {
+    car.verticalSpeed += 5 + 2.5 * failureParam(car.failureSeed, 10, 0)
+    car.pitchRate += .5
+    car.rollRate += failureParam(car.failureSeed, 10, 1) < .5 ? -.3 : .3
+    car.speed *= .9
+  }
+  const { speed, heading, sideslip } = car
   if (!car.engineFailed && car.failures & endingMask && car.failureAge >= engineLife(car.failures, car.failureSeed)) {
     car.engineFailed = true
     car.throttle = car.clutch = 0

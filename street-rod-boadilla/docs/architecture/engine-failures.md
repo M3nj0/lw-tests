@@ -140,6 +140,19 @@ Smoke and steam at speed have to keep most of the car's speed. Otherwise they pa
 
 `burn` in the [failure effects](../../src/game/failure-effects.ts) draws a lasting fire from a list of places on the car: flames, black smoke, embers and a glow. Use it for every fire. `engineFire` burns at the rear edge of the bonnet and in both front arches. It builds for 3 s, burns until 25 s and then smoulders for the rest of the drive. `setSoot` blackens the front, the rear or all of the car's panels, and `restore()` cleans them.
 
+## Big explosions
+
+`hollywood` throws the car up at 5 to 7.5 m/s, with the nose rising and a tilt to one side. The suspension then handles the flight and the landing like any other jump. `failureMoment` says when the blow of an outcome lands, and the simulation and the show both read it. The big blast waits 0.45 s when a smaller explosion comes with it.
+
+Big explosions share four building blocks:
+
+- [Fireballs](../../src/game/fireball.ts) are spheres pushed out of shape by moving noise. They go from white-hot to soot and tear into shreds.
+- [Ground decals](../../src/game/ground-decals.ts) draw the ring of dust, the light on the road and the scorch mark.
+- The [flash](../../src/game/flash.ts) lights the whole picture for 0.18 s. It is drawn in the scene and is not part of the HUD. It never exceeds 35%, never repeats within a second and is off under reduced motion.
+- [Props](../../src/game/props.ts) are pieces of the car itself in flight. A guided prop lands a set distance behind the car, whatever its speed, so the player sees it come down.
+
+`detach` in [vehicle.ts](../../src/game/vehicle.ts) hands over a part of the car, and `restore()` takes it back.
+
 ## Bonnet and debris
 
 The [hatch](../../src/rally-car.ts) has a separate bonnet, hinged under the windscreen, over an engine bay cut out of the shell. The engine is its own mesh and stays hidden while the bonnet is shut. `bonnetPop` swings the bonnet to 72°, so that it stands above the roof line from the chase camera, and throws parts, steam and oil. `restore()` in [vehicle.ts](../../src/game/vehicle.ts) puts every part back.
@@ -152,7 +165,7 @@ The pieces are recognisable [low-poly engine parts](../../src/game/engine-parts.
 
 Every outcome that blows something up calls `explode(context, strength, move)` in the [failure effects](../../src/game/failure-effects.ts). It plays the boom, shakes the camera and sends the outcome's own camera move. The shake does not shrink with the severity, so a mild explosion is felt too. Only `puff` and `smokeScreen` go without, because nothing bursts in them. Use `explode` for every new explosion.
 
-The boom in [sound.ts](../../src/game/sound.ts) adds four layers: a falling sub, a blast of noise that closes down into a roar, crackling debris, and echoes from both sides. The engine and the tyres duck under it for a moment. Of two explosions at the same moment, the stronger one is heard.
+The boom in [sound.ts](../../src/game/sound.ts) adds four layers: a falling sub, a blast of noise that closes down into a roar, crackling debris, and echoes from both sides. The engine and the tyres duck under it for a moment. A smaller explosion during a bigger one only adds its crack.
 
 ## Camera direction
 

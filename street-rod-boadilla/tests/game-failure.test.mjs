@@ -1,8 +1,11 @@
+import * as THREE from 'three'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, maxRpm } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects, shows, fireIntensity } from '../src/game/failure-effects.ts'
+import { blastParts } from '../src/game/engine-parts.ts'
+import { createProps } from '../src/game/props.ts'
 import { createDebris } from '../src/game/debris.ts'
 import { createParticles } from '../src/game/particles.ts'
 import { createDrivingCar } from '../src/game/vehicle.ts'
@@ -271,16 +274,30 @@ test('limping only ever joins a dropped exhaust', () => {
   }
   assert.ok(catalogue.some(({ id }) => id === 'limp'))
   for (let seed = 1; seed <= 2000; seed++) {
-    assert.ok(!(drawFailure({ rng: seed, cylinders: 2 }, .1) & bit.limp))
+    assert.ok(!(drawFailure({ rng: seed, cylinders: 2 }, .1) & (bit.limp | bit.hollywood)))
   }
 })
 
+// Stand-ins for the parts of an explosion that only matter on screen.
+function silentBlast() {
+  const quiet = () => {}
+  return {
+    props: { launch: quiet, update: quiet, clear: quiet }, fireballs: { ignite: quiet, advance: quiet, clear: quiet },
+    decals: { stamp: quiet, advance: quiet, clear: quiet }, flash: { flash: quiet, advance: quiet, clear: quiet }, scene: new THREE.Scene(),
+  }
+}
+
 function stage(mask, reduced = false) {
-  const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], drops = [], scrapes = [], fires = [], soots = [], pops = [], heat = []
+  const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], drops = [], scrapes = [], fires = [], soots = [], balls = [], stamps = [], flashes = [], launches = [], pops = [], heat = []
   const effects = createFailureEffects({
     particles: { emit: particle => particles.push({ ...particle }) },
     debris: { throw: chunk => chunks.push(chunk), update() {}, clear() { chunks.length = 0 } },
     oil: { lay: (...strip) => laid.push(strip), lift() {}, advance() {}, clear() { laid.length = 0 } },
+    props: { launch: (part, _, flight) => launches.push([part, flight]), update() {}, clear() {} },
+    fireballs: { ignite: ball => balls.push(ball), advance() {}, clear() {} },
+    decals: { stamp: kind => stamps.push(kind), advance() {}, clear() {} },
+    flash: { flash: strength => flashes.push(strength), advance() {}, clear() {} },
+    scene: new THREE.Scene(),
     ground: () => 0,
     sound: {
       bang: levels => bangs.push(levels), boom: strength => booms.push(strength), pop: strength => pops.push(strength), clang: level => clangs.push(level), steam() {}, tick: level => ticks.push(level),
@@ -296,6 +313,7 @@ function stage(mask, reduced = false) {
       setBonnet: angle => bonnet.push(angle),
       setExhaustDrop: angle => drops.push(angle),
       setSoot: area => soots.push(area),
+      detach: part => part,
       restore() {
         heat.push(0)
         bonnet.push(0)
@@ -313,7 +331,7 @@ function stage(mask, reduced = false) {
   effects.observe(drive)
   effects.observe(drive)
   return {
-    effects, drive, beats, laid, ticks, whistles, chunks, clangs, bonnet, particles, bangs, booms, drops, scrapes, fires, soots, pops, heat,
+    effects, drive, beats, laid, ticks, whistles, chunks, clangs, bonnet, particles, bangs, booms, drops, scrapes, fires, soots, balls, stamps, flashes, launches, pops, heat,
     play(seconds) { for (let i = 0; i < Math.round(seconds * 60); i++) effects.render(drive, 1 / 60, reduced) },
   }
 }
@@ -356,6 +374,7 @@ test('each failure moves the camera once, by an amount that follows its severity
     geyser: { push: -1, look: 1.2, attack: .3, hold: 2.5, release: 1.5 },
     rodThrow: { roll: -.05, rise: -.3, hold: 1.5, release: 1.2 },
     bonnetPop: { push: .8, look: .4, roll: .03, hold: .3, release: .9 },
+    hollywood: { fov: 5, push: -2, look: 1.5, roll: -.08, attack: .05, hold: 1.2, release: 1.5 },
     exhaustDrop: { rise: -.5, push: .6, attack: .25, hold: 1.2, release: 1.5 },
     engineFire: { yaw: -.35, push: -.5, attack: 1.2, hold: 4, release: 2 },
     seize: { push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 },
@@ -370,7 +389,8 @@ test('every explosion booms and shakes the camera, and nothing else booms', () =
   // A soft puff, a leaking gasket and a falling pipe.
   const quiet = ['puff', 'smokeScreen', 'exhaustDrop']
   for (const { id, bit: mask } of catalogue) {
-    const { beats, booms } = stage(mask)
+    const { beats, booms, play } = stage(mask)
+    play(.1)
     const explodes = !quiet.includes(id)
     assert.equal(booms.length, explodes ? 1 : 0, id)
     // The shake keeps its full strength in a mild failure too.
@@ -444,7 +464,7 @@ test('restore gives back the car as it was before every failure', () => {
   const quiet = () => {}
   for (const outcome of catalogue) {
     const effects = createFailureEffects({
-      particles: { emit: quiet }, debris: createDebris(() => 0), ground: () => 0,
+      ...silentBlast(), props: createProps(() => 0), particles: { emit: quiet }, debris: createDebris(() => 0), ground: () => 0,
       oil: { lay: quiet, lift: quiet, advance: quiet, clear: quiet }, camera: { direct: quiet }, car,
       sound: { bang: quiet, boom: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet, whistle: quiet, scrape: quiet, fire: quiet },
     })
@@ -529,7 +549,7 @@ test('a thrown rod oils the road only while the car moves', () => {
 for (const mix of [['smokeScreen', 'geyser', 'rodThrow'], ['engineFire', 'exhaustDrop', 'smokeScreen']]) test(`${mix.join(', ')} together stay within the particle budget`, () => {
   const quiet = () => {}, particles = createParticles()
   const effects = createFailureEffects({
-    particles, debris: createDebris(() => 0), ground: () => 0, camera: { direct: quiet }, car: createDrivingCar(() => 0, () => 0),
+    ...silentBlast(), particles, debris: createDebris(() => 0), ground: () => 0, camera: { direct: quiet }, car: createDrivingCar(() => 0, () => 0),
     oil: { lay: quiet, lift: quiet, advance: quiet, clear: quiet },
     sound: { bang: quiet, boom: quiet, pop: quiet, clang: quiet, steam: quiet, tick: quiet, whistle: quiet, scrape: quiet, fire: quiet },
   })
@@ -594,6 +614,32 @@ test('a dropped exhaust only ever joins another failure', () => {
     if (mask === (bit.limp | bit.exhaustDrop)) joined++
   }
   assert.ok(joined > 0)
+})
+
+test('the Hollywood blast plays each step once and in order, however long the frames are', () => {
+  for (const frame of [1 / 60, .4]) {
+    const { effects, drive, booms, balls, stamps, flashes, launches, soots, chunks, particles } = stage(bit.hollywood)
+    for (let age = 0; age < 22; age += frame) effects.render(drive, frame, false)
+    assert.deepEqual(booms, [1, .5])
+    assert.deepEqual(flashes, [1])
+    assert.deepEqual(balls.map(({ radius }) => radius), [2.5, 1.4])
+    assert.deepEqual(stamps, ['scorch', 'glow', 'ring'])
+    assert.deepEqual(soots, ['front'])
+    assert.deepEqual(launches.map(([part]) => part), ['bonnet'])
+    assert.deepEqual(chunks.map(({ part }) => part), blastParts)
+    const columns = particles.filter(p => p.size === 1 && p.r < .1).length
+    assert.ok(columns > 35 && columns < 45, `${columns}`)
+  }
+  const waiting = stage(bit.hollywood | bit.bonnetBlast)
+  waiting.play(.4)
+  assert.equal(waiting.flashes.length, 0)
+  waiting.play(.2)
+  assert.equal(waiting.flashes.length, 1)
+})
+
+test('a blast throws the whole top of the engine', () => {
+  const count = part => blastParts.filter(name => name === part).length
+  assert.deepEqual(['airFilter', 'carburettor', 'rockerCover', 'camshaft', 'piston', 'rod', 'sparkPlug', 'valve'].map(count), [1, 1, 1, 1, 4, 4, 4, 14])
 })
 
 test('losing a second cylinder plays the limp show again', () => {

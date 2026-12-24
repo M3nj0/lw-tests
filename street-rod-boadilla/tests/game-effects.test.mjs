@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createParticles } from '../src/game/particles.ts'
-import { Matrix4, Vector3 } from 'three'
+import { Box3, Matrix4, Scene, Vector3 } from 'three'
 import { enginePartShapes, looseParts } from '../src/game/engine-parts.ts'
+import { createFireballs } from '../src/game/fireball.ts'
+import { createFlash } from '../src/game/flash.ts'
+import { createGroundDecals } from '../src/game/ground-decals.ts'
+import { createProps } from '../src/game/props.ts'
+import { createDrivingCar } from '../src/game/vehicle.ts'
 import { createDebris } from '../src/game/debris.ts'
 import { createGroundRibbon, createOilTrail } from '../src/game/ground-ribbon.ts'
 import { createExhaust, exhaustLevels } from '../src/game/exhaust.ts'
@@ -190,6 +195,97 @@ test('a ground ribbon joins cross-sections, breaks when lifted and stays bounded
   ribbon.dispose()
   assert.equal(disposed.length, 2)
   createOilTrail().dispose()
+})
+
+test('fireballs reuse the oldest one, move and burn out', () => {
+  const fireballs = createFireballs(3), { group } = fireballs
+  const burning = () => group.children.filter(mesh => mesh.visible).length
+  assert.equal(burning(), 0)
+  for (let i = 0; i < 4; i++) {
+    fireballs.ignite({ x: i, y: 1, z: 0, radius: 2, life: 1, vx: 10 })
+    fireballs.advance(.1)
+  }
+  assert.equal(burning(), 3)
+  const [first] = group.children
+  assert.ok(first.position.x > 3.8 && first.position.y > 1.1)
+  fireballs.advance(1)
+  assert.equal(burning(), 0)
+  fireballs.ignite({ x: 0, y: 1, z: 0, radius: 2 })
+  fireballs.clear()
+  assert.equal(burning(), 0)
+  fireballs.dispose()
+})
+
+test('ground decals stay bounded, skip missing ground and keep a scorch mark', () => {
+  let height = 0
+  const decals = createGroundDecals(() => height, 4), { mesh } = decals
+  assert.equal(mesh.visible, false)
+  for (const hole of [NaN, -50]) {
+    height = hole
+    decals.stamp('scorch', 0, 0, 3, 600)
+    assert.equal(mesh.visible, false)
+  }
+  height = 2
+  decals.stamp('ring', 0, 0, 9, .35)
+  decals.advance(1)
+  assert.equal(mesh.visible, false)
+  for (let i = 0; i < 6; i++) decals.stamp('scorch', i, 0, 3, 600)
+  assert.equal(mesh.geometry.instanceCount, 4)
+  decals.advance(100)
+  assert.equal(mesh.visible, true)
+  decals.clear()
+  assert.equal(mesh.visible, false)
+  decals.dispose()
+})
+
+test('the flash is short, never repeats within a second and respects reduced motion', () => {
+  const flash = createFlash(), { mesh } = flash
+  const { opacity } = mesh.material.uniforms
+  flash.flash(1)
+  assert.equal(mesh.visible, true)
+  assert.equal(opacity.value, .35)
+  flash.advance(.19, false)
+  assert.equal(mesh.visible, false)
+  flash.flash(1)
+  flash.advance(.01, false)
+  assert.equal(mesh.visible, false)
+  flash.advance(1, false)
+  flash.flash(1)
+  flash.advance(.01, true)
+  assert.equal(mesh.visible, false)
+  assert.equal(mesh.renderOrder, 1000)
+  assert.equal(mesh.material.depthTest, false)
+  flash.dispose()
+})
+
+test('a guided bonnet lands behind a braking car, lies flat and goes back to its place', () => {
+  const scene = new Scene(), car = createDrivingCar(() => 0, () => 0), props = createProps(() => 0)
+  const order = car.group.children.map(({ name }) => name)
+  scene.add(car.group)
+  const carrier = { x: 0, z: 0, heading: 0, vx: 40, vz: 0 }
+  car.group.rotation.y = -Math.PI / 2
+  car.group.updateMatrixWorld(true)
+  const bonnet = car.detach('bonnet')
+  props.launch(bonnet, scene, { vy: 9, spin: [7, 1, 2], radius: .4, guide: { back: 5, side: 1.5, carrier: () => carrier } })
+  assert.equal(bonnet.parent, scene)
+  const hits = []
+  const centre = () => new Box3().setFromObject(bonnet, true).getCenter(new Vector3())
+  for (let i = 0; i < 60 * 6; i++) {
+    carrier.vx = Math.max(0, carrier.vx - .2)
+    carrier.x += carrier.vx / 60
+    props.update(1 / 60, (x, y, z, speed, heavy) => hits.push({ x: x - carrier.x, z, speed, heavy }))
+  }
+  assert.ok(hits.length >= 2 && hits.every(({ heavy }) => heavy))
+  assert.ok(Math.abs(hits[0].x + 5) < 1 && Math.abs(hits[0].z - 1.5) < 1, `${hits[0].x} ${hits[0].z}`)
+  assert.equal(props.flying, 0)
+  assert.ok(centre().y < .1 && centre().y > 0)
+  const { min, max } = new Box3().setFromObject(bonnet, true)
+  assert.ok(max.y - min.y < .12)
+  props.clear()
+  car.restore()
+  assert.deepEqual(car.group.children.map(({ name }) => name), order)
+  assert.ok(bonnet.position.distanceTo(new Vector3(0, .905, -1.13)) < 1e-9 && bonnet.quaternion.w > .999999)
+  car.dispose()
 })
 
 test('smoke follows idling, lugging and damage and stops with the engine', () => {

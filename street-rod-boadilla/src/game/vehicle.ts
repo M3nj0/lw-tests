@@ -69,6 +69,16 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     car.parts.exhausts.material.emissive.setRGB(1, .22, .04).multiplyScalar(1.6 * level)
   }
 
+  // Where every part belongs. Failures can blow some of them off.
+  const order = [...car.group.children]
+  const homes = Object.values(car.parts).map(part => ({ part, position: part.position.clone(), rotation: part.rotation.clone() }))
+
+  // Hand over a part of the car that is about to fly off.
+  function detach(part: 'bonnet' | 'engine') {
+    if (part === 'bonnet') car.parts.engine.visible = true
+    return car.parts[part]
+  }
+
   // Radians that the pipes hang down from their front hanger. At .43 the tips almost touch the road.
   function setExhaustDrop(angle: number) { car.parts.exhausts.rotation.x = angle }
 
@@ -82,6 +92,12 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
 
   // Undo everything a failed engine did to the car.
   function restore() {
+    if (homes.some(({ part }) => part.parent !== car.group)) for (const child of order) car.group.add(child)
+    for (const { part, position, rotation } of homes) {
+      part.position.copy(position)
+      part.rotation.copy(rotation)
+      part.scale.setScalar(1)
+    }
     setExhaustHeat(0)
     car.setBonnet(0)
     setExhaustDrop(0)
@@ -89,7 +105,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   return {
-    group: car.group, setExhaustHeat, setExhaustDrop, setSoot, restore, setBonnet: car.setBonnet,
+    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, restore, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)
@@ -142,6 +158,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
       backward.set(0, 0, 1).transformDirection(exhausts.matrixWorld)
     },
     dispose() {
+      restore()
       car.group.removeFromParent()
       const geometries = new Set<THREE.BufferGeometry>()
       const materials = new Set<THREE.Material>()

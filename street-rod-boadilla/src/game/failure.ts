@@ -63,6 +63,7 @@ export const catalogue: readonly Outcome[] = [
   outcome('rodThrow', [0, 14, 8], 'now'),
   outcome('exhaustDrop', [10, 14, 12], 'never', true),
   outcome('engineFire', [0, 10, 12], 'now'),
+  outcome('hollywood', [0, 4, 12], 'now'),
 ]
 
 // Outcomes that end the engine sooner or later. A drive gets only one such failure.
@@ -86,6 +87,12 @@ export function nextRandom(state: { rng: number }) {
 // A fixed value in 0..1 for one detail of one outcome of one failure.
 export function failureParam(seed: number, index: number, slot: number) {
   return scramble((seed + Math.imul(index + 1, 0x9E3779B9) + Math.imul(slot + 1, 0x85EBCA6B)) >>> 0)
+}
+
+// Seconds after the failure at which an outcome's blow lands. The simulation and the show both follow it.
+export function failureMoment(mask: number, _seed: number, id: OutcomeId) {
+  // The big explosion waits for the smaller ones.
+  return id === 'hollywood' && mask & (bit.bonnetBlast | bit.engineEject) ? .45 : 0
 }
 
 // Seconds that a dying engine keeps running after the failure. Infinity when nothing in the mask waits.

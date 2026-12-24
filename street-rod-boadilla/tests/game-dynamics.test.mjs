@@ -563,6 +563,36 @@ test('a burst radiator stops the engine in 1.5 s, and an outright failure at onc
   assert.equal(mixed.engineFailed, true)
 })
 
+test('the Hollywood blast throws the car up and it lands on its wheels', () => {
+  for (const kmh of [0, 100, 220]) for (let seed = 1; seed <= 50; seed++) {
+    const car = rolling(kmh, kmh ? 5 : 1)
+    const rest = car.bodyY
+    car.rng = seed
+    blowEngine(car, bit.hollywood, .9)
+    let peak = 0
+    driveTicks(car, 24, coast)
+    assert.ok(car.airborne)
+    for (let i = 0; i < 120 * 4; i++) {
+      driveTicks(car, 1, coast)
+      peak = Math.max(peak, car.bodyY - rest)
+      assert.ok([car.bodyY, car.pitch, car.roll, car.speed, ...car.point].every(Number.isFinite))
+    }
+    assert.ok(peak > 1.1 && peak < 3.1, `${kmh} km/h, seed ${seed}: ${peak} m`)
+    assert.ok(!car.airborne && car.landingCount >= 1)
+    assert.ok(Math.abs(car.pitch) < .2 && Math.abs(car.roll) < .2, `${car.pitch} ${car.roll}`)
+    assert.ok(Math.abs(car.bodyY - rest) < .1)
+  }
+})
+
+test('the blast waits for the smaller explosions', () => {
+  const car = rolling(100)
+  blowEngine(car, bit.hollywood | bit.bonnetBlast, .9)
+  driveTicks(car, 54, coast)
+  assert.ok(!car.airborne && Math.abs(car.verticalSpeed) < .5)
+  driveTicks(car, 1, coast)
+  assert.ok(car.verticalSpeed > 4)
+})
+
 test('oil from a thrown rod loosens the tail under steering until it wears off', () => {
   function slip(mask, wait, steer = 1) {
     const car = rolling(80)
