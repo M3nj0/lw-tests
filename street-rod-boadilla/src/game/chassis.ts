@@ -173,7 +173,7 @@ export function takeOff(car: Vehicle) {
 }
 
 // Give the box the rates of turn that the springs talk about: the rise of the nose, the rise of the right side, and the turn of the heading.
-function setRates(car: Vehicle, pitchRate: number, rollRate: number, yawRate: number) {
+export function setRates(car: Vehicle, pitchRate: number, rollRate: number, yawRate: number) {
   const { flight, heading } = car
   turn(flight)
   flight.wx = -Math.sin(heading) * pitchRate + m[2] * rollRate

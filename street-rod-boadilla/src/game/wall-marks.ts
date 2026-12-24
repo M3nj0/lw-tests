@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { corniceShape, heapShape, rimShape } from './wall-pieces.ts'
+import { corniceShape, heapShape, litterShape, rimShape, stubShape } from './wall-pieces.ts'
 
 // Where a mark goes on a wall: the point at its middle, the way out of the wall, and the colour of its plaster.
 export type Spot = { x: number; y: number; z: number; outX: number; outZ: number; color: THREE.ColorRepresentation }
@@ -216,16 +216,17 @@ function solidPieces(name: string, geometry: THREE.BufferGeometry, material: THR
   return mesh
 }
 
-const patchCount = 60, breachCount = 10
+const patchCount = 60, breachCount = 10, stubCount = 24, litterCount = 160
 
 // Everything that a crash leaves on the walls. It stays for the rest of the drive.
 export function createWallMarks() {
   const group = new THREE.Group(), strokes = createStrokes(1600), { mesh: patches, patch, plaster } = createPatches(patchCount)
   const masonry = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true })
   const rims = solidPieces('Broken edges', rimShape(), masonry, breachCount), heaps = solidPieces('Heaps', heapShape(), masonry, breachCount)
+  const stubs = solidPieces('Stubs', stubShape(), masonry, stubCount), litter = solidPieces('Litter', litterShape(), masonry, litterCount)
   const falling = corniceShape(), dropped: THREE.Group[] = []
   const matrix = new THREE.Matrix4(), at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color()
-  let harmed = 0, breaches = 0
+  let harmed = 0, breaches = 0, broken = 0, trampled = 0
   const place = (mesh: THREE.InstancedMesh, i: number, scale?: number) => {
     if (scale !== undefined) size.setScalar(scale)
     mesh.setMatrixAt(i, matrix.compose(at, turn, size))
@@ -234,13 +235,17 @@ export function createWallMarks() {
   const recount = () => {
     patches.count = Math.min(harmed, patchCount)
     rims.count = heaps.count = Math.min(breaches, breachCount)
+    stubs.count = Math.min(broken, stubCount)
+    litter.count = Math.min(trampled, litterCount)
     patches.visible = harmed > 0
+    stubs.visible = broken > 0
+    litter.visible = trampled > 0
     rims.visible = heaps.visible = breaches > 0
   }
-  for (const mesh of [patches, rims, heaps]) mesh.frustumCulled = false
+  for (const mesh of [patches, rims, heaps, stubs, litter]) mesh.frustumCulled = false
   recount()
   group.name = 'Wall marks'
-  group.add(strokes.mesh, patches, rims, heaps)
+  group.add(strokes.mesh, patches, rims, heaps, stubs, litter)
   strokes.clear()
   return {
     group, strokes,
@@ -271,6 +276,15 @@ export function createWallMarks() {
       size.set(wide * (.55 + .45 * share), wide * share, wide * (.4 + .6 * share))
       place(heaps, hole)
     },
+    // What is left of a piece that broke off a low wall or a hedge. `angle` is that of the wall on the map.
+    leave(what: 'stub' | 'litter', x: number, y: number, z: number, angle: number, long: number, wide: number) {
+      turn.setFromAxisAngle(up, -angle)
+      at.set(x, y, z)
+      size.set(long, 1, wide)
+      if (what === 'stub') place(stubs, broken++ % stubCount)
+      else place(litter, trampled++ % litterCount)
+      recount()
+    },
     // A piece of cornice, to be moved like anything else that comes loose.
     cornice() {
       const piece = new THREE.Group(), mesh = new THREE.Mesh(falling, masonry)
@@ -283,14 +297,14 @@ export function createWallMarks() {
     get counts() { return { patches: patches.count, breaches: rims.count, dropped: dropped.length } },
     clear() {
       strokes.clear()
-      harmed = breaches = 0
+      harmed = breaches = broken = trampled = 0
       recount()
       for (const piece of dropped.splice(0)) piece.removeFromParent()
     },
     dispose() {
       group.removeFromParent()
       strokes.dispose()
-      for (const mesh of [patches, rims, heaps]) {
+      for (const mesh of [patches, rims, heaps, stubs, litter]) {
         mesh.geometry.dispose()
         mesh.dispose()
       }

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { BufferAttribute, PerspectiveCamera, Vector3 } from 'three'
 import { createCorridorFrontage } from '../src/editor/corridor-frontage.ts'
 import { chaseCamera } from '../src/game/chase.ts'
 import { takeOff, toWorld } from '../src/game/chassis.ts'
-import { createObstacles, footprint, lineOfSight } from '../src/game/collision.ts'
+import { createObstacles, footprint, kinds, lineOfSight } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { openWall, stageWall, wallAngles } from '../src/game/dev/crash-stage.ts'
-import { addBarriers, addBuildings, centreline, insideRing, sourceFootprints, tilesAlong } from '../src/game/walls.ts'
+import { addBarriers, addBuildings, blockAt, centreline, createBreakage, insideRing, sourceFootprints, tilesAlong } from '../src/game/walls.ts'
 import { createTrack } from '../src/track.ts'
 
 const dt = 1 / 120, degrees = 180 / Math.PI
@@ -234,4 +234,77 @@ test('a wall behind the car pushes the camera in instead of hiding the car', () 
   car.x = 60
   for (let i = 0; i < 240; i++) chase.follow(car, 0, 0, 0, 1 / 60, false)
   assert.ok(60 - camera.position.x > 6)
+})
+
+test('a hedge gives way piece by piece, slows the car and keeps its gap', () => {
+  const crossing = (kmh, angle = 90, input = coast) => {
+    const obstacles = createObstacles(), blocks = Array.from({ length: 100 }, () => [])
+    const pieces = addBarriers(obstacles, [{ kind: 'hedge', from: [-32.5, 0], to: [32.5, 0], width: .5, height: .62, blocks }], () => 0)
+    assert.equal(pieces.size, 100)
+    const heading = angle / degrees, car = driving([-4 * Math.cos(heading), -4 * Math.sin(heading) - (angle < 45 ? .9 : 0)], heading, kmh, obstacles)
+    let slowest = Infinity
+    run(car, 180, input, () => { slowest = Math.min(slowest, car.speed) })
+    return { car, slowest, obstacles }
+  }
+  const { car, slowest } = crossing(60)
+  assert.ok(car.point[1] > 3, 'it comes out on the other side')
+  assert.ok(car.gone.length >= 3 && car.gone.length <= 6, `${car.gone.length} pieces`)
+  assert.ok(slowest * 3.6 > 34 && slowest * 3.6 < 54, `${slowest * 3.6} km/h`)
+  assert.equal(car.contactCount, 0)
+  assert.equal(car.flight.launches, 0)
+  assert.ok(crossing(60, 6).car.speed < .6 * slowest, 'along it the drag goes on')
+  assert.ok(crossing(12, 90, gas).car.point[1] > .5, 'a slow car gets through as well')
+  // The gap is free on the way back.
+  const before = car.gone.length
+  Object.assign(car, { heading: -Math.PI / 2, vz: -5, vx: 0, speed: 5, forwardSpeed: 5, sideslip: 0 })
+  run(car, 240, gas)
+  assert.equal(car.gone.length, before)
+})
+
+test('a flying car over a hedge leaves it alone, and one that comes down in it does not stop', () => {
+  for (const [height, some] of [[2.5, false], [.3, true]]) {
+    const obstacles = createObstacles()
+    addBarriers(obstacles, [{ kind: 'hedge', from: [-6, 0], to: [6, 0], width: .5, height: .62, blocks: Array.from({ length: 18 }, () => []) }], () => 0)
+    const car = driving([0, -4], Math.PI / 2, 70, obstacles)
+    car.bodyY = height
+    takeOff(car)
+    run(car, 45)
+    assert.equal(car.gone.length > 0, some, `${height} m up`)
+    assert.ok(car.speed > 12)
+  }
+})
+
+const outcomes = Object.fromEntries(kinds.parapet.outcomes.map(({ id, bit }) => [id, bit]))
+
+test('a car vaults a parapet only when it is planned or drawn, square on, and lands beyond it', () => {
+  const at = (angle, plan, seed = 1, seconds = 3) => {
+    const car = towards(angle, 150, { kind: 'parapet', top: .84, plan, seed })
+    let up = 0
+    run(car, seconds * 120, coast, () => { up = Math.max(up, car.flight.altitude) })
+    return { car, up }
+  }
+  const { car, up } = at(90, outcomes.vault)
+  assert.ok(car.point[1] > 12, `${car.point[1]} m beyond`)
+  assert.ok(up > .9 && up < 3.5, `${up} m up`)
+  assert.equal(car.over, 0)
+  assert.ok(at(90, outcomes.chunk).car.point[1] < -1)
+  assert.ok(at(40, outcomes.vault).car.point[1] < -.8, 'not at an angle')
+  let over = 0
+  for (let seed = 1; seed <= 300; seed++) if (at(90, 0, seed, .3).car.over) over++
+  assert.ok(over > 18 && over < 55, `${over} of 300`)
+})
+
+test('the drawn blocks of a barrier are found by place, taken out once and put back', () => {
+  const geometry = { attributes: { position: new BufferAttribute(Float32Array.from({ length: 36 }, (_, i) => i), 3) } }, before = [...geometry.attributes.position.array]
+  const blocks = [0, 1, 2, 3].map(i => [{ mesh: { geometry }, start: 3 * i, count: 3 }]), barrier = { kind: 'parapet', from: [0, 0], to: [4, 0], width: .5, height: .84, blocks }
+  assert.deepEqual([-3, .4, 2.7, 9].map(x => blockAt(barrier, x, 0).index), [0, 0, 2, 3])
+  const breakage = createBreakage()
+  assert.equal(breakage.take(blocks[1]), true)
+  assert.equal(breakage.take(blocks[1]), false)
+  const at = geometry.attributes.position.array
+  assert.deepEqual([...at.slice(9, 18)], [9, 10, 11, 9, 10, 11, 9, 10, 11])
+  assert.deepEqual([...at.slice(0, 9)], before.slice(0, 9))
+  breakage.restore()
+  assert.deepEqual([...at], before)
+  assert.equal(breakage.size, 0)
 })

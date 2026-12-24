@@ -12,7 +12,7 @@ import type { StonePart } from './stone-parts.ts'
 import type { BangLevels } from './sound.ts'
 import type { GroundScars } from './ground-scars.ts'
 import type { FallShadows } from './fall-shadows.ts'
-import { createWallEffects, isSolid, type Skin } from './wall-effects.ts'
+import { createWallEffects, isSolid, type Piece, type Skin } from './wall-effects.ts'
 import { createWallMarks, type WallMarks } from './wall-marks.ts'
 
 const up = new THREE.Vector3(0, 1, 0)
@@ -122,7 +122,7 @@ const flights: Partial<Record<OutcomeId, Beat>> = {
 }
 
 // Presentation only. It watches the drive for new contacts and shows what each did. It never writes the drive.
-export function createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera, refreshShadows, walls = new Map(), marks, random = Math.random }: {
+export function createCrashEffects({ models, scars, car, particles, debris, shadows, sound, camera, refreshShadows, walls = new Map(), marks, breakOff, random = Math.random }: {
   models: ReadonlyMap<number, THREE.Object3D>  // of the obstacles, by id
   scars: Pick<GroundScars, 'mark' | 'clear'>
   car: { scratch(mark: Scratch | Graze): unknown; polish(): void }
@@ -134,11 +134,12 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
   refreshShadows(): void
   walls?: ReadonlyMap<number, Skin>        // how each wall is drawn, by the id of its obstacle
   marks?: WallMarks
+  breakOff?: (obstacle: number, x: number, z: number, reach: number) => readonly Piece[]
   random?: () => number
 }) {
   const moved = new Map<number, Moved>()
   const falls = createFlightEffects({ car, particles, debris, sound, camera, random })
-  const wallMarks = marks ?? createWallMarks(), rubbing = createWallEffects({ marks: wallMarks, skins: walls, car, particles, debris, sound, random })
+  const wallMarks = marks ?? createWallMarks(), rubbing = createWallEffects({ marks: wallMarks, skins: walls, car, particles, debris, sound, breakOff, random })
   const axis = new THREE.Vector3(), own = new THREE.Vector3(), step = new THREE.Quaternion(), centre = new THREE.Vector3()
   const smear = smears(), carPaint = new THREE.MeshLambertMaterial({ color: 0x13899b, side: THREE.DoubleSide })
   const streaks: THREE.Mesh[] = []
@@ -294,7 +295,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
   }
 
   // A piece of cornice that lets go shows itself, with a trickle of dust.
-  function breakOff(body: Loose) {
+  function letGo(body: Loose) {
     if (body.age < 0) {
       if (random() < .3) dust(body.x, body.y, body.z, 1, 0, 0, -.6, .3, false, .5, .66)
       return
@@ -382,7 +383,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
         refreshShadows()
       }
       for (const body of drive.loose) {
-        const entry = moved.get(body.id) ?? (body.kind === 'masonry' ? breakOff(body) : undefined)
+        const entry = moved.get(body.id) ?? (body.kind === 'masonry' ? letGo(body) : undefined)
         if (!entry) continue
         fly(entry, body, seconds, fraction)
         if (body.knocks > entry.knocks) clack(drive, body)

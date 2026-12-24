@@ -47,6 +47,13 @@ const builders = {
     p.x *= 1 + .4 * Math.sin(i * 3.7)
     p.z *= .7 + .25 * Math.cos(i * 4.9)
   }),
+  // What breaks off a low wall.
+  masonryBlock: () => chunk(new THREE.BoxGeometry(.48, .34, .4), 0xa7967f, 0xc9b79a, (p, i) => { p.multiplyScalar(1 - .3 * Math.abs(Math.sin(i * 2.3))) }),
+  leafClump: () => chunk(new THREE.IcosahedronGeometry(.13), 0x667845, 0x4b5f36, (p, i) => {
+    p.multiplyScalar(1 + .4 * Math.sin(i * 3.3))
+    p.y *= .6
+  }),
+  twig: () => chunk(new THREE.CylinderGeometry(.012, .022, .5, 4).rotateZ(Math.PI / 2), 0x4a3626, 0x6b5238, (p, i) => { p.y += .05 * Math.sin(i * 2.1) }),
   plasterChip: () => chunk(new THREE.CylinderGeometry(.08, .09, .03, 5), 0xd9c7a8, 0xeadfca, (p, i) => { p.x *= 1 + .4 * Math.sin(i * 2.1) }),
 }
 

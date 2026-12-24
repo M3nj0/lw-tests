@@ -1,6 +1,7 @@
 // Everything built that stands along a track, as obstacles: the walls of the buildings and the low walls of the streets.
 // The simulation asks only the obstacles. This turns the map into them, once.
-import type { Barrier, Elevation, Footprint } from '../editor/corridor-profile.ts'
+import type { BufferAttribute } from 'three'
+import type { Barrier, Drawn, Elevation, Footprint } from '../editor/corridor-profile.ts'
 import type { Point } from '../editor/roads.ts'
 import { tileSize } from '../editor/terrain.ts'
 import type { Obstacles } from './collision.ts'
@@ -104,12 +105,53 @@ export function addBarriers(obstacles: Obstacles, barriers: readonly Barrier[], 
     const { kind, from, to, width, height } = barrier, dx = to[0] - from[0], dz = to[1] - from[1]
     if (!last || last.kind !== kind || last.to[0] !== from[0] || last.to[1] !== from[1]) run = obstacles.run()
     last = barrier
-    const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / piece))
+    // A hedge gives way block by block. The rest only follows the ground.
+    const count = kind === 'hedge' ? barrier.blocks?.length ?? 1 : Math.max(1, Math.ceil(Math.hypot(dx, dz) / piece))
     for (let i = 0; i < count; i++) {
       const at: Point = [from[0] + dx * i / count, from[1] + dz * i / count], end: Point = [from[0] + dx * (i + 1) / count, from[1] + dz * (i + 1) / count]
       const base = (ground(...at) + ground(...end)) / 2
-      if (Number.isFinite(base)) pieces.set(obstacles.add({ kind, at, to: end, radius: width / 2, base, bottom: -1, top: height, run }), barrier)
+      if (Number.isFinite(base)) pieces.set(obstacles.add({ kind, at, to: end, radius: width / 2, base, bottom: kind === 'hedge' ? 0 : -1, top: height, run }), barrier)
     }
   }
   return pieces
 }
+
+// The block of a barrier next to a point, and the middle of it.
+export function blockAt({ from, to, blocks }: Barrier, x: number, z: number) {
+  const dx = to[0] - from[0], dz = to[1] - from[1], count = blocks?.length ?? 0
+  if (!count) return
+  const t = ((x - from[0]) * dx + (z - from[1]) * dz) / (dx * dx + dz * dz || 1), index = Math.max(0, Math.min(count - 1, Math.floor(t * count)))
+  return { index, x: from[0] + dx * (index + .5) / count, z: from[1] + dz * (index + .5) / count, long: Math.hypot(dx, dz) / count }
+}
+
+// Take pieces out of the drawn map, and put them back.
+export function createBreakage() {
+  const taken = new Map<Drawn, Float32Array>()
+  function write({ mesh, start, count }: Drawn, change: (at: Float32Array) => void) {
+    const { position } = mesh!.geometry.attributes as { position: BufferAttribute }
+    change((position.array as Float32Array).subarray(3 * start, 3 * (start + count)))
+    position.addUpdateRange(3 * start, 3 * count)
+    position.needsUpdate = true
+  }
+  return {
+    // Whether anything was still there.
+    take(block: readonly Drawn[] | undefined) {
+      let any = false
+      for (const drawn of block ?? []) if (drawn.mesh && drawn.count && !taken.has(drawn)) {
+        any = true
+        write(drawn, at => {
+          taken.set(drawn, at.slice())
+          // All its corners in one place draw nothing.
+          for (let i = 3; i < at.length; i++) at[i] = at[i % 3]
+        })
+      }
+      return any
+    },
+    restore() {
+      for (const [drawn, before] of taken) write(drawn, at => at.set(before))
+      taken.clear()
+    },
+    get size() { return taken.size },
+  }
+}
+export type Breakage = ReturnType<typeof createBreakage>

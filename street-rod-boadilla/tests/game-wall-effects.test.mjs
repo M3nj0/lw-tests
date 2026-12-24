@@ -152,3 +152,25 @@ test('a low wall has no cornice to lose', () => {
   for (let i = 0; i < 60; i++) stepDrive(course, car, coast, dt)
   assert.equal(car.loose.length, 0)
 })
+
+test('a hedge bursts into leaves, leaves light scratches on both flanks and breaks each drawn piece once', () => {
+  const obstacles = createObstacles(), ids = Array.from({ length: 12 }, (_, i) => obstacles.add({ kind: 'hedge', at: [0, -3.9 + .65 * i], to: [0, -3.25 + .65 * i], radius: .25, base: 0, bottom: 0, top: .62 }))
+  const car = Object.assign(createDrive(course, undefined, 1, obstacles), { point: [-5, 0], heading: 0, speed: 16, forwardSpeed: 16, vx: 16, gear: 2 })
+  const asked = [], scratches = [], leaves = [], marks = createWallMarks(), rushes = []
+  const effects = createWallEffects({
+    marks, skins: new Map(), car: { scratch: mark => scratches.push(mark) }, particles: { emit: particle => leaves.push(particle) }, debris: { throw() {} },
+    sound: { grate() {}, screech() {}, brush: level => rushes.push(level) },
+    breakOff: (id, x, z) => (asked.push(id), [{ x, z, angle: 0, long: .65, wide: .5 }]),
+  })
+  for (let i = 0; i < 90; i++) {
+    stepDrive(course, car, coast, dt)
+    effects.observe(car)
+  }
+  assert.ok(asked.length >= 3 && asked.length <= 6)
+  assert.equal(new Set(asked).size, asked.length)
+  assert.ok(asked.every(id => ids.includes(id)))
+  assert.ok(leaves.length > 30 && leaves.every(({ g, r }) => g > r))
+  assert.ok(rushes.length >= 1)
+  assert.deepEqual([...new Set(scratches.map(({ normalX }) => normalX))].sort(), [-1, 1])
+  assert.ok(scratches.every(({ depth }) => depth < .45))
+})

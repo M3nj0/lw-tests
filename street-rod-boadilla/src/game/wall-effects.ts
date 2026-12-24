@@ -12,7 +12,8 @@ import type { Harm, Spot, WallMarks } from './wall-marks.ts'
 
 // How a wall is drawn: its colour, and how far its face stands out from the line of the obstacle, above its foot and at it.
 export type Skin = Pick<Footprint, 'front' | 'plinth' | 'color'>
-export type WallSound = { grate(level: number, seconds?: number): void; screech(level: number): void }
+export type Piece = { x: number; z: number; angle: number; long: number; wide: number }
+export type WallSound = { grate(level: number, seconds?: number): void; screech(level: number): void; brush?(level: number): void }
 
 export const isSolid = ({ kind }: Pick<Contact, 'kind'>) => Boolean((kinds[kind] as Kind).solid)
 
@@ -42,18 +43,21 @@ const fullest: Record<Harm, number> = { scuff: 6, chip: 17, crack: 33, breach: 5
 type Slide = { spot: Spot; ground: number; hole: number; wide: number; age: number; owed: number }
 const sliding = { bricks: 26, seconds: 1.3, dust: 16 }
 
-export function createWallEffects({ marks, skins, car, particles, debris, sound, random = Math.random }: {
-  marks: Pick<WallMarks, 'strokes' | 'harm' | 'heap'>
+export function createWallEffects({ marks, skins, car, particles, debris, sound, breakOff = () => [], random = Math.random }: {
+  marks: Pick<WallMarks, 'strokes' | 'harm' | 'heap' | 'leave'>
   skins: ReadonlyMap<number, Skin>        // by obstacle
   car: { scratch(mark: Scratch): unknown }
   particles: Pick<Particles, 'emit'>
   debris: Pick<Debris, 'throw'>
   sound: WallSound
+  // Break the drawn pieces of a low wall or a hedge off next to a point, `reach` more on each side.
+  breakOff?: (obstacle: number, x: number, z: number, reach: number) => readonly Piece[]
   random?: () => number
 }) {
   const plain: Skin = { front: NaN, plinth: { top: -Infinity, front: 0 }, color: '#a7967f' }
   const spot: Spot = { x: 0, y: 0, z: 0, outX: 0, outZ: 0, color: '#fff' }
   const slides: Slide[] = []
+  let flattened = 0, brushed = 0          // pieces of hedge seen so far
   let stroke = 0, reached = 0, onward = 0, penX = 0, penZ = 0 // the wall under the pen, how far along it the line goes, and which way
   let serial = 0, layer = 0, from = 0, to = 0 // of the scratch on the car
   let pressed = 0, press = 0, idle = Infinity, since = tick, // seconds between the last two touches
@@ -181,7 +185,9 @@ export function createWallEffects({ marks, skins, car, particles, debris, sound,
 
   // The mark of a blow, and what flies off.
   function strike(drive: Drive, contact: Contact) {
-    const look = looks[outcomeOf(contact)], wall = drive.obstacles.get(contact.obstacle)
+    const outcome = outcomeOf(contact)
+    if (outcome === 'chunk' || outcome === 'vault') return shatter(drive, contact)
+    const look = looks[outcome], wall = drive.obstacles.get(contact.obstacle)
     if (!look || !wall) return
     const dx = wall.bx - wall.ax, dz = wall.bz - wall.az, long = Math.hypot(dx, dz) || 1, { harm, from, more, bricks, slabs, chips, dust } = look
     const force = clamp(contact.closing / fullest[harm]), along = ((contact.x - wall.ax) * dx + (contact.z - wall.az) * dz) / long
@@ -199,6 +205,49 @@ export function createWallEffects({ marks, skins, car, particles, debris, sound,
     if (hole < 0) return
     const ground = drive.ground(spot.x + .5 * spot.outX, spot.z + .5 * spot.outZ)
     slides.push({ spot, ground: Number.isFinite(ground) ? ground : wall.base, hole, wide: radius, age: 0, owed: 0 })
+  }
+
+  // The top of a low wall comes off in blocks, which the car pushes on ahead.
+  function shatter(drive: Drive, contact: Contact) {
+    const { closing, x, z, faceX, faceZ, obstacle } = contact, force = clamp(closing / 40)
+    const wall = drive.obstacles.get(obstacle)!
+    const pieces = breakOff(obstacle, x, z, closing > 25 ? 1 : 0)
+    for (const piece of pieces) marks.leave('stub', piece.x, wall.base, piece.z, piece.angle, piece.long, piece.wide / .43)
+    const count = Math.max(2, 2 * pieces.length)
+    for (let i = 0; i < 3 * count; i++) {
+      const on = (.2 + .35 * random()) * closing, aside = spread(1.2), part = i < count ? 'masonryBlock' : i % 3 ? 'halfBrick' : 'plasterSlab'
+      debris.throw({
+        x: x - .3 * faceX - aside * faceZ, y: wall.base + .45 + .4 * random(), z: z - .3 * faceZ + aside * faceX,
+        vx: -on * faceX - aside * 2 * faceZ, vy: (1.4 + 2.4 * random()) * (.7 + force), vz: -on * faceZ + aside * 2 * faceX, part, spin: 3 + 6 * random(), life: 18 + 8 * random(),
+      })
+    }
+    Object.assign(spot, { x, y: wall.base + .6, z, outX: faceX, outZ: faceZ })
+    cloud(spot, 22, 1, .2 * drive.vx, .2 * drive.vz, 1.1, 2.2)
+  }
+
+  // Leaves in the air, and a gap that stays.
+  function rustle(drive: Drive, id: number, first: boolean) {
+    const bush = drive.obstacles.get(id)
+    if (!bush || bush.kind !== 'hedge') return
+    const x = (bush.ax + bush.bx) / 2, z = (bush.az + bush.bz) / 2, pace = Math.hypot(drive.vx, drive.vz), force = clamp(pace / 22)
+    for (const piece of breakOff(id, x, z, 0)) marks.leave('litter', piece.x, bush.base, piece.z, piece.angle, piece.long, piece.wide)
+    for (let i = 0; i < 9 + 20 * force; i++) {
+      const keep = .25 + .7 * random(), dark = random()
+      particles.emit({
+        x: x + spread(.35), y: bush.base + .25 + .5 * random(), z: z + spread(.35), vx: keep * drive.vx + spread(2.2), vy: 1.2 + (2 + 3 * force) * random(), vz: keep * drive.vz + spread(2.2),
+        r: .16 + .1 * dark, g: .26 + .12 * dark, b: .08 + .05 * dark, alpha: 1, size: .18 + .14 * random(), grow: .2, life: .9 + 1.1 * random(), drag: 1.6, lift: -3.4,
+      })
+    }
+    for (let i = 0; i < 1 + 2 * force; i++) debris.throw({
+      x, y: bush.base + .45, z, vx: (.35 + .5 * random()) * drive.vx + spread(1.6), vy: 1.5 + 2.5 * random(), vz: (.35 + .5 * random()) * drive.vz + spread(1.6),
+      part: random() < .55 ? 'leafClump' : 'twig', spin: 5 + 8 * random(), life: 12 + 6 * random(),
+    })
+    if (first) sound.brush?.(.25 + .75 * force)
+    // Twigs draw fine lines along both flanks.
+    if (brushed++ % 4 || brushed > 24) return
+    for (const side of [-1, 1]) car.scratch({
+      x: side * footprint.width, z: 0, normalX: side, normalZ: 0, from: -side * 1.95, to: side * 1.95, low: .3, high: .64, spread: .05, depth: .13 + .012 * brushed, seed: (id * 7 + side + 1) % 997,
+    })
   }
 
   // The wall above a hole goes on crumbling.
@@ -219,6 +268,7 @@ export function createWallEffects({ marks, skins, car, particles, debris, sound,
     strike,
     // Once a tick, after a new contact has been shown.
     observe(drive: Drive) {
+      for (let first = true; flattened < drive.gone.length; flattened++, first = false) rustle(drive, drive.gone[flattened], first)
       idle += tick
       const contact = drive.contacts[drive.contacts.length - 1]
       if (!contact || drive.touchAge > 0 || !isSolid(contact)) {
@@ -256,7 +306,7 @@ export function createWallEffects({ marks, skins, car, particles, debris, sound,
       return true
     },
     reset() {
-      slides.length = 0
+      slides.length = flattened = brushed = 0
       stroke = reached = onward = serial = layer = from = to = pressed = press = sparks = dust = 0
       idle = Infinity
       if (sounding) {

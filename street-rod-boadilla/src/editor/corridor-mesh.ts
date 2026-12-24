@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createJunctionFixtures, createRoundaboutFurniture, type Bollard, type FixtureAnimation } from './corridor-furniture.ts'
-import { bridgeCoordinates, correctedRoadElevation, kerbSize, type Barrier, type CorridorSurvey, type Elevation, type Kerb, type RoadVertex } from './corridor-profile.ts'
+import { bridgeCoordinates, correctedRoadElevation, kerbSize, type Barrier, type Drawn, type CorridorSurvey, type Elevation, type Kerb, type RoadVertex } from './corridor-profile.ts'
 import { applyCorridorSurfaceLayers, remainingKerbSpans, type CorridorSurfaceLayer, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createPavementMaterial } from './pavement.ts'
 import type { Point } from './roads.ts'
@@ -12,6 +12,19 @@ type Surface = { positions: number[]; uv: number[] }
 
 class CorridorMeshes {
   private readonly surfaces = new Map<THREE.Material, Surface>()
+  private readonly tracked: [THREE.Material, Drawn][] = []
+
+  // Draw something and remember where it is.
+  track(materials: readonly THREE.Material[], draw: () => void) {
+    const at = (material: THREE.Material) => (this.surfaces.get(material)?.positions.length ?? 0) / 3
+    const before = materials.map(at)
+    draw()
+    return materials.map((material, i) => {
+      const drawn: Drawn = { start: before[i], count: at(material) - before[i] }
+      this.tracked.push([material, drawn])
+      return drawn
+    })
+  }
 
   quad(material: THREE.Material, a: Vertex, b: Vertex, c: Vertex, d: Vertex, vertical = false) {
     let surface = this.surfaces.get(material)
@@ -38,6 +51,7 @@ class CorridorMeshes {
       group.add(mesh)
       meshes.set(material, mesh)
     }
+    for (const [material, drawn] of this.tracked) drawn.mesh = meshes.get(material)
     return meshes
   }
 }
@@ -149,6 +163,14 @@ function wall(batch: CorridorMeshes, material: THREE.Material, a: Point, b: Poin
   batch.quad(material, top[0], top[1], top[2], top[3])
 }
 
+// A straight wall in short lengths that look like one, so that each can break off. `draw` gets the ends and heights that follow a straight line.
+function blocksOf(batch: CorridorMeshes, materials: readonly THREE.Material[], a: Point, b: Point, step: number, elevation: Elevation, draw: (from: Point, to: Point, elevation: Elevation, i: number) => void) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], long = Math.hypot(dx, dz), count = Math.max(1, Math.round(long / step))
+  const low = elevation(...a), high = elevation(...b), slope: Elevation = (x, z) => low + (high - low) * ((x - a[0]) * dx + (z - a[1]) * dz) / (long * long || 1)
+  const point = (i: number): Point => [a[0] + dx * i / count, a[1] + dz * i / count]
+  return Array.from({ length: count }, (_, i) => batch.track(materials, () => draw(point(i), point(i + 1), slope, i)))
+}
+
 function addKerb(batch: CorridorMeshes, material: THREE.Material, a: Point, b: Point, ground: Elevation, kerbs?: Kerb[]) {
   kerbs?.push([a, b])
   const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5)
@@ -230,8 +252,8 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
     const brick = lit(0xc78665, brickTexture())
     for (const run of surfaces.brickWalls) {
       for (const [a, b] of segments(run)) {
-        wall(batch, brick, a, b, .26, ground, .45)
-        barriers?.push({ kind: 'parapet', from: a, to: b, width: .26, height: .45 })
+        const blocks = blocksOf(batch, [brick], a, b, 1.1, ground, (from, to, slope) => wall(batch, brick, from, to, .26, slope, .45))
+        barriers?.push({ kind: 'parapet', from: a, to: b, width: .26, height: .45, blocks })
       }
     }
   }
@@ -250,13 +272,16 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
       const count = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .65)
       const point = (t: number): Point => [THREE.MathUtils.lerp(a[0], b[0], t), THREE.MathUtils.lerp(a[1], b[1], t)]
       const base = (x: number, z: number) => ground(x, z) + .17
+      const blocks: Drawn[][] = []
       for (let i = 0; i < count; i++) {
         const start = point(i / count)
         const end = point((i + 1) / count)
         wall(batch, border, start, end, .59, ground, .19)
-        wall(batch, foliage[(i + run) % foliage.length], start, end, .48 + .04 * Math.sin(i * 2.4), base,
-          .42 + .075 * Math.sin(i * 1.4 + run))
+        const leaves = foliage[(i + run) % foliage.length]
+        blocks.push(batch.track([leaves], () => wall(batch, leaves, start, end, .48 + .04 * Math.sin(i * 2.4), base,
+          .42 + .075 * Math.sin(i * 1.4 + run))))
       }
+      if (count) barriers?.push({ kind: 'hedge', from: a, to: b, width: .5, height: .62, blocks })
     }
   }
   batch.attach(group, new Set(foliage))
@@ -317,11 +342,11 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
     [809, 119], [825, 137], [893, 90], garden(21, 11.6), garden(15.7, 11.6)])) {
     const n = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / 2)
     const p = (i: number): Point => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]
-    barriers?.push({ kind: 'parapet', from: a, to: b, width: .57, height: .96 })
-    for (let i = 0; i < n; i++) {
+    const blocks = Array.from({ length: n }, (_, i) => batch.track([masonry, hedge], () => {
       wall(batch, masonry, p(i), p(i + 1), .57, ground, .47)
       wall(batch, hedge, p(i), p(i + 1), .49, ground, .96 + .045 * Math.sin(i))
-    }
+    }))
+    barriers?.push({ kind: 'parapet', from: a, to: b, width: .57, height: .96, blocks })
   }
   for (const t of [12.7, 15.7]) {
     wall(batch, masonry, garden(t - .21, 11.6), garden(t + .21, 11.6), .65, ground, 1.32)
@@ -365,9 +390,11 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
     }
     const a = frame.point(-1.6, verge)
     const b = frame.point(frame.length + 1.6, verge)
-    wall(batch, masonry, a, b, .43, surface, .76)
-    barriers?.push({ kind: 'parapet', from: a, to: b, width: .5, height: .84 })
-    wall(batch, stoneCap, a, b, .56, (x, z) => surface(x, z) + .73, .11)
+    const blocks = blocksOf(batch, [masonry, stoneCap], a, b, 1, surface, (from, to, slope) => {
+      wall(batch, masonry, from, to, .43, slope, .76)
+      wall(batch, stoneCap, from, to, .56, (x, z) => slope(x, z) + .73, .11)
+    })
+    barriers?.push({ kind: 'parapet', from: a, to: b, width: .5, height: .84, blocks, bridge: true })
     const point = side < 0 ? a : b
     const finial = new THREE.Mesh(new THREE.LatheGeometry([
       new THREE.Vector2(.17, 0), new THREE.Vector2(.21, .1), new THREE.Vector2(.18, .24),

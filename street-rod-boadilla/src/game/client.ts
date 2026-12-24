@@ -31,9 +31,9 @@ import { raceMusic } from './race-music.ts'
 import { shiftIndicator } from './shift-indicator.ts'
 import { createSkidMarks } from './skid-marks.ts'
 import { drivingSound } from './sound.ts'
-import type { Skin } from './wall-effects.ts'
+import type { Piece, Skin } from './wall-effects.ts'
 import { createWallMarks } from './wall-marks.ts'
-import { addBarriers, addBuildings, centreline, sourceFootprints, tilesAlong, type SourceBuilding } from './walls.ts'
+import { addBarriers, addBuildings, blockAt, centreline, createBreakage, sourceFootprints, tilesAlong, type SourceBuilding } from './walls.ts'
 import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
 import { createSurfaceEffects } from './surface-effects.ts'
 import { createTerrainMap } from './surfaces.ts'
@@ -304,9 +304,21 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const shadows = createFallShadows(surface)
     map.scene.add(scars.group, shadows.mesh)
     for (const { dispose } of [scars, shadows]) active.addEventListener('abort', dispose, { once: true })
-    const wallMarks = createWallMarks(), skins = new Map<number, Skin>(faces)
+    const wallMarks = createWallMarks(), skins = new Map<number, Skin>(faces), breakage = createBreakage()
+    // Take the drawn blocks of a low wall or a hedge out of the map, `reach` more on each side of a point.
+    const breakOff = (id: number, x: number, z: number, reach: number) => {
+      const barrier = pieces.get(id), found: Piece[] = []
+      if (!barrier) return found
+      const { from, to, width, blocks } = barrier, angle = Math.atan2(to[1] - from[1], to[0] - from[0]), step = blockAt(barrier, x, z)?.long ?? 0
+      for (let i = -reach; i <= reach; i++) {
+        const block = blockAt(barrier, x + i * step * Math.cos(angle), z + i * step * Math.sin(angle))
+        if (block && breakage.take(blocks![block.index])) found.push({ x: block.x, z: block.z, angle, long: block.long, wide: width })
+      }
+      if (found.length) map.refreshShadows()
+      return found
+    }
     map.scene.add(wallMarks.group)
-    const crashes = createCrashEffects({ models: standing, scars, car, particles, debris, shadows, sound, camera: chase, refreshShadows: map.refreshShadows, walls: skins, marks: wallMarks })
+    const crashes = createCrashEffects({ models: standing, scars, car, particles, debris, shadows, sound, camera: chase, refreshShadows: map.refreshShadows, walls: skins, marks: wallMarks, breakOff })
     active.addEventListener('abort', crashes.dispose, { once: true })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
@@ -453,6 +465,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       exhaust.reset()
       effects.reset()
       crashes.reset()
+      breakage.restore()
       underfoot.reset()
       selectedGear = drive.gear
       lastPose = capturePose(drive)
@@ -610,6 +623,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           exhaust.reset()
           effects.reset()
           crashes.reset()
+          breakage.restore()
           underfoot.reset()
           car.group.visible = false
           parked.visible = true
@@ -768,10 +782,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       const cruise = (speed: number): Gear => ([1, 2, 3, 4, 5] as const).find(gear => lockedRpm(speed, gear) < 6000) ?? 5
       const clearSight = lineOfSight(obstacles)
-      const wallFor = (kind: 'wall' | 'parapet') => {
-        const ids = kind === 'wall' ? [...faces].filter(([, { front }]) => front).map(([id]) => id) : [...pieces.keys()].filter(id => obstacles.get(id)!.kind === kind)
-        const walls = ids.map(id => obstacles.get(id)!)
-        return kind === 'wall' ? openWall(walls, terrain, road, clearSight, drive.point) : openWall(walls, terrain, road, clearSight, road[0], 5)
+      const wallFor = (kind: 'wall' | 'parapet' | 'hedge') => {
+        if (kind === 'wall') return openWall([...faces].filter(([, { front }]) => front).map(([id]) => obstacles.get(id)!), terrain, road, clearSight, drive.point)
+        const walls = map.barriers.filter(barrier => kind === 'hedge' ? barrier.kind === kind : barrier.bridge).map(({ from: [ax, az], to: [bx, bz] }) => ({ ax, az, bx, bz }))
+        return openWall(walls, terrain, road, clearSight, drive.point, 4, kind === 'hedge' ? 14 : 0)
       }
       clearLab = () => { for (const plant of planted.splice(0)) unplant(plant) }
       mountFailureLab(root, active, {
@@ -830,12 +844,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         },
         visitWall(kind) {
           const face = wallFor(kind)
-          if (face) setDown(stageWall(face, kind === 'wall' ? 30 : 90, 60, .16, kind === 'wall' ? .8 : .1))
+          if (face) setDown(stageWall(face, kind === 'wall' ? 30 : 60, 60, .25, kind === 'wall' ? .8 : .15))
         },
         hitWall(kind, angle, kmh, plan = 0) {
           const face = wallFor(kind)
           if (!face) return
-          setDown(stageWall(face, angle, kmh, .16))
+          // The bridge has no room for a long run.
+          setDown(stageWall(face, angle, kmh, kind === 'wall' ? .16 : .25, kind === 'wall' ? .3 : Math.min(.3, 9 / kmh)))
           const speed = kmh / 3.6
           settle(speed, 0, false, cruise(speed))
           Object.assign(drive, { vx: speed * Math.cos(drive.heading), vz: speed * Math.sin(drive.heading), crashPlan: plan })

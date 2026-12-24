@@ -52,7 +52,8 @@ export type Face = { from: TrackPoint; way: TrackPoint; out: TrackPoint; long: n
 type Terrain = { surfaceAt(x: number, z: number): number }
 
 // The longest wall of its kind near the track with firm, open ground in front of it, seen from the side of the road.
-export function openWall(walls: readonly Obstacle[], terrain: Terrain, road: readonly TrackPoint[], sight: LineOfSight, near: TrackPoint, deep = 13): Face | undefined {
+// `behind` metres have to be free on the other side as well, for a car that goes through.
+export function openWall(walls: readonly Pick<Obstacle, 'ax' | 'az' | 'bx' | 'bz'>[], terrain: Terrain, road: readonly TrackPoint[], sight: LineOfSight, near: TrackPoint, deep = 13, behind = 0): Face | undefined {
   let best: Face | undefined, most = -Infinity
   for (const { ax, az, bx, bz } of walls) {
     const dx = bx - ax, dz = bz - az, long = Math.hypot(dx, dz), mx = (ax + bx) / 2, mz = (az + bz) / 2
@@ -69,6 +70,7 @@ export function openWall(walls: readonly Obstacle[], terrain: Terrain, road: rea
         for (let away = 4; away <= deep && clear; away += 3) clear = [1, 2, 3].includes(terrain.surfaceAt(x + away * out[0], z + away * out[1]))
         clear &&= sight(x + .6 * out[0], 0, z + .6 * out[1], x + deep * out[0], 0, z + deep * out[1]) === 1
       }
+      if (behind && clear) clear = [.3, .5, .7].every(t => sight(...at(long * t, 1), ...at(long * t, -behind)) === 1)
       if (!clear) continue
       most = score
       best = { from, way, out, long }

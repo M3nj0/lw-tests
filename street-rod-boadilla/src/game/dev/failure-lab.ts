@@ -8,7 +8,7 @@ import { surfaces, type SurfaceId } from '../surfaces.ts'
 import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
-export type WallKind = 'wall' | 'parapet'
+export type WallKind = 'wall' | 'parapet' | 'hedge'
 
 export type LabHost = {
   drive(): Drive
@@ -39,6 +39,8 @@ const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', 
 const stuntNames: Record<Stunt, string> = { barrel: 'Barrel roll', flip: 'End over end', corkscrew: 'Corkscrew', side: 'Rest on its side', roof: 'Rest on its roof', hero: 'Hero landing', teeter: 'Balance on its side' }
 
 const rares = (kinds.bollard.outcomes as readonly Outcome[]).filter(({ rare }) => rare), wallRares = (kinds.wall.outcomes as readonly Outcome[]).filter(({ rare }) => rare)
+
+const vault = kinds.parapet.outcomes.find(({ id }) => id === 'vault')!.bit
 
 function describe({ kind, zone, band, tier, closing, incidence, outcome }: Contact) {
   const { id } = (kinds[kind] as Kind).outcomes.find(({ bit }) => bit === outcome)!
@@ -99,12 +101,18 @@ ${[70, 100].map(kmh => `
         </div>
         <button type="button" data-lab="walls" data-kind="wall">Go to a wall</button>
         <button type="button" data-lab="walls" data-kind="parapet">Go to the bridge parapet</button>
+        <button type="button" data-lab="walls" data-kind="hedge">Go to a hedge</button>
         <div class="srb-failure-lab-crashes" title="Angle to the wall, and km/h"><span></span>${wallSpeeds.map(kmh => `<span>${kmh}</span>`).join('')}<span></span>${wallAngles.map(angle => `
           <span>${angle}°</span>${wallSpeeds.map(kmh => `<button type="button" data-lab="wall" data-kind="wall" data-angle="${angle}" data-kmh="${kmh}"
             title="${angle}° at ${kmh}">${kmh}</button>`).join('')}<span></span>`).join('')}
         </div>
         <div class="srb-failure-lab-buttons">${wallRares.map(({ id, bit }) => `
           <button type="button" data-lab="wall" data-kind="wall" data-angle="90" data-kmh="${stageSpeeds.wreck}" data-plan="${bit}">Wall: ${id}</button>`).join('')}
+          <button type="button" data-lab="wall" data-kind="parapet" data-angle="30" data-kmh="60">Parapet at 30°</button>
+          <button type="button" data-lab="wall" data-kind="parapet" data-angle="90" data-kmh="${stageSpeeds.crash}">Parapet: chunk</button>
+          <button type="button" data-lab="wall" data-kind="parapet" data-angle="90" data-kmh="${stageSpeeds.wreck}" data-plan="${vault}">Parapet: vault</button>
+          <button type="button" data-lab="wall" data-kind="hedge" data-angle="90" data-kmh="60">Through a hedge</button>
+          <button type="button" data-lab="wall" data-kind="hedge" data-angle="5" data-kmh="60">Along a hedge</button>
         </div>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>

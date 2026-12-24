@@ -1,3 +1,4 @@
+import type { Mesh } from 'three'
 import type { Point } from './roads.ts'
 
 // Metres across a kerb and above the ground on both sides of it.
@@ -13,7 +14,10 @@ export type Footprint = {
   color: string
 }
 // A low wall that the corridors draw between two points, with its height above the ground.
-export type Barrier = { kind: 'wall' | 'parapet'; from: Point; to: Point; width: number; height: number }
+// Where a piece of a wall is in the mesh that draws it, in vertices. The mesh is known once the batch is finished.
+export type Drawn = { mesh?: Mesh; start: number; count: number }
+// `blocks` cuts it into equal lengths from one end to the other, each with what can break off there.
+export type Barrier = { kind: 'wall' | 'parapet' | 'hedge'; from: Point; to: Point; width: number; height: number; blocks?: Drawn[][]; bridge?: boolean }
 export type Elevation = (x: number, z: number) => number
 export type RoadVertex = { point: Point; width: number; street?: string | null }
 export type BridgeSurvey = {

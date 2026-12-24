@@ -48,6 +48,33 @@ export function heapShape() {
   return finish()
 }
 
+// What is left of a metre of low wall along x, with its broken top.
+export function stubShape() {
+  const { add, finish } = blocks()
+  for (let i = 0; i < 9; i++) {
+    const h = (slot: number) => detail(311, i, slot), low = Math.abs(i - 4) < 3
+    const high = (low ? .16 : .36) + .16 * h(0)
+    add(i % 3 ? 0xa7967f : 0x8f7f6a, [(i - 4) / 9, high / 2 - .05, .02 * (h(1) - .5)], [.125, high + .1, .42 - .05 * h(2)], [0, 0, .12 * (h(3) - .5)])
+    if (i % 2) add(clay[Math.floor(4 * h(4))], [(i - 4) / 9, high + .01, .12 * (h(5) - .5)], [.2, .07, .13], [.5 * (h(6) - .5), h(7), .4 * (h(8) - .5)])
+  }
+  for (let i = 0; i < 14; i++) {
+    const h = (slot: number) => detail(313, i, slot)
+    add(i % 3 ? 0xb9aa94 : clay[i % 4], [1.3 * (h(0) - .5), .05, (h(1) < .5 ? -1 : 1) * (.28 + .4 * h(2))], [.08 + .2 * h(3), .07 + .07 * h(4), .08 + .12 * h(5)], [h(6), 3 * h(7), h(8)])
+  }
+  return finish()
+}
+
+// Trampled leaves and twigs where a piece of hedge stood.
+export function litterShape() {
+  const { add, finish } = blocks(), greens = [0x5d7342, 0x667845, 0x71834d, 0x4b5f36] as const
+  for (let i = 0; i < 34; i++) {
+    const h = (slot: number) => detail(401, i, slot)
+    if (i % 4) add(greens[i % 4], [.95 * (h(0) - .5), .2 + .05 * h(1), .95 * (h(2) - .5)], [.09 + .1 * h(3), .02, .06 + .07 * h(4)], [.7 * (h(5) - .5), 6 * h(6), .7 * (h(7) - .5)])
+    else add(0x4a3626, [.8 * (h(0) - .5), .24 + .06 * h(1), .4 * (h(2) - .5)], [.02, .12 + .2 * h(3), .02], [1.6 * (h(5) - .5), 0, 1.6 * (h(7) - .5)])
+  }
+  return finish()
+}
+
 // A length of cornice. It lies along y, with its foot at the origin.
 export function corniceShape() {
   const { add, finish } = blocks(), long = 2 * cornice.half

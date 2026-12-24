@@ -117,3 +117,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Show the long scrape](2026-12-24-long-scrape.md)
 - [Break the walls](2026-12-24-wall-damage.md)
 - [Make a square hit throw the tail up](2026-12-24-square-hits.md)
+- [Break parapets and hedges](2026-12-24-parapets-and-hedges.md)
