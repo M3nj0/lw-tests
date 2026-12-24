@@ -27,7 +27,7 @@ For **2 → 3**, sweep up and slightly right. The middle column catches the leve
 
 Brake to a stop before changing direction. Select **R** in the bottom-right slot and use **W** or **↑** to back up. Use **S** or **↓** to brake before selecting a forward gear.
 
-The outer tachometer follows engine RPM and the inner speedometer shows kilometres per hour. As the clutch engages, the revs follow wheel speed through the selected ratio. At low revs under load, the engine shudders and loses pull. Shift down to bring the revs back up. The tuned hatch can reach 220 km/h in fifth on a long straight.
+The outer tachometer follows engine RPM and the inner speedometer shows kilometres per hour. As the clutch engages, the revs follow wheel speed through the selected ratio. Build revs in neutral or with the clutch open before you select a gear to launch harder. At low revs under load, the engine shudders and loses pull. Shift down to bring the revs back up. The tuned hatch can reach 220 km/h in fifth on a long straight.
 
 Throttle can rev the engine without driving the wheels while in neutral or while you hold the shifter open. Sustained rev limiter use in either state can damage the engine, as can downshifts that force it above its safe speed. See [when the engine blows](#when-the-engine-blows).
 
