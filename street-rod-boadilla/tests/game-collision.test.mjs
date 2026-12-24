@@ -3,7 +3,8 @@ import test from 'node:test'
 import { createObstacles, crashTier, footprint, heightBand, kinds, tiers, zoneAt, zones } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { Group, Mesh, MeshBasicMaterial, BoxGeometry, Vector3 } from 'three'
-import { createCrashEffects } from '../src/game/crash-effects.ts'
+import { createRallyCar } from '../src/rally-car.ts'
+import { createCrashEffects, scratchOf } from '../src/game/crash-effects.ts'
 import { createGroundScars } from '../src/game/ground-scars.ts'
 import { approach, stageImpact, stageSpeeds } from '../src/game/dev/crash-stage.ts'
 
@@ -316,13 +317,15 @@ function shown(kmh, plan = 0, ticks = 1200) {
   const model = new Group().add(new Mesh(new BoxGeometry(), new MeshBasicMaterial()))
   model.position.set(at[0], 0, at[1])
   let shadows = 0
+  const scratches = []
   const scars = createGroundScars(() => 0)
-  const effects = createCrashEffects({ models: new Map([[1, model]]), scars, refreshShadows: () => shadows++ })
+  const effects = createCrashEffects({ models: new Map([[1, model]]), scars, refreshShadows: () => shadows++,
+    car: { scratch: mark => scratches.push(mark), polish: () => { scratches.length = 0 } } })
   run(car, ticks, coast, i => {
     effects.observe(car)
     if (i % 2) effects.render(car, 1 / 60, 1)
   })
-  return { car, at, model, scars, effects, shadows: () => shadows }
+  return { car, at, model, scars, effects, scratches, shadows: () => shadows }
 }
 
 test('the model of a bollard leans, or flies and lies down where the simulation says, and goes home', () => {
@@ -341,9 +344,82 @@ test('the model of a bollard leans, or flies and lies down where the simulation 
   assert.ok(torn.model.children[0].castShadow)
   assert.deepEqual(torn.scars.counts, { hole: 1, crack: 0 })
 
-  for (const { model, at, effects, scars } of [lean, torn]) {
+  for (const { model, at, effects, scars, scratches } of [lean, torn]) {
+    assert.equal(model.children.length, 2, 'the stone keeps some of the paint')
+    assert.ok(scratches.length > 0)
     effects.reset()
     assert.deepEqual([model.position.toArray(), tilt(model)], [[at[0], 0, at[1]], 0])
     assert.deepEqual(scars.counts, { hole: 0, crack: 0 })
+    assert.deepEqual([model.children.length, scratches.length], [1, 0])
   }
+})
+
+// The painted vertices whose colour a contact has changed, in car space.
+function scratched(zone, kmh) {
+  const { car: drive } = staged(zone, kmh)
+  run(drive, 60)
+  const [contact] = drive.contacts, car = createRallyCar(true)
+  const meshes = car.group.children.filter(child => child.geometry)
+  const clean = meshes.map(({ geometry }) => geometry.attributes.color.array.slice())
+  car.scratch(scratchOf(contact, contact.ahead, contact.right, contact.ahead, contact.right, .035 * contact.sliding))
+  const points = meshes.flatMap(({ geometry: { attributes: { color, position } }, position: home }, m) => {
+    const list = []
+    for (let i = 0; i < color.count; i++) if (color.getX(i) !== clean[m][3 * i]) list.push(new Vector3().fromBufferAttribute(position, i).add(home))
+    return list
+  })
+  return { contact, points, car, meshes, clean }
+}
+
+test('every contact marks the car where it happened, more the harder it was', () => {
+  for (const zone of zones) {
+    let area = 0
+    for (const tier of tiers) {
+      const { contact: { ahead, right, normalAhead, normalRight, slideAhead, slideRight }, points } = scratched(zone, stageSpeeds[tier])
+      assert.ok(points.length > 40, `${zone} ${tier}: ${points.length}`)
+      assert.ok(points.length > area, `${zone} ${tier}`)
+      area = points.length
+      let past = 0, before = 0
+      for (const { x, y, z } of points) {
+        const dAhead = -z - ahead, dRight = x - right
+        assert.ok(Math.abs(dAhead * normalAhead + dRight * normalRight) < .27 && y > .1 && y < .85, `${zone} ${tier}`)
+        const along = dAhead * slideAhead + dRight * slideRight
+        past = Math.max(past, along)
+        before = Math.min(before, along)
+      }
+      assert.ok(past < 1.5 && before > -.4)
+      if (tier === 'crash' && (zone === 'left' || zone === 'right')) assert.ok(past > -2 * before, 'the scratch runs the way the stone went')
+    }
+  }
+})
+
+test('soot and scratches keep each other, and only polish() removes a scratch', () => {
+  const { car, meshes, clean } = scratched('front', 90)
+  const colors = () => meshes.map(({ geometry }) => geometry.attributes.color.array.slice())
+  const marked = colors()
+  assert.notDeepEqual(marked, clean)
+  car.setSoot('front')
+  assert.notDeepEqual(colors(), marked)
+  car.setSoot('none')
+  assert.deepEqual(colors(), marked)
+  car.polish()
+  assert.deepEqual(colors(), clean)
+})
+
+test('the finer bodywork keeps the shape and the triangles stay bounded', () => {
+  const [coarse, fine] = [false, true].map(detail => createRallyCar(detail).group.children.filter(child => child.geometry))
+  coarse.forEach(({ geometry }, i) => {
+    for (const one of [geometry, fine[i].geometry]) one.computeBoundingBox()
+    assert.deepEqual(fine[i].geometry.boundingBox, geometry.boundingBox)
+  })
+  assert.ok(fine.reduce((sum, { geometry }) => sum + geometry.attributes.position.count / 3, 0) < 60000)
+})
+
+test('a stone that slides along the flank draws a line as long as the contact', () => {
+  const obstacles = createObstacles()
+  obstacles.add({ kind: 'bollard', at: [-10, 2], to: [60, 2], radius: .13, base: 0, bottom: 0, top: .84 })
+  const car = rolling(60, obstacles, 1, .2), scratches = []
+  car.point = [0, 0]
+  const effects = createCrashEffects({ models: new Map(), scars: createGroundScars(() => 0), refreshShadows() {}, car: { scratch: mark => scratches.push(mark), polish() {} } })
+  run(car, 120, coast, () => effects.observe(car))
+  assert.ok(scratches.length >= car.contactCount)
 })

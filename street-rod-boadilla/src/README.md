@@ -8,4 +8,4 @@ The [driving model](game/dynamics.ts) handles the engine, five-speed gearbox and
 
 The [characters](characters/) folder builds low-poly people from rings, joints and poses, starting with [Pamela](characters/pamela.ts). The [starter](game/starter.ts) places her on the start crossing, and the [character guide](../docs/architecture/characters.md) explains how to make another one.
 
-[rally-car.ts](rally-car.ts) builds the rally hatch with its nose along local −Z. Call `roll(metres)` with signed travel and `setSteering(radians)` with front wheel yaw (positive left). The caller positions the returned group.
+[rally-car.ts](rally-car.ts) builds the rally hatch with its nose along local −Z. Call `roll(metres)` with signed travel and `setSteering(radians)` with front wheel yaw (positive left). The caller positions the returned group. Its [paintwork](car-paintwork.ts) shows scratches and soot.

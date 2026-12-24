@@ -83,6 +83,21 @@ The driving model keeps a speed, a heading, a turn rate and an angle of slip. Th
 - The body nods towards the blow, and the tyres lose part of their hold for a tenth of a second. The driving model then gathers the car.
 - The speed after a contact is never above the speed before it.
 
+## Marks on the car
+
+Every contact scratches the car where it happened. `scratchOf` turns a contact into a mark on the outline: its place, its height, how far it runs and how deep it goes. A lasting contact adds to its line as the stone slides along the car. The stone keeps up to three smears of paint.
+
+| Tier | Height of the mark | What shows |
+| --- | --- | --- |
+| `scrape` | 0.17 m | A few lines of primer and metal. |
+| `hit` | 0.3 m | More lines, and wider. |
+| `crash` | 0.48 m | Most of the paint is gone. |
+| `wreck` | 0.58 m | The same over a larger area. |
+
+[car-paintwork.ts](../../src/car-paintwork.ts) draws the marks on the vertex colours of the body. The colour that shows is the paint, which scratches replace for good, darkened by the soot of an engine failure. `restore()` cleans the soot only, and `polish()` gives the paint back at the start of a new drive.
+
+The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangles of up to 7 cm by 3.5 cm. That adds 40,000 triangles and no draw call. The parked car does without them.
+
 ## Crash lab
 
 The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.

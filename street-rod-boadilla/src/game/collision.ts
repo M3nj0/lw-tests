@@ -272,7 +272,7 @@ export type Body = CrashState & {
   heading: number; sideslip: number; yawRate: number
   speed: number; forwardSpeed: number; vx: number; vz: number
   ground(x: number, z: number): number
-  bodyY: number; pitchRate: number; rollRate: number; grip: number
+  bodyY: number; pitch: number; roll: number; pitchRate: number; rollRate: number; grip: number
 }
 
 const near: Obstacle[] = []
@@ -304,6 +304,11 @@ export function sweep(x: number, z: number, heading: number, dx: number, dz: num
   }
   // Creeping along at almost no distance. That is a touch.
   return out.gap < .02 ? Math.min(1, t) : 2
+}
+
+// Height of the plane of the wheels under a point of the car.
+function floorAt(car: Body, ahead: number, right: number) {
+  return car.bodyY + Math.tan(car.pitch) * ahead + Math.tan(car.roll) * right
 }
 
 // Give the car a new velocity. The driving model keeps a speed and an angle, and runs backwards on a negative forward speed.
@@ -466,7 +471,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     const drawn = drawOutcome(car, obstacle.kind, weak ? Math.max(closing, Math.min(1.4 * closing, 60 / 3.6)) : closing)
     const seed = (nextRandom(car) * 4294967296) >>> 0
     car.crashPlan = 0
-    const bottom = obstacle.base + obstacle.bottom - car.bodyY, top = obstacle.base + obstacle.top - car.bodyY
+    const lift = obstacle.base - floorAt(car, ahead, right), bottom = lift + obstacle.bottom, top = lift + obstacle.top
     // The obstacle passes the car in the opposite direction to the car's own.
     const pace = sliding || 1
     done = (plan ?? drawn).id
@@ -548,11 +553,11 @@ export function collide(car: Body, x: number, z: number, from: number, dt: numbe
     let first = 2, struck: Obstacle | undefined
     for (const obstacle of near) {
       if (struckOut(car, obstacle)) continue
-      const low = obstacle.base + obstacle.bottom - car.bodyY, high = obstacle.base + obstacle.top - car.bodyY
-      if (high < footprint.bottom || low > footprint.top) continue
       const moving = 'spin' in obstacle ? obstacle as Loose : undefined
       const t = sweep(x, z, heading, dx, dz, turn, obstacle, seen, (moving?.vx ?? 0) * dt * left, (moving?.vz ?? 0) * dt * left)
       if (t >= first) continue
+      const lift = obstacle.base - floorAt(car, seen.ahead, seen.right)
+      if (lift + obstacle.top < footprint.bottom || lift + obstacle.bottom > footprint.top) continue
       first = t
       struck = obstacle
       Object.assign(best, seen)

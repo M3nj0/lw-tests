@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createRallyCar, tailpipes, type SootArea } from '../rally-car.ts'
+import { createRallyCar, tailpipes, type Scratch, type SootArea } from '../rally-car.ts'
 import type { TrackPoint } from '../track.ts'
 import { angleBetween } from './chase.ts'
 import type { Drive } from './course.ts'
@@ -35,7 +35,7 @@ export function placeCar(car: ReturnType<typeof createRallyCar>, tyreRadius: num
 }
 
 export function createDrivingCar(ground: Ground, shadowGround: Ground) {
-  const car = createRallyCar()
+  const car = createRallyCar(true)
   const tyreRadius = car.wheels[0].pivot.position.y
   const geometry = new THREE.PlaneGeometry(2.35, 4.55, 6, 8).rotateX(-Math.PI / 2)
   const positions = geometry.attributes.position
@@ -111,6 +111,12 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
     car.setSoot(area)
   }
 
+  // Scratches outlast a repair of the engine. Only polish() takes them off.
+  function scratch(mark: Scratch) {
+    // A bumper lying on the road is no longer part of the car.
+    return car.scratch(mark, mesh => mesh.parent === car.group)
+  }
+
   // Put the engine that comes back on the roof, askew.
   const roof = [.12, 1.62, .35] as const
   function carryEngine(mesh: THREE.Mesh) {
@@ -138,7 +144,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   return {
-    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, restore, carryEngine, setBonnet: car.setBonnet,
+    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, polish: car.polish, restore, carryEngine, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)

@@ -1,9 +1,23 @@
 import * as THREE from 'three'
-import { kinds, type Contact, type Kind, type Loose, type OutcomeId } from './collision.ts'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { kinds, type Contact, type CrashTier, type Kind, type Loose, type OutcomeId } from './collision.ts'
 import type { Drive } from './course.ts'
+import type { Scratch } from '../rally-car.ts'
 import type { GroundScars } from './ground-scars.ts'
 
 const up = new THREE.Vector3(0, 1, 0)
+const streaksPerModel = 3
+
+// Paint that the car leaves on a round granite shaft: three uneven smears that hug the stone.
+function smears() {
+  const parts = [[.33, .1, .62, 0], [.43, .055, .95, .18], [.22, .045, .5, -.2]].map(([y, height, wide, turn]) => {
+    const radius = (at: number) => .1555 - .068 * at
+    return new THREE.CylinderGeometry(radius(y + height), radius(y), height, 5, 1, true, turn - wide / 2, wide).translate(0, y + height / 2, 0)
+  })
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
 
 // Something of the map that a crash has moved, with the way back to its place.
 type Moved = {
@@ -19,15 +33,38 @@ export function outcomeOf({ kind, outcome }: Contact): OutcomeId {
   return (kinds[kind] as Kind).outcomes.find(({ bit }) => bit === outcome)!.id
 }
 
+// How deep and how high up a contact marks the car. `slid` metres of the slide are still unknown when it begins.
+const wounds: Record<CrashTier, { depth: number; height: number }> = {
+  scrape: { depth: .62, height: .17 }, hit: { depth: .78, height: .3 }, crash: { depth: .95, height: .48 }, wreck: { depth: 1.1, height: .58 },
+}
+
+export function scratchOf(contact: Contact, ahead: number, right: number, toAhead: number, toRight: number, slid = 0): Scratch {
+  const { normalAhead, normalRight, slideAhead, slideRight, tier, top, seed } = contact
+  const { depth, height } = wounds[tier]
+  // Car space of the model: x to the right and the nose along -z.
+  const normalX = normalRight, normalZ = -normalAhead
+  const along = (a: number, r: number) => -a * normalX - r * normalZ
+  const end = along(toAhead - ahead, toRight - right) + slid * along(slideAhead, slideRight)
+  // A hard blow pushes the stone up into the bodywork.
+  const high = Math.min(top + (depth > .9 ? .1 : .03), .78)
+  return {
+    x: right, z: -ahead, normalX, normalZ, from: 0, to: end, low: Math.max(.16, high - height), high,
+    spread: .1 + .13 * depth, depth, seed: seed % 997,
+  }
+}
+
 // Presentation only. It watches the drive for new contacts and shows what each did. It never writes the drive.
-export function createCrashEffects({ models, scars, refreshShadows }: {
+export function createCrashEffects({ models, scars, car, refreshShadows }: {
   models: ReadonlyMap<number, THREE.Object3D>  // of the obstacles, by id
   scars: Pick<GroundScars, 'mark' | 'clear'>
+  car: { scratch(mark: Scratch): unknown; polish(): void }
   refreshShadows(): void
 }) {
   const moved = new Map<number, Moved>()
   const axis = new THREE.Vector3(), own = new THREE.Vector3(), step = new THREE.Quaternion(), centre = new THREE.Vector3()
-  let seen = 0
+  const smear = smears(), carPaint = new THREE.MeshLambertMaterial({ color: 0x13899b, side: THREE.DoubleSide })
+  const streaks: THREE.Mesh[] = []
+  let seen = 0, lineAhead = 0, lineRight = 0
 
   function take(id: number, half = .32) {
     let entry = moved.get(id)
@@ -39,11 +76,29 @@ export function createCrashEffects({ models, scars, refreshShadows }: {
   }
 
   function cast(model: THREE.Object3D, shadow: boolean) {
-    for (const part of model.children) part.castShadow = shadow
+    for (const part of model.children) if (!streaks.includes(part as THREE.Mesh)) part.castShadow = shadow
     refreshShadows()
   }
 
+  function streak(drive: Drive, { obstacle, normalAhead, normalRight }: Contact) {
+    const model = models.get(obstacle)
+    if (!model || streaks.filter(({ parent }) => parent === model).length >= streaksPerModel) return
+    // From the stone towards the car, as the stone sees it.
+    const cos = Math.cos(drive.heading), sin = Math.sin(drive.heading)
+    own.set(normalRight * sin - normalAhead * cos, 0, -normalAhead * sin - normalRight * cos).applyQuaternion(step.copy(model.quaternion).invert())
+    const mesh = new THREE.Mesh(smear, carPaint)
+    mesh.rotation.y = Math.atan2(own.x, own.z)
+    model.add(mesh)
+    streaks.push(mesh)
+  }
+
   function show(drive: Drive, contact: Contact) {
+    streak(drive, contact)
+    const { ahead, right, sliding } = contact
+    // One tick is too short to see how far the stone slid, so a glancing blow leaves a line that grows with its speed.
+    car.scratch(scratchOf(contact, ahead, right, ahead, right, Math.min(1.1, .035 * sliding)))
+    lineAhead = ahead
+    lineRight = right
     const id = contact.obstacle, outcome = outcomeOf(contact)
     if (outcome === 'lean') {
       const entry = take(id), leaning = drive.leaning.find(bent => bent.id === id)
@@ -90,7 +145,15 @@ export function createCrashEffects({ models, scars, refreshShadows }: {
 
   return {
     observe(drive: Drive) {
-      if (drive.contactCount === seen) return
+      if (drive.contactCount === seen) {
+        // A lasting contact draws its line as it goes.
+        const contact = drive.contacts[drive.contacts.length - 1]
+        if (!contact || Math.hypot(contact.toAhead - lineAhead, contact.toRight - lineRight) < .06) return
+        car.scratch(scratchOf(contact, lineAhead, lineRight, contact.toAhead, contact.toRight))
+        lineAhead = contact.toAhead
+        lineRight = contact.toRight
+        return
+      }
       for (const contact of drive.contacts) if (contact.serial > seen) show(drive, contact)
       seen = drive.contactCount
     },
@@ -126,7 +189,13 @@ export function createCrashEffects({ models, scars, refreshShadows }: {
         cast(model, true)
       }
       moved.clear()
+      for (const mesh of streaks.splice(0)) mesh.removeFromParent()
+      car.polish()
       scars.clear()
+    },
+    dispose() {
+      smear.dispose()
+      carPaint.dispose()
     },
   }
 }
