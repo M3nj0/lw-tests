@@ -4,6 +4,7 @@
 
 This index links to current guides and durable project decisions.
 
+- [Vision](vision.md) states what the project is for and the crash and explosion milestone.
 - [Creation viewport](editor.md) documents first-person and flight controls.
 - [Driving Track 1](game.md) documents the browser game controls.
 - [Game serving and map storage](game-serving.md) explains the separate web client and how it reuses map data.

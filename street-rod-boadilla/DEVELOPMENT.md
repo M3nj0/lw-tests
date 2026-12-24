@@ -23,7 +23,22 @@ Verify browser-facing changes using the normal entry point. Record the browser a
 2. Run the focused failing test for a behavior change. For an editorial change, specify how to verify the result.
 3. Implement the smallest reviewable change. Run the focused and relevant project checks. Report commands, actual results and reasons for pending checks.
 4. Update the [current documentation](docs/DEVELOPMENT.md), the affected folder's index and a [dated development note](.agents/notes/README.md). Review the diff for scope, links and temporary files.
-5. Use one independently reviewable change per pull request, a short imperative title and the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). Merge after the required checks and review pass and the maintainer authorizes it.
+5. Deliver one independently reviewable change per commit, with a short imperative title, through the [maintainer's review loop](#working-with-the-maintainer). When the maintainer asks for a pull request, keep it to one change and use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). Merge after the required checks and review pass and the maintainer authorizes it.
+
+## Working with the maintainer
+
+The maintainer reviews each change visually in their local checkout. Land every change there as its own commit, whether you work on that machine or remotely. In this loop the local commit takes the place of the pull request. The maintainer pushes, or explicitly asks for a push. This holds whether they are present or away.
+
+Treat the maintainer as present until they say they have left.
+
+| | Maintainer present | Maintainer away |
+| --- | --- | --- |
+| Requests | One change at a time. The maintainer reviews it and gives feedback. Each fix is a new commit. | A chain of tasks, reviewed at the end. |
+| Instructions | Carry out every part as given. If you disagree or see a risk, at most leave that part pending, explain why and wait for confirmation. | Use your judgment. Work around a blocked task and continue with the rest. |
+| Dev server | The maintainer starts it. Ask them to restart or reload when a change needs it. Vite hot-reloads most edits. | Start, restart and stop it yourself. |
+| Report | What changed, the checks run and anything pending. | The same, plus every decision that departed from a request and its reason, when the maintainer returns or the work ends. |
+
+Account for every part of a request in the report.
 
 ## Design, implementation and review
 

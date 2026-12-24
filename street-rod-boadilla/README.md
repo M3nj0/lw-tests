@@ -2,6 +2,8 @@
 
 A browser-based car game set in Boadilla del Monte. The game client and the [creation viewport](docs/editor.md) have separate web entry points.
 
+The [vision](docs/vision.md) explains what the project is for and its major milestone: crashes and explosions.
+
 [Project rules](AGENTS.md) · [Development](DEVELOPMENT.md)
 
 ## Run locally
