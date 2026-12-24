@@ -149,7 +149,11 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
     car.shudder = load * Math.sin(2 * Math.PI * car.firingPhase)
     torqueFactor = 1 - .6 * load + 1.25 * car.shudder
     const target = Math.max(launch - 150 * load, wheelRpm) + 230 * car.shudder
-    const response = wheelRpm < launch || car.rpm > wheelRpm + 500 || bite < 1 ? .8 : .012
+    // Spare revs drain slowly into the clutch while the car gets away. Near the
+    // launch speed the crank answers fast enough to flare from idle and to pulse
+    // in a tall gear, and a change on the move still matches the new ratio.
+    const launching = pedal && revReserve > .05 && (wheelRpm < launch || forward < 14 && car.rpm > wheelRpm + 500)
+    const response = launching ? .8 : wheelRpm < launch || bite < 1 ? .055 : .012
     car.rpm += (target - car.rpm) * (1 - Math.exp(-dt / response))
   } else car.rpm = Math.max(900, car.rpm - dt * 3500)
 
