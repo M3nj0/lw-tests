@@ -226,4 +226,6 @@ Beats are written for severity 1 and `context.beat` scales their amounts by `0.5
 
 `npm run game:dev` adds a **Lab** button in the top-left corner. **F2** also opens it. The [lab](../../src/game/dev/failure-lab.ts) triggers outcomes at a chosen severity, arms them for the next real failure, plays all six rare ones with **The works**, shows live particles, loose parts and draw calls, places the car at 220 km/h in fifth and repairs the engine. Triggering an outcome on a dead engine repairs it first.
 
+The Lab's **Options** button opens the sound and gameplay options while driving. Close the options panel with **Back** or **Escape** to return focus to the Lab.
+
 A failure forced from the lab is not part of the recorded input. The production build leaves the lab out.

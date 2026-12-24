@@ -129,7 +129,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       sound.setVolume(volumes.master * volumes.effects)
       music.setVolume(volumes.master * volumes.music)
     }
-    function showOptions(section = 'sound') {
+    let optionsReturnToLab = false
+    function showOptions(section = 'sound', fromLab = false) {
+      optionsReturnToLab = fromLab
       modes.hidden = true
       options.hidden = false
       for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
@@ -140,7 +142,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       options.querySelector<HTMLButtonElement>(`[data-section="${section}"]`)?.focus({ preventScroll: true })
     }
     modes.querySelector<HTMLButtonElement>('[data-options]')!.addEventListener('click', () => showOptions(), { signal: active })
-    options.querySelector<HTMLButtonElement>('.srb-game-options-back')!.addEventListener('click', () => showModes(true), { signal: active })
+    options.querySelector<HTMLButtonElement>('.srb-game-options-back')!.addEventListener('click', () => {
+      if (optionsReturnToLab) {
+        options.hidden = true
+        root.querySelector<HTMLButtonElement>('.srb-failure-lab-toggle')?.focus({ preventScroll: true })
+      } else showModes(true)
+    }, { signal: active })
     for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
       tab.addEventListener('click', () => showOptions(tab.dataset.section), { signal: active })
     }
@@ -339,7 +346,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       acceptsKeys,
       inputChanged: queueInput,
       escape: () => {
-        if (!options.hidden) showModes(true)
+        if (!options.hidden) {
+          if (optionsReturnToLab) {
+            options.hidden = true
+            root.querySelector<HTMLButtonElement>('.srb-failure-lab-toggle')?.focus({ preventScroll: true })
+          } else showModes(true)
+        }
         else if (phase === 'track') showModes(true)
         else if (phase === 'pullout' || phase === 'driving' || phase === 'finish') returnToMenu()
       },
@@ -609,6 +621,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         },
         repair,
         boom: effects.boom,
+        openOptions: () => showOptions('sound', true),
         stats: () => ({ particles: particles.stats().live, debris: debris.stats().live, calls: view.info.render.calls }),
       })
     }

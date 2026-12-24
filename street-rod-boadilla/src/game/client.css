@@ -41,6 +41,7 @@
 .srb-game-modes [data-options] { grid-column: 1 / -1; }
 
 .srb-game-options {
+  z-index: 6;
   width: min(27rem, calc(100% - 1.5rem));
   padding: .8rem;
   border: 1px solid #e8c59080;
