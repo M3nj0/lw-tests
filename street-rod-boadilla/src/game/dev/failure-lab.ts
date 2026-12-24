@@ -21,45 +21,54 @@ const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', 
 export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: LabHost) {
   const lab = document.createElement('aside')
   lab.className = 'srb-failure-lab'
+  const section = (name: string, content: string, note = '') => `
+      <details><summary>${name}${note}</summary><div class="srb-failure-lab-section">${content}
+      </div></details>`
   lab.innerHTML = `
     <button type="button" class="srb-failure-lab-toggle" aria-expanded="false" title="F2">Lab</button>
-    <div class="srb-failure-lab-panel" hidden>
-      <fieldset class="srb-failure-lab-outcomes"><legend>Outcomes</legend>${catalogue.map(({ id, bit, rare }) => `
-        <label><input type="checkbox" value="${bit}"> ${id}${rare ? ' <em>rare</em>' : ''}</label>`).join('')}
-      </fieldset>
-      <div class="srb-failure-lab-presets">Combo ${combos.map(({ id, index }) => `
-        <button type="button" data-lab="combo" data-combo="${index}">${id}</button>`).join('')}
-      </div>
-      <div class="srb-failure-lab-presets">Extra ${extras.map(({ id, index }) => `
-        <button type="button" data-lab="extra" data-extra="${index}">${id}</button>`).join('')}
-      </div>
-      <label class="srb-failure-lab-severity">Severity <output></output>
-        <input type="range" min="0" max="1" step="0.01" value="0.45"></label>
-      <button type="button" data-lab="blow">Blow selected</button>
-      <button type="button" data-lab="random">Blow random at severity</button>
-      <button type="button" data-lab="works">The works</button>
-      <button type="button" data-lab="arm">Arm selected for next failure</button>
-      <div class="srb-failure-lab-presets">${presets.map(([name, severity]) => `
-        <button type="button" data-lab="preset" data-severity="${severity}">${name}</button>`).join('')}
-      </div>
-      <div class="srb-failure-lab-presets">Boom ${[.5, 1, 1.5, 2].map(strength => `
-        <button type="button" data-lab="boom" data-strength="${strength}">${strength}</button>`).join('')}
-      </div>
-      <button type="button" data-lab="place">Place at 220 in 5th</button>
-      <button type="button" data-lab="repair">Repair engine</button>
+    <div class="srb-failure-lab-panel" hidden>${section('Outcomes', `
+        <div class="srb-failure-lab-outcomes">${catalogue.map(({ id, bit, rare }) => `
+          <label><input type="checkbox" value="${bit}"> ${id}${rare ? ' <em>rare</em>' : ''}</label>`).join('')}
+        </div>
+        <label class="srb-failure-lab-severity">Severity
+          <input type="range" min="0" max="1" step="0.01" value="0.45"></label>
+        <button type="button" data-lab="blow">Blow selected</button>
+        <button type="button" data-lab="random">Blow random at severity</button>
+        <button type="button" data-lab="works">The works</button>
+        <button type="button" data-lab="arm">Arm selected for next failure</button>`, ' <span></span>')}${section('Combos', `
+        <div class="srb-failure-lab-buttons">${combos.map(({ id, index }) => `
+          <button type="button" data-lab="combo" data-combo="${index}">${id}</button>`).join('')}
+        </div>`)}${section('Extras', `
+        <div class="srb-failure-lab-buttons">${extras.map(({ id, index }) => `
+          <button type="button" data-lab="extra" data-extra="${index}">${id}</button>`).join('')}
+        </div>`)}${section('Gear mistakes', `
+        <div class="srb-failure-lab-buttons">${presets.map(([name, severity]) => `
+          <button type="button" data-lab="preset" data-severity="${severity}">${name}</button>`).join('')}
+        </div>`)}${section('Boom', `
+        <div class="srb-failure-lab-buttons">${[.5, 1, 1.5, 2].map(strength => `
+          <button type="button" data-lab="boom" data-strength="${strength}">${strength}</button>`).join('')}
+        </div>`)}${section('Car', `
+        <button type="button" data-lab="place">Place at 220 in 5th</button>
+        <button type="button" data-lab="repair">Repair engine</button>`)}
       <p class="srb-failure-lab-readout"></p>
     </div>`
   root.append(lab)
   const toggle = lab.querySelector<HTMLButtonElement>('.srb-failure-lab-toggle')!
   const panel = lab.querySelector<HTMLDivElement>('.srb-failure-lab-panel')!
   const slider = lab.querySelector<HTMLInputElement>('input[type=range]')!
-  const output = lab.querySelector('output')!
+  const output = lab.querySelector('summary span')!
   const readout = lab.querySelector('.srb-failure-lab-readout')!
   let notice = ''
 
+  // The combos and extras use the selection and the severity too, so the summary shows both.
+  function summarise() {
+    const value = Number(slider.value), count = lab.querySelectorAll('input:checked').length
+    output.textContent = `${count ? `${count} selected · ` : ''}${value.toFixed(2)} ${failureTier(value)}`
+  }
+
   function setSeverity(value: number) {
     slider.value = String(value)
-    output.textContent = `${value.toFixed(2)} · ${failureTier(value)}`
+    summarise()
   }
 
   function selected() {
@@ -140,7 +149,7 @@ export function mountFailureLab(root: HTMLElement, signal: AbortSignal, host: La
   }
 
   setSeverity(Number(slider.value))
-  slider.addEventListener('input', () => setSeverity(Number(slider.value)), { signal })
+  lab.addEventListener('input', summarise, { signal })
   slider.addEventListener('change', backToGame, { signal })
   lab.addEventListener('click', event => {
     const button = (event.target as Element).closest('button')
