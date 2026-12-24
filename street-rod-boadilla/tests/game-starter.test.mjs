@@ -68,6 +68,82 @@ test('she dances with her whole body while she waves: the pelvis travels over pl
   assert.ok(headHigh - headLow < .04 * scale, 'her head stays level')
 })
 
+// The toes of a foot that stands must stay where they are from one frame to the next.
+function watchFeet(starter) {
+  const toes = name => starter.figure.bones[name].localToWorld(new THREE.Vector3(0, -.09, .174))
+  let before, stood = []
+  return label => {
+    const now = { footL: toes('footL'), footR: toes('footR') }, lifted = starter.lifted
+    for (const name of ['footL', 'footR']) {
+      if (before && !lifted.includes(name) && !stood.includes(name)) {
+        assert.ok(now[name].distanceTo(before[name]) < .01, `${name} slides ${now[name].distanceTo(before[name]).toFixed(3)} m at ${label}`)
+      }
+    }
+    before = now
+    stood = [...lifted]
+  }
+}
+
+test('she walks in from the pavement, fading in, and is at her place and solid before the driving starts', () => {
+  const starter = createStarter(course, () => 0)
+  const place = starter.figure.group.position.clone(), feet = watchFeet(starter)
+  let travelled = 0, last
+  for (let frame = 0; frame <= 150; frame++) {
+    const progress = frame / 150
+    starter.update({ name: 'greet', progress }, 1 / 60, car, eye)
+    const now = starter.figure.group.position.clone()
+    if (frame === 0) {
+      assert.equal(starter.opacity, 0, 'she starts unseen')
+      // The asphalt ends 4.6 m from the middle of the road.
+      assert.ok(now.z < 50 - 4.6 - .5, `she starts at ${(50 - now.z).toFixed(2)} m from the middle`)
+    } else {
+      assert.ok(now.distanceTo(last) < .06, `she jumps at ${progress.toFixed(2)}`)
+      travelled += now.distanceTo(last)
+    }
+    if (progress > .3) assert.equal(starter.opacity, 1, `solid at ${progress.toFixed(2)}`)
+    if (progress > .8) {
+      assert.ok(now.distanceTo(place) < 1e-9 && starter.lifted.length === 0, `at her place at ${progress.toFixed(2)}`)
+      assert.equal(starter.figure.group.rotation.y, starter.home)
+    }
+    feet(progress.toFixed(2))
+    last = now
+  }
+  assert.ok(travelled > 2.5, `she walks ${travelled.toFixed(2)} m`)
+  // The start then runs from her place, and a new choice of track walks her in again.
+  starter.update({ name: 'start', time: 0 }, 1 / 60, car, eye)
+  assert.ok(starter.figure.group.position.distanceTo(place) < 1e-9)
+  starter.reset()
+  starter.update({ name: 'greet', progress: 0 }, 1 / 60, car, eye)
+  assert.equal(starter.opacity, 0)
+  starter.update({ name: 'away' }, 1 / 60, car, eye)
+  assert.ok(!starter.group.visible)
+})
+
+test('she turns after the car with steps, whatever its speed, and her standing foot never slides', () => {
+  for (const speed of [.4, 1.5, 4]) {
+    const starter = createStarter(course, () => 0)
+    const { x, z } = starter.figure.group.position, feet = watchFeet(starter)
+    const look = new THREE.Vector3()
+    let steps = 0, wasLifted = false, facing = 0
+    // Long after the jump, the car circles her.
+    for (let frame = 0; frame < 600; frame++) {
+      const angle = starter.home + Math.min(2.6, speed * frame / 60)
+      look.set(x + 30 * Math.sin(angle), 0, z + 30 * Math.cos(angle))
+      starter.update({ name: 'start', time: 14 }, frame % 7 ? 1 / 60 : 1 / 24, look, eye)
+      feet(`frame ${frame} at speed ${speed}`)
+      const lifted = starter.lifted.length > 0
+      if (lifted && !wasLifted) steps++
+      wasLifted = lifted
+      facing = angle
+    }
+    const off = Math.atan2(Math.sin(facing - starter.figure.group.rotation.y), Math.cos(facing - starter.figure.group.rotation.y))
+    assert.ok(Math.abs(off) < .36, `she ends ${off.toFixed(2)} rad off at speed ${speed}`)
+    assert.ok(steps >= 4, `${steps} steps`)
+    assert.equal(starter.lifted.length, 0, 'both feet end on the ground')
+    assert.ok(starter.figure.group.position.distanceTo(new THREE.Vector3(x, 0, z)) < 1e-9, 'she turns on the spot')
+  }
+})
+
 test('she is not there until a track is chosen', () => {
   const starter = createStarter(course, () => 0)
   assert.ok(!starter.group.visible)

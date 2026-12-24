@@ -373,6 +373,14 @@ export const poses = {
       thighL: [-12, 5, 6], shinL: [24, 0, 0], footL: [20, 0, 0], thighR: [4, -5, -6], shinR: [40, 0, 0], footR: [24, 0, 0],
     },
   },
+  // Walking. The legs follow the feet, which whoever walks her places.
+  walk: {
+    turns: {
+      spine: [3, 0, 0], chest: [2, 0, 0], head: [-3, 0, 0], thighL: [0, 5, 0], thighR: [0, -5, 0],
+      upperArmL: [2, 0, 11], foreArmL: [-12, 0, 0], fingersL: [0, 0, -75],
+      upperArmR: [4, 0, -9], foreArmR: [-22, 0, 0], fingersR: [0, 0, 22],
+    },
+  },
   // Greets the car as it arrives, with her free hand.
   greet: {
     sway: [-.04, -.012, 0],

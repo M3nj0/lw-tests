@@ -594,7 +594,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (query.has('photo')) {
         const { photographCharacter } = await import('./dev/character-photo.ts')
         active.throwIfAborted()
-        photographCharacter(query, starter, camera)
+        photographCharacter(query, starter, camera, course.start.direction)
         phase = 'photo'
       }
     }

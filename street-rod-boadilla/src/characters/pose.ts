@@ -9,7 +9,13 @@ export type Pose = {
   lift?: number                    // above the ground
   sway?: Point                     // moves the pelvis: to the character's left, up and forward. The feet stay where they are
   steps?: Record<string, Point>    // moves an ankle from where the legs of the pose put it, by the name of its foot joint
+  feet?: Record<string, Footing>   // by the name of the foot joint. Whoever walks or turns the character sets it last
 }
+
+// Where one foot stands, as a move of the whole stance of the pose: `at` shifts it, `yaw` turns it in degrees about the
+// character's vertical axis and `lift` raises it. `at[1]` is the height of the ground under that foot. A foot keeps its
+// place on the ground while the body travels or turns when this cancels the body's own move.
+export type Footing = { at: Point; yaw: number; lift?: number }
 
 export function blend(a: Pose, b: Pose, k: number): Pose {
   const turns: Record<string, Point> = {}

@@ -21,6 +21,9 @@ Characters use metres, face +Z and have their left along +X. In the bind pose th
 - Move weight from the ground up. The hips go first and carry the pelvis over the standing foot. The trunk leans back the other way a moment later, then the shoulder, the arm and the hand follow, each a little later than the one before. The head stays level. `danceStep` in [starter.ts](../../src/game/starter.ts) is the example.
 - The feet of a pose are placed with the pelvis level, so a turn of the pelvis never drags them. Lift a heel with `tiptoe`, which leaves the toes in place.
 - Distances in a pose and in a character file are in the metres it is drawn in. `height` scales all of them, and `figure.scale` and `sized` do the same for what surrounds the character: its prop, shadow, eye height and photo views. Pamela is 1.9 m so that the roof of the car, which is drawn large, reaches her shoulder as a real hatchback would.
+- A character that walks or turns has a **footing** for each foot: where the whole stance of the pose would stand for that foot to be where it is. A planted foot keeps its footing in the world while the body travels and turns over it, and a foot in the air moves its footing to the next place. `feet` in a pose carries it to the figure, which bends the legs. Never move or spin the body alone: the feet slide and it reads as a robot.
+- For a walk, lay the footfalls along a path and let the body pass over the standing foot in the middle of each step. Lift the heel of the back foot before its step and land the front foot heel first. Let the pelvis sink only as far as the legs need to reach both feet, turn it with the leading leg and turn the shoulders against it. `walkIn` and `stride` in `starter.ts` are the example, and `turnFeet` turns on the spot with one foot opening and the other closing.
+- To fade a character in, draw its depth first with a hidden copy of the mesh and then blend the colour over it, so that its far side and the inside of its clothes never show. Switch both off once it is solid.
 - Judge motion on a strip of frames from the front, from behind and from the driving camera, never on one still.
 
 ## Colours
@@ -30,7 +33,7 @@ The sunset sun is strong and nothing limits the exposure. Write colours darker a
 ## Make the next one
 
 1. Copy `pamela.ts` and change the palette, then the rings, hair and clothes. `height` scales the whole body and `scales` changes one part, such as the head.
-2. Write a hold pose and look at it in the game. The development server shows a character where she stands with `?photo=<pose>`, and `&view=` takes `body`, `front`, `front-right`, `side`, `back`, `back-left` or `face`. `?photo=2.9` shows that second of the start.
+2. Write a hold pose and look at it in the game. The development server shows a character where she stands with `?photo=<pose>`, and `&view=` takes `body`, `front`, `front-right`, `side`, `back`, `back-left`, `face`, `wide` or `wide-back`. `?photo=2.9` plays the start up to that second, and `?photo=walk&at=.4` shows that part of her walk in.
 3. Look at every side. Bend the knees and raise the arms to find skin that comes through the clothes.
 4. Stay under 17,000 triangles for the body and three draw calls for the character with its prop and shadow.
 
@@ -43,10 +46,10 @@ Every character is original, never the likeness of a real person. The maintainer
 | Phase | What she does |
 | --- | --- |
 | Menu | She is not there. She appears once the player chooses a track |
-| The car pulls out | Waves it in with her free hand |
+| The car pulls out | Walks in from the pavement along a curve, fading in over her first steps, and waves the car in with her free hand as she stops. She is at her place by 0.8 of the pull-out |
 | 0 to 2.2 s of driving | Raises the jacket, waves it and laughs, dancing from foot to foot with her hips |
 | 2.2 to 2.9 s | Stretches up and holds still |
 | 3 s | Brings the jacket down, a beep sounds and the clock starts |
-| After | Jumps, turns after the car and waves goodbye |
+| After | Jumps, turning in the air, and waves goodbye. She keeps facing the car with small steps |
 
 The start pose depends only on the time of the drive, so it matches the clock at any frame rate and stops when the game pauses. `signalAt` in the [drive](../../src/game/course.ts) is what starts the clock. She only shows it. The signal does not hold the car: the maintainer chose to leave the player free to go early. She is not drawn or updated beyond 150 m from the camera.

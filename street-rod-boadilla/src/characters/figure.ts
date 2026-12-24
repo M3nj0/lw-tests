@@ -72,7 +72,7 @@ export function buildFigure(figure: Figure) {
   const legs = (figure.legs ?? []).map(({ thigh, shin, foot }) => ({
     thigh: bones[thigh], shin: bones[shin], foot: bones[foot], name: foot, twist: thigh,
     upper: bones[shin].position.length(), lower: bones[foot].position.length(),
-    ankle: new THREE.Vector3(), flat: new THREE.Quaternion(),
+    ankle: new THREE.Vector3(), flat: new THREE.Quaternion(), ground: 0,
   }))
   const reach = new THREE.Vector3(), bent = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), across = new THREE.Vector3(1, 0, 0)
   const swing = new THREE.Quaternion(), twist = new THREE.Quaternion(), frame = new THREE.Quaternion(), knee = new THREE.Quaternion()
@@ -89,6 +89,13 @@ export function buildFigure(figure: Figure) {
       const [x, y, z] = pose.steps?.[leg.name] ?? [0, 0, 0]
       body.worldToLocal(leg.foot.getWorldPosition(leg.ankle)).add(reach.set(x, y, z))
       leg.foot.getWorldQuaternion(leg.flat)
+      const footing = pose.feet?.[leg.name]
+      leg.ground = footing ? footing.at[1] + (footing.lift ?? 0) : 0
+      if (footing) {
+        twist.setFromAxisAngle(up, footing.yaw * degrees)
+        leg.ankle.applyQuaternion(twist).add(reach.set(footing.at[0], leg.ground, footing.at[2]))
+        leg.flat.premultiply(twist)
+      }
     }
     const [x, y, z] = pose.sway ?? [0, 0, 0]
     pelvis.quaternion.copy(turned)
@@ -128,7 +135,9 @@ export function buildFigure(figure: Figure) {
     for (const { joint, at } of figure.soles) {
       const from = figure.joints[joint].at
       bones[joint].localToWorld(sole.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]))
-      lowest = Math.min(lowest, group.worldToLocal(sole).y)
+      // Each foot stands on its own ground, which matters on a kerb.
+      const ground = legs.find(leg => leg.name === joint)?.ground ?? 0
+      lowest = Math.min(lowest, group.worldToLocal(sole).y - ground * body.scale.y)
     }
     body.position.y = (pose.lift ?? 0) * body.scale.y - lowest
     group.updateMatrixWorld(true)
