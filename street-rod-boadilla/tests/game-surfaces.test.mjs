@@ -147,17 +147,17 @@ test('the lab finds a stretch of each surface next to the track', () => {
 
 // Drive on one surface with everything that it shows and sounds like.
 function shown(ground, kmh, seconds = 1, input = coast) {
-  const car = rolling(kmh, ground), calls = { roll: [], joint: [], tremble: [], parts: [], kerb: [], beats: [] }
+  const car = rolling(kmh, ground), calls = { roll: [], tremble: [], parts: [], kerb: [], beats: [] }
   const particles = createParticles(), debris = createDebris(() => 0)
   const effects = createSurfaceEffects({
     particles, debris: { throw: chunk => { calls.parts.push(chunk.part); debris.throw(chunk) }, stats: debris.stats },
-    sound: { roll: (...levels) => calls.roll.push(levels), joint: level => calls.joint.push(level), kerb: level => calls.kerb.push(level) },
+    sound: { roll: (...levels) => calls.roll.push(levels), kerb: level => calls.kerb.push(level) },
     camera: { tremble: level => calls.tremble.push(level), direct: beat => calls.beats.push(beat) },
   })
   let most = 0
   for (let i = 0; i < seconds / dt; i++) {
     stepDrive(course, car, input, dt)
-    effects.observe(car, dt)
+    effects.observe(car)
     if (i % 2) continue
     particles.advance(2 * dt)
     debris.update(2 * dt)
@@ -171,7 +171,7 @@ function shown(ground, kmh, seconds = 1, input = coast) {
 test('asphalt and ground without data show and sound like nothing', () => {
   for (const id of ['none', 'asphalt']) {
     const { calls, emitted, tracks } = shown(only(id), 90)
-    assert.deepEqual([emitted, tracks, calls.roll, calls.joint, calls.parts], [0, { gravel: 0, grass: 0 }, [], [], []])
+    assert.deepEqual([emitted, tracks, calls.roll, calls.parts], [0, { gravel: 0, grass: 0 }, [], []])
     assert.ok(calls.tremble.every(level => level === 0))
   }
 })
@@ -180,10 +180,9 @@ test('each surface throws, sounds and keeps what belongs to it', () => {
   const at = Object.fromEntries(['stone', 'paving', 'gravel', 'grass'].map(id => [id, shown(only(id), 70)]))
   const heard = ({ calls }) => calls.roll.at(-1)?.map(level => level > 0)
   assert.deepEqual([heard(at.stone), heard(at.gravel), heard(at.grass)], [[true, false, false], [false, true, false], [false, false, true]])
-  // Both axles cross a joint every 3 m.
-  const joints = at.paving.calls.joint.length, expected = 2 * at.paving.car.point[0] / 3
-  assert.ok(Math.abs(joints - expected) < 3, `${joints} joints`)
-  for (const id of ['stone', 'gravel', 'grass']) assert.equal(at[id].calls.joint.length, 0)
+  // A pavement rattles without a break like the paving stones, only softer.
+  const [paved, stone] = [at.paving, at.stone].map(({ calls }) => calls.roll.map(([level]) => level))
+  assert.ok(paved.every((level, i) => level > 0 && level < .8 * stone[i]))
   assert.ok(at.gravel.tracks.gravel > 100 && !at.gravel.tracks.grass)
   assert.ok(at.grass.tracks.grass > 100 && !at.grass.tracks.gravel)
   for (const id of ['stone', 'paving']) assert.ok(at[id].emitted > 0 && at[id].emitted < .2 * at.gravel.emitted, `${id} raises only a little dust`)
@@ -204,7 +203,7 @@ test('tracks stay for the whole run, and a reset clears them and silences the gr
   const [, grass] = effects.group.children, count = grass.geometry.drawRange.count
   car.wheels.forEach(wheel => { wheel.surface = 1 })
   car.activeTime += 1000
-  effects.observe(car, dt)
+  effects.observe(car)
   assert.equal(grass.geometry.drawRange.count, count)
   effects.reset()
   assert.equal(grass.geometry.drawRange.count, 0)
@@ -302,13 +301,13 @@ test('the picture stays tilted while a wheel is on a kerb and goes back to level
     liftAt(fromX, fromZ, x, z, out) { out.height = z > 0 && x > 3 && x < 12 ? .1 : 0; out.x = -1; out.z = 0 } })
   chase.start(0)
   const effects = createSurfaceEffects({
-    particles: createParticles(), debris: createDebris(() => 0), sound: { roll() {}, joint() {}, kerb() {} }, camera: chase,
+    particles: createParticles(), debris: createDebris(() => 0), sound: { roll() {}, kerb() {} }, camera: chase,
   })
   const tilt = () => Math.asin(new Vector3(1, 0, 0).applyQuaternion(view.quaternion).y)
   let on = 0, off = 0
   for (let i = 0; i < 480; i++) {
     run(car, dt)
-    effects.observe(car, dt)
+    effects.observe(car)
     chase.follow(new Vector3(car.point[0], 0, 0), 0, car.speed, 0, dt, false)
     if (!car.wheels.some(({ kerb }) => kerb > 0)) { if (on) off++; if (off === 60) break }
     else if (++on > 30) assert.ok(tilt() > .003, `${tilt()} on the kerb`)

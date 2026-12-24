@@ -6,8 +6,8 @@ import { createGroundRibbon, type GroundRibbon } from './ground-ribbon.ts'
 import type { Particles } from './particles.ts'
 import { surfaces, type SurfaceId } from './surfaces.ts'
 
-// Metres between the joints of the paving that a wheel can be heard to cross.
-const slab = 3
+// The slabs of a pavement rattle like the paving stones of a street, only softer.
+const slabs = .6
 const wide = .13                          // half the width of a track
 const missing = -50
 
@@ -44,7 +44,6 @@ function grassTracks() {
 
 export type SurfaceSound = {
   roll(stone: number, gravel: number, grass: number): void  // lasting levels, 0 to 1
-  joint(level: number): void
   kerb(level: number): void
 }
 
@@ -64,7 +63,7 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
   for (const ribbon of Object.values(tracks)) group.add(ribbon.mesh)
   // What each wheel still has to throw: fine stuff and lumps.
   const fine = [0, 0, 0, 0], lumps = [0, 0, 0, 0]
-  let rolled = 0, sounding = false, mounted = 0, tilt = 0
+  let sounding = false, mounted = 0, tilt = 0
   const spread = (reach: number) => (random() * 2 - 1) * reach
 
   function lay(drive: Drive, i: number, cos: number, sin: number) {
@@ -143,10 +142,9 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
 
   return {
     group,
-    // Once a tick, so that no track has a gap and no joint goes missing.
-    observe(drive: Drive, seconds: number) {
-      const cos = Math.cos(drive.heading), sin = Math.sin(drive.heading), before = rolled
-      rolled += drive.speed * seconds
+    // Once a tick, so that no track has a gap and no kerb goes missing.
+    observe(drive: Drive) {
+      const cos = Math.cos(drive.heading), sin = Math.sin(drive.heading)
       if (drive.kerbCount !== mounted) {
         mounted = drive.kerbCount
         mount(drive)
@@ -154,12 +152,7 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
       // The tilt lasts while a wheel is on the kerb. Off it, the picture goes back to level.
       if (tilt && drive.wheels.some(({ kerb }) => kerb > 0)) camera.direct({ roll: tilt, attack: .04, hold: .05, release: .08, faint: true })
       else tilt = 0
-      for (let i = 0; i < 4; i++) {
-        lay(drive, i, cos, sin)
-        const { ahead, right, surface, contact } = drive.wheels[i]
-        if (right > 0 || !contact || surfaces[surface].id !== 'paving') continue
-        if (Math.floor((rolled + ahead) / slab) !== Math.floor((before + ahead) / slab)) sound.joint(clamp(drive.speed / 14) * (ahead > 0 ? 1 : .75))
-      }
+      for (let i = 0; i < 4; i++) lay(drive, i, cos, sin)
     },
     render(drive: Drive, seconds: number) {
       let stone = 0, gravel = 0, grass = 0, paving = 0
@@ -174,8 +167,8 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
         else grass += level + .08 * skid * clamp(drive.speed / 6)
         throwUp(drive, i, id, seconds, cos, sin)
       }
-      const any = stone + gravel + grass > 0
-      if (any || sounding) sound.roll(stone, clamp(gravel), clamp(grass))
+      const any = stone + paving + gravel + grass > 0
+      if (any || sounding) sound.roll(stone + slabs * paving, clamp(gravel), clamp(grass))
       sounding = any
       camera.tremble(stone + .45 * paving + .7 * gravel + .4 * grass)
     },
@@ -183,7 +176,7 @@ export function createSurfaceEffects({ particles, debris, sound, camera, random 
       for (const ribbon of Object.values(tracks)) ribbon.clear()
       fine.fill(0)
       lumps.fill(0)
-      rolled = mounted = tilt = 0
+      mounted = tilt = 0
       if (sounding) sound.roll(0, 0, 0)
       sounding = false
       camera.tremble(0)

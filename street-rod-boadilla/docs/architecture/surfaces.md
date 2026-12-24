@@ -51,7 +51,7 @@ A tyre of 34 cm climbs the edge in a curve that starts 25 cm before it, and roll
 | Surface | Thrown | Kept | Heard | Camera |
 | --- | --- | --- | --- | --- |
 | `stone` | A faint dust. | Nothing. | A low rumble that grows with speed. | A fine, fast vibration of 1 cm. |
-| `paving` | Pale dust. | Nothing. | A double tick, one for each axle, every 3 m. | 45% of that. |
+| `paving` | Pale dust. | Nothing. | The rumble of `stone`, at 60% of its level. | 45% of that. |
 | `gravel` | Pale stones and plumes of dust behind each wheel, and chips in a slide. | Pale tracks. | A crunch. | 70%. |
 | `grass` | Blades, soil and brown dust, and whole sods where the tyres dig in. | Brown ruts. | A dull swish. | 40%. |
 

@@ -429,7 +429,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       exhaust.observe(drive, tickSeconds)
       effects.observe(drive)
       crashes.observe(drive)
-      underfoot.observe(drive, tickSeconds)
+      underfoot.observe(drive)
       marks.update(drive)
       sound.update(drive)
     }
