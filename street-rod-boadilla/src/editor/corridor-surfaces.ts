@@ -4,23 +4,30 @@ import type { Point } from './roads.ts'
 
 export type CorridorSurfaces = {
   asphalt: Point[][]
+  blockPaving?: Point[][]
   asphaltHoles?: Point[][]
   paving: Point[][]
   stonePaving?: Point[][]
+  greenPaving?: Point[][]
+  gravel?: Point[][]
   shoulders?: Point[][]
   dryVerge?: Point[][]
   islands: Point[][]
   paint: Point[][]
+  bluePaint?: Point[][]
+  oldPaintClear?: Point[][]
   verge?: Point[][]
   islandLights?: Point[]
   kerbs?: Point[][]
   hedges?: Point[][]
+  brickWalls?: Point[][]
   treeZone?: Point[][]
   furnitureClear?: Point[][]
   oldKerbClear?: Point[][]
   bollards?: Point[]
   streetLights?: Point[]
   planters?: Point[][]
+  flowerBeds?: { point: Point; radii: Point }[]
   flagRoundabout?: { kerb: Point[]; pole: Point }
   signs?: { point: Point; facing: Point; kind: 'crossing' | 'yield' }[]
   transitions?: { inner: Point; outer: Point; width: number }[]
@@ -53,9 +60,10 @@ function contains(ring: Point[], x: number, z: number) {
 export function corridorSurfaceAt(surfaces: CorridorSurfaces, x: number, z: number) {
   if (surfaces.islands.some(ring => contains(ring, x, z))) return 'island'
   if (surfaces.planters?.some(ring => contains(ring, x, z))) return 'verge'
-  if (surfaces.paving.some(ring => contains(ring, x, z)) || surfaces.stonePaving?.some(ring => contains(ring, x, z))) return 'paving'
-  if (surfaces.asphalt.some(ring => contains(ring, x, z)) && !surfaces.asphaltHoles?.some(ring => contains(ring, x, z))) return 'asphalt'
-  if (surfaces.shoulders?.some(ring => contains(ring, x, z))) return 'shoulder'
+  if ([surfaces.paving, surfaces.stonePaving, surfaces.greenPaving].some(rings => rings?.some(ring => contains(ring, x, z)))) return 'paving'
+  if ([surfaces.asphalt, surfaces.blockPaving].some(rings => rings?.some(ring => contains(ring, x, z))) &&
+    !surfaces.asphaltHoles?.some(ring => contains(ring, x, z))) return 'asphalt'
+  if ([surfaces.shoulders, surfaces.gravel].some(rings => rings?.some(ring => contains(ring, x, z)))) return 'shoulder'
   if (surfaces.verge?.some(ring => contains(ring, x, z))) return 'verge'
 }
 
@@ -65,6 +73,15 @@ export function isCorridorTreeZone(surfaces: CorridorSurfaces, x: number, z: num
 
 export function clearsCorridorFurniture(surfaces: CorridorSurfaces, x: number, z: number) {
   return surfaces.furnitureClear?.some(ring => contains(ring, x, z)) ?? false
+}
+
+export function remainingRoadPaint(markings: Point[][], clearings: Point[][]) {
+  if (!clearings.length) return markings
+  return markings.filter(polygon => {
+    // Drop a complete old marking even if its corners straddle the clearing.
+    const [sumX, sumZ] = polygon.reduce(([x, z], [px, pz]) => [x + px, z + pz], [0, 0])
+    return !clearings.some(ring => contains(ring, sumX / polygon.length, sumZ / polygon.length))
+  })
 }
 
 export function remainingKerbSpans([x, z]: Point, [endX, endZ]: Point, clearings: Point[][]): [Point, Point][] {
@@ -105,7 +122,8 @@ function surfaceBounds(points: Point[]) {
 
 export function createCorridorSurfaceLayer(surfaces: CorridorSurfaces, bridge: BridgeSurvey | undefined, direction: Point, anisotropy: number, maxTextureSize: number) {
   const points = [surfaces.asphalt, surfaces.paving, surfaces.islands, surfaces.paint, surfaces.verge ?? [], surfaces.planters ?? [],
-    surfaces.stonePaving ?? [], surfaces.shoulders ?? [], surfaces.dryVerge ?? []].flat(2)
+    surfaces.blockPaving ?? [], surfaces.stonePaving ?? [], surfaces.greenPaving ?? [], surfaces.gravel ?? [],
+    surfaces.shoulders ?? [], surfaces.dryVerge ?? []].flat(2)
   const bounds = surfaceBounds([...points, ...(surfaces.treeZone ?? []).flat(), ...(surfaces.furnitureClear ?? []).flat()])
   const axis = new THREE.Vector2(...direction).normalize()
   const { x: dx, y: dz } = axis
@@ -132,6 +150,7 @@ export function createCorridorSurfaceLayer(surfaces: CorridorSurfaces, bridge: B
   }
 
   draw(surfaces.asphalt, '#696968')
+  draw(surfaces.blockPaving ?? [], '#64666a')
   ctx.globalCompositeOperation = 'destination-out'
   draw(surfaces.asphaltHoles ?? [], '#000000')
   ctx.globalCompositeOperation = 'destination-over'
@@ -147,6 +166,8 @@ export function createCorridorSurfaceLayer(surfaces: CorridorSurfaces, bridge: B
   ctx.globalCompositeOperation = 'source-over'
   draw(surfaces.paving, '#bbb5a8')
   draw(surfaces.stonePaving ?? [], '#c4b8a2')
+  draw(surfaces.greenPaving ?? [], '#63876f')
+  draw(surfaces.gravel ?? [], '#a69a84')
   draw(surfaces.islands, bridge ? '#889158' : '#829456')
   draw(surfaces.planters ?? [], '#887658')
   const frame = bridge && bridgeCoordinates(bridge)
@@ -243,6 +264,13 @@ const blendStreetSurface = `
       vec2 joints = 1.0 - smoothstep(vec2(0.014), vec2(0.04) + streetPixel * vec2(2.0, 2.5), seam);
       float stone = 1.0 - smoothstep(0.035, 0.13, abs(streetSurface.r - 0.497));
       finish *= 1.0 - 0.13 * stone * max(joints.x, joints.y) * closeGrain;
+      vec2 blocks = streetSurfacePoint * vec2(5.0, 8.0);
+      blocks.x += 0.5 * mod(floor(blocks.y), 2.0);
+      vec2 blockSeam = abs(fract(blocks + 0.5) - 0.5);
+      vec2 blockJoint = 1.0 - smoothstep(vec2(0.018), vec2(0.05) + streetPixel * vec2(5.0, 8.0), blockSeam);
+      float blockPaving = 1.0 - smoothstep(0.004, 0.012, distance(streetSurface.rgb, vec3(0.12744, 0.13287, 0.14413)));
+      float closeBlocks = 1.0 - smoothstep(0.025, 0.09, length(streetPixel));
+      finish *= 1.0 - 0.21 * blockPaving * max(blockJoint.x, blockJoint.y) * closeBlocks;
       diffuseColor.rgb = mix(diffuseColor.rgb, finish, streetSurface.a);
     }
   `

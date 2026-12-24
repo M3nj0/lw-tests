@@ -5,7 +5,6 @@ const allGears: readonly Gear[] = [0, ...slots.flat()]
 const gearLabel = (gear: Gear) => gear === -1 ? 'R' : String(gear || 'N')
 const pitch = 30
 const travel = 26
-const knobRadius = 12 // Half the CSS knob diameter, in percent of gate height.
 const slotX = (column: number) => 25 + pitch * column
 const slotY = (row: number) => 58 + travel * row
 const labelOffsetX = 12
@@ -14,11 +13,24 @@ const shiftButton = 0
 const shiftButtonMask = 1
 type Point = { x: number, y: number }
 
-function position(gear: Gear) {
+// Mouse distances are CSS pixels. The board layout uses percentages independently.
+const columnStep = 32
+const slotDepth = 20
+const halfway = slotDepth / 2
+const centreCapture = 22
+const centreRelease = 26
+type Lever = { x: number, y: number, column: number, seated: boolean }
+
+function slot(gear: Gear) {
   const index = allGears.indexOf(gear) - 1
   return gear === 0
-    ? { x: slotX(1), y: slotY(0) }
-    : { x: slotX(Math.floor(index / 2)), y: slotY(index % 2 ? 1 : -1) }
+    ? { column: 1, row: 0 }
+    : { column: Math.floor(index / 2), row: index % 2 ? 1 : -1 }
+}
+
+function position(gear: Gear) {
+  const { column, row } = slot(gear)
+  return { x: slotX(column), y: slotY(row) }
 }
 
 function labelPosition(gear: Gear) {
@@ -27,51 +39,33 @@ function labelPosition(gear: Gear) {
   return { x: (gear === 0 ? slotX(0) : slot.x) - labelOffsetX, y: slot.y - labelOffsetY }
 }
 
-function crossbar(x: number) {
-  return { x: Math.max(slotX(0), Math.min(slotX(slots.length - 1), x)), y: slotY(0) }
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value))
 }
 
-// The SVG stretches to fill the plate. Compare distances in units of plate height.
-function distance(a: Point, b: Point, aspect: number) {
-  return Math.hypot((a.x - b.x) * aspect, a.y - b.y)
+function magneticColumn(x: number, column: number) {
+  // The centre catches early from either side. A few extra pixels release it.
+  if (x <= -centreRelease || column === 0 && x < -centreCapture) return 0
+  if (x >= centreRelease || column === 2 && x > centreCapture) return 2
+  return 1
 }
 
-function nearestRail(pivot: Point, aspect: number) {
-  let point = crossbar(pivot.x)
-  for (const [column, columnGears] of slots.entries()) {
-    const x = slotX(column)
-    const y = Math.max(slotY(-1), Math.min(slotY(columnGears.length - 1), pivot.y))
-    if (distance({ x, y }, pivot, aspect) < distance(point, pivot, aspect)) point = { x, y }
+function moveOnGate(lever: Lever, dx: number, dy: number): Gear {
+  const previousY = lever.y
+  lever.y = clamp(previousY + dy, -slotDepth, slotDepth)
+  const neutral = Math.abs(lever.y) <= halfway
+  // Carry the lateral component of a diagonal through the junction, even if a
+  // single pointer event crosses both slots. Pure sideways pushes stay in gear.
+  if (neutral || previousY !== lever.y) {
+    lever.x = clamp(lever.x + dx, -columnStep, columnStep)
   }
-  return point
-}
-
-function targetGear(cursor: Point, pivot: Point, aspect: number, current: Gear): Gear | undefined {
-  const { x, y } = cursor
-  if (x < 0 || x > 100 || y < 0 || y > 100) return
-
-  // The upper rim can overlap the next row. Protect a stationary grip, then
-  // prefer an explicit drop on a number or the visible end of a slot.
-  if (distance(pivot, position(current), aspect) <= 5) return current
-  for (const gear of allGears) {
-    if (distance(cursor, labelPosition(gear), aspect) <= 9) return gear
-    if (distance(cursor, gear ? position(gear) : crossbar(x), aspect) <= 5) return gear
+  if (neutral || previousY * lever.y < 0) lever.seated = false
+  if (!lever.seated) lever.column = magneticColumn(lever.x, lever.column)
+  if (Math.abs(lever.y) === slotDepth) {
+    lever.seated = true
+    lever.x = (lever.column - 1) * columnStep
   }
-  for (const gear of allGears) {
-    if (distance(pivot, gear ? position(gear) : crossbar(pivot.x), aspect) <= 5) return gear
-  }
-
-  // Otherwise allow a loose drop alongside the slot, spanning knob and base.
-  const neutralY = slotY(0) - labelOffsetY
-  const margin = pitch / 3
-  if (Math.abs(y - neutralY) <= travel / 2) {
-    if (Math.abs(x - crossbar(x).x) <= margin) return 0
-    return
-  }
-  if (y < slotY(-1) - travel || y > slotY(1) + travel / 2) return
-  for (const [column, gears] of slots.entries()) {
-    if (Math.abs(x - slotX(column)) <= margin) return gears[y < neutralY ? 0 : 1]
-  }
+  return neutral ? 0 : slots[lever.column][lever.y < 0 ? 0 : 1]
 }
 
 export function shiftIndicator(host: HTMLElement, signal: AbortSignal, options: {
@@ -107,34 +101,33 @@ export function shiftIndicator(host: HTMLElement, signal: AbortSignal, options: 
     gate += `M${slotX(column)} ${slotY(-1)}V${slotY(gears.length - 1)}`
     gears.forEach(labelGear)
   }
+  const nodes = allGears.map(gear => {
+    const { x, y } = position(gear)
+    return `<circle cx="${x}" cy="${y}" r="2.6"/>`
+  }).join('')
   frame.innerHTML = `
     <svg class="srb-game-shifter-gate" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke-linecap="round">
       <path d="${gate}" vector-effect="non-scaling-stroke"/>
       <path d="${gate}" vector-effect="non-scaling-stroke"/>
-    </svg>
-    <i></i><i></i><i></i><i></i>`
-  const opening = frame.querySelector('svg')!
-  const lever = document.createElement('span')
-  lever.className = 'srb-game-shifter-lever'
+      ${nodes}
+    </svg>`
   const knob = document.createElement('span')
   knob.className = 'srb-game-shifter-knob'
   knob.innerHTML = `
     <svg viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
       <path d="M5 6V26 M16 6V26 M27 6V26 M5 16H27"/>
     </svg>`
-  lever.append(knob)
-  frame.append(...labels.values(), lever)
+  frame.append(...labels.values(), knob)
 
-  let pointer: number | undefined
-  let grip: Point | undefined
+  let grab: { id: number, mouse: Point, lever: Lever } | undefined
   let engaged: Gear | undefined
   let candidate: Gear | undefined
   let hazardous = false
   let blocked = false
 
   function moveLever({ x, y }: Point) {
-    lever.style.left = `${x}%`
-    lever.style.top = `${y}%`
+    knob.style.left = `${x}%`
+    knob.style.top = `${y}%`
   }
 
   function render(next: Gear | undefined) {
@@ -158,10 +151,9 @@ export function shiftIndicator(host: HTMLElement, signal: AbortSignal, options: 
   }
 
   function clear() {
-    if (pointer === undefined) return
-    const id = pointer
-    pointer = undefined
-    grip = undefined
+    if (!grab) return
+    const { id } = grab
+    grab = undefined
     frame.hidden = true
     frame.classList.remove('is-grabbed')
     moveLever(position(options.gear()))
@@ -170,65 +162,57 @@ export function shiftIndicator(host: HTMLElement, signal: AbortSignal, options: 
     options.clutch(false)
   }
 
-  function preview(event: MouseEvent) {
-    const gate = opening.getBoundingClientRect()
-    const x = (event.clientX - gate.left) * 100 / gate.width
-    const y = (event.clientY - gate.top) * 100 / gate.height
-    if (!grip) {
-      const box = knob.getBoundingClientRect()
-      const dx = event.clientX - box.left - box.width / 2
-      const dy = event.clientY - box.top - box.height / 2
-      if (Math.hypot(dx, dy) > box.width / 2) return
-
-      // Keep the exact point under the cursor, even when grabbing the rim.
-      const pivot = position(options.gear())
-      grip = { x: pivot.x - x, y: pivot.y - y }
-      frame.classList.add('is-grabbed')
-      return
+  function preview(held: NonNullable<typeof grab>, event: MouseEvent) {
+    const mouse = { x: event.clientX, y: event.clientY }
+    const next = moveOnGate(held.lever, mouse.x - held.mouse.x, mouse.y - held.mouse.y)
+    held.mouse = mouse
+    if (next === 0) {
+      const { x, y, column } = held.lever
+      const row = Math.abs(y) <= 4 ? 0 : y / slotDepth
+      const lateral = row === 0 && column !== 1 ? 1 + x / columnStep : column
+      moveLever({ x: slotX(lateral), y: slotY(row) })
+    } else {
+      moveLever(position(next))
     }
-
-    const aspect = gate.width / gate.height
-    const pivot = { x: x + grip.x, y: y + grip.y }
-    const rail = nearestRail(pivot, aspect)
-    const next = targetGear({ x, y }, pivot, aspect, options.gear())
-    // Keep the last reachable position on a miss. Re-entering any slot resumes tracking.
-    if (distance(rail, pivot, aspect) <= knobRadius) moveLever(rail)
-    else if (next !== undefined) moveLever(next ? position(next) : crossbar(x))
     render(next)
     return next
   }
 
   function release(event: MouseEvent) {
-    if (event.button !== shiftButton || pointer === undefined) return
-    const next = grip && preview(event)
-    if (next !== undefined && next !== options.gear() && !blocked && options.acceptsShift()) options.shift(next)
+    if (event.button !== shiftButton || !grab) return
+    const next = preview(grab, event)
+    if (next !== options.gear() && !blocked && options.acceptsShift()) options.shift(next)
     clear()
   }
 
   canvas.addEventListener('pointerdown', event => {
-    if (event.button !== shiftButton || event.pointerType === 'touch' || pointer !== undefined || !options.acceptsShift()) return
+    if (event.button !== shiftButton || event.pointerType === 'touch' || grab || !options.acceptsShift()) return
     event.preventDefault()
     canvas.setPointerCapture(event.pointerId)
-    pointer = event.pointerId
+    const current = options.gear()
+    const { column, row } = slot(current)
+    const lever = { x: (column - 1) * columnStep, y: row * slotDepth, column, seated: row !== 0 }
+    grab = { id: event.pointerId, mouse: { x: event.clientX, y: event.clientY }, lever }
     frame.hidden = false
+    frame.classList.add('is-grabbed')
     options.clutch(true)
-    moveLever(position(options.gear()))
+    moveLever(position(current))
     render(undefined)
   }, { signal })
   canvas.addEventListener('pointermove', event => {
-    if (pointer !== event.pointerId) return
-    if (event.buttons & shiftButtonMask) preview(event)
+    if (grab?.id !== event.pointerId) return
+    if (event.buttons & shiftButtonMask) preview(grab, event)
     // Releasing the shift button while another stays down produces pointermove instead of pointerup.
     else if (event.button === shiftButton && event.buttons) release(event)
     else clear()
   }, { signal })
   canvas.addEventListener('pointerup', event => {
-    if (pointer === event.pointerId) release(event)
+    if (grab?.id === event.pointerId) release(event)
   }, { signal })
   window.addEventListener('mouseup', release, { signal })
   for (const type of ['pointercancel', 'lostpointercapture'] as const) {
     canvas.addEventListener(type, event => {
-      if (pointer === event.pointerId) clear()
+      if (grab?.id === event.pointerId) clear()
     }, { signal })
   }
   window.addEventListener('blur', clear, { signal })
@@ -238,5 +222,5 @@ export function shiftIndicator(host: HTMLElement, signal: AbortSignal, options: 
   document.addEventListener('visibilitychange', clear, { signal })
   signal.addEventListener('abort', clear, { once: true })
 
-  return { clear, refresh: () => { if (pointer !== undefined) render(candidate) } }
+  return { clear, refresh: () => { if (grab) render(candidate) } }
 }

@@ -19,6 +19,7 @@ export type Frontage = {
   id: string
   color: string
   trim: string
+  roofColor?: string
   style: 'residential' | 'stone' | 'church' | 'library' | 'shopfront'
   details?: 'balconies' | 'solid-balconies' | 'glazed-bays' | 'convent' | 'public-building'
 }

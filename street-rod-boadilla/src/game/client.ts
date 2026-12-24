@@ -6,7 +6,7 @@ import { createTrack, type TrackPoint } from '../track.ts'
 import { drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit } from './chase.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
-import { canShift, createCourse, createDrive, forkIndicator, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
+import { canShift, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
   type DriveInput, type Gear, type Mode } from './course.ts'
 import { createDrivingGround } from './ground.ts'
 import { drivingInstruments } from './instruments.ts'
@@ -56,8 +56,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     <div class="srb-game-hud" hidden>
       <div class="srb-game-dials"></div>
     </div>
-    <p class="srb-game-cue" hidden>WASD / arrows · Space to drift · Hold left mouse, pick up the lever and release over a gear</p>
-    <div class="srb-game-fork" role="img" hidden></div>
+    <p class="srb-game-cue" hidden>WASD / arrows · Space to drift · Hold left mouse to shift</p>
     <div class="srb-game-panel srb-game-finish" hidden>
       <h1>Finish</h1><p class="srb-game-result"></p><button type="button">Menu</button>
     </div>
@@ -93,7 +92,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const hud = root.querySelector<HTMLDivElement>('.srb-game-hud')!
     const updateInstruments = drivingInstruments(hud.querySelector('.srb-game-dials')!)
     const cue = root.querySelector<HTMLParagraphElement>('.srb-game-cue')!
-    const fork = root.querySelector<HTMLDivElement>('.srb-game-fork')!
     const finish = root.querySelector<HTMLDivElement>('.srb-game-finish')!
     const finishTime = finish.querySelector('.srb-game-result')!
     const menuButton = finish.querySelector('button')!
@@ -243,7 +241,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       stopDriving()
       music.stop()
       controls.clear()
-      hud.hidden = cue.hidden = fork.hidden = finish.hidden = true
+      hud.hidden = cue.hidden = finish.hidden = true
       fade.classList.add('srb-game-dark')
       fadeTime = 0
     }
@@ -380,12 +378,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       })
       shifter.refresh()
       cue.hidden = drive.activeTime >= driveCueSeconds
-      const selected = forkIndicator(course, drive)
-      fork.hidden = selected === undefined
-      if (selected) {
-        fork.dataset.direction = selected
-        fork.setAttribute('aria-label', selected === 'left' ? 'Left route' : 'Right route')
-      }
     }
 
     function update(seconds: number, visibleSeconds: number) {
@@ -443,7 +435,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         if (drive.finishedAt !== undefined) {
           controls.clear()
           phase = 'finish'
-          hud.hidden = cue.hidden = fork.hidden = true
+          hud.hidden = cue.hidden = true
           finishTime.textContent = formatTime(visibleClock(mode, drive)!)
           finish.hidden = false
           menuButton.focus({ preventScroll: true })

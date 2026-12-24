@@ -224,21 +224,17 @@
 }
 
 .srb-game-shifter {
+  --shifter-width: min(46vw, 90vh);
+  --shifter-height: min(44vh, 30vw);
+  --shifter-bottom: max(1.8rem, env(safe-area-inset-bottom) + 1.25rem);
   position: absolute;
-  right: max(1.1rem, env(safe-area-inset-right));
-  bottom: max(1.8rem, env(safe-area-inset-bottom) + 1.25rem);
+  right: calc(max(1.1rem, env(safe-area-inset-right)) + var(--shifter-width) / 4);
+  bottom: calc(var(--shifter-bottom) + var(--shifter-height) / 4);
   z-index: 1;
   box-sizing: border-box;
   container-type: size;
-  width: min(46vw, 90vh);
-  height: min(44vh, 30vw);
-  border: clamp(4px, .85vmin, 10px) solid transparent;
-  border-radius: 6% / 11%;
-  background:
-    repeating-linear-gradient(0deg, #fff2ce06 0 1px, transparent 1px 3px) padding-box,
-    linear-gradient(135deg, #434b46, #28322f 27%, #151d1c 76%, #27302e) padding-box,
-    linear-gradient(155deg, #6d675e, #fff2cd 13%, #968975 35%, #4c453b 65%, #ddcdac 85%, #726754) border-box;
-  box-shadow: inset 0 0 0 2px #0e1312, inset 0 2px 8px #000b, 0 0 0 2px #151713, 0 .45rem 1rem #0008;
+  width: calc(var(--shifter-width) / 2);
+  height: calc(var(--shifter-height) / 2);
   pointer-events: none;
   user-select: none;
 }
@@ -247,27 +243,16 @@
   position: absolute;
   width: 100%;
   height: 100%;
-  stroke: #777467;
-  stroke-width: 10cqh;
-  filter: drop-shadow(0 .55cqh 0 #f5e1b580) drop-shadow(0 -.65cqh .25cqh #000b);
+  stroke: #151917;
+  stroke-width: 3.2cqh;
 }
 
-.srb-game-shifter-gate path + path { stroke: #070a0a; stroke-width: 9cqh; }
+.srb-game-shifter-gate path + path { stroke: #d7cebb; stroke-width: 1.55cqh; }
 
-/* Recessed fasteners, clear of the lever at full throw. */
-.srb-game-shifter i {
-  position: absolute;
-  width: 3.4cqh;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: linear-gradient(132deg, #eee4c9, #807869 41%, #211f1a 42% 56%, #aa9d80 57%, #605949);
-  box-shadow: 0 0 0 .55cqh #101411, 0 .55cqh .35cqh .48cqh #ffffff36;
+.srb-game-shifter-gate circle {
+  fill: #e5dfcb;
+  stroke-width: 1;
 }
-
-.srb-game-shifter i:nth-of-type(odd) { left: 3.5cqh; }
-.srb-game-shifter i:nth-of-type(even) { right: 3.5cqh; }
-.srb-game-shifter i:nth-of-type(-n+2) { top: 3.5cqh; }
-.srb-game-shifter i:nth-of-type(n+3) { bottom: 3.5cqh; }
 
 .srb-game-shifter-gear {
   position: absolute;
@@ -317,33 +302,9 @@
   clip-path: polygon(50% 0, 100% 100%, 0 100%, 50% 0, 50% 12%, 8% 95%, 92% 95%, 50% 12%);
 }
 
-.srb-game-shifter-lever {
-  position: absolute;
-  width: 8cqh;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle at 54% 37%, #090b09 41%, #e6d9bb 50%, #736c62 62%, #101310 70%);
-  box-shadow: 1.5cqh 1cqh 2cqh #0009;
-}
-
-.srb-game-shifter-lever::before {
-  content: '';
-  position: absolute;
-  bottom: 31%;
-  left: 21%;
-  width: 58%;
-  height: 180%;
-  border-radius: 0 0 50% 50% / 0 0 9% 9%;
-  background: linear-gradient(90deg, #574f44, #fff9e6 18%, #aea699 42%, #343430 73%, #b8b2a1);
-  box-shadow: inset 0 .4cqh 1.4cqh #0009, 1cqh 1cqh 1.5cqh #0007;
-}
-
 .srb-game-shifter-knob {
   position: absolute;
-  left: 50%;
-  bottom: 100%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   display: grid;
   place-items: center;
   width: 24cqh;
@@ -373,16 +334,16 @@
 
 @media (max-width: 759px) {
   .srb-game-shifter {
-    width: min(56vw, 74vh);
-    height: min(38vh, 36vw);
+    --shifter-width: min(56vw, 74vh);
+    --shifter-height: min(38vh, 36vw);
   }
 }
 
 @media (max-width: 540px) {
   .srb-game-shifter {
-    width: 65vw;
-    height: min(40vh, 42vw);
-    bottom: calc(var(--cluster-size) + max(2.2rem, env(safe-area-inset-bottom) + 1rem));
+    --shifter-width: 65vw;
+    --shifter-height: min(40vh, 42vw);
+    --shifter-bottom: calc(var(--cluster-size) + max(2.2rem, env(safe-area-inset-bottom) + 1rem));
   }
 }
 
@@ -401,31 +362,6 @@
   font-size: .78rem;
   pointer-events: none;
 }
-
-.srb-game-fork {
-  position: absolute;
-  top: 21%;
-  left: 50%;
-  display: grid;
-  width: 2.05rem;
-  height: 2.05rem;
-  transform: translateX(-50%);
-  place-items: center;
-  border-radius: .27rem;
-  background: #131b1ad6;
-  pointer-events: none;
-}
-
-.srb-game-fork::before {
-  content: '';
-  width: .43rem;
-  height: .43rem;
-  border: solid var(--game-accent);
-  border-width: 0 .15rem .15rem 0;
-  transform: translateX(-.11rem) rotate(-45deg);
-}
-
-.srb-game-fork[data-direction='left']::before { transform: translateX(.11rem) rotate(135deg); }
 
 .srb-game-finish {
   min-width: 10.25rem;

@@ -86,10 +86,6 @@ function mockDocument(t) {
     append(...children) { this.children.push(...children) }
     insertBefore(child, target) { this.children.splice(this.children.indexOf(target), 0, child) }
     setAttribute(name, value) { this.attributes[name] = value }
-    querySelector(selector) {
-      assert.equal(selector, 'svg')
-      return { getBoundingClientRect: () => ({ left: 500, top: 300, width: 400, height: 200 }) }
-    }
     setPointerCapture(id) { this.captured = id }
     hasPointerCapture(id) { return this.captured === id }
     releasePointerCapture(id) { this.captured = undefined }
@@ -141,189 +137,200 @@ function shifter(t) {
   })
   const frame = host.children[0]
   const lever = frame.children.at(-1)
-  // The round knob sits 16% of the gate height above the shaft's pivot.
-  lever.children[0].getBoundingClientRect = () => ({
-    left: 500 + 4 * parseFloat(lever.style.left) - 24,
-    top: 300 + 2 * parseFloat(lever.style.top) - 56,
-    width: 48, height: 48,
-  })
-  const pickup = () => {
-    const [x, y] = positions[state.gear]
-    send(canvas, 'pointermove', x, y - 32)
-    assert.ok(frame.classList.has('is-grabbed'))
-  }
   const candidate = () => frame.children.find(child => child.classList.has('is-candidate'))?.textContent
-  return { lifecycle, state, indicator, frame, lever, canvas, candidate, pickup }
+  return { lifecycle, state, indicator, frame, lever, canvas, candidate }
 }
 
-// A 400 by 200 gate positioned at (500, 300). The press can start anywhere on the road.
+// Reference mouse positions in CSS pixels. The board keeps its own percentage layout.
 const positions = {
-  1: [600, 364], 3: [720, 364], 5: [840, 364],
-  0: [720, 416],
-  2: [600, 468], 4: [720, 468], [-1]: [840, 468],
+  1: [168, 180], 3: [200, 180], 5: [232, 180],
+  0: [200, 200],
+  2: [168, 220], 4: [200, 220], [-1]: [232, 220],
 }
 const gearLabel = gear => gear === -1 ? 'R' : String(gear || 'N')
 
-test('a left hold opens the clutch but crossing gears before touching the knob cannot shift', t => {
+test('second to third catches short diagonals, curved strokes and both edges of the centre magnet', t => {
+  const { state, canvas, lever, candidate } = shifter(t)
+  const diagonal = Array.from({ length: 18 }, (_, i) => [i + 1, -2 * (i + 1)])
+  for (const path of [
+    [[18, -36]], diagonal,
+    [[0, -13], [14, -19], [23, -29], [26, -35]],
+    [[1, -19], [11, -21], [11, -33]],
+    [[0, -20], [54, -20], [53, -33]],
+  ]) {
+    state.gear = 2
+    state.events = []
+    send(canvas, 'pointerdown', 200, 200)
+    for (const [x, y] of path) send(canvas, 'pointermove', 200 + x, 200 + y)
+    assert.equal(candidate(), '3', JSON.stringify(path))
+    assert.deepEqual(lever.style, { left: '55%', top: '32%' })
+    assert.deepEqual(state.events, [true])
+    const [x, y] = path.at(-1)
+    send(canvas, 'pointerup', 200 + x, 200 + y)
+    assert.deepEqual(state.events, [true, 3, false])
+  }
+})
+
+test('short gestures distinguish a straight downshift, the outer slots and neutral jitter', t => {
+  const { state, canvas, candidate } = shifter(t)
+  for (const [from, to, path] of [
+    [2, 1, [[3, -18], [4, -35]]],
+    [4, 5, [[0, -13], [18, -19], [35, -29], [37, -37]]],
+    [1, 5, [[0, 20], [60, 20], [62, 1]]],
+    [5, 2, [[0, 20], [-61, 20], [-62, 36]]],
+    [0, -1, [[32, 1], [32, 18]]],
+    [0, 0, [[2, -2], [4, -3], [3, 0]]],
+  ]) {
+    state.gear = from
+    state.events = []
+    send(canvas, 'pointerdown', 200, 200)
+    for (const [x, y] of path) send(canvas, 'pointermove', 200 + x, 200 + y)
+    assert.equal(candidate(), from === to ? undefined : gearLabel(to), `${from} to ${to}`)
+    const [x, y] = path.at(-1)
+    send(canvas, 'pointerup', 200 + x, 200 + y)
+    assert.deepEqual(state.events, from === to ? [true, false] : [true, to, false])
+  }
+})
+
+test('a left hold grabs the lever at the current gear from anywhere on the road', t => {
   const { state, frame, lever, canvas, candidate } = shifter(t)
-  send(canvas, 'pointerdown', ...positions[1])
+  send(canvas, 'pointerdown', 130, 170)
   assert.equal(frame.hidden, false)
+  assert.ok(frame.classList.has('is-grabbed'))
   assert.deepEqual(state.events, [true])
   assert.deepEqual(lever.style, { left: '55%', top: '58%' })
-  // Another pointer, the shaft and a corner outside the circular grip all miss.
   send(canvas, 'pointermove', 720, 384, { pointerId: 2 })
-  for (const point of [positions[0], [740, 364], positions[2], positions[5]]) {
-    send(canvas, 'pointermove', ...point)
-    assert.equal(frame.classList.has('is-grabbed'), false)
-    assert.equal(candidate(), undefined)
-    assert.deepEqual(lever.style, { left: '55%', top: '58%' })
-  }
-  send(canvas, 'pointerup', ...positions[5])
-  assert.deepEqual(state.events, [true, false])
+  assert.deepEqual(lever.style, { left: '55%', top: '58%' })
+  send(canvas, 'pointermove', 10, 170)
+  assert.deepEqual(lever.style, { left: '25%', top: '58%' })
+  send(canvas, 'pointermove', 10, 118)
+  assert.equal(candidate(), '1')
+  send(canvas, 'pointerup', 10, 118)
+  assert.deepEqual(state.events, [true, 1, false])
   assert.equal(frame.hidden, true)
 })
 
-test('a rim grip tracks the crossbar and the shaft stays in its slot through small deviations', t => {
-  const { state, frame, lever, canvas, indicator, candidate } = shifter(t)
-  send(canvas, 'pointerdown')
-  send(canvas, 'pointermove', 730, 378)
-  assert.ok(frame.classList.has('is-grabbed'))
+test('the H gate keeps the lever in its branch until it reaches the crossbar', t => {
+  const { state, frame, lever, canvas, candidate } = shifter(t)
+  state.gear = 1
+  send(canvas, 'pointerdown', 200, 200)
+  send(canvas, 'pointermove', 360, 200)
+  assert.deepEqual(lever.style, { left: '25%', top: '32%' })
+  send(canvas, 'pointermove', 378, 203)
+  send(canvas, 'pointermove', 378, 200)
+  assert.deepEqual(lever.style, { left: '25%', top: '32%' })
+  send(canvas, 'pointermove', 382, 210)
+  assert.deepEqual(lever.style, { left: '25%', top: '45%' })
+  assert.equal(candidate(), 'N')
+  send(canvas, 'pointermove', 382, 220)
+  send(canvas, 'pointermove', 408, 220)
   assert.deepEqual(lever.style, { left: '55%', top: '58%' })
-  send(canvas, 'pointermove', 682, 358)
-  indicator.refresh()
-  assert.deepEqual(lever.style, { left: '43%', top: '58%' })
-  for (const [x, y, top] of [[612, 360, 49], [603, 350, 44], [620, 340, 39], [610, 332, 35]]) {
-    send(canvas, 'pointermove', x, y)
-    assert.deepEqual(lever.style, { left: '25%', top: top + '%' })
-  }
-  send(canvas, 'pointermove', 610, 326)
-  assert.deepEqual(lever.style, { left: '25%', top: '32%' })
-  assert.equal(candidate(), '1')
-  send(canvas, 'pointerup', 610, 326)
-  assert.deepEqual(state.events, [true, 1, false])
+  send(canvas, 'pointermove', 411, 230)
+  assert.deepEqual(lever.style, { left: '55%', top: '71%' })
+  assert.equal(candidate(), 'N')
+  send(canvas, 'pointerup', 411, 233)
+  assert.deepEqual(state.events, [true, 4, false])
   assert.equal(frame.classList.has('is-grabbed'), false)
-  send(canvas, 'pointerdown')
-  assert.deepEqual(lever.style, { left: '25%', top: '32%' })
-  send(canvas, 'pointerup', ...positions[4])
-  assert.equal(state.gear, 1)
 })
 
-test('the neutral bar tracks continuously between fifth and reverse', t => {
-  const { state, canvas, lever, pickup, candidate } = shifter(t)
-  state.gear = 3
-  send(canvas, 'pointerdown')
-  pickup()
-  for (const x of [600, 621, 710, 720, 734, 805, 840]) {
-    send(canvas, 'pointermove', x, 384)
-    assert.deepEqual(lever.style, { left: (x - 500) / 4 + '%', top: '58%' })
-    assert.equal(candidate(), 'N')
-  }
-  send(canvas, 'pointermove', 840, 395)
-  assert.deepEqual(lever.style, { left: '85%', top: '63.5%' })
-  send(canvas, 'pointerup', 840, 395)
-  assert.deepEqual(state.events, [true, 0, false])
-})
-
-test('grabbing the upper rim does not change gears or mask a direct drop on a different slot', t => {
-  const { state, canvas, frame, candidate } = shifter(t)
-  for (const [from, to] of [[2, 2], [2, 3], [3, 0]]) {
-    state.gear = from
-    send(canvas, 'pointerdown')
-    const [x, y] = positions[from]
-    send(canvas, 'pointermove', x, y - 52)
-    assert.ok(frame.classList.has('is-grabbed'))
-    const target = from === to ? [x, y - 52] : positions[to]
-    send(canvas, 'pointermove', ...target)
-    assert.equal(candidate(), from === to ? undefined : String(to || 'N'))
-    send(canvas, 'pointerup', ...target)
-    assert.equal(state.gear, to)
+test('a sideways stroke from either side snaps to the middle without precise alignment', t => {
+  const { state, canvas, lever, candidate } = shifter(t)
+  for (const [from, direction] of [[1, 1], [5, -1]]) {
+    for (const distance of [10, 57]) {
+      state.gear = from
+      send(canvas, 'pointerdown', 250, 200)
+      send(canvas, 'pointermove', 250, 216)
+      const x = 250 + direction * distance
+      send(canvas, 'pointermove', x, 220)
+      assert.deepEqual(lever.style, { left: '55%', top: '58%' })
+      send(canvas, 'pointermove', x, 236)
+      assert.equal(candidate(), '4')
+      send(canvas, 'pointerup', x, 236)
+      assert.equal(state.gear, 4)
+    }
   }
 })
 
-test('after pickup a single move and release selects any gear from any other', t => {
-  const { state, indicator, frame, lever, canvas, candidate, pickup } = shifter(t)
+test('release selects neutral through the halfway point and engages a gear past it', t => {
+  const { state, canvas, lever, candidate } = shifter(t)
+  for (const direction of [-1, 1]) {
+    const gear = direction < 0 ? 3 : 4
+    for (const distance of [9, 10, 11]) {
+      state.gear = 0
+      state.events = []
+      send(canvas, 'pointerdown', 200, 200)
+      send(canvas, 'pointermove', 200, 200 + direction * distance)
+      const visibleTravel = distance > 10 ? 26 : 26 * (distance / 20)
+      assert.deepEqual(lever.style, { left: '55%', top: 58 + direction * visibleTravel + '%' })
+      assert.equal(candidate(), distance > 10 ? String(gear) : undefined)
+      assert.equal(state.gear, 0)
+      send(canvas, 'pointerup', 200, 200 + direction * distance)
+      assert.deepEqual(state.events, distance > 10 ? [true, gear, false] : [true, false])
+    }
+  }
+})
+
+test('both axes reverse immediately after overshooting their stops', t => {
+  const { state, canvas, lever, candidate } = shifter(t)
+  send(canvas, 'pointerdown', 200, 200)
+  send(canvas, 'pointermove', 900, 200)
+  assert.deepEqual(lever.style, { left: '85%', top: '58%' })
+  send(canvas, 'pointermove', 892, 200)
+  assert.deepEqual(lever.style, { left: '77.5%', top: '58%' })
+  send(canvas, 'pointermove', 892, 80)
+  assert.deepEqual(lever.style, { left: '85%', top: '32%' })
+  send(canvas, 'pointermove', 892, 88)
+  assert.deepEqual(lever.style, { left: '85%', top: '32%' })
+  assert.equal(candidate(), '5')
+  send(canvas, 'pointermove', 892, 90)
+  assert.deepEqual(lever.style, { left: '85%', top: '45%' })
+  send(canvas, 'pointermove', 892, 200)
+  assert.deepEqual(lever.style, { left: '85%', top: '84%' })
+  send(canvas, 'pointerup', 892, 200)
+  assert.deepEqual(state.events, [true, -1, false])
+})
+
+test('releasing without moving preserves each gear and a new gesture can reach every gear', t => {
+  const { state, frame, lever, canvas, candidate } = shifter(t)
   const gears = Object.keys(positions).map(Number)
   for (const from of gears) {
     for (const to of gears) {
-      const [x, y] = positions[to]
+      const [fromX, fromY] = positions[from]
+      const [toX, toY] = positions[to]
       state.gear = from
       state.events = []
-      indicator.refresh()
-      assert.equal(frame.hidden, true)
-      assert.equal(send(canvas, 'pointerdown', 130, 170), false)
+      assert.equal(send(canvas, 'pointerdown', 250, 250), false)
       assert.equal(canvas.captured, 1)
       assert.equal(frame.hidden, false)
       assert.equal(frame.children.find(child => child.classList.has('is-engaged')).textContent, gearLabel(from))
-      pickup()
-      send(canvas, 'pointermove', x, y)
-      assert.deepEqual(state.events, [true])
-      assert.equal(state.gear, from)
+      const x = 250 + (toX - fromX)
+      const neutral = 250 + (positions[0][1] - fromY)
+      const y = 250 + (toY - fromY)
+      if (from !== to) {
+        send(canvas, 'pointermove', 250, neutral)
+        send(canvas, 'pointermove', x, neutral)
+        send(canvas, 'pointermove', x, y)
+      }
       assert.equal(candidate(), from === to ? undefined : gearLabel(to))
-      // The grip follows the cursor right until release. Only then should it seat.
-      const seated = { left: (x - 500) / 4 + '%', top: (y - 300) / 2 + '%' }
-      assert.deepEqual(lever.style, { ...seated, top: Math.min(84, (y - 300) / 2 + 16) + '%' })
+      assert.deepEqual(state.events, [true])
       send(canvas, 'pointerup', x, y)
       send(window, 'mouseup', x, y)
-      assert.deepEqual(lever.style, seated)
+      assert.deepEqual(lever.style, { left: 55 + (toX - 200) / 32 * 30 + '%', top: 58 + (toY - 200) / 20 * 26 + '%' })
       assert.deepEqual(state.events, from === to ? [true, false] : [true, to, false])
-      assert.equal(state.gear, to)
       assert.equal(canvas.captured, undefined)
       assert.equal(frame.hidden, true)
     }
   }
 })
 
-test('the release position wins, including labels, wide slots and the full neutral bar', t => {
-  const { state, frame, canvas, pickup, lever } = shifter(t)
-  for (const label of frame.children.slice(0, -1)) {
-    const x = 500 + 4 * parseFloat(label.style.left)
-    const y = 300 + 2 * parseFloat(label.style.top)
-    send(canvas, 'pointerdown')
-    pickup()
-    send(canvas, 'pointermove', ...positions[4])
-    send(canvas, 'pointerup', x, y)
-    assert.equal(gearLabel(state.gear), label.textContent)
-    const seated = { ...lever.style }
-    send(canvas, 'pointerdown')
-    pickup()
-    send(canvas, 'pointermove', x, y)
-    // The N label sits at the left end of the bar. The detent is in the middle.
-    assert.deepEqual(lever.style, label.textContent === 'N' ? { left: '25%', top: '58%' } : seated)
-    send(canvas, 'pointerup', x, y)
-  }
-  for (const [x, y, gear] of [[830, 416, 0], [634, 320, 1], [755, 485, 4], [570, 416, 0]]) {
-    send(canvas, 'pointerdown', x, y)
-    pickup()
-    send(canvas, 'pointerup', x, y)
-    assert.equal(state.gear, gear)
-  }
-})
-
-test('empty and off-plate drops keep the previously engaged gear', t => {
-  const { state, canvas, candidate, frame, pickup, lever } = shifter(t)
-  state.gear = 4
-  for (const [x, y] of [[780, 468], [50, 50], [950, 416], [600, 510], [504, 320], [896, 330], [504, 416]]) {
-    send(canvas, 'pointerdown')
-    pickup()
-    send(canvas, 'pointermove', ...positions[1])
-    const lastPosition = { ...lever.style }
-    send(canvas, 'pointermove', x, y)
-    assert.equal(candidate(), undefined)
-    assert.deepEqual(lever.style, lastPosition)
-    send(canvas, 'pointerup', x, y)
-    assert.equal(state.gear, 4)
-    assert.deepEqual(lever.style, { left: '55%', top: '84%' })
-    assert.equal(frame.hidden, true)
-  }
-})
-
 test('a locked reverse slot cannot engage and refreshes as the car slows down', t => {
-  const { state, indicator, canvas, frame, pickup } = shifter(t)
+  const { state, indicator, canvas, frame } = shifter(t)
   state.gear = 2
   state.blocked = -1
   for (const stop of [false, true]) {
-    send(canvas, 'pointerdown')
-    pickup()
+    send(canvas, 'pointerdown', ...positions[2])
+    send(canvas, 'pointermove', positions[2][0], positions[0][1])
+    send(canvas, 'pointermove', positions[-1][0], positions[0][1])
     send(canvas, 'pointermove', ...positions[-1])
     assert.ok(frame.classList.has('is-blocked'))
     if (stop) {
@@ -336,11 +343,12 @@ test('a locked reverse slot cannot engage and refreshes as the car slows down', 
   }
 })
 
-test('a dangerous direct downshift warns without blocking release', t => {
-  const { state, indicator, canvas, frame, pickup } = shifter(t)
+test('a dangerous downshift warns without blocking release', t => {
+  const { state, indicator, canvas, frame } = shifter(t)
   state.gear = 5
-  send(canvas, 'pointerdown')
-  pickup()
+  send(canvas, 'pointerdown', ...positions[5])
+  send(canvas, 'pointermove', positions[5][0], positions[0][1])
+  send(canvas, 'pointermove', positions[2][0], positions[0][1])
   send(canvas, 'pointermove', ...positions[2])
   assert.equal(frame.classList.has('is-hazardous'), false)
   state.rpm = 11285
@@ -352,7 +360,7 @@ test('a dangerous direct downshift warns without blocking release', t => {
 })
 
 test('only a left mouse press while driving opens the clutch and every cancellation releases it once', t => {
-  const { state, indicator, frame, canvas, lifecycle, pickup } = shifter(t)
+  const { state, indicator, frame, canvas, lifecycle } = shifter(t)
   send(canvas, 'pointerdown', 0, 0, { button: 2, buttons: 2 })
   send(canvas, 'pointerdown', 0, 0, { pointerType: 'touch' })
   state.enabled = false
@@ -368,8 +376,7 @@ test('only a left mouse press while driving opens the clutch and every cancellat
   ]) {
     state.enabled = true
     state.events = []
-    send(canvas, 'pointerdown')
-    pickup()
+    send(canvas, 'pointerdown', ...positions[0])
     send(canvas, 'pointermove', ...positions[3])
     cancel()
     send(canvas, 'pointerup', ...positions[3])
@@ -382,9 +389,9 @@ test('only a left mouse press while driving opens the clutch and every cancellat
 })
 
 test('releasing the left button engages the gear even with the right button still held', t => {
-  const { state, frame, canvas, pickup } = shifter(t)
-  send(canvas, 'pointerdown')
-  pickup()
+  const { state, frame, canvas } = shifter(t)
+  send(canvas, 'pointerdown', ...positions[0])
+  send(canvas, 'pointermove', positions[1][0], positions[0][1])
   send(canvas, 'pointermove', ...positions[1], { buttons: 3 })
   send(canvas, 'pointermove', ...positions[1], { button: 0, buttons: 2 })
   assert.deepEqual(state.events, [true, 1, false])

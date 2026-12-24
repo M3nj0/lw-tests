@@ -173,7 +173,7 @@ function clipPaint(polygon: Point[], distance: (point: Point) => number) {
   return clipped
 }
 
-function roadMarkings(polygons: Point[][], ground: Elevation) {
+function roadMarkings(polygons: Point[][], ground: Elevation, color = 0xeee9da) {
   // Clip before lifting so paint follows the height field through cell edges and diagonals.
   const positions: number[] = []
   const step = terrainSpacing
@@ -204,7 +204,7 @@ function roadMarkings(polygons: Point[][], ground: Elevation) {
   const lines = new THREE.BufferGeometry()
   lines.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   lines.computeVertexNormals()
-  const paint = lit(0xeee9da)
+  const paint = lit(color)
   paint.polygonOffset = true
   paint.polygonOffsetFactor = -1
   paint.polygonOffsetUnits = -1
@@ -217,12 +217,19 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
   const group = new THREE.Group()
   group.name = name + ' street details'
   group.add(roadMarkings(surfaces.paint, ground), createJunctionFixtures(surfaces, ground, animations))
+  if (surfaces.bluePaint?.length) group.add(roadMarkings(surfaces.bluePaint, ground, 0x4a81b3))
   const batch = new CorridorMeshes()
   const kerb = lit(0xb9aa94)
   const border = lit(0xa19277)
   const foliage = [0x5d7342, 0x667845, 0x71834d].map(color => lit(color))
   for (const kerbRun of surfaces.kerbs ?? []) {
     for (const [a, b] of segments(kerbRun)) addKerb(batch, kerb, a, b, ground)
+  }
+  if (surfaces.brickWalls?.length) {
+    const brick = lit(0xc78665, brickTexture())
+    for (const run of surfaces.brickWalls) {
+      for (const [a, b] of segments(run)) wall(batch, brick, a, b, .26, ground, .45)
+    }
   }
   const roundabout = surfaces.flagRoundabout?.kerb
   if (roundabout) {

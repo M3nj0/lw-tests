@@ -10,10 +10,12 @@ Choose **Calentar** to practice or **Competir** to race. Select **track 1** to s
 | **S** or **↓** | Brake |
 | **Space** | Pull the handbrake. Steer while holding it to bring the rear around, then release to regain grip. |
 | **A** / **D** or **←** / **→** | Steer left or right. Follow either branch at Mártires and steer through each turn. |
-| Hold left mouse, pick up the knob, move and release | Open the shifter and clutch, then engage the indicated gear on release. |
+| Hold left mouse, move and release | Grab the shifter and disengage the clutch, then select the indicated gear on release. |
 | **Escape** | Return to the mode menu from selection or driving |
 
-The playable drive starts in neutral, shown as **N** in the shifter. Hold the left mouse button anywhere on the driving view to open the selector and disengage the clutch. Move onto the knob to pick it up, then move it to the desired gear. The knob follows the pointer along the H guide, with room for small deviations. Release to engage the indicated gear. The crossbar selects neutral. Releasing before pickup or outside a gear or neutral keeps the current gear.
+The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The knob snaps into the indicated gear once you move past halfway along a slot. Release to engage it, or release on the crossbar to select neutral.
+
+For **2 → 3**, sweep up and slightly right. The middle column catches the lever as you cross neutral, even on a diagonal. A straight upward pull goes from second to first. For **4 → 5**, sweep up and right into the outer column. Mouse travel stays the same at every window size.
 
 ```text
 1   3   5

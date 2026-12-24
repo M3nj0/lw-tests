@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { posix, relative, resolve, sep } from 'node:path'
+import { streetBands } from '../src/editor/corridor-catalog.ts'
 import { isAssetPath, manifestPayload, mapSchema, packPath, packUrlPattern, parseMapManifest } from '../src/game/map-manifest.ts'
 
 const packSize = 32
@@ -36,7 +37,7 @@ export async function buildMapPacks(publicRoot) {
     'map-details/index.json', 'map-details/elevations.bin', 'map-details/lighting.json',
     'map-details/overview.webp', 'map-details/sky.webp', 'map-details/water.webp', 'map-details/tree-canopy.png',
     'map-details/corridors/nacedero.json', 'map-details/corridors/nacedero-surfaces.json', 'map-details/corridors/nacedero-blocks.json',
-    ...['martires', 'pozuelo', 'palace'].flatMap(id => [
+    ...streetBands.flatMap(([id]) => [
       `map-details/corridors/${id}-surfaces.json`, `map-details/corridors/${id}-frontage.json`,
     ]),
     'trees/index.json', 'tracks/index.json', ...trackIds.map(id => `tracks/${id}.json`),

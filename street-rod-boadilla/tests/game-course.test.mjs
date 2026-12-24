@@ -4,7 +4,7 @@ import test from 'node:test'
 import { Vector3 } from 'three'
 import { createRallyCar } from '../src/rally-car.ts'
 import { createTrack } from '../src/track.ts'
-import { createCourse, createDrive, engineRpm, forkIndicator, requestShift, sampleCar, stepDrive, visibleClock } from '../src/game/course.ts'
+import { createCourse, createDrive, engineRpm, requestShift, sampleCar, stepDrive, visibleClock } from '../src/game/course.ts'
 import { drivingControls } from '../src/game/controls.ts'
 import { placeCar } from '../src/game/vehicle.ts'
 
@@ -98,18 +98,6 @@ test('clock waits for the crossing, hides live practice time, and resets per run
   assert.equal(reset.gear, 0)
   assert.equal(reset.steering, 0)
   assert.equal(reset.startedAt, undefined)
-})
-
-test('the fork cue follows the latest steering choice on the approach', () => {
-  const drive = createDrive(course)
-  const { point: [x, z], direction: [dx, dz] } = course.fork
-  drive.point = [x - dx * 28, z - dz * 28]
-  stepDrive(course, drive, { ...throttle, steer: -1 }, dt)
-  assert.equal(forkIndicator(course, drive), 'left')
-  stepDrive(course, drive, { ...throttle, steer: 1 }, dt)
-  assert.equal(forkIndicator(course, drive), 'right')
-  drive.point = [x + dx, z + dz]
-  assert.equal(forkIndicator(course, drive), undefined)
 })
 
 test('a brief limiter touch cycles combustion without damage and brake wins over throttle', () => {

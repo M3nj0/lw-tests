@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { gunzipSync } from 'node:zlib'
-import { removeSourceBuildings } from '../src/editor/corridor-frontage.ts'
+import { streetBands } from '../src/editor/corridor-catalog.ts'
+import { createCorridorFrontage, removeSourceBuildings } from '../src/editor/corridor-frontage.ts'
 import * as THREE from 'three'
 import { removeOverlappingRoadFurniture } from '../src/editor/corridor-furniture.ts'
 import { createStreetDetails } from '../src/editor/corridor-mesh.ts'
 import { bridgeCoordinates, correctedRoadElevation } from '../src/editor/corridor-profile.ts'
-import { corridorSurfaceAt, remainingKerbSpans } from '../src/editor/corridor-surfaces.ts'
+import { corridorSurfaceAt, remainingKerbSpans, remainingRoadPaint } from '../src/editor/corridor-surfaces.ts'
 import { createTerrain } from '../src/editor/terrain.ts'
 
 const survey = JSON.parse(readFileSync('public/map-details/corridors/nacedero.json', 'utf8'))
@@ -117,16 +118,60 @@ test('a paint ribbon follows both triangles of a sloped terrain cell', () => {
   paint.material.dispose()
 })
 
+test('block carriageways and green paving use distinct finishes and support blue parking paint', () => {
+  const surfaces = {
+    asphalt: [], paving: [], islands: [], paint: [],
+    blockPaving: [[[0, 0], [8, 0], [8, 10], [0, 10]]],
+    greenPaving: [[[8, 0], [10, 0], [10, 10], [8, 10]]],
+    bluePaint: [[[5, 1], [6, 1], [6, 1.15], [5, 1.15]]],
+  }
+  assert.equal(corridorSurfaceAt(surfaces, 4, 5), 'asphalt')
+  assert.equal(corridorSurfaceAt(surfaces, 9, 5), 'paving')
+  const details = createStreetDetails('Test parking', surfaces, () => 10)
+  const blue = details.children.find(child => child instanceof THREE.Mesh && child.material.color.getHex() === 0x4a81b3)
+  assert.ok(blue?.geometry.getAttribute('position').count > 0)
+  for (const child of details.children) {
+    if (!(child instanceof THREE.Mesh)) continue
+    child.geometry.dispose()
+    child.material.dispose()
+  }
+})
+
 test('a later kerb opening only removes the overlapping span', () => {
   const gap = [[[2, -1], [4, -1], [4, 1], [2, 1]]]
   assert.deepEqual(remainingKerbSpans([0, 0], [10, 0], gap), [[[0, 0], [2, 0]], [[4, 0], [10, 0]]])
   assert.deepEqual(remainingKerbSpans([0, 2], [10, 2], gap), [[[0, 2], [10, 2]]])
 })
 
+test('a later paint clearing removes whole obsolete stripes and retains adjacent markings', () => {
+  const obsolete = [[1, 0], [3, 0], [3, 0.1], [1, 0.1]]
+  const adjacent = [[3, 0], [5, 0], [5, 0.1], [3, 0.1]]
+  const clearing = [[[0, -1], [3.1, -1], [3.1, 1], [0, 1]]]
+  assert.deepEqual(remainingRoadPaint([obsolete, adjacent], clearing), [adjacent])
+})
+
+test('a frontage can use a graphite roof alongside the default roof finish', () => {
+  const styles = [
+    { tile: '0_0', id: 'brick', color: '#b89270', trim: '#d8d1c1', style: 'residential' },
+    { tile: '0_0', id: 'graphite', color: '#a7a5a0', trim: '#d8d1c1', style: 'residential', roofColor: '#424a50' },
+  ]
+  const tiles = { '0_0': { buildings: [
+    { id: 'brick', parts: [{ floors: 2, rings: [[[0, 0], [5, 0], [5, 8], [0, 8]]] }] },
+    { id: 'graphite', parts: [{ floors: 2, rings: [[[9, 0], [14, 0], [14, 8], [9, 8]]] }] },
+  ] } }
+  const group = createCorridorFrontage('Test blocks', styles, tiles, () => 10)
+  const roofs = group.children.filter(child => !child.isInstancedMesh)
+  assert.deepEqual(roofs.map(roof => roof.material.color.getHex()), [0xb15b3e, 0x424a50])
+  for (const child of group.children) {
+    child.geometry.dispose()
+    child.material.dispose()
+  }
+})
+
 test('all corridor building replacements use complete blocks and compatible glTF ranges', () => {
   const nacedero = JSON.parse(readFileSync('public/map-details/corridors/nacedero-blocks.json', 'utf8'))
   const catalog = JSON.parse(readFileSync('public/map-details/index.json', 'utf8'))
-  const frontages = ['martires', 'pozuelo', 'palace'].map(name =>
+  const frontages = streetBands.map(([name]) =>
     JSON.parse(readFileSync(`public/map-details/corridors/${name}-frontage.json`, 'utf8')))
   assert.equal(frontages[0].sourceSelection, 'limpiar-2')
   const corridors = [{ tiles: nacedero, fronts: survey.fronts }, ...frontages]
@@ -191,6 +236,36 @@ test('terrain samples only the ordered corridor atlases that meet its tile', () 
   terrain.removeDetail('1_0')
   assert.equal(meshes[2].material, original)
   terrain.dispose()
+})
+
+test('repair-2 covers every saved section and keeps the selected pedestrian refuge paved', () => {
+  const { sections } = JSON.parse(readFileSync('editor/selections/street-repair-2.json', 'utf8'))
+  const bands = streetBands.filter(([id]) => id.startsWith('repair-2-')).map(([id]) =>
+    JSON.parse(readFileSync(`public/map-details/corridors/${id}-surfaces.json`, 'utf8')))
+  assert.equal(sections.length, 101)
+  let refugeSamples = 0
+  for (const [sectionIndex, section] of sections.entries()) {
+    for (const [index, [x, z]] of section.points.slice(0, -1).entries()) {
+      const [endX, endZ] = section.points[index + 1]
+      for (const t of [.1, .3, .5, .7, .9]) {
+        const px = x + (endX - x) * t
+        const pz = z + (endZ - z) * t
+        const surface = bands.reduce((prior, band) => corridorSurfaceAt(band, px, pz) ?? prior, undefined)
+        if (sectionIndex === 34 && surface === 'paving') {
+          refugeSamples++
+          continue
+        }
+        assert.equal(surface, 'asphalt', `${section.name} section ${sectionIndex} at ${px}, ${pz}`)
+      }
+    }
+  }
+  assert.ok(refugeSamples > 0)
+  for (const band of bands) {
+    for (const polygon of [...band.paint, ...band.bluePaint]) {
+      const [x, z] = polygon.reduce(([sx, sz], [px, pz]) => [sx + px / polygon.length, sz + pz / polygon.length], [0, 0])
+      assert.ok(['asphalt', 'paving'].includes(corridorSurfaceAt(band, x, z)), `Unsupported marking at ${x}, ${z}`)
+    }
+  }
 })
 
 test('the M-513 joins the flag exit and palace approach with two usable lanes', () => {

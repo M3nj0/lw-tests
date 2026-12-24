@@ -96,7 +96,8 @@ function facadeMaterial(finish: Finish) {
 export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: CorridorBlocks, ground: Elevation) {
   const placements: Record<Finish, Detail[]> = { plain: [], brick: [], lattice: [] }
   const stone = new THREE.Color(0xb9ae9c)
-  const roofs: number[] = []
+  const roofGroups = new Map<string | number, number[]>()
+  const defaultRoofColor = fronts.some(front => front.details) ? 0x9f7356 : 0xb15b3e
   const pediments: number[] = []
   const glass = [0x506365, 0x63777a, 0x44585c, 0x9b8b73].map(c => new THREE.Color(c))
   const shutter = new THREE.Color(0x405e56)
@@ -114,6 +115,10 @@ export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: 
     const streetDetails = style.details
     const color = new THREE.Color(hero ? '#be7857' : style.color)
     const trim = new THREE.Color(style.trim)
+    const roofColor = style.roofColor ?? defaultRoofColor
+    const eave = style.roofColor ? new THREE.Color(style.roofColor) : terracotta
+    const roofs = roofGroups.get(roofColor) ?? []
+    roofGroups.set(roofColor, roofs)
     const lowerWall = color.clone().lerp(stone, .32)
     for (const part of building.parts) {
       const ring = part.rings[0]
@@ -179,7 +184,7 @@ export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: 
         box(length / 2, (plinth + top) / 2, .055, span, top - plinth, .12, color, finish)
         box(length / 2, top - .095, .14, span, .19, library ? .24 : .28, trim)
         if (streetDetails) {
-          box(length / 2, top + .045, .12, span + .14, .12, .32, terracotta)
+          box(length / 2, top + .045, .12, span + .14, .12, .32, eave)
           if (length > 4.5) box(length / 2, base + 3.08, .135, span, .095, .19, trim)
           if (inner) continue
         }
@@ -318,11 +323,11 @@ export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: 
     mesh.receiveShadow = true
     group.add(mesh)
   }
-  if (roofs.length) {
+  for (const [color, roofs] of roofGroups) {
+    if (!roofs.length) continue
     const roof = new THREE.BufferGeometry()
     roof.setAttribute('position', new THREE.Float32BufferAttribute(roofs, 3))
     roof.computeVertexNormals()
-    const color = fronts.some(front => front.details) ? 0x9f7356 : 0xb15b3e
     const mesh = new THREE.Mesh(roof, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }))
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)

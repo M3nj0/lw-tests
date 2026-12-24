@@ -194,6 +194,35 @@ export function createJunctionFixtures(surfaces: CorridorSurfaces, ground: Eleva
       attach(new THREE.Mesh(cover, iron), x, y + 4.226, z)
     }
   }
+  if (surfaces.flowerBeds?.length) {
+    const clusterCounts = surfaces.flowerBeds.map(({ radii: [rx, rz] }) => Math.max(7, Math.ceil(15 * Math.PI * rx * rz)))
+    const plants = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshLambertMaterial(),
+      clusterCounts.reduce((total, count) => total + count, 0))
+    plants.name = 'Street flower beds'
+    plants.receiveShadow = true
+    const transform = new THREE.Object3D()
+    const colors = [0x597044, 0x8b2f3b, 0xc13e46, 0xd35458, 0xb22a3a].map(color => new THREE.Color(color))
+    let index = 0
+    for (const [bed, { point: [x, z], radii: [rx, rz] }] of surfaces.flowerBeds.entries()) {
+      const count = clusterCounts[bed]
+      const canopy = Math.min(.25, .08 + .32 * Math.min(rx, rz))
+      for (let i = 0; i < count; i++) {
+        const angle = i * 2.39996 + bed
+        const radius = Math.sqrt((i + .5) / count)
+        const px = x + Math.cos(angle) * radius * rx
+        const pz = z + Math.sin(angle) * radius * rz
+        const size = canopy * (1 - .25 * radius)
+        transform.position.set(px, ground(px, pz) + .54 * size, pz)
+        transform.rotation.y = angle
+        transform.scale.set(size, size * .5, size * .86)
+        transform.updateMatrix()
+        plants.setMatrixAt(index, transform.matrix)
+        plants.setColorAt(index, colors[(i + bed) % colors.length])
+        index++
+      }
+    }
+    group.add(plants)
+  }
   return group
 }
 

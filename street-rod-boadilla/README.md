@@ -19,7 +19,7 @@ npm ci
 
 Open the address printed by the command. The first game visit downloads the map. Later visits reuse verified packs that the browser has retained. Installation creates the ignored `.tmp/` scratch directory.
 
-In the game, pick a mode and track, then drive with WASD or the arrow keys. Hold the left mouse button, move onto the shifter knob and carry it into the gear you want. Release to engage the gear. See the [game guide](docs/game.md) and [serving guide](docs/game-serving.md). In the creation viewport, click the map to capture the mouse. The [editor guide](docs/editor.md) lists the editing and flight controls.
+In the game, pick a mode and track, then drive with WASD or the arrow keys. Hold the left mouse button to grab the shifter, move it along the H pattern and release to select a gear. See the [game guide](docs/game.md) and [serving guide](docs/game-serving.md). In the creation viewport, click the map to capture the mouse. The [editor guide](docs/editor.md) lists the editing and flight controls.
 
 ## Project map
 

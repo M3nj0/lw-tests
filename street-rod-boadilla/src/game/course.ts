@@ -12,29 +12,14 @@ export type DriveInput = { throttle: boolean; brake: boolean; steer: Steer; clut
 type Gate = Track['start']
 
 const gateHalfWidth = 5.5
-const forkApproach = 35
 
 export function createCourse(track: Track) {
   const { start, checkpoints, finish } = track
-  if ('sample' in track) return { start, checkpoints, finish }
-  const approach = track.legs.find(leg => track.legs.filter(exit => exit.from === leg.to).length === 2)
-  if (!approach) return { start, checkpoints, finish }
-
-  const fork = approach.sample(approach.lengthMeters)
-  const exits = track.legs.filter(exit => exit.from === approach.to).map(exit => {
-    const { point } = exit.sample(15)
-    const x = point[0] - fork.point[0], z = point[1] - fork.point[1]
-    return {
-      side: x * -fork.direction[1] + z * fork.direction[0],
-      alignment: (x * fork.direction[0] + z * fork.direction[1]) / Math.hypot(x, z),
-    }
-  }).sort((a, b) => a.side - b.side)
-  return { start, checkpoints, finish, fork, defaultExit: exits[0].alignment >= exits[1].alignment ? -1 : 1 }
+  return { start, checkpoints, finish }
 }
 
 export type Course = ReturnType<typeof createCourse>
 export type Drive = Motion & {
-  forkChoice: Steer
   activeTime: number
   checkpoint: number
   startedAt?: number
@@ -49,7 +34,7 @@ export function createDrive(course: Course, ground: Elevation = () => 0): Drive 
   const { point: [x, z], direction: [dx, dz] } = course.start
   return {
     ...createMotion([x - 4 * dx, z - 4 * dz], Math.atan2(dz, dx), ground),
-    forkChoice: 0, activeTime: 0, checkpoint: 0,
+    activeTime: 0, checkpoint: 0,
   }
 }
 
@@ -68,16 +53,8 @@ function crossing(gate: Gate, from: TrackPoint, to: TrackPoint) {
   if (Math.abs(z * gate.direction[0] - x * gate.direction[1]) <= gateHalfWidth) return fraction
 }
 
-export function forkIndicator(course: Course, drive: Drive) {
-  const { fork } = course
-  if (!fork || along(fork, drive.point) >= 0 ||
-      Math.hypot(drive.point[0] - fork.point[0], drive.point[1] - fork.point[1]) > forkApproach) return undefined
-  return (drive.forkChoice || course.defaultExit) === -1 ? 'left' : 'right'
-}
-
 export function stepDrive(course: Course, drive: Drive, input: DriveInput, seconds: number) {
   if (drive.finishedAt !== undefined || seconds <= 0) return 0
-  if (input.steer && forkIndicator(course, drive)) drive.forkChoice = input.steer
 
   const from = drive.point
   const heading = drive.heading

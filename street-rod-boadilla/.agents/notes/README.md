@@ -36,3 +36,6 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Improve tyre scrub and leave rubber traces](2026-12-23-tyre-scrub-and-traces.md)
 - [Design saved drives, replay and AI driving](2026-12-23-drive-replays.md)
 - [Use the left mouse button for shifting](2026-12-23-left-mouse-shifting.md)
+- [Simplify the shifter and remove the fork chevron](2026-12-24-shifter-and-fork-chevron.md)
+- [Repair the historic-center street selection](2026-12-24-repair-2.md)
+- [Shorten mouse travel and add magnetic gear selection](2026-12-24-magnetic-shifter.md)

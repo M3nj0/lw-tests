@@ -1,11 +1,12 @@
 import { parkedRallyCar } from './parked-car.ts'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { streetBands } from './corridor-catalog.ts'
 import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks } from './corridor-frontage.ts'
 import { createCorridorMesh, createStreetDetails } from './corridor-mesh.ts'
 import type { CorridorSurvey, Frontage } from './corridor-profile.ts'
 import { removeOverlappingRoadFurniture, type FixtureAnimation } from './corridor-furniture.ts'
-import { applyCorridorSurfaceLayers, corridorSurfaceAt, createCorridorSurfaceLayer, isCorridorTreeZone, surfaceOverlapsTile, type CorridorSurfaces } from './corridor-surfaces.ts'
+import { applyCorridorSurfaceLayers, corridorSurfaceAt, createCorridorSurfaceLayer, isCorridorTreeZone, remainingRoadPaint, surfaceOverlapsTile, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createTreeLayer, type PlantedTree } from './features.ts'
 import { createLocationLookup } from './location.ts'
 import { createRoadIndex, type Point, type ReadJson } from './roads.ts'
@@ -25,11 +26,6 @@ const baseUrl = import.meta.env.BASE_URL
 const exportDir = 'map-details'
 const detailRadius = 1600
 const maxRequests = 6
-const streetBands = [
-  ['martires', 'Mártires and Majadahonda'],
-  ['pozuelo', 'Pozuelo road'],
-  ['palace', 'Palace approach'],
-] as const
 
 async function readModel(bytes: ArrayBuffer, loader: GLTFLoader, signal: AbortSignal) {
   const tag = new Uint8Array(bytes, 0, 2)
@@ -163,10 +159,12 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
 
   const [startX, startZ] = corridorSurvey.roads[0][0].point
   const [endX, endZ] = corridorSurvey.roads.at(-1)!.at(-1)!.point
-  const streetSurface = createCorridorSurfaceLayer(corridorSurfaces, corridorSurvey.bridge, [endX - startX, endZ - startZ], Math.min(8, anisotropy), maxTextureSize)
+  const paintClearings = bands.flatMap(band => band.surfaces.oldPaintClear ?? [])
+  const nacederoSurfaces = { ...corridorSurfaces, paint: remainingRoadPaint(corridorSurfaces.paint, paintClearings) }
+  const streetSurface = createCorridorSurfaceLayer(nacederoSurfaces, corridorSurvey.bridge, [endX - startX, endZ - startZ], Math.min(8, anisotropy), maxTextureSize)
   const surfaceLayers = [streetSurface, ...bands.map(band => band.layer)]
   const terrain = createTerrain(elevations, catalog.terrain, groundImage, corridorSurvey.bridge, surfaceLayers)
-  const corridor = createCorridorMesh(corridorSurvey, terrain.ground, corridorSurfaces, streetSurface,
+  const corridor = createCorridorMesh(corridorSurvey, terrain.ground, nacederoSurfaces, streetSurface,
     bands.flatMap(band => band.surfaces.oldKerbClear ?? []))
   const frontage = createCorridorFrontage('Nacedero blocks', corridorSurvey.fronts, blocks, terrain.ground)
   const fixtureAnimations: FixtureAnimation[] = []
