@@ -605,6 +605,15 @@ test('the engine fire builds, burns, smoulders and blackens the nose once', () =
   }
 })
 
+test('only an extreme failure can draw a rare outcome', () => {
+  for (const { rare, weights } of catalogue) if (rare) assert.deepEqual(weights.slice(0, 2), [0, 0])
+  const rares = catalogue.reduce((mask, { rare, bit: one }) => rare ? mask | one : mask, 0)
+  for (const severity of [.1, .35, .5, .6, .69]) for (let seed = 1; seed <= 4000; seed++) {
+    assert.equal(drawFailure({ rng: seed, cylinders: 4 }, severity) & rares, 0)
+  }
+  assert.ok(drawFailure({ rng: 1, cylinders: 4 }, .8) & rares)
+})
+
 test('a dropped exhaust only ever joins another failure', () => {
   let joined = 0
   for (const severity of [.1, .5, .9, 1]) for (let seed = 1; seed <= 2000; seed++) {

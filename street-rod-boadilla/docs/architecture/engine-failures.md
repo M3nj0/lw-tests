@@ -68,7 +68,7 @@ Tiers: **mild** `s < 0.35`, **serious** `0.35 ≤ s < 0.70`, **extreme** `s ≥ 
 | Tier | Draw |
 | --- | --- |
 | Mild | One normal primary from the mild column. With probability 0.25, one more normal from the mild column. **Never a rare one.** |
-| Serious | One normal primary from the serious column. With probability 0.6 a second normal, and with probability 0.2 a third. Then, with probability `0.25 * (s - 0.35) / 0.35`, one rare from the serious column. |
+| Serious | One normal primary from the serious column. With probability 0.6 a second normal, and with probability 0.2 a third. **Never a rare one.** |
 | Extreme | Rare ones first: one, plus a second with probability `(s - 0.70) / 0.25`. At the apex: three, or with probability 1 in 8 **all six** ("the works"). Then one normal from the extreme column, plus a second with probability 0.5. |
 
 Every extreme failure, which is any gear forced past 15,400 RPM, takes its headliners from the six rare outcomes: one or two below `s` 0.95, and three at the apex, with all six one time in eight. First gear reaches the apex from about 191 km/h, and second gear never does. A long stay on the limiter can only give one or two of the mild normal outcomes.
@@ -91,12 +91,12 @@ Weights are per tier column: mild / serious / extreme. "Add-on" means never draw
 | 7 | `rodThrow` | normal | 0 / 14 / 8 | yes | A rod exits through the sump: shrapnel under the car, an oil slick on the road, the tail goes light. |
 | 8 | `exhaustDrop` | normal, add-on | 10 / 14 / 12 | no | The exhaust drops and drags, showering sparks behind the car. |
 | 9 | `engineFire` | normal | 0 / 10 / 12 | yes | Flames from the bonnet seams and wheel arches, a black smoke trail. |
-| 10 | `hollywood` | rare | – / 4 / 12 | yes | A fireball under the engine throws the car into the air. |
-| 11 | `bonnetBlast` | rare | – / 8 / 12 | yes | An explosion launches the bonnet skyward and splays the front wheels out sideways. |
-| 12 | `engineEject` | rare | – / 3 / 8 | yes | The engine itself leaves through the bonnet, burning, and lands on the road. |
-| 13 | `fireTrails` | rare | – / 6 / 10 | yes | Fuel ignites on the road: two burning tyre tracks behind the car. |
-| 14 | `broadside` | rare | – / 10 / 10 | yes | The drivetrain locks and snaps the car sideways in a cloud of tyre smoke. |
-| 15 | `tankBlast` | rare | – / 3 / 8 | yes | Fire runs back to the fuel tank: a second explosion at the rear kicks the tail up and blows the bumper at the camera. |
+| 10 | `hollywood` | rare | – / – / 12 | yes | A fireball under the engine throws the car into the air. |
+| 11 | `bonnetBlast` | rare | – / – / 12 | yes | An explosion launches the bonnet skyward and splays the front wheels out sideways. |
+| 12 | `engineEject` | rare | – / – / 8 | yes | The engine itself leaves through the bonnet, burning, and lands on the road. |
+| 13 | `fireTrails` | rare | – / – / 10 | yes | Fuel ignites on the road: two burning tyre tracks behind the car. |
+| 14 | `broadside` | rare | – / – / 10 | yes | The drivetrain locks and snaps the car sideways in a cloud of tyre smoke. |
+| 15 | `tankBlast` | rare | – / – / 8 | yes | Fire runs back to the fuel tank: a second explosion at the rear kicks the tail up and blows the bumper at the camera. |
 
 **Combinations.** Any two outcomes can happen together except these pairs:
 

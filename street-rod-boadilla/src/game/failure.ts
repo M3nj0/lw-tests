@@ -63,7 +63,7 @@ export const catalogue: readonly Outcome[] = [
   outcome('rodThrow', [0, 14, 8], 'now'),
   outcome('exhaustDrop', [10, 14, 12], 'never', true),
   outcome('engineFire', [0, 10, 12], 'now'),
-  outcome('hollywood', [0, 4, 12], 'now'),
+  outcome('hollywood', [0, 0, 12], 'now'),
 ]
 
 // Outcomes that end the engine sooner or later. A drive gets only one such failure.
@@ -147,7 +147,6 @@ export function drawFailure(state: { rng: number; cylinders: number }, severity:
     pick(serious, false, false)
     if (nextRandom(state) < .6) pick(serious, true, false)
     if (nextRandom(state) < .2) pick(serious, true, false)
-    if (nextRandom(state) < .25 * (severity - .35) / .35) pick(serious, false, true)
   } else {
     pick(mild, false, false)
     if (nextRandom(state) < .25) pick(mild, true, false)
