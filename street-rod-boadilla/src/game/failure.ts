@@ -66,6 +66,9 @@ export const catalogue: readonly Outcome[] = [
   outcome('hollywood', [0, 0, 12], 'now'),
   outcome('bonnetBlast', [0, 0, 12], 'now'),
   outcome('engineEject', [0, 0, 8], 'now'),
+  outcome('fireTrails', [0, 0, 10], 'now'),
+  outcome('broadside', [0, 0, 10], 'now'),
+  outcome('tankBlast', [0, 0, 8], 'now'),
 ]
 
 // Outcomes that end the engine sooner or later. A drive gets only one such failure.
@@ -92,10 +95,26 @@ export function failureParam(seed: number, index: number, slot: number) {
 }
 
 // Seconds after the failure at which an outcome's blow lands. The simulation and the show both follow it.
-export function failureMoment(mask: number, _seed: number, id: OutcomeId) {
+export function failureMoment(mask: number, seed: number, id: OutcomeId) {
+  // The fire needs time to creep back to the tank.
+  if (id === 'tankBlast') return 1.2 + 1.3 * failureParam(seed, 15, 0)
   // The engine follows the bonnet out, and the big explosion waits for both.
   if (id === 'engineEject' && mask & bit.bonnetBlast) return .15
   return id === 'hollywood' && mask & (bit.bonnetBlast | bit.engineEject) ? .45 : 0
+}
+
+// How the car is thrown sideways: which way, and for how many seconds.
+export function broadsideThrow(seed: number) {
+  return { side: failureParam(seed, 14, 1) < .5 ? -1 : 1, seconds: 1.4 + .6 * failureParam(seed, 14, 0) }
+}
+
+// The sideslip in radians that the broadside forces on the car now, or 0 when it is over.
+export function broadsideSlip(state: { failures: number; failureSeed: number; failureAge: number }, speed: number) {
+  if (!(state.failures & bit.broadside)) return 0
+  const { side, seconds } = broadsideThrow(state.failureSeed)
+  const x = state.failureAge / seconds
+  const ease = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t))
+  return side * 1.2 * ease(x / .25) * (1 - ease((x - .8) / .2)) * clamp((speed - 3) / 10)
 }
 
 // Seconds that a dying engine keeps running after the failure. Infinity when nothing in the mask waits.

@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 
 // A fading strip laid on the driving surface, joined from cross-sections like the
-// tyre marks. `fragment` sets gl_FragColor from `tread` (side, strength times fade)
-// and `road` (world x and z).
-export function createGroundRibbon({ capacity, lifetime, fade, fragment, blending = THREE.NormalBlending }: {
+// tyre marks. `fragment` sets gl_FragColor from `tread` (side, strength times fade),
+// `road` (world x and z), `age` in seconds and the clock `now`.
+export function createGroundRibbon({ capacity, lifetime, fade, fragment, premultiplied = false }: {
   capacity: number                // segments
   lifetime: number; fade: number  // seconds
   fragment: string
-  blending?: THREE.Blending
+  premultiplied?: boolean         // the colour already includes the opacity, so it can also add light
 }) {
   const geometry = new THREE.BufferGeometry()
   const indices = new Uint16Array(capacity * 6)
@@ -23,19 +23,23 @@ export function createGroundRibbon({ capacity, lifetime, fade, fragment, blendin
   const now = { value: 0 }
   const material = new THREE.ShaderMaterial({
     uniforms: { now, lifetime: { value: lifetime }, fade: { value: fade } },
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, premultipliedAlpha: premultiplied,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     vertexShader: `
       attribute vec3 trace;
       uniform float now, lifetime, fade;
       varying vec2 tread, road;
+      varying float age;
       void main() {
-        tread = vec2(trace.x, trace.z * (1.0 - smoothstep(lifetime - fade, lifetime, now - trace.y)));
+        age = now - trace.y;
+        tread = vec2(trace.x, trace.z * (1.0 - smoothstep(lifetime - fade, lifetime, age)));
         road = position.xz;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
+      uniform float now;
       varying vec2 tread, road;
+      varying float age;
       void main() {
         ${fragment}
         #include <colorspace_fragment>
@@ -108,5 +112,21 @@ export function createOilTrail() {
       float n = fract((q.x + q.y) * q.z);
       float edge = 1.0 - smoothstep(0.55 + 0.35 * n, 1.0, abs(tread.x));
       gl_FragColor = vec4(0.012, 0.011, 0.014, tread.y * 0.85 * edge);`,
+  })
+}
+
+// Fuel burning on the road for five seconds. It leaves a scorched line.
+export function createFireTrail() {
+  return createGroundRibbon({
+    capacity: 1200, lifetime: 20, fade: 4, premultiplied: true,
+    fragment: `
+      vec2 p = road * 3.0;
+      float n = 0.5 + 0.25 * sin(p.x * 2.1 + 9.0 * now) + 0.25 * sin(p.y * 2.7 - 7.0 * now + 2.0 * sin(p.x));
+      float tongue = 0.5 + 0.5 * sin(road.x * 7.3 + road.y * 5.1 + 3.0 * n + 5.0 * now);
+      float edge = 1.0 - smoothstep(0.15 + 0.5 * tongue, 0.6 + 0.4 * tongue, abs(tread.x));
+      float fire = tread.y * edge * (0.45 + 0.55 * n) * sqrt(max(0.0, 1.0 - age / 5.0));
+      float scorch = 0.5 * tread.y * edge * smoothstep(4.0, 5.0, age);
+      vec3 flame = mix(vec3(1.0, 0.12, 0.01), vec3(1.0, 0.5, 0.12), n * (1.0 - abs(tread.x)));
+      gl_FragColor = vec4(flame * fire, scorch + 0.3 * fire);`,
   })
 }

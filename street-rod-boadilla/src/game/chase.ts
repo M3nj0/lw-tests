@@ -130,7 +130,9 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       const mps = Math.hypot(vx, vz)
       const forward = vx * Math.cos(yaw) + vz * Math.sin(yaw)
       const slip = forward > 1 ? angleBetween(yaw, Math.atan2(vz, vx)) : 0
-      const aim = yaw + MathUtils.clamp(slip * .35, -Math.PI / 15, Math.PI / 15)
+      // In a slide far beyond the handbrake's, keep looking down the road, so the car shows its flank.
+      const hold = MathUtils.smoothstep(Math.abs(slip), .75, 1)
+      const aim = yaw + MathUtils.lerp(MathUtils.clamp(slip * .35, -Math.PI / 15, Math.PI / 15), slip, hold)
       heading += angleBetween(heading, aim) * (1 - Math.exp(-seconds / .12))
       speed = MathUtils.damp(speed, Math.min(220, mps * 3.6), 3.4, seconds)
       const low = Math.min(1, speed / 100), high = Math.max(0, (speed - 100) / 120)

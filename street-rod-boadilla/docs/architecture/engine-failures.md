@@ -2,7 +2,7 @@
 
 When engine `damage` reaches 1, the simulation measures how violent the cause was and draws one or more outcomes from a seeded catalogue. [failure.ts](../../src/game/failure.ts) holds the catalogue, the severity and the draw. [dynamics.ts](../../src/game/dynamics.ts) applies them on the 120 Hz tick. [failure-effects.ts](../../src/game/failure-effects.ts) plays one show per outcome.
 
-The ten normal outcomes and `hollywood`, `bonnetBlast` and `engineEject` are implemented. The other rows of the catalogue describe the approved design. Until they land, the draw chooses among the implemented ones.
+All 16 outcomes are implemented.
 
 ## Simulation and presentation
 
@@ -156,6 +156,16 @@ Big explosions share four building blocks:
 `bonnetBlast` folds the front wheels outward. `frontDrop` in the [suspension](../../src/game/suspension.ts) lowers the front wheel contacts until the nose sits 0.113 m lower. The [driving model](../../src/game/dynamics.ts) then cuts the front grip and steering and drags the nose along the road at about 3.5 m/s². On screen the wheels also move 0.7 m outward, because the body would hide them from the chase camera otherwise. The tyre marks follow them there. The contacts of the simulation keep their usual track.
 
 `engineEject` launches the engine block as a prop. The block burns in flight and on the road, and sheds its top on the way unless `bonnetBlast` has already thrown it. When both happen, the engine leaves 0.15 s after the bonnet.
+
+## Fire trails, broadside and the tank
+
+`fireTrails` only shows. It lays a burning [ground ribbon](../../src/game/ground-ribbon.ts) behind each rear tyre for 3 to 5 seconds. Each stretch burns for 5 seconds and leaves a scorched line. The chase camera sees only the first metres of the road behind the car, so most flames are born at the tyres.
+
+`broadside` locks the front wheels like `seize` and forces a sideslip of up to 1.2 rad to one side for 1.4 to 2 seconds. `broadsideSlip` gives the angle, and the usual correction of the driving model turns the car to it. The angle stays well below 90°, where the direction of travel would flip. In slides beyond 0.75 rad the chase camera keeps looking down the road, so the car shows its flank. Handbrake slides stay below that.
+
+`tankBlast` waits 1.2 to 2.5 seconds while fire creeps back under the car. Then the tank goes off, kicks the tail up and throws the rear bumper past the camera.
+
+Several shows can ask for the hiss, the scraping or the crackle of fire at once. The loudest request of each frame wins. Soot at both ends adds up to a black car.
 
 ## Bonnet and debris
 

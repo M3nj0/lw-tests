@@ -19,7 +19,7 @@ import { endingMask } from './failure.ts'
 import { createDrivingGround } from './ground.ts'
 import { drivingInstruments } from './instruments.ts'
 import type { MapAssets } from './map-assets.ts'
-import { createOilTrail } from './ground-ribbon.ts'
+import { createFireTrail, createOilTrail } from './ground-ribbon.ts'
 import { createParticles } from './particles.ts'
 import { raceMusic } from './race-music.ts'
 import { shiftIndicator } from './shift-indicator.ts'
@@ -193,12 +193,15 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const oil = createOilTrail()
     map.scene.add(oil.mesh)
     active.addEventListener('abort', oil.dispose, { once: true })
+    const fire = createFireTrail()
+    map.scene.add(fire.mesh)
+    active.addEventListener('abort', fire.dispose, { once: true })
     const exhaust = createExhaust(particles, { pop: strength => sound.pop(strength) })
     const fireballs = createFireballs(), decals = createGroundDecals(surface), flash = createFlash()
     map.scene.add(fireballs.group, decals.mesh, flash.mesh)
     for (const { dispose } of [fireballs, decals, flash]) active.addEventListener('abort', dispose, { once: true })
     const effects = createFailureEffects({
-      particles, debris, props: createProps(surface), oil, fireballs, decals, flash, scene: map.scene,
+      particles, debris, props: createProps(surface), oil, fire, fireballs, decals, flash, scene: map.scene,
       ground: surface, sound, car, camera: chase,
     })
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]

@@ -5,7 +5,7 @@ import type { Debris } from './debris.ts'
 import type { Drive } from './course.ts'
 import { blastParts, looseParts, topParts, type EnginePart } from './engine-parts.ts'
 import { emitSparks } from './exhaust.ts'
-import { bit, catalogue, engineLife, failureMoment, failureParam, outcomesIn, type Outcome, type OutcomeId } from './failure.ts'
+import { bit, broadsideThrow, catalogue, engineLife, failureMoment, failureParam, outcomesIn, type Outcome, type OutcomeId } from './failure.ts'
 import type { Fireballs } from './fireball.ts'
 import type { Flash } from './flash.ts'
 import type { GroundDecals } from './ground-decals.ts'
@@ -25,12 +25,13 @@ type FailureSound = {
   scrape(level: number): void
   fire(level: number): void
 }
+type CarPart = 'bonnet' | 'engine' | 'rearBumper'
 type FailureCar = {
   tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3): void
   anchor(point: readonly [number, number, number], target: THREE.Vector3): THREE.Vector3
   setExhaustHeat(level: number): void
   setBonnet(angle: number): void
-  detach(part: 'bonnet' | 'engine'): THREE.Mesh | undefined
+  detach(part: CarPart): THREE.Mesh | undefined
   setExhaustDrop(angle: number): void
   setSoot(area: SootArea): void
   restore(): void
@@ -45,6 +46,7 @@ export type ShowContext = {
   particles: Pick<Particles, 'emit'>
   debris: Pick<Debris, 'throw'>
   oil: Pick<GroundRibbon, 'lay' | 'lift'>
+  fire: Pick<GroundRibbon, 'lay' | 'lift'>
   fireballs: Pick<Fireballs, 'ignite'>
   decals: Pick<GroundDecals, 'stamp'>
   flash: Pick<Flash, 'flash'>
@@ -147,6 +149,14 @@ const limp: Show = {
   },
 }
 
+// A long flame out of a pipe.
+function flameJet(context: ShowContext, outlet: THREE.Vector3, count: number, seconds: number) {
+  const { severity, random } = context
+  for (let i = 0; i < count; i++) exhale(context, outlet, 1, (10 + 8 * random()) * (.8 + .4 * severity), 1, {
+    glow: 1, r: 1, g: .5 + .3 * random(), b: .12, alpha: 1, size: .16, grow: .5 + .2 * random(), life: .12 + .1 * random(),
+  }, random() * seconds)
+}
+
 const backfireBlast: Show = {
   start(context) {
     const { drive, sound, car, particles, outlets, backward, reduced, random } = context
@@ -162,14 +172,10 @@ const backfireBlast: Show = {
     }
   },
   frame(context, age, seconds) {
-    const { drive, severity, param, sound, car, particles, outlets, backward, random } = context
+    const { drive, param, sound, car, particles, outlets, backward, random } = context
     const jet = born(110, 0, .35, age, seconds), afterburn = born(20, .35, 1.85, age, seconds)
     for (const outlet of outlets) {
-      for (let i = 0; i < jet; i++) {
-        exhale(context, outlet, 1, (10 + 8 * random()) * (.8 + .4 * severity), 1, {
-          glow: 1, r: 1, g: .5 + .3 * random(), b: .12, alpha: 1, size: .16, grow: .5 + .2 * random(), life: .12 + .1 * random(),
-        }, random() * seconds)
-      }
+      flameJet(context, outlet, jet, seconds)
       for (let i = 0; i < afterburn; i++) {
         exhale(context, outlet, 1, 3, 0, {
           glow: 1, r: 1, g: .5 + .3 * random(), b: .12, alpha: 1, size: .06, grow: .16, life: .1,
@@ -215,29 +221,36 @@ function sparks(drive: Drive, particles: ShowContext['particles'], random: () =>
   })
 }
 
+// Smoke from sliding tyres. The puffs follow the distance covered, so that they join into a trail at any speed.
+function tyreSmoke({ drive, car, particles, random }: ShowContext, contacts: readonly (readonly [number, number, number])[], carried: number, seconds: number) {
+  const jitter = () => (random() * 2 - 1) * .4
+  const count = Math.floor(Math.min(110, 30 + 2.5 * drive.speed) * seconds + random())
+  for (let i = 0; i < count; i++) for (const contact of contacts) {
+    const { x, y, z } = car.anchor(contact, spot)
+    const past = random() * seconds
+    particles.emit({
+      x: x - drive.vx * past, y, z: z - drive.vz * past, age: past,
+      vx: carried * drive.vx + jitter(), vy: .5 + jitter(), vz: carried * drive.vz + jitter(),
+      r: .8, g: .8, b: .8, alpha: .3, size: .45, grow: 1.6 + .6 * random(), life: 1.2 + .6 * random(), drag: 2, lift: .4,
+    })
+  }
+}
+
+// The blow of an engine that locks solid.
+function lockUp(context: ShowContext, move: Parameters<typeof explode>[2]) {
+  const { drive, sound, car, particles, random } = context
+  sound.bang({ crack: .3, thump: 1, decay: .1 })
+  explode(context, .5, move)
+  const { x, y, z } = car.anchor(anchors.sump, spot)
+  sparks(drive, particles, random, { x, y, z }, 20)
+}
+
 // The front tyres smoke for as long as they stay locked. The marks and the squeal follow from the drive itself.
 const seize: Show = {
-  start(context) {
-    const { drive, sound, car, particles, random } = context
-    sound.bang({ crack: .3, thump: 1, decay: .1 })
-    explode(context, .5, { push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 })
-    const { x, y, z } = car.anchor(anchors.sump, spot)
-    sparks(drive, particles, random, { x, y, z }, 20)
-  },
-  frame({ drive, car, particles, random }, _age, seconds) {
-    if (!drive.seized || drive.speed <= 2) return true
-    const jitter = () => (random() * 2 - 1) * .4
-    // The puffs follow the distance covered, so that they join into a trail at any speed.
-    const count = Math.floor(Math.min(110, 30 + 2.5 * drive.speed) * seconds + random())
-    for (let i = 0; i < count; i++) for (const contact of anchors.frontContacts) {
-      const { x, y, z } = car.anchor(contact, spot)
-      const past = random() * seconds
-      particles.emit({
-        x: x - drive.vx * past, y, z: z - drive.vz * past, age: past,
-        vx: .3 * drive.vx + jitter(), vy: .5 + jitter(), vz: .3 * drive.vz + jitter(),
-        r: .8, g: .8, b: .8, alpha: .3, size: .45, grow: 1.6 + .6 * random(), life: 1.2 + .6 * random(), drag: 2, lift: .4,
-      })
-    }
+  start(context) { lockUp(context, { push: 1.2, rise: -.2, hold: .35, attack: .1, release: .8 }) },
+  frame(context, _age, seconds) {
+    const { drive } = context
+    if (drive.seized && drive.speed > 2) tyreSmoke(context, anchors.frontContacts, .3, seconds)
     return true
   },
 }
@@ -346,6 +359,15 @@ const geyser: Show = {
   },
 }
 
+// Lay one cross-section of a strip on the road. Where there is no road, the strip breaks.
+function paint(ribbon: ShowContext['oil'], track: number, ground: ShowContext['ground'], heading: number,
+  x: number, z: number, half: number, strength: number) {
+  const wx = -Math.sin(heading) * half, wz = Math.cos(heading) * half
+  const left = ground(x - wx, z - wz), right = ground(x + wx, z + wz)
+  if (!Number.isFinite(left + right) || left === -50 || right === -50) ribbon.lift(track)
+  else ribbon.lay(track, x - wx, left + .014, z - wz, x + wx, right + .014, z + wz, strength)
+}
+
 // Paint oil between the last two places of the sump, in steps short enough to join at any speed.
 function drip({ drive, car, oil, ground }: ShowContext, age: number, seconds: number) {
   const { x, z } = car.anchor(anchors.sump, spot)
@@ -355,12 +377,8 @@ function drip({ drive, car, oil, ground }: ShowContext, age: number, seconds: nu
     const pouring = time < 1.2, dripping = !pouring && time < 21 && (time - 1.2) % .25 < .05
     const track = pouring ? 0 : 1
     const half = pouring ? .25 : .04
-    const wx = -Math.sin(drive.heading) * half, wz = Math.cos(drive.heading) * half
-    const px = x - drive.vx * past, pz = z - drive.vz * past
-    const left = ground(px - wx, pz - wz), right = ground(px + wx, pz + wz)
-    const solid = Number.isFinite(left + right) && left !== -50 && right !== -50
-    if (!solid || drive.speed <= 1 || !(pouring || dripping)) oil.lift(track)
-    else oil.lay(track, px - wx, left + .014, pz - wz, px + wx, right + .014, pz + wz, pouring ? 1 : .8)
+    if (drive.speed <= 1 || !(pouring || dripping)) oil.lift(track)
+    else paint(oil, track, ground, drive.heading, x - drive.vx * past, z - drive.vz * past, half, pouring ? 1 : .8)
   }
 }
 
@@ -678,8 +696,131 @@ function engineEject(): Show {
   }
 }
 
+// Fuel burns in two lines behind the rear tyres.
+function fireTrails(): Show {
+  const laid: { x: number; y: number; z: number; age: number }[] = []
+  return {
+    start(context) {
+      explode(context, 1.2, { rise: 1.2, push: -1.5, fov: 3, attack: .5, hold: 3 + 2 * context.param(0), release: 2 })
+    },
+    frame(context, age, seconds) {
+      const { drive, sound, car, particles, fire, ground, outlets, random, param } = context
+      const end = 3 + 2 * param(0)
+      const spread = (reach: number) => (random() * 2 - 1) * reach
+      const births = (rate: number) => Math.floor(rate * seconds + random())
+      const pouring = age < end && drive.speed > 1 && !drive.airborne
+      anchors.rearContacts.forEach((contact, track) => {
+        if (!pouring) return fire.lift(track)
+        const { x, y, z } = car.anchor(contact, spot)
+        const steps = Math.max(1, Math.ceil(drive.speed * seconds / .6))
+        for (let i = steps - 1; i >= 0; i--) {
+          const past = seconds * i / steps
+          paint(fire, track, ground, Math.atan2(drive.vz, drive.vx), x - drive.vx * past, z - drive.vz * past, .3, 1)
+        }
+        laid.push({ x, y, z, age })
+        if (laid.length > 128) laid.shift()
+        // Most of the road on fire is behind the camera at speed, so the flames gather at the tyres.
+        for (let i = births(110); i > 0; i--) {
+          const past = random() * seconds
+          particles.emit({
+            x: x - drive.vx * past + spread(.12), y, z: z - drive.vz * past + spread(.12), age: past,
+            ...launch(drive, .9, spread(.4), 1.6 + 1.8 * random(), 0),
+            glow: 1, r: 1, g: .3 + .3 * random(), b: .06, alpha: 1, size: .35, grow: .8, life: .3 + .35 * random(), drag: 1, lift: 3,
+          })
+        }
+      })
+      if (age < end) for (const outlet of outlets) flameJet(context, outlet, births(80), seconds)
+      const burning = laid.filter(point => age - point.age < 5)
+      if (burning.length) {
+        const place = () => {
+          const { x, y, z } = burning[Math.floor(random() * burning.length)]
+          return { x: x + spread(.2), y, z: z + spread(.2) }
+        }
+        for (let i = births(60); i > 0; i--) particles.emit({
+          ...place(), vx: 0, vy: 1.5 + random(), vz: 0,
+          glow: 1, r: 1, g: .3 + .3 * random(), b: .06, alpha: 1, size: .35, grow: .9, life: .3 + .3 * random(), lift: 3,
+        })
+        for (let i = births(10); i > 0; i--) particles.emit({
+          ...place(), vx: 0, vy: 1.2, vz: 0, r: .025, g: .025, b: .025, alpha: .5, size: .4, grow: 2, life: 2.5, drag: 1, lift: .6,
+        })
+        sound.fire(.25)
+      } else sound.fire(0)
+      // The hot tyres smoke on.
+      for (let i = born(10, end, end + 10, age, seconds); i > 0; i--) for (const contact of anchors.rearContacts) {
+        const { x, y, z } = car.anchor(contact, spot)
+        particles.emit({
+          x, y, z, ...launch(drive, .8, 0, .5, 0), r: .7, g: .7, b: .7, alpha: .4, size: .45, grow: 1.6, life: 1.5, drag: 2, lift: .4,
+        })
+      }
+      return age < end + 10
+    },
+  }
+}
+
+// The drivetrain locks and throws the car sideways. The slide itself belongs to the drive.
+const broadside: Show = {
+  start(context) {
+    const { side, seconds } = broadsideThrow(context.drive.failureSeed)
+    lockUp(context, { yaw: -.25 * side, roll: .07 * side, push: .8, attack: .3, hold: seconds, release: 1.2 })
+  },
+  frame(context, _age, seconds) {
+    const { drive } = context
+    if (Math.abs(drive.sideslip) > .3 && drive.speed > 3) tyreSmoke(context, [...anchors.frontContacts, ...anchors.rearContacts], .8, seconds)
+    else if (drive.seized && drive.speed > 2) tyreSmoke(context, anchors.frontContacts, .3, seconds)
+    return true
+  },
+}
+
+// Fire creeps back under the car to the fuel tank, which goes off in front of the camera.
+const tankBlast: Show = {
+  start(context) {
+    const fuse = failureMoment(context.drive.failures, context.drive.failureSeed, 'tankBlast')
+    context.beat({ push: 1.5, attack: fuse, hold: fuse, release: .3 })
+  },
+  frame(context, age, seconds) {
+    const { drive, severity, sound, car, particles, fireballs, decals, flash, random, side } = context
+    const blast = failureMoment(drive.failures, drive.failureSeed, 'tankBlast')
+    if (age < blast) {
+      const along = age / blast
+      const [, low, front] = anchors.sump, [, high, back] = anchors.tank
+      burn(context, .2, seconds, [[0, low + (high - low) * along, front + (back - front) * along]])
+      burn(context, .3 * along, seconds, [anchors.tank])
+      sound.steam(along)
+      sound.fire(.5 * along)
+      return true
+    }
+    if (reached(blast, age, seconds)) {
+      sound.steam(0)
+      explode(context, 2, { push: -2.5, fov: 5, roll: .1 * side, attack: .05, hold: .4, release: 1.5 })
+      flash.flash(1)
+      const { x, y, z } = car.anchor(anchors.tank, spot)
+      fireballs.ignite({ x, y: y + .4, z, radius: 1.5 + .5 * severity, life: 1.2, vx: drive.vx, vz: drive.vz })
+      decals.stamp('scorch', x, z, 2.5, 600)
+      decals.stamp('glow', x, z, 7, .25)
+      decals.stamp('ring', x, z, 8, .35)
+      for (let i = 0; i < 40; i++) {
+        const a = (random() - .5) * Math.PI, out = 4 + 6 * random()
+        particles.emit({
+          x, y, z, ...launch(drive, .9, Math.sin(a) * out, 3 + 5 * random(), -Math.cos(a) * out),
+          shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: 1, size: .045, grow: .045, life: .5 + .6 * random(), drag: .6, lift: -9.8,
+        })
+      }
+      car.setSoot('rear')
+      car.setExhaustDrop(.43)
+      const bumper = car.detach('rearBumper')
+      if (bumper) context.props.launch(bumper, context.scene, { ...launch(drive, 1, 1.2 * side, 5, -6), spin: [8, 3, 2], radius: .15 })
+    }
+    if (age > blast + .2) {
+      const heat = age < blast + 15 ? .7 : .12
+      burn(context, heat, seconds, [anchors.tank, ...anchors.rearArches])
+      sound.fire(heat)
+    }
+    return true
+  },
+}
+
 // Send a part of the car flying. It comes down behind the car, in view. Nothing happens if the car has already lost it.
-function fling(context: ShowContext, part: 'bonnet' | 'engine', flight: Omit<Flight, 'guide'>, back: number, side: number) {
+function fling(context: ShowContext, part: CarPart, flight: Omit<Flight, 'guide'>, back: number, side: number) {
   const mesh = context.car.detach(part)
   return mesh && context.props.launch(mesh, context.scene, {
     ...flight, guide: { back, side, carrier: () => {
@@ -690,19 +831,21 @@ function fling(context: ShowContext, part: 'bonnet' | 'engine', flight: Omit<Fli
 }
 
 export const shows: Partial<Record<OutcomeId, Show>> = {
-  puff, limp, backfireBlast, smokeScreen, geyser, bonnetPop, seize, rodThrow, exhaustDrop, engineFire, hollywood, bonnetBlast,
-  // It has to remember its engine, so every failure gets its own.
+  puff, limp, backfireBlast, smokeScreen, geyser, bonnetPop, seize, rodThrow, exhaustDrop, engineFire, hollywood, bonnetBlast, broadside, tankBlast,
+  // These remember what they left on the road, so every failure gets its own.
   get engineEject() { return engineEject() },
+  get fireTrails() { return fireTrails() },
 }
 
 // Presentation only. It watches the drive for new outcomes and plays one show for each.
 export function createFailureEffects({
-  particles, debris, props, oil, fireballs, decals, flash, scene, ground, sound, car, camera, random = Math.random,
+  particles, debris, props, oil, fire, fireballs, decals, flash, scene, ground, sound, car, camera, random = Math.random,
 }: {
   particles: Pick<Particles, 'emit'>
   debris: Pick<Debris, 'throw' | 'update' | 'clear'>
   props: Pick<Props, 'launch' | 'update' | 'clear'>
   oil: Pick<GroundRibbon, 'lay' | 'lift' | 'advance' | 'clear'>
+  fire: Pick<GroundRibbon, 'lay' | 'lift' | 'advance' | 'clear'>
   fireballs: Pick<Fireballs, 'ignite' | 'advance' | 'clear'>
   decals: Pick<GroundDecals, 'stamp' | 'advance' | 'clear'>
   flash: Pick<Flash, 'flash' | 'advance' | 'clear'>
@@ -714,6 +857,17 @@ export function createFailureEffects({
   random?: () => number
 }) {
   const outlets = [new THREE.Vector3(), new THREE.Vector3()] as const
+  // Shows share these three lasting sounds. The loudest request of each frame wins.
+  const wanted: Partial<Record<'steam' | 'scrape' | 'fire', number>> = {}
+  const want = (name: keyof typeof wanted) => (level: number) => { wanted[name] = Math.max(wanted[name] ?? 0, level) }
+  const mixed: FailureSound = { ...sound, steam: want('steam'), scrape: want('scrape'), fire: want('fire') }
+  function mix() {
+    for (const name of ['steam', 'scrape', 'fire'] as const) {
+      const level = wanted[name]
+      if (level !== undefined) sound[name](level)
+      wanted[name] = undefined
+    }
+  }
   const backward = new THREE.Vector3()
   const running: { show: Show; context: ShowContext; age: number }[] = []
   let seen = 0, cylinders = 4, reducedMotion = false, tickRest = 0
@@ -728,7 +882,7 @@ export function createFailureEffects({
     const { failureSeed: seed, failureSeverity: severity } = drive
     const context: ShowContext = {
       drive, severity, param: slot => failureParam(seed, index, slot),
-      particles, debris, props, oil, fireballs, decals, flash, scene, ground, sound, car, outlets, backward, reduced: reducedMotion, random,
+      particles, debris, props, oil, fire, fireballs, decals, flash, scene, ground, sound: mixed, car, outlets, backward, reduced: reducedMotion, random,
       beat: beat => camera.direct(beat, .5 + .5 * severity),
       shake: (shake, shakeHold = 0) => camera.direct({ shake, shakeHold }),
       side: failureParam(seed, index, 7) < .5 ? -1 : 1,
@@ -777,6 +931,7 @@ export function createFailureEffects({
       decals.advance(seconds)
       flash.advance(seconds, reduced)
       oil.advance(seconds)
+      fire.advance(seconds)
       if (!running.length) return
       aim()
       for (let i = running.length - 1; i >= 0; i--) {
@@ -786,6 +941,7 @@ export function createFailureEffects({
         entry.context.reduced = reduced
         if (!entry.show.frame!(entry.context, entry.age, seconds)) running.splice(i, 1)
       }
+      mix()
     },
     reset() {
       running.length = 0
@@ -797,6 +953,8 @@ export function createFailureEffects({
       decals.clear()
       flash.clear()
       oil.clear()
+      fire.clear()
+      for (const name of ['steam', 'scrape', 'fire'] as const) wanted[name] = undefined
       sound.steam(0)
       sound.scrape(0)
       sound.fire(0)

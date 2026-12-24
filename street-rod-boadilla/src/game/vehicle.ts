@@ -87,10 +87,10 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   }
 
   // Hand over a part that is about to fly off, or nothing if the car has already lost it.
-  function detach(part: 'bonnet' | 'engine') {
+  function detach(part: 'bonnet' | 'engine' | 'rearBumper') {
     const mesh = car.parts[part]
     if (mesh.parent !== car.group) return
-    car.parts.engine.visible = true
+    if (part !== 'rearBumper') car.parts.engine.visible = true
     return mesh
   }
 
@@ -98,8 +98,10 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
   function setExhaustDrop(angle: number) { car.parts.exhausts.rotation.x = angle }
 
   // Repainting takes a pass over every vertex, so do it only on a change.
+  // Soot at both ends adds up. Only 'none' cleans it.
   let soot: SootArea = 'none'
-  function setSoot(area: SootArea) {
+  function setSoot(added: SootArea) {
+    const area = added === 'none' || soot === 'none' || added === soot ? added : 'all'
     if (area === soot) return
     soot = area
     car.setSoot(area)

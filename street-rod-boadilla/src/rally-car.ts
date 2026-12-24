@@ -16,6 +16,9 @@ export const anchors = {
   cowl: [0, .95, -1.14],
   arches: [[-.9, .55, -1.22], [.9, .55, -1.22]],
   frontContacts: [[-.754, .03, -1.22], [.754, .03, -1.22]],
+  rearContacts: [[-.754, .03, 1.22], [.754, .03, 1.22]],
+  tank: [0, .5, 1.75],
+  rearArches: [[-.9, .55, 1.22], [.9, .55, 1.22]],
 } as const satisfies Record<string, Point | readonly Point[]>
 
 export type SootArea = 'none' | 'front' | 'rear' | 'all'
@@ -83,6 +86,22 @@ function wheel() {
   return finish()
 }
 
+function bumper(box: ReturnType<typeof assembly>['box'], end: -1 | 1) {
+  box(trim, [0, .44, end * 1.919], [1.76, .269, .21], .066)
+  box(highlight, [0, .302, end * 1.917], [1.735, .106, .201], .036)
+  box(rubber, [0, .452, end * 2.021], [.95, .15, .023])
+}
+
+function rearBumperBar() {
+  const { box, finish } = assembly()
+  bumper(box, 1)
+  const mesh = finish()
+  mesh.name = 'RearBumper'
+  mesh.geometry.translate(0, -.44, -1.92)
+  mesh.position.set(0, .44, 1.92)
+  return mesh
+}
+
 function body() {
   const { box, disc, panel, finish } = assembly()
   box(rubber, [0, .44, 0], [1.29, .45, 3.73], .07)
@@ -93,10 +112,8 @@ function body() {
   box(paint, [0, .508, 0], [1.71, .537, 1.65], .055)
   for (const end of [-1, 1]) {
     box(paint, [0, .54, end * 1.79], [1.684, .5, .338], .045)
-    box(trim, [0, .44, end * 1.919], [1.76, .269, .21], .066)
-    box(highlight, [0, .302, end * 1.917], [1.735, .106, .201], .036)
-    box(rubber, [0, .452, end * 2.021], [.95, .15, .023])
   }
+  bumper(box, -1)
 
   // Tapered cabin, separate panes and pillars.
   box(highlight, [0, 1.432, .47], [1.394, .102, 1.762], .048)
@@ -219,8 +236,8 @@ export function createRallyCar() {
   const group = new THREE.Group()
   group.name = 'Rally hatch'
   const shell = body(), pipes = exhausts()
-  const bonnet = bonnetPanel(), engine = engineBlock()
-  group.add(shell, pipes, bonnet, engine)
+  const bonnet = bonnetPanel(), engine = engineBlock(), rearBumper = rearBumperBar()
+  group.add(shell, pipes, bonnet, engine, rearBumper)
   const tyre = wheel()
   const wheels = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => {
     const pivot = new THREE.Group()
@@ -231,7 +248,7 @@ export function createRallyCar() {
     return { pivot, axle }
   }))
   return {
-    group, wheels, parts: { exhausts: pipes, bonnet, engine }, setSoot: sootable([shell, bonnet]),
+    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, setSoot: sootable([shell, bonnet, rearBumper]),
     // Radians from shut. The engine only shows while something uncovers it.
     setBonnet(angle: number) {
       bonnet.rotation.x = angle

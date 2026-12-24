@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, maxRpm } from '../src/game/failure.ts'
+import { bit, catalogue, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, failureTier, nextRandom, outcomesIn, maxRpm, broadsideThrow, failureMoment } from '../src/game/failure.ts'
 import { blowEngine, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createFailureEffects, shows, explode, fireIntensity } from '../src/game/failure-effects.ts'
 import { blastParts, topParts } from '../src/game/engine-parts.ts'
@@ -283,16 +283,17 @@ function silentBlast() {
   const quiet = () => {}
   return {
     props: { launch: quiet, update: quiet, clear: quiet }, fireballs: { ignite: quiet, advance: quiet, clear: quiet },
-    decals: { stamp: quiet, advance: quiet, clear: quiet }, flash: { flash: quiet, advance: quiet, clear: quiet }, scene: new THREE.Scene(),
+    fire: { lay: quiet, lift: quiet, advance: quiet, clear: quiet }, decals: { stamp: quiet, advance: quiet, clear: quiet }, flash: { flash: quiet, advance: quiet, clear: quiet }, scene: new THREE.Scene(),
   }
 }
 
 function stage(mask, reduced = false) {
-  const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], drops = [], scrapes = [], fires = [], soots = [], balls = [], stamps = [], flashes = [], launches = [], pops = [], heat = [], pieces = {}
+  const laid = [], ticks = [], whistles = [], chunks = [], clangs = [], bonnet = [], beats = [], particles = [], bangs = [], booms = [], drops = [], scrapes = [], fires = [], soots = [], balls = [], stamps = [], flashes = [], launches = [], pops = [], heat = [], burning = [], pieces = {}
   const effects = createFailureEffects({
     particles: { emit: particle => particles.push({ ...particle }) },
     debris: { throw: chunk => chunks.push(chunk), update() {}, clear() { chunks.length = 0 } },
     oil: { lay: (...strip) => laid.push(strip), lift() {}, advance() {}, clear() { laid.length = 0 } },
+    fire: { lay: (...strip) => burning.push(strip), lift() {}, advance() {}, clear() { burning.length = 0 } },
     props: { launch: (part, _, flight) => {
       launches.push([part, flight])
       return pieces[part] = { at: { x: 0, y: 2, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, landed: false }
@@ -334,7 +335,7 @@ function stage(mask, reduced = false) {
   effects.observe(drive)
   effects.observe(drive)
   return {
-    effects, drive, beats, laid, ticks, whistles, chunks, clangs, bonnet, particles, bangs, booms, drops, scrapes, fires, soots, balls, stamps, flashes, launches, pops, heat, pieces,
+    effects, drive, beats, laid, ticks, whistles, chunks, clangs, bonnet, particles, bangs, booms, drops, scrapes, fires, soots, balls, stamps, flashes, launches, pops, heat, pieces, burning,
     play(seconds) { for (let i = 0; i < Math.round(seconds * 60); i++) effects.render(drive, 1 / 60, reduced) },
   }
 }
@@ -393,7 +394,8 @@ test('every explosion booms and shakes the camera, and nothing else booms', () =
   const quiet = ['puff', 'smokeScreen', 'exhaustDrop']
   for (const { id, bit: mask } of catalogue) {
     const { beats, booms, play } = stage(mask)
-    play(.1)
+    // The tank waits for its fuse.
+    play(id === 'tankBlast' ? 2.6 : .1)
     const explodes = !quiet.includes(id)
     assert.equal(booms.length, explodes ? 1 : 0, id)
     // The shake keeps its full strength in a mild failure too.
@@ -485,7 +487,7 @@ test('restore gives back the car as it was before every failure', () => {
     drive.failures = outcome.bit
     drive.failureSeverity = 1
     effects.observe(drive)
-    for (let i = 0; i < 120; i++) effects.render(drive, 1 / 60, false)
+    for (let i = 0; i < 180; i++) effects.render(drive, 1 / 60, false)
     if (outcome.id === 'bonnetPop') assert.notDeepEqual(describe(car), describe(fresh))
     car.restore()
     assert.deepEqual(describe(car), describe(fresh), outcome.id)
@@ -707,6 +709,95 @@ test('the engine leaves after the bonnet, sheds its top and burns where it lands
     const burning = onBlock()
     play(1)
     assert.ok(onBlock() > burning + 20)
+  }
+})
+
+test('burning fuel is laid behind both rear tyres only while the car moves on the road', () => {
+  const { effects, drive, burning, booms, beats, chunks, fires, particles, play } = stage(bit.fireTrails)
+  play(.5)
+  assert.equal(burning.length, 0)
+  drive.speed = 30
+  drive.vx = 30
+  play(1)
+  const rows = burning.length
+  assert.deepEqual([...new Set(burning.map(([track]) => track))].sort(), [0, 1])
+  assert.ok(particles.filter(p => p.glow && p.vx > 20).length > 150)
+  drive.airborne = true
+  play(.5)
+  assert.equal(burning.length, rows)
+  drive.airborne = false
+  play(4)
+  const done = burning.length
+  assert.ok(done > rows)
+  assert.equal(fires.at(-1), .25)
+  play(5.5)
+  assert.equal(burning.length, done)
+  assert.equal(fires.at(-1), 0)
+  play(6)
+  assert.equal(effects.running, 0)
+  assert.deepEqual(booms, [1.2])
+  assert.equal(beats.filter(([{ shake }]) => !shake).length, 1)
+  assert.equal(chunks.length, 0)
+})
+
+test('the broadside smokes on all four tyres while the car is sideways', () => {
+  const { drive, particles, booms, beats, chunks, play } = stage(bit.broadside)
+  const { side, seconds } = broadsideThrow(drive.failureSeed)
+  const [{ yaw, roll, hold }] = beats.find(([{ shake }]) => !shake)
+  assert.ok(Math.sign(yaw) === -side && Math.sign(roll) === side && hold === seconds)
+  Object.assign(drive, { speed: 20, sideslip: .6 })
+  const before = particles.length
+  play(1)
+  const sideways = particles.length - before
+  assert.ok(sideways > 200, `${sideways}`)
+  Object.assign(drive, { sideslip: 0, seized: true })
+  play(1)
+  const locked = particles.length - before - sideways
+  assert.ok(locked > .4 * sideways && locked < .6 * sideways)
+  assert.deepEqual(booms, [.5])
+  assert.equal(chunks.length, 0)
+})
+
+test('the tank goes off once, after its fuse, and throws the bumper back', () => {
+  for (const frame of [1 / 60, .4]) {
+    const { effects, drive, booms, beats, balls, flashes, stamps, soots, launches, chunks } = stage(bit.tankBlast)
+    const fuse = failureMoment(drive.failures, drive.failureSeed, 'tankBlast')
+    assert.ok(fuse >= 1.2 && fuse <= 2.5)
+    let age = 0
+    for (; age + frame < fuse; age += frame) effects.render(drive, frame, false)
+    assert.equal(booms.length + balls.length + launches.length, 0)
+    const moves = () => beats.filter(([{ shake }]) => !shake).map(([{ push }]) => push)
+    assert.deepEqual(moves(), [1.5])
+    for (; age < 20; age += frame) effects.render(drive, frame, false)
+    assert.deepEqual(moves(), [1.5, -2.5])
+    assert.deepEqual([booms, flashes, soots, stamps], [[2], [1], ['rear'], ['scorch', 'glow', 'ring']])
+    assert.equal(balls.length, 1)
+    assert.equal(chunks.length, 0)
+    const [[part, { vx, vz, guide }], ...others] = launches
+    assert.equal(others.length, 0)
+    assert.equal(part, 'rearBumper')
+    assert.equal(guide, undefined)
+    assert.ok(vx * Math.cos(drive.heading) + vz * Math.sin(drive.heading) < -5)
+  }
+})
+
+test('the loudest of two fires is the one that sounds', () => {
+  const { fires, play } = stage(bit.fireTrails | bit.engineFire)
+  play(5)
+  assert.equal(fires.length, 300)
+  assert.equal(fires.at(-1), 1)
+})
+
+test('the three last failures together stay within the particle budget', () => {
+  const { drive, particles, play } = stage(bit.fireTrails | bit.broadside | bit.tankBlast)
+  Object.assign(drive, { speed: 40, vx: 40, sideslip: .8 })
+  let births = []
+  for (let time = 0; time < 5; time += .1) {
+    const before = particles.length
+    play(.1)
+    births.push(...particles.slice(before).map(({ life, age = 0 }) => ({ time, end: time + life - age })))
+    const alive = births.filter(({ end }) => end > time).length
+    assert.ok(alive < 1200, `${alive} at ${time}`)
   }
 })
 

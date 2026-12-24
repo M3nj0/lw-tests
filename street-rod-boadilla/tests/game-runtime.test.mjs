@@ -143,6 +143,17 @@ test('chase widens smoothly at speed, respects reduced motion and terrain cleara
   assert.ok(camera.position.x >= -4 || camera.position.y >= 5.85)
 })
 
+test('the camera keeps looking down the road when the car is thrown sideways, but not in a handbrake slide', () => {
+  function settle(slip) {
+    const camera = new THREE.PerspectiveCamera(60), chase = chaseCamera(camera, () => 0)
+    chase.start(0)
+    for (let i = 0; i < 240; i++) chase.follow(new THREE.Vector3(), 0, 30 * Math.cos(slip), 30 * Math.sin(slip), 1 / 60, false)
+    return Math.atan2(-camera.position.z, -camera.position.x)
+  }
+  assert.ok(Math.abs(settle(1.2) - 1.2) < 5 * Math.PI / 180)
+  assert.ok(Math.abs(settle(.6) - Math.PI / 15) < 1e-3)
+})
+
 // Two chase cameras behind the same car. Only `moved` takes the beats.
 function film(ground = () => 0, reduced = false) {
   const plain = new THREE.PerspectiveCamera(60), moved = new THREE.PerspectiveCamera(60)

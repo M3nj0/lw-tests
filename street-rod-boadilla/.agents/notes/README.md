@@ -59,3 +59,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Keep the rare failures for extreme over-revs](2026-12-24-rare-failures.md)
 - [Give the biggest explosions a longer boom and a harder shake](2026-12-24-bigger-booms.md)
 - [Launch the bonnet, splay the wheels and eject the engine](2026-12-24-bonnet-blast.md)
+- [Add fire trails, the broadside and the tank blast](2026-12-24-rare-finale.md)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { bit, engineLife } from '../src/game/failure.ts'
+import { bit, broadsideThrow, engineLife, failureMoment } from '../src/game/failure.ts'
 import test from 'node:test'
 import { bridgeCoordinates, correctedRoadElevation } from '../src/editor/corridor-profile.ts'
 import { createTerrain } from '../src/editor/terrain.ts'
@@ -651,6 +651,58 @@ test('the leaving engine pushes the car down and back at its moment', () => {
     }
     assert.equal(dropped.length, 1)
     assert.ok(Math.abs(dropped[0] - moment) <= 1.5 * dt, `${dropped[0]}`)
+  }
+})
+
+test('the broadside throws the car sideways to its seeded side and lets it straighten', () => {
+  for (let seed = 1; seed <= 100; seed++) {
+    const car = rolling(140)
+    car.rng = seed
+    blowEngine(car, bit.broadside, .8)
+    const { side, seconds } = broadsideThrow(car.failureSeed)
+    let peak = 0, reached = Infinity
+    const scrubbed = car.wheels.map(() => 0)
+    for (let i = 0; i < 120 * 4; i++) {
+      driveTicks(car, 1, coast)
+      if (side * car.sideslip > .9) reached = Math.min(reached, i * dt)
+      if (i * dt < seconds) peak = Math.max(peak, side * car.sideslip)
+      assert.ok(Math.abs(car.sideslip) < 1.45, `seed ${seed}: ${car.sideslip}`)
+      assert.ok([car.bodyY, car.pitch, car.roll, car.speed, car.heading, car.yawRate, ...car.point].every(Number.isFinite))
+      car.wheels.forEach((w, n) => { scrubbed[n] = Math.max(scrubbed[n], w.skid) })
+    }
+    assert.ok(reached < 1.2 && peak > .9, `seed ${seed}: ${peak} at ${reached}`)
+    assert.ok(scrubbed.every(skid => skid > .5))
+    assert.ok(Math.abs(car.sideslip) < .1 || car.speed < .1)
+  }
+})
+
+test('the clutch frees the wheels of the broadside but does not cancel the slide', () => {
+  const car = rolling(140)
+  blowEngine(car, bit.broadside, .8)
+  driveTicks(car, 90, { ...coast, clutch: true })
+  assert.equal(car.seized, false)
+  assert.ok(Math.abs(car.sideslip) > .6)
+  const slow = rolling(8, 1)
+  blowEngine(slow, bit.broadside, .8)
+  driveTicks(slow, 60, coast)
+  assert.ok(Math.abs(slow.sideslip) < .02)
+})
+
+test('the tank blast kicks the tail up at its moment and the car lands on its wheels', () => {
+  for (const kmh of [0, 100, 220]) for (let seed = 1; seed <= 50; seed++) {
+    const car = rolling(kmh, kmh ? 5 : 1)
+    const rest = car.bodyY
+    car.rng = seed
+    blowEngine(car, bit.tankBlast, .9)
+    const moment = failureMoment(car.failures, car.failureSeed, 'tankBlast')
+    driveTicks(car, Math.floor(moment / dt) - 1, coast)
+    assert.ok(Math.abs(car.verticalSpeed) < .5 && !car.airborne)
+    const before = car.pitch
+    driveTicks(car, 24, coast)
+    assert.ok(car.airborne && car.pitch < before - .05, `${before} to ${car.pitch}`)
+    driveTicks(car, 480, coast)
+    assert.ok(!car.airborne && car.landingCount >= 1)
+    assert.ok(Math.abs(car.pitch) < .2 && Math.abs(car.roll) < .2 && Math.abs(car.bodyY - rest) < .1)
   }
 })
 

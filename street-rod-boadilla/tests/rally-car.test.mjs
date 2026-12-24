@@ -46,12 +46,12 @@ test('twin tailpipes stick out under the rear bumper on the driving and the park
 })
 
 test('the bonnet opens over the engine and closes flush with the old silhouette', () => {
-  const { group, parts: { bonnet, engine }, setBonnet } = createRallyCar()
+  const { group, parts: { bonnet, engine, rearBumper }, setBonnet } = createRallyCar()
   const { min, max } = new Box3().setFromObject(group, true)
   for (const [box, size] of [[min, [-1.016, 0, -2.107]], [max, [1.016, 1.548, 2.143]]]) {
     box.toArray().forEach((value, i) => assert.ok(Math.abs(value - size[i]) < .01))
   }
-  for (const [mesh, name] of [[bonnet, 'Bonnet'], [engine, 'Engine']]) {
+  for (const [mesh, name] of [[bonnet, 'Bonnet'], [engine, 'Engine'], [rearBumper, 'RearBumper']]) {
     assert.ok(mesh.isMesh)
     assert.equal(mesh.name, name)
     assert.equal(mesh.parent, group)

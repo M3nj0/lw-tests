@@ -1,7 +1,7 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
-import { bit, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
+import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
 import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
 
 const radius = .34
@@ -175,7 +175,7 @@ function misfire(car: Motion, dt: number) {
 }
 
 // Whether the blow of an outcome lands on this tick. A moment of 0 is the tick after the failure.
-function struck({ failures, failureSeed, failureAge }: Motion, id: 'hollywood' | 'bonnetBlast' | 'engineEject', dt: number) {
+function struck({ failures, failureSeed, failureAge }: Motion, id: 'hollywood' | 'bonnetBlast' | 'engineEject' | 'tankBlast', dt: number) {
   return (failures & bit[id]) !== 0 && Math.round(failureAge / dt) === Math.round(failureMoment(failures, failureSeed, id) / dt) + 1
 }
 
@@ -199,6 +199,12 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   if (struck(car, 'engineEject', dt)) {
     car.pitchRate -= .8
     car.speed = Math.max(0, car.speed - 1.5)
+  }
+  // The blast at the rear kicks the tail up.
+  if (struck(car, 'tankBlast', dt)) {
+    car.verticalSpeed += 3.5 + 1.5 * failureParam(car.failureSeed, 15, 1)
+    car.pitchRate -= .8
+    car.speed += 2
   }
   const splayed = car.frontDrop > 0
   const { speed, heading, sideslip } = car
@@ -230,7 +236,8 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const sliding = input.handbrake && car.wheels.some(w => w.ahead < 0 && w.load > 0)
   // A thrown rod sprays oil on the rear tyres. The tail steps out under steering until it wears off.
   const oiled = (car.failures & bit.rodThrow) !== 0 && car.failureAge < 2.5 + 1.5 * failureParam(car.failureSeed, 7, 0)
-  const slide = sliding ? 1 : oiled ? .55 : 0
+  const forcedSlip = broadsideSlip(car, speed)
+  const slide = sliding || forcedSlip ? 1 : oiled ? .55 : 0
   car.rearSlide += (slide - car.rearSlide) * (1 - Math.exp(-dt / (slide ? .085 : .16)))
   // Reserve grip for steering instead of letting full power saturate the tyres.
   const effort = drive > 0 ? Math.min(11.6, drive) * (1 - .72 * steer ** 2) : drive
@@ -266,7 +273,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   // pull the path back towards the nose, with little rotation in reverse.
   const rollingSlip = input.brake ? 15 : 4
   const slipAngle = rollingSlip + (28 - rollingSlip) * car.rearSlide
-  const targetSlip = -sign * steer * clamp((speed - 3) / 10) * radians * slipAngle
+  const targetSlip = forcedSlip || -sign * steer * clamp((speed - 3) / 10) * radians * slipAngle
   const correction = clamp((sideslip - targetSlip) / .16, -1.6, 1.6)
   const steerRate = sign * speed * Math.tan(steer * lock) / (2 * halfBase) * (1 + .15 * car.rearSlide)
   const catchUp = correction * sideslip > 0 ? .8 * correction : 0
