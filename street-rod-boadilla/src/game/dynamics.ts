@@ -140,7 +140,7 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
     const leverage = clamp((ratio - ratios[5]) / (ratios[1] - ratios[5]))
     const launch = 900 + 1900 * leverage * car.throttle
     const revReserve = clamp((car.rpm - launch) / 4000)
-    car.clutch = bite * clamp(wheelRpm / launch + car.throttle * (.4 + .35 * revReserve))
+    car.clutch = bite * clamp(wheelRpm / launch + car.throttle * (.4 + .6 * revReserve))
     const load = car.throttle * clamp((ratios[2] - ratio) / (ratios[2] - ratios[5]))
       * clamp((2200 - wheelRpm) / 1100)
     // Alternate strong and weak combustion cycles. Use the same oscillation
@@ -149,7 +149,7 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
     car.shudder = load * Math.sin(2 * Math.PI * car.firingPhase)
     torqueFactor = 1 - .6 * load + 1.25 * car.shudder
     const target = Math.max(launch - 150 * load, wheelRpm) + 230 * car.shudder
-    const response = wheelRpm < launch || bite < 1 ? .18 : .012
+    const response = wheelRpm < launch || car.rpm > wheelRpm + 500 || bite < 1 ? .8 : .012
     car.rpm += (target - car.rpm) * (1 - Math.exp(-dt / response))
   } else car.rpm = Math.max(900, car.rpm - dt * 3500)
 
@@ -264,7 +264,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
     const angle = (front ? -car.steering : 0) - Math.atan2(side + sign * car.yawRate * wheel.ahead, Math.max(4, forward))
     longitudinal += push
     const excess = locked ? -1 : folded ? -.6 : input.brake ? -.15 * clamp(-demand / traction) ** 4
-      : .12 * clamp((drive - 11.6) / 3) * clamp((14 - speed) / 6) * (1 - steer ** 2)
+      : .3 * clamp((drive - 11.6) / 3) * clamp((14 - speed) / 6) * (1 - steer ** 2)
     wheel.slip += (excess - wheel.slip) * (1 - Math.exp(-dt / .065))
     wheel.spin -= sign * forward * (1 + wheel.slip) * dt / radius
     const scrub = clamp((Math.abs(wheel.slip) - .08) / .17)
