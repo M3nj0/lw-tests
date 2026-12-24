@@ -136,6 +136,20 @@ test('debris keeps its last floor when the ground is missing', () => {
   }
 })
 
+test('debris at rest stops asking for the ground until it is thrown again', () => {
+  let samples = 0
+  const debris = createDebris(() => { samples++; return 0 }, 1)
+  debris.throw(chunk)
+  for (let i = 0; i < 360; i++) debris.update(1 / 60)
+  const settled = samples
+  for (let i = 0; i < 30; i++) debris.update(1 / 60)
+  assert.equal(samples, settled)
+  debris.throw(chunk)
+  debris.update(1 / 60)
+  assert.ok(samples > settled + 1)
+  debris.dispose()
+})
+
 test('the debris pool stays bounded, frees worn pieces and resets', () => {
   const debris = createDebris(() => 0, 4)
   const { mesh } = debris

@@ -47,6 +47,14 @@ export function popLevels(strength: number): BangLevels {
 
 // A bigger explosion starts lower and rolls on for longer. Above 1 it does not get louder:
 // it gets deeper and longer, and a second report follows the first.
+// The louder of each part of two bangs that start together.
+export function louderBang(one: BangLevels, other: BangLevels): Required<BangLevels> {
+  return {
+    crack: Math.max(one.crack, other.crack), thump: Math.max(one.thump, other.thump),
+    decay: Math.max(one.decay, other.decay), hold: Math.max(one.hold ?? 0, other.hold ?? 0),
+  }
+}
+
 export function boomLevels(strength: number) {
   const level = Math.max(0, Math.min(1, strength)), over = Math.max(0, Math.min(1, strength - 1))
   return { sub: 1.1 * level, blast: 1.2 * level, debris: .9 * level, echo: .55 * level,
@@ -201,14 +209,20 @@ export function createVoices(ctx: BaseAudioContext) {
     clang.gain, hot.gain, tick.gain, whistle.gain, spout.frequency, drag.gain, fire.gain,
     skip.frequency, missDepth.gain,
     sub.frequency, roar.frequency, subGain.gain, blast.gain, debris.gain, echo.gain, bed.gain]
+  let ringing: Required<BangLevels> & { at: number } = { at: -1, crack: 0, thump: 0, decay: 0, hold: 0 }
   let landings = 0, last = 0, boomed = { at: -1, strength: 0 }
 
   function bang(levels: BangLevels, time = ctx.currentTime) {
-    const { decay, hold = 0 } = levels
     const at = Math.max(time, last)
-    crack.gain.setTargetAtTime(levels.crack, at, .001)
+    // Bangs that start together share the two gains.
+    const together = at === ringing.at
+    const loudest = together ? louderBang(ringing, levels) : { hold: 0, ...levels }
+    if (together) for (const { gain: param } of [crack, thump]) param.cancelScheduledValues(at)
+    ringing = { ...loudest, at }
+    const { decay, hold } = loudest
+    crack.gain.setTargetAtTime(loudest.crack, at, .001)
     crack.gain.setTargetAtTime(0, at + .004 + hold, decay)
-    thump.gain.setTargetAtTime(levels.thump, at, .002)
+    thump.gain.setTargetAtTime(loudest.thump, at, .002)
     thump.gain.setTargetAtTime(0, at + .012 + hold, .05 + decay)
   }
 
@@ -224,6 +238,7 @@ export function createVoices(ctx: BaseAudioContext) {
       for (const node of [motor, mechanical, intake, scrub, squeal, impact, crack, thump, grind, clang, hot, tick, whistle, drag, fire, subGain, blast, debris, echo]) node.gain.setValueAtTime(0, last)
       bed.gain.setValueAtTime(1, last)
       boomed = { at: -1, strength: 0 }
+      ringing.at = -1
       volume.gain.setTargetAtTime(1, last, .018)
     },
     update(frame: SoundFrame, time = ctx.currentTime) {

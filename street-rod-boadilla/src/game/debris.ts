@@ -37,6 +37,7 @@ export function createDebris(ground: (x: number, z: number) => number, capacity 
   const matrix = new THREE.Matrix4(), place = new THREE.Vector3(), scale = new THREE.Vector3()
   const turn = new THREE.Quaternion(), tumble = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
   const about = new THREE.Vector3()
+  const asleep = new Uint8Array(capacity)
   let live = 0
 
   function sample(i: number) {
@@ -81,6 +82,11 @@ export function createDebris(ground: (x: number, z: number) => number, capacity 
       // Settle into the pose in which the part lies flat.
       const flat = Math.round(angle[i] / (2 * Math.PI)) * 2 * Math.PI
       angle[i] += (flat - angle[i]) * (1 - Math.exp(-9 * dt))
+      // A piece that lies still needs no more steps.
+      if (Math.hypot(velocity[x], velocity[z]) < .05 && Math.abs(spin[i]) < .05 && Math.abs(flat - angle[i]) < .01) {
+        asleep[i] = 1
+        angle[i] = flat
+      }
     }
   }
 
@@ -121,6 +127,7 @@ export function createDebris(ground: (x: number, z: number) => number, capacity 
       life[slot] = chunk.life ?? 8
       angle[slot] = age[slot] = 0
       floor[slot] = -Infinity
+      asleep[slot] = 0
       sample(slot)
       draw(slot)
       mesh.setVisibleAt(slot, true)
@@ -131,7 +138,7 @@ export function createDebris(ground: (x: number, z: number) => number, capacity 
       const steps = Math.ceil(seconds * 30)
       for (let i = 0; i < capacity; i++) {
         if (!life[i]) continue
-        for (let n = 0; n < steps; n++) step(i, seconds / steps, onBounce)
+        for (let n = 0; n < steps && !asleep[i]; n++) step(i, seconds / steps, onBounce)
         age[i] += seconds
         draw(i)
         if (age[i] < life[i]) continue

@@ -36,7 +36,7 @@ export type Beat = {
   look?: number      // metres the aim point rises
   fov?: number       // degrees added to the lens
   attack?: number    // seconds to ease in
-  hold?: number      // seconds from the beat until the release starts
+  hold?: number      // seconds from the beat until the release starts, above 0
   release?: number   // seconds to ease out
 }
 
@@ -77,11 +77,14 @@ function cameraDirector() {
       else trauma = Math.max(0, trauma - 1.2 * seconds)
       for (const name of channelNames) {
         const channel = channels[name]
-        if (channel.hold > 0) {
-          channel.value += (channel.target - channel.value) * (1 - Math.exp(-seconds / channel.attack))
-          channel.hold -= seconds
-        } else {
-          channel.value *= Math.exp(-seconds / channel.release)
+        // The hold can end inside a frame. The rest of the frame belongs to the release.
+        const held = Math.min(seconds, channel.hold)
+        if (held > 0) {
+          channel.value += (channel.target - channel.value) * (1 - Math.exp(-held / channel.attack))
+          channel.hold -= held
+        }
+        if (seconds > held) {
+          channel.value *= Math.exp(-(seconds - held) / channel.release)
           if (Math.abs(channel.value) < 1e-4) channel.value = 0
         }
       }
@@ -126,7 +129,8 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       lens(60)
     },
     direct(beat: Beat, scale = 1) { director.direct(beat, scale) },
-    follow(position: Vector3, yaw: number, vx: number, vz: number, seconds: number, reduced: boolean) {
+    // `directed` lets a move run out over a chase that stands still.
+    follow(position: Vector3, yaw: number, vx: number, vz: number, seconds: number, reduced: boolean, directed = seconds) {
       const mps = Math.hypot(vx, vz)
       const forward = vx * Math.cos(yaw) + vz * Math.sin(yaw)
       const slip = forward > 1 ? angleBetween(yaw, Math.atan2(vz, vx)) : 0
@@ -136,7 +140,7 @@ export function chaseCamera(camera: PerspectiveCamera, ground: (x: number, z: nu
       heading += angleBetween(heading, aim) * (1 - Math.exp(-seconds / .12))
       speed = MathUtils.damp(speed, Math.min(220, mps * 3.6), 3.4, seconds)
       const low = Math.min(1, speed / 100), high = Math.max(0, (speed - 100) / 120)
-      director.advance(seconds)
+      director.advance(directed)
       const move = reduced ? plain : director.pose
       const distance = Math.max(3.5, 6.15 + 1.05 * low + 1.4 * high - move.push)
       const height = 2.6 + .25 * low + .25 * high

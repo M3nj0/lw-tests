@@ -208,6 +208,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const backward = new THREE.Vector3()
 
     let phase: Phase = 'orbit'
+    let lastHeading = 0
     let mode: Mode = 'practice'
     let drive = createDrive(course, surface)
     let lastPose = capturePose(drive)
@@ -431,7 +432,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function update(seconds: number, visibleSeconds: number) {
       if (phase === 'pullout' || phase === 'driving' || phase === 'finish') particles.advance(seconds)
-      if (phase === 'finish') effects.render(drive, seconds, reducedMotion.matches)
+      if (phase === 'finish') {
+        effects.render(drive, seconds, reducedMotion.matches)
+        // The camera stays where it was, but a move or a shake in progress runs out.
+        chase.follow(car.group.position, lastHeading, 0, 0, 0, reducedMotion.matches, seconds)
+      }
       if (phase === 'returning') {
         fadeTime += visibleSeconds
         if (fadeTime >= returnSeconds) {
@@ -486,10 +491,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (phase === 'driving') {
         pump()
         if (paused) return
-        const heading = car.render(lastPose, drive, drive.finishedAt === undefined ? simulation.fraction : 1, reducedMotion.matches)
+        lastHeading = car.render(lastPose, drive, drive.finishedAt === undefined ? simulation.fraction : 1, reducedMotion.matches)
         emitExhaust(drive.vx, drive.vz, seconds)
         effects.render(drive, seconds, reducedMotion.matches)
-        chase.follow(car.group.position, heading, drive.vx, drive.vz, seconds, reducedMotion.matches)
+        chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, seconds, reducedMotion.matches)
         driveHud()
         if (drive.finishedAt !== undefined) {
           controls.clear()

@@ -212,7 +212,7 @@ The pieces are recognisable [low-poly engine parts](../../src/game/engine-parts.
 
 Every outcome that blows something up calls `explode(context, strength, move)` in the [failure effects](../../src/game/failure-effects.ts). It plays the boom, shakes the camera and sends the outcome's own camera move. The shake does not shrink with the severity, so a mild explosion is felt too. Only `puff` and `smokeScreen` go without, because nothing bursts in them. Use `explode` for every new explosion.
 
-The boom in [sound.ts](../../src/game/sound.ts) adds four layers: a falling sub, a blast of noise that closes down into a roar, crackling debris, and echoes from both sides. The engine and the tyres duck under it for a moment. A smaller explosion during a bigger one only adds its crack.
+The boom in [sound.ts](../../src/game/sound.ts) adds four layers: a falling sub, a blast of noise that closes down into a roar, crackling debris, and echoes from both sides. The engine and the tyres duck under it for a moment. A smaller explosion during a bigger one only adds its crack. Cracks and bangs that start together keep the loudest of each part.
 
 Strengths go from 0 to 2. The normal outcomes use up to 1 and the rare ones more. Above 1 the boom gets no louder. It starts lower, lasts about twice as long and has a second report 0.22 s after the first. The shake goes further and holds for up to 0.25 s before it fades. The lab's **Boom** buttons play four strengths without a failure.
 
@@ -220,7 +220,7 @@ Strengths go from 0 to 2. The normal outcomes use up to 1 and the rare ones more
 
 Each show can move the [chase camera](../../src/game/chase.ts) with a beat: a shake plus any of seven channels, `push`, `rise`, `slide`, `yaw`, `roll`, `look` and `fov`. A channel eases to its amount, holds it and releases it. While it holds, only an equal or stronger beat replaces it, so two outcomes at once give the stronger move.
 
-Beats are written for severity 1 and `context.beat` scales their amounts by `0.5 + 0.5 * s`. `context.side` is -1 or 1, fixed by the failure seed, and gives lateral moves a direction. A shake moves the camera and also turns the lens a few degrees, and it fades within a second. The offsets go on top of the solved chase pose and never feed back into it. The camera stays at least 0.85 m above the ground, and a beat never brings it closer to the car than 3.5 m. Reduced motion skips every offset.
+Beats are written for severity 1 and `context.beat` scales their amounts by `0.5 + 0.5 * s`. `context.side` is -1 or 1, fixed by the failure seed, and gives lateral moves a direction. A shake moves the camera and also turns the lens a few degrees, and it fades within a second. The offsets go on top of the solved chase pose and never feed back into it. The camera stays at least 0.85 m above the ground, and a beat never brings it closer to the car than 3.5 m. Crossing the finish line stops the chase, and a move in progress runs out there. A new drive starts without any. Reduced motion skips every offset.
 
 ## Failure lab
 

@@ -6,7 +6,7 @@ import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { chaseCamera, introOrbit } from '../src/game/chase.ts'
 import { createDrivingCar, capturePose } from '../src/game/vehicle.ts'
 import { bit } from '../src/game/failure.ts'
-import { audioLevels, boomLevels, drivingSound, misfireLevels, popLevels } from '../src/game/sound.ts'
+import { audioLevels, boomLevels, drivingSound, louderBang, misfireLevels, popLevels } from '../src/game/sound.ts'
 
 const gas = { throttle: true, brake: false, steer: 0 }
 
@@ -141,6 +141,38 @@ test('chase widens smoothly at speed, respects reduced motion and terrain cleara
   hill.start(0)
   hill.follow(car, 0, 0, 0, .1, false)
   assert.ok(camera.position.x >= -4 || camera.position.y >= 5.85)
+})
+
+test('bangs that start together keep the loudest of each part', () => {
+  const blast = { crack: 1.1, thump: .9, decay: .12, hold: .03 }, pop = { crack: .2, thump: .3, decay: .05 }
+  assert.deepEqual(louderBang(blast, pop), blast)
+  assert.deepEqual(louderBang(pop, blast), blast)
+  assert.deepEqual(louderBang({ crack: .9, thump: .8, decay: .1 }, { crack: .3, thump: 1, decay: .1 }), { crack: .9, thump: 1, decay: .1, hold: 0 })
+})
+
+test('a camera move ends alike at any frame rate, runs out over a still chase and is gone on a new start', () => {
+  const pose = (fps, follow) => {
+    const camera = new THREE.PerspectiveCamera(60), chase = chaseCamera(camera, () => 0)
+    chase.start(0)
+    const still = camera.position.clone()
+    for (let i = 0; i < 60; i++) chase.follow(new THREE.Vector3(), 0, 0, 0, 1 / 60, false)
+    still.copy(camera.position)
+    chase.direct({ push: 1, hold: .31, release: .5 })
+    follow(chase, fps)
+    return { camera, chase, still }
+  }
+  const run = seconds => (chase, fps) => {
+    for (let i = 0; i < seconds * fps; i++) chase.follow(new THREE.Vector3(), 0, 0, 0, 1 / fps, false)
+  }
+  assert.ok(pose(30, run(.5)).camera.position.distanceTo(pose(120, run(.5)).camera.position) < 1e-3)
+  const frozen = (chase, fps) => { for (let i = 0; i < 8 * fps; i++) chase.follow(new THREE.Vector3(), 0, 0, 0, 0, false, 1 / fps) }
+  const done = pose(60, frozen)
+  assert.ok(done.camera.position.distanceTo(done.still) < 1e-3)
+  const { camera, chase, still } = pose(60, run(.2))
+  assert.ok(camera.position.distanceTo(still) > .5)
+  chase.start(0)
+  for (let i = 0; i < 60; i++) chase.follow(new THREE.Vector3(), 0, 0, 0, 1 / 60, false)
+  assert.ok(camera.position.distanceTo(still) < 1e-3)
 })
 
 test('the camera keeps looking down the road when the car is thrown sideways, but not in a handbrake slide', () => {
