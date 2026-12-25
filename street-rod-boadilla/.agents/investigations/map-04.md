@@ -1,6 +1,6 @@
 # MAP-04 — Track 1 finish and return
 
-Open · Geometry check · Track 1 · 2026-12-25
+Confirmed · Return path check · Track 1 · 2026-12-25
 
 ## Reason
 
@@ -16,10 +16,14 @@ The [original preview](../notes/2026-12-23-editor-track-preview.md) extended the
 
 The saved selection has 157 street sections and a separate half-metre footway marker. The two connecting footway segments and that marker turned the driver off the street. The last street ends at (741.20, -249.98). Twenty paint polygons in the [surface data](../../public/map-details/corridors/nacedero-surfaces.json) lie within 6 m of it. The [track test](../../tests/track.test.mjs) checks the selected streets and paint on both sides of the line.
 
+The [return test](../../tests/game-home-drive.test.mjs) sampled the nominal drive every 10 ms against the mapped road, kerbs at each tyre and solid obstacles. The car crossed the bridge and start, stopped and reversed into the original pose. At an entry speed of 23 m/s it took about 30 s. An extreme off-axis entry can put the car on a verge before it rejoins.
+
 ## History
 
 2026-12-25 — Opened the geometry check.
 
+2026-12-25 - Confirmed the crossing, road clearance and parking pose with Node tests.
+
 ## Next step
 
-Sample the parking manoeuvre against the mapped road and obstacles.
+Recheck the sampled return if the crossing, kerbs or marked bay move.
