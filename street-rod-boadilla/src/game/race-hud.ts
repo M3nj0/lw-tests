@@ -8,14 +8,13 @@ export type RaceFrame = {
   remaining: number
   budget: number
   countdown?: number
-  falseStart: boolean
   checkpoint: number
   turn?: 'left' | 'right'
   offTrack?: boolean
 }
 
 export type RaceResult = {
-  outcome: 'finish' | 'wreck' | 'timeout'
+  outcome: 'finish' | 'wreck' | 'timeout' | 'falseStart' | 'engine'
   elapsed: number
   splits: readonly number[]
   topSpeed: number
@@ -185,7 +184,9 @@ function tallyResults(result: RaceResult, time: HTMLElement, splits: HTMLElement
   }
 }
 
-const resultTitles = { finish: 'FINISH', wreck: 'WRECKED', timeout: 'TIME UP' }
+const resultTitles = {
+  finish: 'FINISH', wreck: 'WRECKED', timeout: 'TIME UP', falseStart: 'FALSE START', engine: 'ENGINE BLOWN',
+}
 
 export function createRaceHud(root: HTMLElement, track: Track) {
   const hud = html('div', 'hud')
@@ -244,7 +245,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     report.setAttribute('aria-hidden', String(state !== 'results'))
   }
 
-  function showNotice(text: string, kind?: 'fault' | 'count' | 'go' | 'checkpoint' | 'outside') {
+  function showNotice(text: string, kind?: 'count' | 'go' | 'checkpoint' | 'outside') {
     if (text === noticeText) return
     noticeText = text
     if (kind) {
@@ -289,7 +290,6 @@ export function createRaceHud(root: HTMLElement, track: Track) {
         outline.mark(checkpoint)
       }
       if (frame.offTrack) showNotice('OFF TRACK', 'outside')
-      else if (frame.falseStart) showNotice('FALSE START', 'fault')
       else if (frame.countdown === 0) showNotice('GO', 'go')
       else if (frame.countdown !== undefined) showNotice(String(frame.countdown), 'count')
       else if (frame.elapsed < checkpointUntil) showNotice('CHECKPOINT', 'checkpoint')

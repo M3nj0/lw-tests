@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createTrack } from '../src/track.ts'
-import { createCourse, createDrive, stepDrive } from '../src/game/course.ts'
+import { blowEngine, createCourse, createDrive, stepDrive } from '../src/game/course.ts'
+import { bit } from '../src/game/failure.ts'
+import { comboBit } from '../src/game/combos.ts'
 import { prepareRace, raceControl, afterRace } from '../src/game/race-control.ts'
 
 const track = createTrack(JSON.parse(readFileSync('public/tracks/track-1-v1-draft.json', 'utf8')))
@@ -30,23 +32,59 @@ test('the first track puts four timed gates on the common road past the roundabo
   assert.deepEqual(track.checkpoints, [], 'training sessions keep their own gates')
 })
 
-test('the countdown follows the jacket, and only crossing early raises the warning', () => {
+test('only crossing before the jacket drops ends the race with a false start', () => {
   const { drive, race, cross } = staged()
   for (const [t, digit] of [[0, 3], [1, 2], [2, 1], [3, 0], [4, undefined]]) {
     drive.activeTime = t
     assert.equal(race.frame().countdown, digit)
-    assert.equal(race.frame().falseStart, false)
+    assert.equal(race.result, undefined)
   }
   cross(0, 2.99)
-  assert.equal(race.frame().falseStart, true)
+  assert.equal(race.result.outcome, 'falseStart')
   assert.ok(drive.speed > 0)
   assert.equal(race.frame().elapsed, 0)
   drive.activeTime = 5
-  assert.equal(race.frame().falseStart, false)
-  assert.equal(race.frame().elapsed, 2)
+  race.observe(7)
+  assert.equal(race.result.elapsed, 0)
+  const scene = afterRace(race.result.outcome)
+  assert.equal(scene.step(drive, 0), 'report')
+  assert.equal(scene.step(drive, 5.5), 'reset')
   const late = staged()
   late.cross(0, 2.999)
-  assert.equal(late.race.frame().falseStart, false)
+  assert.equal(late.race.result, undefined)
+})
+
+test('a blown engine freezes the last split, plays the explosion and returns to the menu', () => {
+  for (const mask of [bit.hollywood, bit.engineEject, bit.bonnetBlast, bit.tankBlast]) {
+    const { drive, race, cross } = staged()
+    cross(10, 7)
+    drive.activeTime = 8
+    blowEngine(drive, mask, .95)
+    race.observe(0)
+    assert.equal(race.result.outcome, 'engine')
+    assert.equal(race.result.elapsed, 5)
+    assert.equal(race.result.splits.length, 1)
+    const scene = afterRace(race.result.outcome)
+    assert.equal(scene.step(drive, 2.5), 'watch')
+    drive.failureAge = 3.1
+    assert.equal(scene.step(drive, .6), 'report')
+    assert.equal(scene.step(drive, 5.5), 'reset')
+  }
+})
+
+test('the engine report waits for a delayed blast, and drivable failures do not end a run', () => {
+  const { drive, race } = staged()
+  blowEngine(drive, bit.limp | bit.exhaustDrop, .3)
+  race.observe(0)
+  assert.equal(race.result, undefined)
+  drive.comboPlan = comboBit.falseAlarm
+  blowEngine(drive, bit.tankBlast, .9)
+  race.observe(0)
+  const scene = afterRace(race.result.outcome)
+  assert.equal(scene.step(drive, 3), 'watch')
+  drive.held = 0
+  drive.failureAge = 3
+  assert.equal(scene.step(drive, 2.3), 'report')
 })
 
 test('a gate before the deadline in the same tick replaces the budget and can only count once', () => {

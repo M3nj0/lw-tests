@@ -46,7 +46,9 @@ export function raceControl(drive: Drive, budgets: readonly number[]) {
       if (result) return
       distance += Math.abs(metres)
       topSpeed = Math.max(topSpeed, Math.abs(drive.finishSpeed ?? drive.speed))
+      if (drive.falseStartAt !== undefined) return end('falseStart', drive.falseStartAt)
       if (drive.wreck.crashes) return end('wreck', drive.activeTime)
+      if (drive.engineFailed) return end('engine', drive.activeTime)
       while (splits.length < drive.checkpointTimes.length) {
         const crossing = drive.checkpointTimes[splits.length]
         if (crossing > deadline + tolerance) return end('timeout', deadline)
@@ -64,7 +66,6 @@ export function raceControl(drive: Drive, budgets: readonly number[]) {
         point: drive.point, heading: drive.heading, elapsed,
         remaining: Math.max(0, deadline - signal - elapsed), budget: budgets[splits.length], checkpoint: splits.length,
         countdown: left > tolerance ? Math.ceil(left - tolerance) : elapsed < .85 ? 0 : undefined,
-        falseStart: drive.falseStartAt !== undefined && now < drive.falseStartAt + 1.65,
       }
     },
   }
@@ -72,15 +73,19 @@ export function raceControl(drive: Drive, budgets: readonly number[]) {
 
 // Simulation time slows during a crash. Give the player real seconds to read the report.
 export function afterRace(outcome: RaceResult['outcome']) {
-  let age = 0, shownAt = outcome === 'wreck' ? undefined : 0
+  const playOut = outcome === 'wreck' || outcome === 'engine'
+  let age = 0, shownAt = playOut ? undefined : 0
   return {
+    playOut,
+    quiet: outcome === 'timeout' || outcome === 'falseStart',
     step(drive: Drive, seconds: number) {
       age += seconds
       if (outcome === 'finish') {
         return drive.flight.flying && !drive.flight.asleep ? 'report' : 'home'
       }
       if (shownAt === undefined) {
-        if (age < 3 || age < 12 && (drive.wreck.live || drive.wreck.fuse > 0)) return 'watch'
+        const pendingFailure = outcome === 'engine' && (drive.held || drive.failureAge < 3)
+        if (age < 3 || age < 12 && (pendingFailure || drive.wreck.live || drive.wreck.fuse > 0)) return 'watch'
         shownAt = age
       }
       return age - shownAt < 5.5 ? 'report' : 'reset'

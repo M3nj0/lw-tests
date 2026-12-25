@@ -728,12 +728,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
 
     function finishDrive(seconds: number, shaking: number, real: number) {
-      const wrecked = race.result!.outcome === 'wreck'
-      // The race clock is frozen. Keep the impact, pilot, debris and camera on their own clocks.
+      // The race clock is frozen. The impact, engine failure, pilot and camera keep moving.
       for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) {
         const pose = capturePose(drive)
         labCoast?.()
-        if (wrecked) {
+        if (ending.playOut) {
           stepMotion(drive, nobody, tickSeconds)
           drive.activeTime += tickSeconds
           lastPose = pose
@@ -751,7 +750,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         }
       }
       const fraction = settling / tickSeconds
-      if (wrecked || drive.flight.flying) showCar(fraction)
+      if (ending.playOut || drive.flight.flying) showCar(fraction)
       renderDrive(seconds, shaking, real, fraction)
       const action = ending.step(drive, real)
       if (action === 'report') showReport()
@@ -885,8 +884,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           shifter.clear()
           hud.hidden = true
           raceHud.hide()
-          if (race.result.outcome !== 'wreck') showReport()
-          if (race.result.outcome === 'timeout') sound.quietRoad()
+          if (!ending.playOut) showReport()
+          if (ending.quiet) sound.quietRoad()
         } else driveHud()
       }
     }
@@ -907,7 +906,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (paused) {
         paused = false
         if (acceptsKeys() || phase === 'home' || phase === 'finish') playSounds()
-        if (phase === 'finish' && race.result?.outcome === 'timeout') sound.quietRoad()
+        if (phase === 'finish' && ending.quiet) sound.quietRoad()
         if (driving()) startDriving()
       }
       const now = performance.now()

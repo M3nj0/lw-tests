@@ -41,7 +41,7 @@ function mount(t) {
   const root = new Element('section')
   const hud = createRaceHud(root, track)
   const update = (changes = {}) => hud.update({
-    point: [0, 0], heading: 0, elapsed: 0, remaining: 20, budget: 20, falseStart: false, checkpoint: 0,
+    point: [0, 0], heading: 0, elapsed: 0, remaining: 20, budget: 20, checkpoint: 0,
     ...changes,
   })
   return { hud, view: root.children[0], update }
@@ -91,15 +91,13 @@ test('the live map keeps the car up while translating and rotating the course', 
   assert.equal(find(view, 'car'), marker)
 })
 
-test('false start takes priority over the count, then the race displays the clocks, checkpoint and turn', t => {
+test('the countdown leads into the clocks, checkpoint and turn', t => {
   const { view, update } = mount(t)
   const notice = find(view, 'notice'), turn = find(view, 'turn')
   update({ countdown: 3 })
   assert.equal(notice.textContent, '3')
-  update({ countdown: 2, falseStart: true })
-  assert.equal(notice.textContent, 'FALSE START')
-  update({ countdown: 1, falseStart: true })
-  assert.equal(notice.textContent, 'FALSE START')
+  update({ countdown: 2 })
+  assert.equal(notice.textContent, '2')
   update({ countdown: 1 })
   assert.equal(notice.textContent, '1')
   update({ countdown: 0 })
@@ -153,7 +151,8 @@ test('results show the outcome, cumulative splits and driving statistics until r
   const { hud, view, update } = mount(t)
   const result = { elapsed: 63.18, splits: [19.25, 42.375], topSpeed: 30, distance: 2160 }
   const title = find(view, 'result-title'), body = find(view, 'results')
-  for (const [outcome, label] of [['finish', 'FINISH'], ['wreck', 'WRECKED'], ['timeout', 'TIME UP']]) {
+  for (const [outcome, label] of [['finish', 'FINISH'], ['wreck', 'WRECKED'], ['timeout', 'TIME UP'],
+    ['falseStart', 'FALSE START'], ['engine', 'ENGINE BLOWN']]) {
     hud.results({ ...result, outcome })
     assert.equal(view.dataset.state, 'results')
     assert.equal(title.textContent, label)

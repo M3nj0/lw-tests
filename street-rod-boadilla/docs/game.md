@@ -39,7 +39,7 @@ Throttle can rev the engine without driving the wheels while in neutral or while
 
 The clutch and left mouse button move together, as do the accelerator and W. Both hints appear when the hatch leaves the bay. They stay until it is in position and you have pressed a key. Pressing a key on the way out counts.
 
-The countdown starts during the pullout. The last three seconds follow Pamela's jacket. Once the hatch reaches the grid you can engage first and go at any time. Crossing the start early flashes **FALSE START**. The clock still begins with the long beep.
+The countdown starts during the pullout. The last three seconds follow Pamela's jacket. Once the hatch reaches the grid you can engage first and go at any time. Crossing the line before the jacket drops ends the run with **FALSE START** and returns you to the menu after the results. A legal run starts on the long beep.
 
 Follow the white course outline at the top right. It turns around your car. A brief arrow warns of a major turn. A single left arrow on the approach to the roundabout indicates the exit. Either direction around the island counts. The frame rate stays above the map.
 
@@ -92,7 +92,7 @@ Some failures react to each other, and then you see something that neither does 
 
 Small touches change from one failure to the next: smoke from the bonnet or in another colour, a late flame, a line of oil, a few lost parts or a burst of sparks.
 
-After a failure, steer and brake while the car coasts, or return to the menu and select the track again.
+You can keep racing with a damaged engine while it still runs. When a failure stops it, the time and splits freeze. The engine sequence plays out before **ENGINE BLOWN** appears with the results and the game returns to the menu.
 
 ### Leaving the asphalt
 

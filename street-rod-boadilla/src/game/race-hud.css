@@ -229,7 +229,6 @@
 .srb-race-stamp[data-kind='count'],
 .srb-race-stamp[data-kind='go'] { font-size: clamp(3.65rem, 11vw, 8.1rem); }
 .srb-race-stamp[data-kind='go'] { --notice-accent: var(--race-accent); }
-.srb-race-stamp[data-kind='fault'] { --notice-accent: var(--race-warn); }
 .srb-race-notice:has([data-kind='outside']) { top: 26%; }
 .srb-race-stamp[data-kind='outside'] {
   --notice-accent: var(--race-warn);
@@ -280,12 +279,13 @@
   text-shadow: 0 .06em .14em #02101eab;
 }
 
-.srb-race-results:is([data-outcome='wreck'], [data-outcome='timeout']) { --result-accent: var(--race-warn); }
+.srb-race-results:not([data-outcome='finish']) { --result-accent: var(--race-warn); }
 
 .srb-race-result-header { margin-top: 5vh; }
 
 .srb-race-result-title {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   justify-content: center;
   gap: .28em;
@@ -307,6 +307,11 @@
 }
 
 .srb-race-result-title::after { transform: skew(-17deg) scaleX(-1); }
+
+.srb-race-results:is([data-outcome='falseStart'], [data-outcome='engine']) .srb-race-result-title {
+  font-size: min(8.7vw, 15vh);
+  min-height: min(10vw, 15vh);
+}
 
 .srb-race-result-time,
 .srb-race-result-value {
