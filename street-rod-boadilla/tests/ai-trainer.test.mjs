@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after } from 'node:test'
@@ -68,6 +68,20 @@ test('three generations learn without losing the best, and an interrupted run en
   assert.ok(Math.abs(model.training.score - Math.max(...lines('whole').map(({ champion }) => champion.score))) < 1e-9)
   await assert.rejects(train({ ...small, folder: join(root, 'whole') }), /already/)
   await assert.rejects(train({ folder: join(root, 'none'), resume: true }), /resume/)
+})
+
+test('a run names its gear unless told otherwise, and a resumed one keeps its policy', async () => {
+  const state = run => JSON.parse(file(run, 'state.json')), kind = run => [state(run).config.policy, state(run).layers.at(-1), decodeModel(file(run, 'best.json').toString()).config.policy]
+  assert.deepEqual(kind('whole'), ['gear-target', 5, 'gear-target'])
+  const folder = join(root, 'votes')
+  await train({ ...small, population: 8, folder, generations: 1, policy: 'shift-events' })
+  assert.deepEqual(kind('votes'), ['shift-events', 7, 'shift-events'])
+  // A run from before there was a choice names no policy.
+  const { config: { policy, gearMargin, ...config }, ...rest } = state('votes')
+  writeFileSync(join(folder, 'state.json'), JSON.stringify({ ...rest, config }))
+  await train({ folder, resume: true, workers: 2, generations: 2 })
+  assert.deepEqual(kind('votes'), ['shift-events', 7, 'shift-events'])
+  await assert.rejects(train({ ...small, folder: join(root, 'other'), policy: 'other' }), /policy/)
 })
 
 test('a run cannot leave its folder', () => {

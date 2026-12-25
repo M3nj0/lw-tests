@@ -16,7 +16,8 @@ npm run ai:watch -- --run night-1
 | `--generations` | 500 | Where to stop, counted from the start of the run. |
 | `--workers` | one for each core | Threads. Their number does not change the result. |
 | `--seed` | 1 | Every random number of the run comes from it. |
-| `--resume` | off | Go on with an existing run, with its population, seed and settings. |
+| `--policy` | `gear-target` | How the network asks for a gear, or `shift-events`. See [the gears](#the-gears). |
+| `--resume` | off | Go on with an existing run, with its population, seed, policy and settings. |
 
 Ctrl+C stops after the current generation. A run that was interrupted at any moment and then resumed gives the same result as a whole one. `ai:watch` prints the last 20 generations, or as many as `--lines` says. An asterisk marks a new best driver.
 
@@ -32,13 +33,24 @@ The code that a browser could run is in `src/game/ai/`. The commands and everyth
 | [session.ts](../../src/game/ai/session.ts) | One drive. Its `step` takes a frame of the [replay format](drive-replays.md#one-simulation-boundary) and does to the simulation what a tick of the client does. |
 | [route.ts](../../src/game/ai/route.ts) | The centreline in metres for both branches of the roundabout, 2,301 and 2,331 m, with the width of the road. |
 | [observation.ts](../../src/game/ai/observation.ts) | The 22 numbers that the driver sees, version `obs-v1`. |
-| [policy.ts](../../src/game/ai/policy.ts) | The network, 22-16-12-7 with 663 weights, and how its outputs become a frame. |
+| [policy.ts](../../src/game/ai/policy.ts) | The network, 22-16-12-5 with 637 weights, and how its outputs become a frame. |
 | [config.ts](../../src/game/ai/config.ts) | Every other number: thresholds, score and rules. A copy goes into each model file. |
 | [score.ts](../../src/game/ai/score.ts), [episode.ts](../../src/game/ai/episode.ts) | What a drive is worth, when it ends, and the loop around it. |
 | [lap.ts](../../src/game/ai/lap.ts), [model.ts](../../src/game/ai/model.ts) | The two files that a run leaves. |
 | [trainer.mjs](../../tools/ai/trainer.mjs), [evolution.mjs](../../tools/ai/evolution.mjs), [pool.mjs](../../tools/ai/pool.mjs) | The run, the breeding and the threads. |
 
 The driver sees its speed ahead and sideways, its turn rate, the revs, the gear, the engine damage, whether it touches the ground, its distance from the centreline, the angle to the road, the bends up to 150 m ahead and the room on both sides up to 30 m ahead. It does not see obstacles. It decides 30 times a second and holds the frame in between. It shifts one gear at a time, at most every 0.35 s, and never selects reverse or presses the clutch.
+
+### The gears
+
+| Policy | Outputs for the gearbox | Meaning |
+| --- | --- | --- |
+| `gear-target` | 1 | The gear it wants, `round(3 + 2g)` for an output g of -1 to 1. |
+| `shift-events` | 3 | A vote each for shifting down, holding the gear and shifting up. The network is 22-16-12-7 with 663 weights. |
+
+With `gear-target` the wanted gear changes only when g is more than 0.1 beyond the boundary between two gears, so that it does not flutter there. While the wanted gear differs from the current one, the driver shifts one step towards it whenever the 0.35 s have passed. From neutral it goes to first.
+
+The policy is part of the config in the model file and in the state of a run. A file whose network has the outputs of the other policy is refused. A file that names no policy is from before there was a choice, and counts as `shift-events`.
 
 The clock is the one of a drive without a start signal: it starts at the start crossing. The game starts it with the signal at 3 s.
 
@@ -91,6 +103,8 @@ On the bridge the client measures the drawn asphalt, while the headless world ad
 
 ## The first runs
 
+All runs in this section used `shift-events`.
+
 Three short runs of 128 drivers and 40 generations proved the trainer on 2026-12-25, with node 22.24 on 4 cores. Each took about a minute and a half, at 107,000 to 133,000 ticks a second and core, about 1,000 times real time.
 
 | Seed | Furthest metre at generation 0, 5, 10, 20 | First finish | Best time | Best driver on 24 fresh seeds |
@@ -100,3 +114,5 @@ Three short runs of 128 drivers and 40 generations proved the trainer on 2026-12
 | 3 | 62, 403, 882, 2301 | generation 22 | 106.8 s | finishes 16 |
 
 These drivers are no final result. They hold fifth gear for nine tenths of the way, never pull the handbrake and strike a wall or a young tree on every lap. These runs tested each champion on three other seeds only. That was too few: the best driver of the first run finished on all three and on less than half of 24 others. The trainer now uses 16.
+
+The first long run had 256 drivers and 600 generations with seed 1. Its champion finishes on all 16 seeds, in 72.2 s on average. It shifts up to fifth in the first 5 m, never changes gear again and never pulls the handbrake. With `shift-events` the network has to time every single shift, which is hard to evolve. That is why `gear-target` exists and is the default.

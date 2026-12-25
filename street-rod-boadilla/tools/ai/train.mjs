@@ -1,4 +1,4 @@
-// npm run ai:train -- --run <name> [--population 256] [--generations 500] [--workers N] [--seed 1] [--resume]
+// npm run ai:train -- --run <name> [--population 256] [--generations 500] [--workers N] [--seed 1] [--policy gear-target|shift-events] [--resume]
 import { execFileSync } from 'node:child_process'
 import { availableParallelism } from 'node:os'
 import { train } from './trainer.mjs'
@@ -13,8 +13,8 @@ function commit() {
 }
 
 try {
-  const options = readOptions(['run', 'population', 'generations', 'workers', 'seed'], ['resume']), folder = folderOf(options.run)
-  if (options.resume && (options.population || options.seed)) throw new Error('A resumed run keeps its population and its seed')
+  const options = readOptions(['run', 'population', 'generations', 'workers', 'seed', 'policy'], ['resume']), folder = folderOf(options.run)
+  if (options.resume && (options.population || options.seed || options.policy)) throw new Error('A resumed run keeps its population, its seed and its policy')
   let stopping = false
   process.on('SIGINT', () => {
     if (stopping) process.exit(130)
@@ -22,7 +22,7 @@ try {
     console.log('Stopping after this generation. Press Ctrl+C again to stop now.')
   })
   const { ticks, busySeconds, wallSeconds, generation, record } = await train({
-    folder, resume: options.resume, simulation: commit(), stopped: () => stopping, report: line => console.log(describe(line)),
+    folder, resume: options.resume, policy: options.policy, simulation: commit(), stopped: () => stopping, report: line => console.log(describe(line)),
     population: numberFrom(options.population, 'population', 256), generations: numberFrom(options.generations, 'generations', 500),
     workers: numberFrom(options.workers, 'workers', availableParallelism()), seed: numberFrom(options.seed, 'seed', 1),
   })

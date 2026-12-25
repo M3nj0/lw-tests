@@ -1,7 +1,7 @@
 // The file of a trained driver.
 import type { DriverConfig } from './config.ts'
 import { observationSize, observationVersion } from './observation.ts'
-import { genomeSize, outputs } from './policy.ts'
+import { genomeSize, isPolicyName, outputs } from './policy.ts'
 
 export type Training = {
   generation: number
@@ -17,16 +17,20 @@ function check(sound: unknown, what: string): asserts sound {
 }
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
+// Files from before there was a choice name no policy.
+export const withPolicy = (config: object) => ({ policy: 'shift-events', ...config })
+
 function validate(data: unknown) {
   check(isObject(data), 'not an object')
   const { schema, observation, layers, config, weights, training } = data
   check(schema === 1, `schema ${schema}`)
   check(observation === observationVersion, `observation ${observation}`)
   check(Array.isArray(layers) && layers.length > 1 && layers.every(size => Number.isInteger(size) && size > 0), 'layers')
-  check(layers[0] === observationSize && layers[layers.length - 1] === outputs, `layers ${layers.join('-')}`)
+  check(isObject(config) && isPolicyName(config.policy), `policy ${isObject(config) ? config.policy : config}`)
+  check(layers[0] === observationSize && layers[layers.length - 1] === outputs[config.policy], `layers ${layers.join('-')} for ${config.policy}`)
   check(Array.isArray(weights) && weights.length === genomeSize(layers) && weights.every(Number.isFinite), 'weights')
-  check(isObject(config) && ['decisionTicks', 'steer', 'throttle', 'brake', 'handbrake', 'shiftCooldown'].every(key => Number.isFinite(config[key])) &&
-    isObject(config.gears) && Number.isInteger(config.gears.lowest) && Number.isInteger(config.gears.highest) &&
+  check(['decisionTicks', 'steer', 'throttle', 'brake', 'handbrake', 'shiftCooldown'].every(key => Number.isFinite(config[key])) &&
+    (config.policy !== 'gear-target' || Number.isFinite(config.gearMargin)) && isObject(config.gears) && Number.isInteger(config.gears.lowest) && Number.isInteger(config.gears.highest) &&
     Number.isInteger(config.decisionTicks) && Number(config.decisionTicks) > 0, 'config')
   check(isObject(training) && Number.isInteger(training.generation) && Number.isFinite(training.score) && (training.time === null || Number.isFinite(training.time)) &&
     Array.isArray(training.seeds) && training.seeds.every(Number.isFinite) && typeof training.simulation === 'string', 'training')
@@ -38,6 +42,7 @@ export function encodeModel(model: Omit<Model, 'schema' | 'observation'>) {
 }
 
 export function decodeModel(text: string): Model {
-  const data = validate(JSON.parse(text))
+  const file: unknown = JSON.parse(text)
+  const data = validate(isObject(file) && isObject(file.config) ? { ...file, config: withPolicy(file.config) } : file)
   return { ...data, weights: Float32Array.from(data.weights) }
 }

@@ -3,8 +3,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import { join } from 'node:path'
 import { driverConfig } from '../../src/game/ai/config.ts'
 import { recordLap } from '../../src/game/ai/lap.ts'
-import { decodeModel, encodeModel } from '../../src/game/ai/model.ts'
-import { createPolicy, genomeSize, layersOf } from '../../src/game/ai/policy.ts'
+import { decodeModel, encodeModel, withPolicy } from '../../src/game/ai/model.ts'
+import { createPolicy, genomeSize, isPolicyName, layersOf } from '../../src/game/ai/policy.ts'
 import { createRoute } from '../../src/game/ai/route.ts'
 import { driveSeed, firstGeneration, nextGeneration } from './evolution.mjs'
 import { loadWorld } from './node-world.mjs'
@@ -52,19 +52,20 @@ function resumeRun(folder) {
   const lines = readProgress(folder).filter(({ generation }) => generation < saved.generation)
   replaceFile(join(folder, 'progress.jsonl'), lines.map(line => JSON.stringify(line) + '\n').join(''))
   const best = join(folder, 'best.json')
-  return { ...state, population: saved, record: existsSync(best) ? decodeModel(readFileSync(best, 'utf8')).training.score : -Infinity }
+  return { ...state, config: withPolicy(state.config), population: saved, record: existsSync(best) ? decodeModel(readFileSync(best, 'utf8')).training.score : -Infinity }
 }
 
 // `generations` counts from the start of the run, also after a resume. `seedOf` gives every generation its seed for the drives.
-export async function train({ folder, population = 256, generations = 500, workers = 1, seed = 1, resume = false, simulation = 'unknown', seedOf = driveSeed, report = () => {}, stopped = () => false }) {
+export async function train({ folder, population = 256, generations = 500, workers = 1, seed = 1, policy = driverConfig.policy, resume = false, simulation = 'unknown', seedOf = driveSeed, report = () => {}, stopped = () => false }) {
   let run
   if (resume) run = resumeRun(folder)
   else {
     if (existsSync(join(folder, 'state.json'))) throw new Error(`${folder} already holds a run. Resume it or pick another name.`)
     if (!(population >= 8)) throw new Error('A population needs 8 drivers or more')
+    if (!isPolicyName(policy)) throw new Error(`There is no policy ${policy}`)
     mkdirSync(folder, { recursive: true })
-    const layers = layersOf(driverConfig)
-    run = { schema: 1, seed, simulation, layers, config: driverConfig, population: { generation: 0, ...firstGeneration(population, genomeSize(layers), seed) }, record: -Infinity }
+    const config = { ...driverConfig, policy }, layers = layersOf(config)
+    run = { schema: 1, seed, simulation, layers, config, population: { generation: 0, ...firstGeneration(population, genomeSize(layers), seed) }, record: -Infinity }
     writeFileSync(join(folder, 'progress.jsonl'), '')
   }
   const { layers, config } = run, world = await loadWorld(), route = createRoute(world.track, world.terrain)

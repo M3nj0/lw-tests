@@ -10,4 +10,6 @@ The [world](../../tests/ai-world.test.mjs), [driver](../../tests/ai-driver.test.
 
 Once the collision work was finished, its changes to the client were compared with the headless world. They had added no obstacle at load time, so the world and its 6,275 obstacles stayed the same. The champion now drives 16 other seeds instead of three, and the trainer suite also accepts the folder separators of Windows.
 
-The result of the real training, one surface for the bridge in both worlds, the playback of a lap in the game and the comparison with the player remained open. So did the maintainer's review.
+The first real training had 256 drivers and 600 generations. Its champion finished on 16 of 16 seeds in 72.2 s, but it shifted up to fifth in the first 5 m and stayed there. The maintainer wanted a driver that uses the gears. The three votes for shifting down, holding and shifting up made the network time every single shift, so a second policy, `gear-target`, let one output name the wanted gear instead. It became the default for new runs. The first policy stayed available as `shift-events`, and its model files still load. The score did not change. The driver and trainer suites cover the choice of gear, its margin, the single steps, both kinds of model file and the resume of an older run.
+
+Whether `gear-target` makes the driver use its gears, one surface for the bridge in both worlds, the playback of a lap in the game and the comparison with the player remained open. So did the maintainer's review.

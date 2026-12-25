@@ -3,14 +3,15 @@ import test from 'node:test'
 import { driverConfig } from '../src/game/ai/config.ts'
 import { decodeModel, encodeModel } from '../src/game/ai/model.ts'
 import { observationNames, observationSize, observe } from '../src/game/ai/observation.ts'
-import { createNetwork, createPolicy, genomeSize, layersOf, outputs } from '../src/game/ai/policy.ts'
+import { createGearTarget, createNetwork, createPolicy, genomeSize, layersOf, outputs } from '../src/game/ai/policy.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { createSession, idleFrame } from '../src/game/ai/session.ts'
 import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { loadWorld } from '../tools/ai/node-world.mjs'
 
 const world = await loadWorld(), route = createRoute(world.track, world.terrain)
-const byHand = Float32Array.from({ length: genomeSize(layersOf()) }, (_, i) => Math.sin(i * 12.9898) / 2)
+const shiftEvents = { ...driverConfig, policy: 'shift-events' }
+const weightsFor = config => Float32Array.from({ length: genomeSize(layersOf(config)) }, (_, i) => Math.sin(i * 12.9898) / 2)
 
 test('the route has one length for each side of the roundabout', () => {
   assert.deepEqual(route.branches.map(({ length }) => Math.round(length)), [2301, 2331])
@@ -59,43 +60,86 @@ test('the network adds up its inputs and its biases', () => {
   assert.throws(() => createNetwork([2, 1], [1]), /weights/)
 })
 
-test('the driver shifts one gear at a time, waits in between and never selects reverse', () => {
-  const layers = layersOf(), biasOf = output => genomeSize(layers) - outputs * (layers.at(-2) + 1) + (output + 1) * (layers.at(-2) + 1) - 1
-  const seen = new Float32Array(observationSize), always = output => {
-    const genome = new Float32Array(genomeSize(layers))
-    genome[biasOf(output)] = 1
-    return createPolicy(genome)
-  }
-  const up = always(6), asked = []
-  let gear = 0
-  for (let i = 0; i < 80; i++) {
-    const { shift } = up(seen, gear)
+// A driver whose outputs are always the same, whatever it sees: one of them has this value and the others are 0.
+const seen = new Float32Array(observationSize)
+function always(config, output, value) {
+  const layers = layersOf(config), genome = new Float32Array(genomeSize(layers)), width = layers.at(-2) + 1
+  genome[genome.length - (outputs[config.policy] - output) * width + width - 1] = Math.atanh(value)
+  return createPolicy(genome, config)
+}
+// The shifts that it asks for, when the car does each of them.
+function shiftsOf(policy, gear, decisions = 80) {
+  const asked = []
+  for (let i = 0; i < decisions; i++) {
+    const { shift } = policy(seen, gear)
     if (shift === undefined) continue
     asked.push([i, shift])
     gear = shift
   }
-  assert.deepEqual(asked.map(([, shift]) => shift), [1, 2, 3, 4, 5])
-  assert.ok(asked.every(([i], k) => !k || (i - asked[k - 1][0]) * driverConfig.decisionTicks / 120 >= driverConfig.shiftCooldown - 1e-6))
-  const down = always(4)
+  assert.ok(asked.every(([i], k) => !k || (i - asked[k - 1][0]) * driverConfig.decisionTicks / 120 >= driverConfig.shiftCooldown - 1e-6), 'waits in between')
+  return asked.map(([, shift]) => shift)
+}
+
+test('a driver that votes shifts one gear at a time, waits in between and never selects reverse', () => {
+  assert.deepEqual(shiftsOf(always(shiftEvents, 6, .7), 0), [1, 2, 3, 4, 5])
+  const down = always(shiftEvents, 4, .7)
   assert.equal(down(seen, 0).shift, undefined)
   assert.equal(down(seen, 1).shift, undefined)
   assert.equal(down(seen, 3).shift, 2)
-  assert.deepEqual(always(0)(seen, 1), { ...idleFrame, steer: 1 })
+  assert.deepEqual(always(shiftEvents, 0, .7)(seen, 1), { ...idleFrame, steer: 1 })
 })
 
-test('a driver survives its model file, and a broken file is refused', () => {
+test('the gear output covers the five gears', () => {
+  const gears = [[-1, 1], [-.76, 1], [-.74, 2], [-.26, 2], [-.24, 3], [0, 3], [.24, 3], [.26, 4], [.74, 4], [.76, 5], [1, 5]]
+  for (const [output, gear] of gears) assert.equal(createGearTarget()(output), gear, `${output}`)
+})
+
+test('the wanted gear changes only well beyond the boundary of two gears', () => {
+  const target = createGearTarget(), want = outputs => outputs.map(output => target(output))
+  // The boundary of third and fourth is .25, and the margin .1.
+  assert.deepEqual(want([0, .26, .34, .36, .24, .16, .14]), [3, 3, 3, 4, 4, 4, 3])
+  // A jump across several gears needs the margin at the last one too.
+  assert.deepEqual(want([1, -.84, -.86, .84, .86]), [5, 2, 1, 4, 5])
+})
+
+test('a driver that names a gear goes there one step at a time, and never to reverse', () => {
+  assert.deepEqual(shiftsOf(always(driverConfig, 4, .99), 0), [1, 2, 3, 4, 5])
+  assert.deepEqual(shiftsOf(always(driverConfig, 4, -.99), 5), [4, 3, 2, 1])
+  assert.deepEqual(shiftsOf(always(driverConfig, 4, .5), 2), [3, 4])
+  for (const wanted of [-.99, 0, .99]) assert.equal(always(driverConfig, 4, wanted)(seen, 0).shift, 1, 'from neutral to first')
+  assert.deepEqual(always(driverConfig, 0, .7)(seen, 3), { ...idleFrame, steer: 1 })
+})
+
+test('a network with the outputs of the other policy is refused', () => {
+  assert.deepEqual([driverConfig, shiftEvents].map(config => layersOf(config).join('-')), ['22-16-12-5', '22-16-12-7'])
+  assert.throws(() => createPolicy(weightsFor(shiftEvents), driverConfig, layersOf(shiftEvents)), /5 outputs/)
+})
+
+for (const config of [driverConfig, shiftEvents]) test(`a ${config.policy} driver survives its model file, and a broken file is refused`, () => {
+  const byHand = weightsFor(config), layers = layersOf(config)
   const training = { generation: 3, score: 12.5, time: null, seeds: [1, 2], simulation: '86baa5d' }
-  const text = encodeModel({ layers: layersOf(), config: driverConfig, weights: byHand, training }), model = decodeModel(text)
+  const text = encodeModel({ layers, config, weights: byHand, training }), model = decodeModel(text)
   assert.deepEqual(model.weights, byHand)
   assert.deepEqual(model.training, training)
-  assert.deepEqual(model.config, driverConfig)
+  assert.deepEqual(model.config, config)
   const broken = change => () => decodeModel(JSON.stringify({ ...JSON.parse(text), ...change }))
   assert.throws(broken({ weights: [1, 2] }), /weights/)
   assert.throws(broken({ weights: JSON.parse(text).weights.map((w, i) => i ? w : null) }), /weights/)
   assert.throws(broken({ observation: 'obs-v0' }), /observation/)
   assert.throws(broken({ schema: 2 }), /schema/)
   assert.throws(broken({ layers: [3, 7] }), /layers/)
-  assert.throws(() => encodeModel({ layers: layersOf(), config: driverConfig, weights: byHand.map(() => NaN), training }), /weights/)
+  assert.throws(broken({ config: config === driverConfig ? shiftEvents : driverConfig }), /layers/)
+  assert.throws(broken({ config: { ...config, policy: 'other' } }), /policy/)
+  assert.throws(() => encodeModel({ layers, config, weights: byHand.map(() => NaN), training }), /weights/)
+})
+
+test('a model file from before there was a choice of policy votes for its shifts', () => {
+  const { policy, gearMargin, ...config } = shiftEvents, training = { generation: 3, score: 12.5, time: null, seeds: [1], simulation: '86baa5d' }
+  const file = JSON.parse(encodeModel({ layers: layersOf(shiftEvents), config: shiftEvents, weights: weightsFor(shiftEvents), training }))
+  const model = decodeModel(JSON.stringify({ ...file, config }))
+  assert.equal(model.config.policy, 'shift-events')
+  assert.deepEqual(model.weights, weightsFor(shiftEvents))
+  assert.throws(() => decodeModel(JSON.stringify({ ...file, config, layers: layersOf(driverConfig) })), /layers/)
 })
 
 // Full throttle through the gears with some steering, until it has hit a few things.
