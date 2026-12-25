@@ -17,9 +17,11 @@ npm run ai:watch -- --run night-1
 | `--workers` | one for each core | Threads. Their number does not change the result. |
 | `--seed` | 1 | Every random number of the run comes from it. |
 | `--policy` | `gear-target` | How the network asks for a gear, or `shift-events`. See [the gears](#the-gears). |
+| `--score` | `score-v2` | How dear it is to leave the road, or `score-v1`. See [the score](#the-score). |
 | `--episodes` | `lap` | `robust` adds [other drives](#robust-episodes) to the plain lap. |
-| `--from` | none | A model file. The first drivers are four copies of it and mutations of it, instead of random ones. The run takes its policy and settings. |
-| `--resume` | off | Go on with an existing run, with its population, seed, policy, episodes and settings. |
+| `--mix` | `1,1,1` | With robust episodes, how many standing starts, rolling starts and scares each driver has. |
+| `--from` | none | A model file. The first drivers are four copies of it and mutations of it, instead of random ones. The run takes its policy and settings, but not the version of its score. |
+| `--resume` | off | Go on with an existing run, with its population, seed, policy, score, episodes and settings. |
 
 Ctrl+C stops after the current generation. A run that was interrupted at any moment and then resumed gives the same result as a whole one. `ai:watch` prints the last 20 generations, or as many as `--lines` says. An asterisk marks a new best driver.
 
@@ -61,12 +63,19 @@ The clock is the one of a drive without a start signal: it starts at the start c
 
 ```
 progress = metres along the route at the furthest point
-centre   = mean over the travelled metres of min(1, |offset| / half width)²
+centre   = mean over the travelled metres of min(m, |offset| / half width)²      m = 3, or 1 with score-v1
 score    = progress × (1 − 0.35 × centre)
 finished:  score += 1000 + 40 × (150 − seconds)
 ```
 
-Crashes cost what they cost in the game and nothing else. A finish within 150 s beats every car that does not finish. On the same line that holds up to 175 s. A finish later than that is worth less than stopping just before it.
+| Version | m | A metre at the edge | 1.5 half widths off the centre | 3 half widths or more |
+| --- | --- | --- | --- | --- |
+| `score-v1` | 1 | 0.35 points | 0.35 | 0.35 |
+| `score-v2` | 3 | 0.35 points | 0.79 | 3.15 |
+
+With `score-v1` a car that had left the road lost nothing more by going further out, so [cutting the last bend](#the-end-of-the-lap) was cheap. New runs use `score-v2`. The version is part of the config in the model file and in the state of a run. A file that names none is from before there was a choice, and counts as `score-v1`. Scores of the two versions do not compare. `ai:robust` scores a model with its own version and names it, so compare two models by their finishes, times and metres off the road.
+
+Crashes cost what they cost in the game and nothing else. With `score-v1` a finish within 150 s beats every car that does not finish. On the same line that holds up to 175 s. A finish later than that is worth less than stopping just before it. With `score-v2` the same holds for a car that stays on the road. If `centre` is above 2.86, which takes an average of 1.7 half widths off the centreline, further progress lowers the score.
 
 | Ending | When |
 | --- | --- |
@@ -87,7 +96,7 @@ All drivers of a generation drive with the same seed, and each generation has an
 
 ### Robust episodes
 
-With `--episodes robust` every driver of a generation drives the plain lap and three more drives, one of [each kind](#off-its-line). They are drawn anew for each generation and are the same for all its drivers. A driver is worth the score of its lap plus the mean score of the other three. Those are on the scale of a whole route, so a second on the lap counts as much as before.
+With `--episodes robust` every driver of a generation drives the plain lap and three more drives, one of [each kind](#off-its-line). `--mix 1,1,3` makes that one standing start, one rolling start and three scares, and the state and the model name the mix. They are drawn anew for each generation and are the same for all its drivers. A driver is worth the score of its lap plus the mean score of the others. Those are on the scale of a whole route, so a second on the lap counts as much as before.
 
 The best driver of the generation then drives the plain lap and all 96 drives of suite 1, and is worth the same sum. It becomes the best of the run only if that beats the earlier ones. Its scores are about twice those of a run on laps, so the two do not compare. Because suite 1 chooses the best of the run, judge that driver with another suite, such as `npm run ai:robust -- --model <file> --suite 2`.
 
@@ -97,8 +106,8 @@ The mutations of a `--from` model start at sizes between 0.01 and 0.15, spread e
 
 | File | Content |
 | --- | --- |
-| `progress.jsonl` | A line for each generation: scores, furthest metre, finishers, best time, endings, the champion on the other seeds, ticks per second and core, seconds. After robust episodes the finishers and the endings are those of the plain lap, `others` counts the finishers of the three other drives, and the champion has its lap time and its finishes of each kind in the suite. |
-| `best.json` | The model: `schema`, `observation`, `layers`, `config`, `weights` and `training`. In `training` the score and the time are the means of the 16 other seeds, and the time is null if one of them did not finish. After robust episodes it says so, and holds the score of the lap and the suite, the time of the lap and the seeds of all 97 drives. |
+| `progress.jsonl` | A line for each generation: scores, furthest metre, finishers, best time, endings, the champion on the other seeds, ticks per second and core, seconds. After robust episodes the finishers and the endings are those of the plain lap, `others` counts the finished drives of each other kind, and the champion has its lap time and its finishes of each kind in the suite. |
+| `best.json` | The model: `schema`, `observation`, `layers`, `config`, `weights` and `training`. In `training` the score and the time are the means of the 16 other seeds, and the time is null if one of them did not finish. After robust episodes it names the mix, and holds the score of the lap and the suite, the time of the lap and the seeds of all 97 drives. |
 | `best-lap.json` | The reference lap of the same driver on the seed of its generation. |
 | `population.bin`, `state.json` | What `--resume` needs. |
 
@@ -144,6 +153,20 @@ Both tracked models, on 2026-12-25 with suite 2, which chose neither of them:
 
 The robust one copes with other starts, but still loses most laps in which the controls are taken away three times. With suite 1, which chose it, it finishes 17 of those 32. That number flatters it.
 
+### How many scares can be survived
+
+This bounds what training on scares can reach. On 2026-12-25 a scratch script took the 32 scare laps of suite 2, of which `track-1-robust.json` finishes 7. In each of the other 25 it gave the wheel to 512 other drivers in turn: the last generation of `robust-1` and 256 mutations of the model. A car counted as lost when none of them got it 100 m further or to the finish.
+
+| Question | Laps |
+| --- | --- |
+| Lost 1 s after the last scare that it met | 19 of 32: 2 drives had already ended, 17 were beyond the 512 drivers |
+| Lost at the moment that scare ended | 12 of 32 |
+| Finished from the start by at least one of the 512 drivers | 31 of 32 |
+
+So by reacting better after the scare alone, the robust driver could save at most 13 of its 25 lost laps, as far as these drivers show, and a saved car can still fail later. The rest has to be won before the scare, by coming to it with another speed or line. The 31 is not what one driver can do, because each lap had 512 tries. Both lost counts are upper limits, because a better driver might save a car that these could not.
+
+The distance from the road does not tell a lost car: some that were 9 to 13 m beyond the edge 1 s after a scare still finished.
+
 The model `track-1.json`, on 2026-12-25 with suite 1:
 
 | Kind | Finished | Median time | Endings of the rest | Mean metres off the road in the last 60 m |
@@ -160,7 +183,7 @@ Of the 61 drives that failed, 23 came to the end of the route and passed beside 
 
 The route turns 83° to the right about 15 m before the finish. The finish counts up to 5.5 m to each side of its middle. The model `track-1.json` cuts the inside of that bend over the pavement at 110 km/h and crosses the line 4.6 m from the middle. With a slightly different approach it passes beyond the 5.5 m, misses the finish and stalls.
 
-It does not lack any sight of the road. It sees the bend from 150 m on, and past the end of the route `headingAt`, `leftAt` and `rightAt` go on with their last values, which is a straight road. The score makes the cut worth it: at the edge of the road and beyond, a metre costs 0.35 points, so the last 40 m cost 10.5 points, as much as 0.26 s. On the plain lap nothing ever punished the small margin. [Robust episodes](#robust-episodes) do, because a missed finish costs thousands of points.
+It does not lack any sight of the road. It sees the bend from 150 m on, and past the end of the route `headingAt`, `leftAt` and `rightAt` go on with their last values, which is a straight road. The score makes the cut worth it: at the edge of the road and beyond, a metre costs 0.35 points, so the last 40 m cost 10.5 points, as much as 0.26 s. That was `score-v1`, which both tracked models learned with. On the plain lap nothing ever punished the small margin. [Robust episodes](#robust-episodes) do, because a missed finish costs thousands of points.
 
 They moved the place where the car crosses the line, not the cut itself. The robust model crosses 2.0 m from the middle, which leaves it 3.5 m to spare instead of 0.9 m. It still runs up to 4.44 m off the road in the last 60 m.
 

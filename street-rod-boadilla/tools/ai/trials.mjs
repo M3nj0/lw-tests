@@ -43,8 +43,12 @@ export function drawSuite(route, number = 1) {
   })
 }
 
-// What every driver of a generation has to cope with besides the plain lap: one drive of each kind, new ones for each generation.
-export const drawGeneration = (route, seed, generation) => kinds.map((kind, k) => drawTrial(createRandom(seed, generation, 2000 + k), route, kind))
+export const oneOfEach = Object.freeze({ standing: 1, rolling: 1, scare: 1 })
+export const isMix = mix => Object.keys(mix).join() === kinds.join() && Object.values(mix).every(count => Number.isInteger(count) && count >= 0) && Object.values(mix).some(Boolean)
+
+// What every driver of a generation has to cope with besides the plain lap: so many drives of each kind, new ones for each generation.
+export const drawGeneration = (route, seed, generation, mix = oneOfEach) => kinds.flatMap((kind, k) =>
+  Array.from({ length: mix[kind] }, (_, i) => drawTrial(createRandom(seed, generation, 2000 + k + kinds.length * i), route, kind)))
 
 // How far beyond the edge of the road the car is over the last metres. Undefined for a car that never got there.
 export function watchFinish(route) {

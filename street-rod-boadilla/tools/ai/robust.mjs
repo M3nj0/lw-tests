@@ -26,7 +26,7 @@ try {
     const out = Object.entries(endings).sort((a, b) => b[1] - a[1]).map(([ending, count]) => `${ending} ${count}`).join(', ')
     console.log(`${kind.padEnd(9)} finished ${finished} of ${drives}, median ${show(time, 's')}, on average ${show(offRoad, 'm')} off the road in the last 60 m  (${out})`)
   }
-  console.log(`mean score ${score.toFixed(1)}, on the scale of a whole route`)
+  console.log(`mean score ${score.toFixed(1)}, on the scale of a whole route, by ${config.score.version}`)
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1

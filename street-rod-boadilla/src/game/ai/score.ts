@@ -1,16 +1,20 @@
 // What a drive is worth, and when a car is out. It only watches the drive.
 import { tickSeconds } from '../clock.ts'
 import type { Drive } from '../course.ts'
-import { driverConfig, type DriverConfig } from './config.ts'
+import { driverConfig, type DriverConfig, type ScoreVersion } from './config.ts'
 import type { Place, Route } from './route.ts'
 
 export const endings = ['finished', 'engine', 'wreck', 'stalled', 'backwards', 'offRoad', 'timeout', 'shortcut'] as const
 export type Ending = typeof endings[number]
 
+// Half widths off the centreline beyond which a metre costs no more.
+const dearest: Readonly<Record<ScoreVersion, number>> = { 'score-v1': 1, 'score-v2': 3 }
+export const isScoreVersion = (name: unknown): name is ScoreVersion => typeof name === 'string' && Object.hasOwn(dearest, name)
+
 export type Episode = {
   progress: number                        // metres along the route at its furthest point
   length: number                          // of the branch that the car took
-  centre: number                          // 0 in the middle of the road all the way, 1 at its edge or beyond
+  centre: number                          // 0 in the middle of the road all the way, 1 at its edge, and up to 9 beyond it with score-v2
   time?: number                           // seconds from the start crossing to the finish crossing, only after the whole route
   ending?: Ending
 }
@@ -29,6 +33,7 @@ export function wholeRoute({ progress, length, centre, time }: Episode, from: nu
 export function watchDrive(drive: Drive, route: Route, { score, out, decisionTicks }: DriverConfig = driverConfig) {
   let place: Place = route.locate(drive.point), best = place.distance, travelled = 0, strayed = 0, offRoadSince: number | undefined
   let ending: Ending | undefined
+  const most = dearest[score.version]
   // The distance at each decision of the last few seconds.
   const trail: number[] = [], reach = Math.round(out.stall.seconds / tickSeconds / decisionTicks)
 
@@ -53,7 +58,7 @@ export function watchDrive(drive: Drive, route: Route, { score, out, decisionTic
       place = route.locate(drive.point, place)
       best = Math.max(best, place.distance)
       travelled += metres
-      strayed += metres * Math.min(1, Math.abs(place.offset) / place.halfWidth) ** 2
+      strayed += metres * Math.min(most, Math.abs(place.offset) / place.halfWidth) ** 2
       if (Math.abs(place.offset) <= place.halfWidth + out.offRoad.metres) offRoadSince = undefined
       else offRoadSince ??= drive.activeTime
       // The track has no checkpoints, and its end passes close to its beginning. Only a car that has come all the way has finished.

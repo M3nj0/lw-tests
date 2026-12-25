@@ -130,6 +130,7 @@ for (const config of [driverConfig, shiftEvents]) test(`a ${config.policy} drive
   assert.throws(broken({ layers: [3, 7] }), /layers/)
   assert.throws(broken({ config: config === driverConfig ? shiftEvents : driverConfig }), /layers/)
   assert.throws(broken({ config: { ...config, policy: 'other' } }), /policy/)
+  assert.throws(broken({ config: { ...config, score: { ...config.score, version: 'other' } } }), /score/)
   assert.throws(() => encodeModel({ layers, config, weights: byHand.map(() => NaN), training }), /weights/)
 })
 
@@ -140,6 +141,13 @@ test('a model file from before there was a choice of policy votes for its shifts
   assert.equal(model.config.policy, 'shift-events')
   assert.deepEqual(model.weights, weightsFor(shiftEvents))
   assert.throws(() => decodeModel(JSON.stringify({ ...file, config, layers: layersOf(driverConfig) })), /layers/)
+})
+
+test('a model file from before the second score keeps the first one', () => {
+  const { version, ...score } = driverConfig.score, training = { generation: 3, score: 12.5, time: null, seeds: [1], simulation: '86baa5d' }
+  const file = JSON.parse(encodeModel({ layers: layersOf(driverConfig), config: driverConfig, weights: weightsFor(driverConfig), training }))
+  const model = decodeModel(JSON.stringify({ ...file, config: { ...driverConfig, score } }))
+  assert.deepEqual(model.config, { ...driverConfig, score: { ...score, version: 'score-v1' } })
 })
 
 // Full throttle through the gears with some steering, until it has hit a few things.

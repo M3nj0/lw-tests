@@ -1,5 +1,7 @@
 // How the network asks for a gear: it names the one it wants, or it votes for single shifts.
 export type PolicyName = 'gear-target' | 'shift-events'
+// How far off the centreline a metre goes on getting dearer: up to the edge of the road, or up to three half widths.
+export type ScoreVersion = 'score-v1' | 'score-v2'
 
 // Every number that shapes a trained driver apart from its weights. A model file carries a copy, so that it drives the same way later.
 export const driverConfig = {
@@ -11,6 +13,7 @@ export const driverConfig = {
   gears: { lowest: 1, highest: 5 },       // it never selects reverse
   gearMargin: .1,                         // how far beyond the boundary of two gears the output of gear-target must go
   score: {
+    version: 'score-v2' as ScoreVersion,
     centre: .35,                          // share of the progress that is lost at the edge of the road
     finish: 1000, second: 40, par: 150,   // points for the finish, and for each second below the par time
     arrival: 10,                          // metres before the end of the route from which the finish line counts

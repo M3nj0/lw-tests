@@ -12,7 +12,7 @@ import { createRoute, wrap } from '../src/game/ai/route.ts'
 import { createSession } from '../src/game/ai/session.ts'
 import { createRandom, driveSeed, evolution, firstGeneration, generationFrom, nextGeneration } from '../tools/ai/evolution.mjs'
 import { loadWorld } from '../tools/ai/node-world.mjs'
-import { folderOf } from '../tools/ai/runs.mjs'
+import { folderOf, mixFrom } from '../tools/ai/runs.mjs'
 import { readProgress, train } from '../tools/ai/trainer.mjs'
 import { drawGeneration, drawSuite, kinds } from '../tools/ai/trials.mjs'
 
@@ -87,6 +87,7 @@ test('a run names its gear unless told otherwise, and a resumed one keeps its po
   await assert.rejects(train({ ...small, folder: join(root, 'other'), policy: 'other' }), /policy/)
 })
 
+const world = await loadWorld()
 const champion = decodeModel(readFileSync(new URL('../src/game/ai/models/track-1.json', import.meta.url), 'utf8'))
 
 test('a generation from a model holds it four times, and mutations of every size', () => {
@@ -103,12 +104,12 @@ test('a generation from a model holds it four times, and mutations of every size
 })
 
 test('robust episodes add one drive of each kind, new for each generation', async () => {
-  const world = await loadWorld(), route = createRoute(world.track, world.terrain), drawn = drawGeneration(route, 4, 0)
+  const route = createRoute(world.track, world.terrain), drawn = drawGeneration(route, 4, 0)
   assert.deepEqual(drawn.map(({ kind }) => kind), kinds)
   assert.deepEqual(drawGeneration(route, 4, 0), drawn)
   assert.notDeepEqual(drawGeneration(route, 4, 1), drawn)
 
-  const robust = { ...small, population: 8, episodes: 'robust', from: champion }
+  const robust = { ...small, population: 8, episodes: 'robust', from: champion, score: 'score-v1' }
   await train({ ...robust, folder: join(root, 'robust'), generations: 2 })
   await train({ ...robust, folder: join(root, 'robust-parts'), generations: 1 })
   await train({ folder: join(root, 'robust-parts'), resume: true, workers: 3, generations: 2, simulation: 'test' })
@@ -128,9 +129,51 @@ test('robust episodes add one drive of each kind, new for each generation', asyn
   assert.deepEqual(decodeModel(encodeModel(model)), model)
 })
 
+test('a mix gives every driver more drives of a kind, and keeps the first of each', () => {
+  const route = createRoute(world.track, world.terrain), mix = mixFrom('1,1,3'), drawn = drawGeneration(route, 4, 0, mix), one = drawGeneration(route, 4, 0)
+  assert.deepEqual(mix, { standing: 1, rolling: 1, scare: 3 })
+  assert.deepEqual(drawn.map(({ kind }) => kind), ['standing', 'rolling', 'scare', 'scare', 'scare'])
+  assert.deepEqual(drawn.slice(0, 3), one)
+  assert.equal(new Set(drawn.map(({ seed }) => seed)).size, 5)
+  for (const text of ['1,1', '1,1,x', '1,1,-1', '']) assert.throws(() => mixFrom(text), /--mix/)
+})
+
+test('a run with a mix and the second score records both, and goes on with them', async () => {
+  const route = createRoute(world.track, world.terrain), mix = { standing: 1, rolling: 0, scare: 2 }
+  const mixed = { ...small, population: 8, episodes: 'robust', mix, from: champion }
+  await train({ ...mixed, folder: join(root, 'mixed'), generations: 2 })
+  await train({ ...mixed, folder: join(root, 'mixed-parts'), generations: 1 })
+  await train({ folder: join(root, 'mixed-parts'), resume: true, workers: 1, generations: 2, simulation: 'test' })
+  assert.deepEqual(lines('mixed-parts'), lines('mixed'))
+  for (const name of ['population.bin', 'state.json', 'best.json']) assert.ok(file('mixed-parts', name).equals(file('mixed', name)), name)
+
+  const { training, config } = decodeModel(file('mixed', 'best.json').toString()), state = JSON.parse(file('mixed', 'state.json'))
+  assert.deepEqual([training.mix, state.mix], [mix, mix])
+  // The champion was judged by the first score, and the run that starts from it is not.
+  assert.deepEqual([champion.config.score.version, config.score.version, state.config.score.version], ['score-v1', 'score-v2', 'score-v2'])
+  const drive = (seed, trial) => runEpisode(world, route, createPolicy(champion.weights, config, champion.layers), seed, config, undefined, trial).score
+  const drawn = drawGeneration(route, 4, 0, mix), worth = drive(driveSeed(4, 0)) + drawn.reduce((sum, { seed, trial }) => sum + drive(seed, trial), 0) / 3
+  assert.ok(lines('mixed')[0].best >= worth - 1e-6, `${lines('mixed')[0].best} for ${worth}`)
+})
+
+test('a run from before there was a choice goes on with the first score and one drive of each kind', async () => {
+  const folder = join(root, 'old')
+  await train({ ...small, population: 8, folder, generations: 1, episodes: 'robust', from: champion, score: 'score-v1' })
+  const { mix, config: { score: { version, ...score }, ...config }, ...rest } = JSON.parse(file('old', 'state.json'))
+  assert.deepEqual([version, mix], ['score-v1', { standing: 1, rolling: 1, scare: 1 }])
+  writeFileSync(join(folder, 'state.json'), JSON.stringify({ ...rest, config: { ...config, score } }))
+  await train({ folder, resume: true, workers: 2, generations: 2 })
+  await train({ ...small, population: 8, folder: join(root, 'old-whole'), generations: 2, episodes: 'robust', from: champion, score: 'score-v1' })
+  assert.deepEqual(lines('old'), lines('old-whole'))
+  assert.ok(file('old', 'population.bin').equals(file('old-whole', 'population.bin')))
+})
+
 test('a run refuses episodes that it does not know and a model with another policy', async () => {
   await assert.rejects(train({ ...small, folder: join(root, 'other'), episodes: 'other' }), /episodes/)
   await assert.rejects(train({ ...small, folder: join(root, 'other'), from: champion, policy: 'shift-events' }), /policy/)
+  await assert.rejects(train({ ...small, folder: join(root, 'other'), score: 'other' }), /score/)
+  await assert.rejects(train({ ...small, folder: join(root, 'other'), mix: { standing: 1, rolling: 1, scare: 1 } }), /mix/)
+  await assert.rejects(train({ ...small, folder: join(root, 'other'), episodes: 'robust', mix: { standing: 0, rolling: 0, scare: 0 } }), /mix/)
 })
 
 test('a run cannot leave its folder', () => {
@@ -139,7 +182,7 @@ test('a run cannot leave its folder', () => {
 })
 
 test('the reference lap can be driven again from its frames, and tells what the car did at every metre', async () => {
-  const world = await loadWorld(), route = createRoute(world.track, world.terrain)
+  const route = createRoute(world.track, world.terrain)
   // A driver made by hand who keeps to the middle at a moderate speed, all the way.
   let session
   const policy = (_, gear) => {

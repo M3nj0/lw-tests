@@ -15,6 +15,20 @@ test('the score follows the formula', () => {
   assert.equal(scoreOf({ progress: 2300, centre: .5, time: 100 }), 2300 * .825 + 1000 + 40 * 50)
 })
 
+test('beyond the edge a metre costs more up to three half widths, and with the first version no more than on the edge', () => {
+  const centre = (version, widths) => {
+    const at = 200, { halfWidth } = route.locate(route.pointAt(0, at)), heading = route.headingAt(0, at), [x, z] = route.pointAt(0, at), aside = widths * halfWidth
+    const watch = watchDrive({ point: [x - aside * Math.sin(heading), z + aside * Math.cos(heading)] }, route, { ...driverConfig, score: { ...driverConfig.score, version } })
+    watch.observe(1, false)
+    return watch.result().centre
+  }
+  assert.equal(driverConfig.score.version, 'score-v2')
+  for (const [widths, first, second] of [[0, 0, 0], [.5, .25, .25], [1, 1, 1], [-1.5, 1, 2.25], [1.5, 1, 2.25], [2, 1, 4], [3.5, 1, 9]]) {
+    assert.ok(Math.abs(centre('score-v1', widths) - first) < .02, `${widths} half widths cost ${centre('score-v1', widths)}`)
+    assert.ok(Math.abs(centre('score-v2', widths) - second) < .05, `${widths} half widths cost ${centre('score-v2', widths)}`)
+  }
+})
+
 test('more road, a faster finish and the middle of the road are each worth more', () => {
   for (const centre of [0, .3, 1]) {
     assert.ok(scoreOf({ progress: 501, centre }) > scoreOf({ progress: 500, centre }))

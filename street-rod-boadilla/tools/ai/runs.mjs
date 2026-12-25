@@ -1,6 +1,7 @@
 // What the commands of the trainer share: their options, where runs live, and how a generation reads.
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { kinds } from './trials.mjs'
 
 export function readOptions(names, flags = []) {
   const { values } = parseArgs({ options: Object.fromEntries([...names.map(name => [name, { type: 'string' }]), ...flags.map(name => [name, { type: 'boolean' }])]) })
@@ -12,6 +13,13 @@ export function numberFrom(value, name, fallback) {
   const number = Number(value)
   if (!Number.isInteger(number) || number < 1) throw new Error(`--${name} needs a whole number above 0`)
   return number
+}
+
+// `1,1,3` is one standing start, one rolling start and three scares.
+export const mixFrom = value => {
+  const counts = value.split(',')
+  if (counts.length !== kinds.length || !counts.every(count => /^\d+$/.test(count))) throw new Error(`--mix needs a number each for ${kinds.join(', ')}, such as 1,1,3`)
+  return Object.fromEntries(kinds.map((kind, k) => [kind, Number(counts[k])]))
 }
 
 export function folderOf(run) {
