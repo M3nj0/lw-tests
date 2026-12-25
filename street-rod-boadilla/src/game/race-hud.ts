@@ -157,12 +157,12 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   const fill = html('div', 'drain-fill')
   const outline = liveMap(track)
 
-  total.append(html('span', 'label', 'Total time'), totalTime)
+  total.append(html('span', 'label', 'LAP'), totalTime)
   runningTime.append(remainingTime, html('span', 'seconds', 's'))
   drain.setAttribute('aria-hidden', 'true')
   drain.append(fill)
-  remaining.append(html('span', 'label', 'Time left'), runningTime, drain)
-  timers.append(total, remaining)
+  remaining.append(html('span', 'label', 'Time'), runningTime, drain)
+  timers.append(remaining, total)
 
   const notice = html('div', 'notice')
   notice.setAttribute('role', 'status')

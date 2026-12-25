@@ -72,6 +72,7 @@ test('the live map keeps the car up while translating and rotating the course', 
   assert.equal(view.dataset.state, 'driving')
   assert.equal(find(view, 'radar'), undefined)
   assert.equal(find(view, 'live-map').name, 'svg')
+  assert.equal(find(view, 'timers').textContent, 'Time20.0sLAP0:00.000')
   const course = find(view, 'map-course'), marker = find(view, 'car')
   const initial = course.getAttribute('transform')
   assert.match(initial, /scale\(/)

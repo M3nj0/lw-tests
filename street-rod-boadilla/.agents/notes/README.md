@@ -163,3 +163,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Measure both edges of the racing line](2026-12-25-carriageway-limits.md)
 - [Draw a transparent rotating course outline](2026-12-25-circuit-outline.md)
 - [Plot the automatic return to the starting bay](2026-12-25-parking-return.md)
+- [Align Time and LAP in a single row](2026-12-25-race-time-row.md)
