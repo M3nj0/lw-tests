@@ -4,6 +4,7 @@ import { setAttitude, setRates, takeOff, toWay } from './chassis.ts'
 import { kinds, outcomeOf, type Contact, type Kind } from './collision.ts'
 import { blowApart, drop, foldWheel, loosenOne, squash, type Damaged, type PartId } from './damage.ts'
 import { createCrashCombos, stepCrashCombos, type CrashCombos } from './crash-combos.ts'
+import { createCrashTouches, stepCrashTouches, type CrashTouches } from './crash-touches.ts'
 import { drawEnding, endingBit, endings, type Cause, type Ending, type Need, type Rest, type Scene } from './endings.ts'
 import { seatPilot, stepPilot, type Pilot } from './pilot.ts'
 import { detail, scramble } from './random.ts'
@@ -42,7 +43,7 @@ export function createWreck(): Wreck {
   return { crashes: 0, live: false, age: 0, force: 0, seed: 0, obstacle: 0, x: 0, z: 0, wayX: 1, wayZ: 0, rested: 0, endings: 0, coming: 0, ages: endings.map(() => 0), plan: 0, drawn: false, wheel: 0, fling: 1, blasts: 0, fuse: 0, rolled: false, whirled: false, whirl: 0, felled: 0, fellWay: 0, contacts: 0, launches: 0, lost: 0 }
 }
 
-export type Wrecked = Damaged & { wreck: Wreck; pilot: Pilot; crashCombos: CrashCombos; throttle: number }
+export type Wrecked = Damaged & { wreck: Wreck; pilot: Pilot; crashCombos: CrashCombos; crashTouches: CrashTouches; throttle: number }
 
 // m/s from which a lost wheel ends the race.
 const fast = 15
@@ -431,6 +432,7 @@ export function stepWreck(car: Wrecked, dt: number) {
   goThrough(car, dt)
   stepPilot(car, dt)
   stepCrashCombos(car, dt)
+  stepCrashTouches(car, dt)
 }
 
 function goThrough(car: Wrecked, dt: number) {
@@ -469,6 +471,7 @@ export function renewWreck(car: Wrecked) {
   car.wreck = { ...createWreck(), plan: car.wreck.plan, crashes: car.wreck.crashes, contacts: car.contactCount, launches: car.flight.launches, lost: car.harm.limbs.filter(({ lost }) => lost).length }
   seatPilot(car)
   car.crashCombos = createCrashCombos(car)
+  car.crashTouches = createCrashTouches(car)
 }
 
 // Lay the car down where it stands, for the lab and the tests. `plan` forces its endings.

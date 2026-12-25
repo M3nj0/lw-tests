@@ -11,6 +11,8 @@ import { angleBetween, chaseCamera, introOrbit, type Aloft } from './chase.ts'
 import { centre as centreHeight, createFlight } from './chassis.ts'
 import { createObstacles, kinds, knockOver, lineOfSight, stepLoose, type Outcome, type OutcomeId } from './collision.ts'
 import { crashComboBit, type CrashComboId } from './crash-combos.ts'
+import { createCrashTouchShows } from './crash-touch-shows.ts'
+import { crashTouchBit, type CrashTouchId } from './crash-touches.ts'
 import { createCrashComboShows } from './crash-combo-shows.ts'
 import { createCrashDirector } from './crash-director.ts'
 import { createCrashEffects } from './crash-effects.ts'
@@ -377,6 +379,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     for (const { dispose } of [stains, blaze, finale]) active.addEventListener('abort', dispose, { once: true })
     const together = createCrashComboShows({ car, scene: map.scene, ground: surface, particles, debris, sound, camera: chase })
     active.addEventListener('abort', together.dispose, { once: true })
+    const touches = createCrashTouchShows({ car, scene: map.scene, ground: surface, particles, debris, sound })
+    active.addEventListener('abort', touches.dispose, { once: true })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })
@@ -531,6 +535,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       wounds.reset()
       finale.reset()
       together.reset()
+      touches.reset()
       driver.reset()
       breakage.restore()
       underfoot.reset()
@@ -597,6 +602,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       wounds.observe(drive)
       finale.observe(drive)
       together.observe(drive)
+      touches.observe(drive)
       driver.observe(drive)
       underfoot.observe(drive)
       marks.update(drive)
@@ -699,6 +705,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           }
           finale.observe(drive)
           together.observe(drive)
+          touches.observe(drive)
           driver.observe(drive)
         }
         if (coasting) showCar(settling / tickSeconds)
@@ -706,6 +713,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         wounds.render(drive, seconds)
         finale.render(drive, seconds)
         together.render(drive, seconds)
+        touches.render(drive, seconds)
         driver.render(drive, seconds)
         underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
@@ -722,6 +730,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           wounds.reset()
           finale.reset()
           together.reset()
+          touches.reset()
           driver.reset()
           breakage.restore()
           underfoot.reset()
@@ -783,6 +792,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         wounds.render(drive, seconds)
         finale.render(drive, seconds)
         together.render(drive, seconds)
+        touches.render(drive, seconds)
         driver.render(drive, seconds)
         underfoot.render(drive, seconds)
         followCar(seconds, shaking, real)
@@ -923,6 +933,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         wounds.reset()
         finale.reset()
         together.reset()
+        touches.reset()
         car.polish()
       }
       // What a stage still has to do, and when.
@@ -1037,6 +1048,23 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           drive.wreck.plan = endingBit.buried
         },
       }
+      // Any crash will do for most of the touches, so these are plain ones.
+      const strike = (kind: 'bollard' | 'tree' | 'lamppost', kmh: number, right: number, plan = 0) => {
+        settle(kmh / 3.6, 0, false, cruise(kmh / 3.6))
+        drive.crashPlan = plan
+        plant(9, right, kind)
+      }
+      const touchStages: Record<CrashTouchId, () => void> = {
+        plate: () => strike('tree', 75, .1, outcomeBit('tree', 'strip')),
+        wiper: () => strike('tree', 45, .1, outcomeBit('tree', 'strip')),
+        birds: () => strike('tree', 60, .3, outcomeBit('tree', 'strip')),
+        alarm: () => strike('lamppost', 40, .1, outcomeBit('lamppost', 'hold')),
+        nut: () => strike('lamppost', 45, .6, outcomeBit('lamppost', 'hold')),
+        trickle() {
+          settle(13, 0, false, 2)
+          plantWall(12, 2.6, 78)
+        },
+      }
       // Lay the car down as a wreck, with the combo still in force.
       const wreckAgain = (rest: Rest, plan: number) => {
         settle(0, 0, false, 1)
@@ -1077,6 +1105,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           mendBody()
           drive.crashCombos.plan = crashComboBit[id]
           comboStages[id]()
+        }),
+        crashTouch: id => staged(() => {
+          clearLab?.()
+          mendBody()
+          touchStages[id]()
+          drive.crashTouches.plan = crashTouchBit[id]
+          drive.crashCombos.plan = nothing
         }),
         drive: () => drive,
         driving,

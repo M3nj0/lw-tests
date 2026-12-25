@@ -48,7 +48,7 @@ The [combo suite](game-combos.test.mjs) checks which outcomes set off each combo
 
 The [character suite](characters.test.mjs) checks the skinned mesh, its poses on the ground, one-line changes of a character and the hanging jacket. The [starter suite](game-starter.test.mjs) checks where Pamela stands and that the jacket comes down as the clock starts.
 
-The [crash combos suite](game-crash-combos.test.mjs) checks what each combo of the crashes needs and does, that its chance follows the seed and takes no number from the obstacles, and that its show leaves the drive alone.
+The [crash combos suite](game-crash-combos.test.mjs) checks what each combo of the crashes needs and does, that its chance follows the seed and takes no number from the obstacles, and that its show leaves the drive alone. The [crash touches suite](game-crash-touches.test.mjs) checks how often the small extras come, what each one needs, and the same rules.
 
 The [driver suite](game-driver.test.mjs) checks that the driver is one mesh, that his hands stay on the wheel, that he leans the right way against corners and blows, and that he never changes the drive. Outside the car it checks when he is thrown out, that a car without him answers nothing, that he never sinks into the ground, that the camera keeps him in the picture, how he gets out of a wreck as it lies, what he does after that, and that he is out of a burning car before it explodes.
 

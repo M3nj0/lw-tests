@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import type { Piece } from '../car-parts.ts'
 import { boomerang, comboAt } from './crash-combos.ts'
+import { touchAt } from './crash-touches.ts'
 import type { Drive } from './course.ts'
 import { parts, type PartId, type PartState } from './damage.ts'
 import type { Particles } from './particles.ts'
@@ -119,6 +120,9 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
   let hanging = 0, dragging = false, sparks = 0, before = 0
   // The part that comes back down on the roof, and where and how it left.
   const flyer = { mesh: undefined as THREE.Mesh | undefined, from: new THREE.Vector3(), turn: new THREE.Quaternion(), middle: new THREE.Vector3(), down: false }
+  // The number plate that comes down like a leaf: where it is, its own drift, and the seconds since it left.
+  const leaf = { mesh: undefined as THREE.Mesh | undefined, x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, age: 0, way: 0 }
+  const plateAt = new THREE.Vector3()
   const lies = new THREE.Vector3(.12, 1.56, .5), tumble = new THREE.Quaternion(), flat = new THREE.Quaternion()
   const nowhere = new THREE.Matrix4().makeScale(0, 0, 0)
 
@@ -149,6 +153,15 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
       mesh.geometry.boundingBox!.getCenter(flyer.middle)
       flyer.from.copy(flyer.middle).applyQuaternion(mesh.quaternion).add(mesh.position)
       flyer.turn.copy(mesh.quaternion)
+      return
+    }
+    if (id === 'plate' && drive.crashTouches?.ages[touchAt.plate] < .05) {
+      Object.assign(leaf, { mesh, vx: .5 * drive.vx, vz: .5 * drive.vz, vy: 8.6, age: 0, way: random() * 6 })
+      // It turns about its own middle from now on.
+      mesh.geometry.computeBoundingBox()
+      mesh.geometry.boundingBox!.getCenter(plateAt)
+      spot.copy(plateAt).applyQuaternion(mesh.quaternion).add(mesh.position)
+      Object.assign(leaf, { x: spot.x, y: spot.y, z: spot.z })
       return
     }
     const aside = pieces && id.match(/^(door|mirror)/) ? out : out * side
@@ -225,7 +238,35 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
     for (let i = 0; i < 26; i++) particles.emit({ x: way.x + spread(.5), y: way.y, z: way.z + spread(.5), vx: spread(3.5), vy: 1.5 + 2.5 * random(), vz: spread(3.5), shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: .9, size: .05, grow: .01, life: .4 + .4 * random(), lift: -9 })
   }
 
+  // Up edge over edge, and then from side to side all the way down.
+  function flutter(seconds: number) {
+    const { mesh } = leaf
+    if (!mesh) return
+    const dt = Math.min(seconds, .1), floor = ground(leaf.x, leaf.z) + .03
+    leaf.age += dt
+    const falls = leaf.vy < 0, sway = 3.4 * leaf.age, slow = Math.exp(-1.1 * dt)
+    leaf.vx *= slow
+    leaf.vz *= slow
+    leaf.vy = Math.max(falls ? -1.25 + .7 * Math.cos(2 * sway) : -99, leaf.vy - 9.81 * dt)
+    const side = falls ? 1.5 * Math.cos(sway) : 0
+    leaf.x += (leaf.vx + side * Math.cos(leaf.way)) * dt
+    leaf.z += (leaf.vz + side * Math.sin(leaf.way)) * dt
+    leaf.y += leaf.vy * dt
+    if (falls) tumble.setFromEuler(euler.set(-Math.PI / 2, -leaf.way, 0)).multiply(flat.setFromEuler(euler.set(0, .75 * Math.sin(sway), 0)))
+    else tumble.setFromEuler(euler.set(-11 * leaf.age, -leaf.way, 0))
+    mesh.quaternion.slerp(tumble, 1 - Math.exp(-9 * dt))
+    if (leaf.y <= floor) {
+      leaf.y = floor
+      mesh.quaternion.setFromEuler(euler.set(-Math.PI / 2, -leaf.way, 0))
+      sound.tube(.5)
+      sound.tick(.8)
+      leaf.mesh = undefined
+    }
+    mesh.position.set(leaf.x, leaf.y, leaf.z).sub(spot.copy(plateAt).applyQuaternion(mesh.quaternion))
+  }
+
   function clearThrown() {
+    leaf.mesh = undefined
     flyer.mesh = undefined
     props.clear()
     for (const mesh of thrown) {
@@ -280,6 +321,7 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
         for (let i = 0; i < 6; i++) particles.emit({ x, y: y + .02, z, vx: .5 * drive.vx + spread(2), vy: 1 + 2 * random(), vz: .5 * drive.vz + spread(2), shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: .9, size: .03, grow: .01, life: .3 + .3 * random(), lift: -9 })
       })
       if (flyer.mesh) bringBack(drive)
+      flutter(seconds)
       const was = dragging
       dragging = false
       if (hanging) {
