@@ -141,30 +141,21 @@
   transform-origin: left center;
 }
 
-.srb-race-maps {
+.srb-race-live-map {
   position: absolute;
-  top: calc(var(--race-top) + 1.15rem);
-  right: var(--race-right);
-  width: clamp(8.7rem, 17.5vw, 13rem);
-}
-
-.srb-race-radar {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
+  top: calc(var(--race-top) + .75rem);
+  right: max(.45rem, env(safe-area-inset-right));
+  width: clamp(13rem, min(32vw, 52vh), 24rem);
+  overflow: visible;
   height: auto;
-  overflow: hidden;
-  border: 1px solid #c8eff865;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 55.2%, #16313a2b 0 12%, #d2f9fd16 12.35% 12.8%, transparent 13.2% 25%, #d2f9fd14 25.3% 25.7%, transparent 26.1% 39%, #d2f9fd12 39.3% 39.7%, transparent 40.1%),
-    linear-gradient(0deg, transparent 44.25%, #cbf8ff13 44.5% 45%, transparent 45.25%),
-    linear-gradient(90deg, transparent 49.7%, #cbf8ff13 49.9% 50.1%, transparent 50.3%),
-    radial-gradient(ellipse at 42% 23%, #152838f2, #09121df2 76%);
-  box-shadow: inset 0 0 0 .25rem #bce7ff10, 0 .23rem .75rem #0008;
+  filter: drop-shadow(0 1px 2px #07111b99);
 }
 
-.srb-race-map-outline { display: block; width: 100%; height: auto; }
+.srb-race-live-map :is(.srb-race-route, .srb-race-route-edge) {
+  vector-effect: non-scaling-stroke;
+}
+
+.srb-race-map-outline { display: block; width: 100%; height: auto; overflow: visible; }
 
 .srb-race-route,
 .srb-race-route-edge {
@@ -173,9 +164,9 @@
   stroke-linejoin: round;
 }
 
-.srb-race-route { stroke: #e0edf3; stroke-width: 2.65; }
-.srb-race-route-edge { stroke: #050a12; stroke-width: 5.3; }
-.srb-race-map-outline .srb-race-route { stroke-width: 2.05; }
+.srb-race-route { stroke: #fff; stroke-width: 3.1; }
+.srb-race-route-edge { stroke: #081524cf; stroke-width: 5.5; }
+.srb-race-map-outline .srb-race-route { stroke-width: 2.55; }
 .srb-race-map-outline .srb-race-route-edge { stroke-width: 3.6; }
 
 .srb-race-start-shape { fill: var(--race-deep); stroke: var(--race-accent); stroke-width: 1.8; }
@@ -195,7 +186,7 @@
 
 .srb-race-notice {
   position: absolute;
-  top: 33%;
+  top: 44%;
   left: 50%;
   display: grid;
   place-items: center;
@@ -246,7 +237,7 @@
 
 .srb-race-turn {
   position: absolute;
-  top: 48%;
+  top: 27%;
   left: 50%;
   width: clamp(2.85rem, 6vw, 4.75rem);
   translate: -50% -.5rem;
@@ -367,18 +358,18 @@
   .srb-race-total,
   .srb-race-remaining { gap: .25rem; padding-inline: .5rem; }
   .srb-race-timers .srb-race-label { font-size: .58rem; letter-spacing: .07em; }
-  .srb-race-maps { width: clamp(7rem, 23vw, 9.5rem); }
+  .srb-race-live-map { width: min(46vw, 12.5rem); }
   .srb-race-notice { top: 39%; }
   .srb-race-turn { top: 53%; }
 }
 
 @media (max-height: 420px) {
-  .srb-race-maps { width: min(8.5rem, 32vh); }
+  .srb-race-live-map { width: min(43vw, 50vh); }
   .srb-race-notice { top: 45%; }
   .srb-race-stamp { font-size: min(7vw, 14vh); }
   .srb-race-stamp[data-kind='count'],
   .srb-race-stamp[data-kind='go'] { font-size: min(12vw, 23vh); }
-  .srb-race-turn { top: 62%; width: min(3.45rem, 13vh); }
+  .srb-race-turn { top: 32%; width: min(3.45rem, 13vh); }
   .srb-race-results { top: var(--race-top); padding: .65rem .85rem; }
   .srb-race-result-title { font-size: 1.75rem; }
   .srb-race-result-time { font-size: 1.4rem; }

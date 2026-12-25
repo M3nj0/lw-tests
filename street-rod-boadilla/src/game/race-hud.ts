@@ -21,9 +21,6 @@ export type RaceResult = {
 }
 
 const svgNamespace = 'http://www.w3.org/2000/svg'
-const radarSize = 192
-const radarCentre: TrackPoint = [96, 106]
-const radarScale = .28
 const checkpointNoticeSeconds = 1.05
 const turnNoticeSeconds = 1.5
 
@@ -77,8 +74,9 @@ function courseMap(track: Track, legs: TrackPoint[][], project: (point: TrackPoi
   })
   marker('start', track.start.point).append(svg('circle', 'start-shape', { r: '3.2' }))
   marker('finish', track.finish.point).append(
-    svg('rect', 'finish-shape', { x: '-4.2', y: '-3.3', width: '8.4', height: '6.6', rx: '.6' }),
-    svg('path', 'finish-checks', { d: 'M-3.3,-2.4h2.2V0h-2.2ZM1.1,-2.4h2.2V0H1.1ZM-1.1,0h2.2v2.4h-2.2Z' }),
+    svg('path', 'finish-pole', { d: 'M0 0V-10', stroke: '#09121d', 'stroke-width': '1.8' }),
+    svg('rect', 'finish-shape', { x: '0', y: '-10', width: '8.4', height: '6.6', rx: '.6' }),
+    svg('path', 'finish-checks', { transform: 'translate(4.2 -6.7)', d: 'M-3.3,-2.4h2.2V0h-2.2ZM1.1,-2.4h2.2V0H1.1ZM-1.1,0h2.2v2.4h-2.2Z' }),
   )
   return { course, checkpoints }
 }
@@ -106,23 +104,31 @@ export function trackPreview(track: Track): SVGSVGElement {
   return overviewMap(track, coursePoints(track), 240, 155, 9)
 }
 
-function raceRadar(track: Track) {
-  const maps = html('div', 'maps')
-  const radar = svg('svg', 'radar', { viewBox: `0 0 ${radarSize} ${radarSize}`, 'aria-hidden': 'true' })
+function liveMap(track: Track) {
+  const map = svg('svg', 'live-map', { viewBox: '0 0 250 222', 'aria-hidden': 'true' })
   const legs = coursePoints(track)
-  const project = ([x, z]: TrackPoint): TrackPoint => [x * radarScale, z * radarScale]
+  const project = ([x, z]: TrackPoint): TrackPoint => [x * .14, z * .14]
   const { course, checkpoints } = courseMap(track, legs, project)
-  const [centreX, centreY] = radarCentre
+  const bounds = legs.flat().map(project)
+  const centreX = 125, centreY = 130
   const car = svg('g', 'car', { transform: `translate(${centreX} ${centreY})` })
-  car.append(svg('path', 'car-pointer', { d: 'M0,-11 7,7 0,3.8 -7,7Z' }))
-  radar.append(course, car)
-  maps.append(radar)
+  car.append(svg('path', 'car-pointer', { d: 'M0,-10 6,7 0,4 -6,7Z' }))
+  map.append(course, car)
   return {
-    maps,
+    map,
     move(point: TrackPoint, heading: number) {
       const [x, y] = project(point)
       const degrees = -90 - heading * 180 / Math.PI
-      course.setAttribute('transform', `translate(${centreX} ${centreY}) rotate(${degrees}) translate(${-x} ${-y})`)
+      // Fit the complete outline around the fixed player, with more room ahead than behind.
+      const cos = Math.cos(heading), sin = Math.sin(heading)
+      let extent = .65
+      for (const [px, py] of bounds) {
+        const dx = px - x, dy = py - y
+        const across = dy * cos - dx * sin, ahead = dx * cos + dy * sin
+        extent = Math.max(extent, Math.abs(across) / 116, ahead / 121, -ahead / 83)
+      }
+      const zoom = 1 / extent
+      course.setAttribute('transform', `translate(${centreX} ${centreY}) rotate(${degrees}) scale(${zoom}) translate(${-x} ${-y})`)
     },
     mark(completed: number) {
       checkpoints.forEach((mark, index) => mark.setAttribute('data-state', index < completed ? 'passed' : index === completed ? 'next' : 'pending'))
@@ -149,7 +155,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   const remainingTime = html('span', 'remaining-time')
   const drain = html('div', 'drain')
   const fill = html('div', 'drain-fill')
-  const radar = raceRadar(track)
+  const outline = liveMap(track)
 
   total.append(html('span', 'label', 'Total time'), totalTime)
   runningTime.append(remainingTime, html('span', 'seconds', 's'))
@@ -164,7 +170,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   const arrow = svg('svg', 'turn-arrow', { viewBox: '0 0 80 64', 'aria-hidden': 'true' })
   arrow.append(svg('path', 'arrow-shape', { d: 'M13,56V38Q13,19 33,19H47V7L70,27 47,47V35H33Q29,35 29,39V56Z' }))
   turn.append(arrow)
-  live.append(timers, radar.maps, notice, turn)
+  live.append(timers, outline.map, notice, turn)
 
   const report = html('section', 'results')
   const resultTitle = html('h2', 'result-title')
@@ -184,7 +190,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   let lastTurn: RaceFrame['turn']
   let noticeText = ''
   let previousX: number | undefined, previousZ: number | undefined, previousHeading: number | undefined
-  radar.mark(0)
+  outline.mark(0)
   setState('hidden')
 
   function setState(state: 'hidden' | 'driving' | 'results') {
@@ -211,7 +217,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       lastTurn = undefined
       turn.dataset.direction = ''
       showNotice('')
-      radar.mark(0)
+      outline.mark(0)
     },
 
     update(frame: RaceFrame) {
@@ -227,7 +233,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       fill.style.transform = `scaleX(${fraction})`
       const [x, z] = frame.point
       if (previousX !== x || previousZ !== z || previousHeading !== frame.heading) {
-        radar.move(frame.point, frame.heading)
+        outline.move(frame.point, frame.heading)
         previousX = x
         previousZ = z
         previousHeading = frame.heading
@@ -235,7 +241,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       if (frame.checkpoint !== checkpoint) {
         if (frame.checkpoint > checkpoint) checkpointUntil = frame.elapsed + checkpointNoticeSeconds
         checkpoint = frame.checkpoint
-        radar.mark(checkpoint)
+        outline.mark(checkpoint)
       }
       if (frame.falseStart) showNotice('FALSE START', 'fault')
       else if (frame.countdown === 0) showNotice('GO', 'go')

@@ -161,3 +161,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Set up competition and the circuit selector](2026-12-25-competition.md)
 - [Start the automatic driver on the signal](2026-12-25-driver-at-crossing.md)
 - [Measure both edges of the racing line](2026-12-25-carriageway-limits.md)
+- [Draw a transparent rotating course outline](2026-12-25-circuit-outline.md)
