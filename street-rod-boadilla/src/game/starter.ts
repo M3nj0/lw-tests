@@ -107,7 +107,7 @@ function blobShadow() {
   return mesh
 }
 
-export type Act = { name: 'away' } | { name: 'wait' } | { name: 'greet'; progress: number } | { name: 'start'; time: number }
+export type Act = { name: 'away' } | { name: 'wait' } | { name: 'home' } | { name: 'greet'; progress: number } | { name: 'start'; time: number }
 type FootName = 'footL' | 'footR'
 // Where the whole body would stand for a foot to be where it is. A planted foot keeps this while the body moves on.
 type Stand = { x: number; z: number; yaw: number; lift: number; pitch: number }
@@ -390,7 +390,7 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
     get lifted(): readonly FootName[] { return inAir ? names : step ? [step.foot] : walking ? [walking] : [] },
     // `look` is what she keeps her eyes on, and `eye` is where the camera is.
     update(next: Act, seconds: number, look: THREE.Vector3, eye: THREE.Vector3) {
-      group.visible = next.name !== 'away' && Math.hypot(eye.x - x, eye.z - z) < farAway
+      group.visible = next.name === 'home' || next.name !== 'away' && Math.hypot(eye.x - x, eye.z - z) < farAway
       if (!group.visible) return
       time += seconds
       if (next.name !== act) {
@@ -417,7 +417,8 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
         target = next.name === 'start' ? startMoment(next.time) : waitMoment(time)
         inAir = (target.pose.lift ?? 0) > .02
         // She turns after the car once it has gone.
-        turnFeet(seconds, next.name === 'start' && next.time > dropped + .4 ? Math.atan2(look.x - x, look.z - z) : home)
+        const watching = next.name === 'home' || next.name === 'start' && next.time > dropped + .4
+        turnFeet(seconds, watching ? Math.atan2(look.x - x, look.z - z) : home)
       }
       mixing = Math.min(1, mixing + seconds / .35)
       last = mixing < 1 ? { pose: blend(from.pose, target.pose, ease(0, 1, mixing)), face: target.face } : target

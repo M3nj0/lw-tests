@@ -49,7 +49,7 @@ Follow the white course outline at the top right. It turns around your car. A br
 
 Exceeding a limit places the car up to 10 m back on the road, facing forward at the same speed. You have control immediately. The car blinks four times while protected from collisions for 1.5 seconds. With reduced motion the car stays visible. The clock keeps running, checkpoints still count and the car keeps its damage.
 
-After the Palace crossing the hatch drives back across the bridge, crosses the start and reverses into its original space. The full-screen results count up to the final time, cumulative checkpoint times, top speed and distance. Each value settles with a click. With reduced motion enabled the numbers appear immediately. A destructive crash freezes your result at impact and plays out before the report appears. After a crash or a timeout the game returns to the parked car automatically. Escape returns to the menu early.
+After the Palace crossing the hatch drives back across the bridge, crosses the start and reverses into its original space. Pamela stays at the start and watches the car return. The full-screen results count up to the final time, cumulative checkpoint times, top speed and distance. Each value settles with a click. With reduced motion enabled the numbers appear immediately. A destructive crash freezes your result at impact and plays out before the report appears. After a crash or a timeout the game returns to the parked car automatically. Escape returns to the menu early.
 
 ## Driving effects
 

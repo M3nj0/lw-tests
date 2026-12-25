@@ -155,7 +155,22 @@ test('she is not there until a track is chosen', () => {
   assert.ok(!starter.group.visible)
 })
 
-test('nothing is drawn or simulated once the camera is far away, and a reset brings her back', () => {
+test('Pamela stays at the crossing for the whole drive back, including the approach and parking', () => {
+  const starter = createStarter(course, () => 0)
+  const home = starter.figure.group.position.clone()
+  const chase = new THREE.Vector3()
+  starter.update({ name: 'start', time: 12 }, 1 / 60, car, eye)
+  for (const x of [-210, -100, -55, 0, 80, 95, 100, 105, 110, 106]) {
+    chase.set(x - 6, 3, 50)
+    starter.update({ name: 'home' }, 1 / 30, new THREE.Vector3(x, 0, 50), chase)
+    assert.ok(starter.group.visible)
+    assert.equal(starter.opacity, 1)
+    assert.ok(starter.figure.group.position.distanceTo(home) < 1e-6)
+  }
+  starter.dispose()
+})
+
+test('nothing is drawn or simulated once the camera is far away during racing, and a reset brings her back', () => {
   const starter = createStarter(course, () => 0)
   starter.update({ name: 'start', time: 1 }, 1 / 60, car, eye)
   assert.ok(starter.group.visible)
