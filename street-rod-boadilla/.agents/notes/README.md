@@ -139,3 +139,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Let the driver get out](2026-12-25-driver-gets-out.md)
 - [Run from the fire](2026-12-25-driver-and-fire.md)
 - [Knock one thing over with another](2026-12-25-crash-combos.md)
+- [Combine the car, the wreck and its driver](2026-12-25-crash-combos-wreck.md)

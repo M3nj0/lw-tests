@@ -2,7 +2,7 @@
 // It uses the generic blocks and none of the shows of an engine failure.
 import * as THREE from 'three'
 import { pieceIndex, type Piece } from '../car-parts.ts'
-import { encore } from './crash-combos.ts'
+import { comboAt, crashComboBit, encore, jingle } from './crash-combos.ts'
 import type { Drive } from './course.ts'
 import { lamps } from './damage.ts'
 import { endingBit, endings } from './endings.ts'
@@ -93,15 +93,26 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
     blaring = dimmed = false
   }
 
-  function show({ wreck }: Drive, seconds: number) {
+  // The horn and the lamps in turns with the lantern on the roof.
+  function concert(age: number) {
+    const on = jingle(age)
+    dim(on > 0 ? 0 : 1)
+    const honks = on > 0
+    if (honks !== blaring) sound.horn(honks ? .9 : 0, 1 - .12 * Math.max(0, age - 5))
+    blaring = honks
+  }
+
+  function show({ wreck, crashCombos }: Drive, seconds: number) {
+    const festive = crashCombos && (crashCombos.begun & crashComboBit.christmasTree) !== 0
+    if (festive) concert(crashCombos.ages[comboAt.christmasTree])
     const { endings: now, ages, seed } = wreck, chance = (slot: number) => detail(seed, 91, slot)
-    if (now & endingBit.horn) {
+    if (now & endingBit.horn && !festive) {
       // The battery holds for a while, and then the note sags and dies.
       const left = ages[at.horn] - blares[0] - blares[1] * chance(0), on = left < dying
       if (on || blaring) sound.horn(on ? left < 0 ? 1 : 1 - .8 * left / dying : 0, left < 0 ? 1 : 1 - .3 * left / dying)
       blaring = on
     }
-    if (now & endingBit.flicker) {
+    if (now & endingBit.flicker && !festive) {
       const age = ages[at.flicker], end = flickers[0] + flickers[1] * chance(1)
       const step = Math.floor(age * 13)
       dim(age > end ? 1 : detail(seed, step, 92) < .25 + .6 * age / end ? .95 : 0)

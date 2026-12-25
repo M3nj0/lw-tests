@@ -6,8 +6,8 @@ export const pieces = [
   'body', 'headLeft', 'headRight', 'tailLeft', 'tailRight', 'spotLeft', 'spotRight',
   'windscreen', 'rearWindow', 'leftFront', 'leftRear', 'rightFront', 'rightRear',
   'frontBumper', 'grille', 'plate', 'tailgate', 'spoiler', 'doorLeft', 'doorRight', 'mirrorLeft', 'mirrorRight',
-  // The frame of the window over each door, what stands inside the cabin, and the wheel that the driver turns.
-  'frameLeft', 'frameRight', 'interior', 'steeringWheel',
+  // The skin of the roof, the frame of the window over each door, what stands inside the cabin, and the wheel that the driver turns.
+  'roof', 'frameLeft', 'frameRight', 'interior', 'steeringWheel',
 ] as const
 export type Piece = typeof pieces[number]
 export const pieceIndex = Object.fromEntries(pieces.map((name, i) => [name, i])) as Record<Piece, number>

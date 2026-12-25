@@ -70,6 +70,7 @@ const driverNames: Record<DriverEventId, string> = {
 
 const comboNames: Record<CrashComboId, string> = {
   bowling: 'bowling', dominoes: 'dominoes', pinball: 'pinball', runaway: 'runaway wheel', encore: 'encore',
+  boomerang: 'boomerang', christmasTree: 'christmas tree', convertible: 'convertible', chainReaction: 'chain reaction', lastStraw: 'last straw', softLanding: 'soft landing', buriedTwice: 'buried twice',
 }
 
 const rests: readonly Rest[] = ['roof', 'side', 'wheels', 'embedded']

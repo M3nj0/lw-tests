@@ -333,6 +333,15 @@ function startAtOnce(car: Wrecked, moment: Ending['begins']) {
   }
 }
 
+// Let an ending begin that nobody has drawn, now or in a moment.
+export function setOff(car: Wrecked, id: Ending['id'], wait = 0) {
+  const { wreck } = car, ending = endings.find(one => one.id === id)!
+  if (wreck.endings & ending.bit) return
+  schedule(car, ending)
+  wreck.ages[ending.index] = -wait
+  if (!wait) start(car, ending)
+}
+
 const blastOf = ({ blast }: Ending, seed: number, index: number) => blast ? blast[0] + (blast[1] - blast[0]) * detail(seed, 76, index) : Infinity
 
 // Always gone after an explosion, and those of which some hold.

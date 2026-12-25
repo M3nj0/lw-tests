@@ -2,6 +2,7 @@
 // Presentation only: which part is in which state comes from the simulation.
 import * as THREE from 'three'
 import type { Piece } from '../car-parts.ts'
+import { boomerang, comboAt } from './crash-combos.ts'
 import type { Drive } from './course.ts'
 import { parts, type PartId, type PartState } from './damage.ts'
 import type { Particles } from './particles.ts'
@@ -116,6 +117,9 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
   const euler = new THREE.Euler(0, 0, 0, 'YXZ'), step = new THREE.Matrix4(), spot = new THREE.Vector3(), way = new THREE.Vector3()
   const spread = (reach: number) => (random() * 2 - 1) * reach
   let hanging = 0, dragging = false, sparks = 0, before = 0
+  // The part that comes back down on the roof, and where and how it left.
+  const flyer = { mesh: undefined as THREE.Mesh | undefined, from: new THREE.Vector3(), turn: new THREE.Quaternion(), middle: new THREE.Vector3(), down: false }
+  const lies = new THREE.Vector3(.12, 1.56, .5), tumble = new THREE.Quaternion(), flat = new THREE.Quaternion()
   const nowhere = new THREE.Matrix4().makeScale(0, 0, 0)
 
   function place(id: PartId) {
@@ -137,6 +141,16 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
     if (panel) car.hide(panel, true)
     else mesh.matrix.multiplyMatrices(car.group.matrixWorld, poses[id]).decompose(mesh.position, mesh.quaternion, mesh.scale)
     scene.add(mesh)
+    sound.clang(.9)
+    sound.tube(.6)
+    if (drive.crashCombos?.flyer === id && !flyer.mesh) {
+      Object.assign(flyer, { mesh, down: false })
+      mesh.geometry.computeBoundingBox()
+      mesh.geometry.boundingBox!.getCenter(flyer.middle)
+      flyer.from.copy(flyer.middle).applyQuaternion(mesh.quaternion).add(mesh.position)
+      flyer.turn.copy(mesh.quaternion)
+      return
+    }
     const aside = pieces && id.match(/^(door|mirror)/) ? out : out * side
     way.set(aside + spread(.6), 0, 0).transformDirection(car.group.matrixWorld).multiplyScalar(fling * (Math.abs(aside) + .3))
     const keep = .82 + .08 * random()
@@ -144,8 +158,6 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
       vx: keep * drive.vx + way.x + spread(.6), vy: Math.max(0, drive.verticalSpeed) + fling * up * (.8 + .4 * random()), vz: keep * drive.vz + way.z + spread(.6),
       spin: [fling * (spread(3) + 3 * Math.sign(spread(1))), fling * spread(4), fling * spread(4)], radius, flat,
     })
-    sound.clang(.9)
-    sound.tube(.6)
   }
 
   function swing(id: PartId, side: number, seconds: number) {
@@ -191,7 +203,30 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
     if (random() < seconds * 3) sound.tick(.6)
   }
 
+  // Up over the car, end over end, and down on its roof, where it stays.
+  function bringBack(drive: Drive) {
+    const { mesh, from, turn, middle } = flyer
+    if (!mesh || flyer.down) return
+    const share = Math.min(1, drive.crashCombos.ages[comboAt.boomerang] / boomerang)
+    flat.copy(car.group.getWorldQuaternion(tumble)).multiply(tumble.setFromEuler(euler.set(.07, .5, .05)))
+    spot.copy(lies).applyMatrix4(car.group.matrixWorld)
+    way.copy(from).lerp(spot, share)
+    way.y += 17.2 * boomerang * boomerang / 4 * .72 * share * (1 - share)
+    // Two turns on the way, the last bit of which lays it flat.
+    const left = 1 - share
+    mesh.quaternion.copy(turn).slerp(flat, share).multiply(tumble.setFromEuler(euler.set(-4 * Math.PI * left, 2.2 * Math.sin(Math.PI * share), 0)))
+    mesh.position.copy(way).sub(spot.copy(middle).applyQuaternion(mesh.quaternion))
+    if (share < 1) return
+    flyer.down = true
+    car.group.attach(mesh)
+    sound.clang(1)
+    sound.tube(1)
+    sound.knock(1)
+    for (let i = 0; i < 26; i++) particles.emit({ x: way.x + spread(.5), y: way.y, z: way.z + spread(.5), vx: spread(3.5), vy: 1.5 + 2.5 * random(), vz: spread(3.5), shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: .9, size: .05, grow: .01, life: .4 + .4 * random(), lift: -9 })
+  }
+
   function clearThrown() {
+    flyer.mesh = undefined
     props.clear()
     for (const mesh of thrown) {
       mesh.removeFromParent()
@@ -244,6 +279,7 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
         sound.clang(Math.min(.7, .1 * speed))
         for (let i = 0; i < 6; i++) particles.emit({ x, y: y + .02, z, vx: .5 * drive.vx + spread(2), vy: 1 + 2 * random(), vz: .5 * drive.vz + spread(2), shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: .9, size: .03, grow: .01, life: .3 + .3 * random(), lift: -9 })
       })
+      if (flyer.mesh) bringBack(drive)
       const was = dragging
       dragging = false
       if (hanging) {

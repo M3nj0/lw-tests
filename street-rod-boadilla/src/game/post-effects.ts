@@ -3,7 +3,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { kinds, outcomeOf, type Contact, type Kind, type KindId, type Loose, type OutcomeId } from './collision.ts'
-import { toWorld, type Place } from './chassis.ts'
+import { toWay, toWorld, type Place } from './chassis.ts'
+import { comboAt, jingle } from './crash-combos.ts'
 import type { Drive } from './course.ts'
 import type { Beat } from './chase.ts'
 import type { Debris } from './debris.ts'
@@ -226,6 +227,17 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
   function lightOf(post: Post) {
     const [pane] = named(post, 'glass')
     return pane ? along.copy(pane.position).applyQuaternion(post.model.quaternion).add(post.model.position) : along.copy(post.model.position)
+  }
+
+  // On the roof of a wreck it burns in turns with the lamps of the car.
+  function twinkle(post: Post, on: boolean) {
+    if (!post.lamp) return
+    post.lamp.material.color.copy(post.lamp.tint).multiplyScalar(on ? 1.15 : .2)
+    post.lamp.material.emissive.set(on ? 0xffa53a : 0)
+    if (on) {
+      const { x, y, z } = lightOf(post)
+      if (random() < .3) particles.emit({ x, y, z, vx: 0, vy: 0, vz: 0, shape: 0, glow: 1, r: 1, g: .7, b: .3, alpha: .45, size: .9, grow: .1, life: .1, drag: 0, lift: 0 })
+    }
   }
 
   // It flickers, dies or goes on flickering, and sheds sparks for a while.
@@ -490,7 +502,9 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
         else sound.tube?.(.8)
         if (heavy) sound.boom?.(.35)
         if (heavy || kind === 'lantern') camera.direct({ shake: .9, rise: -.15, hold: .15, attack: .04, release: .5 })
-        if (kind === 'lantern' && post) shatter(post, contact.x, drive.bodyY + contact.up, contact.z, drive.vx, drive.vz)
+        const perched = drive.loose.some(({ id, perch }) => perch && id === obstacle)
+        if (perched && post?.lamp) Object.assign(post.lamp, { state: 'lit', age: 0, spills: 0 })
+        else if (kind === 'lantern' && post) shatter(post, contact.x, drive.bodyY + contact.up, contact.z, drive.vx, drive.vz)
       } else if (heavy) sound.iron?.(Math.min(1, .3 + contact.closing / 25))
       return
     }
@@ -573,6 +587,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
   // A plate that sails like a disc.
   function sail(body: Loose, post: Post, fraction: number) {
     const { model } = post
+    if (!body.resting) post.down = false
     if (body.resting && post.down) return
     model.position.set(THREE.MathUtils.lerp(body.px, body.x, fraction), THREE.MathUtils.lerp(body.py, body.y, fraction), THREE.MathUtils.lerp(body.pz, body.z, fraction))
     if (body.rolling) model.quaternion.setFromAxisAngle(axis.set(1, 0, 0), -Math.PI / 2)
@@ -586,8 +601,17 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
   }
 
   // A lantern that tumbles and comes to lie on its side.
-  function tumble(body: Loose, post: Post, seconds: number, fraction: number) {
+  function tumble(drive: Drive, body: Loose, post: Post, seconds: number, fraction: number) {
     const { model } = post
+    if (body.perch) {
+      const out = toWay(drive, 0, 1, 0, place)
+      model.position.set(body.x, body.y - .02, body.z)
+      model.quaternion.setFromUnitVectors(up, along.set(out.x, out.y, out.z)).multiply(turn.setFromAxisAngle(axis.set(.5, 0, .86), .24))
+      // Its middle rests there, not its lower edge.
+      model.position.addScaledVector(along, .1)
+      return twinkle(post, jingle(drive.crashCombos.ages[comboAt.christmasTree]) === 0)
+    }
+    if (!body.resting) post.down = false
     if (body.resting && post.down) return
     if (body.kind === 'branch') return drop(body, post, seconds, fraction)
     if (body.age < 0) {
@@ -681,8 +705,31 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     post.knocks = body.knocks
   }
 
+  // What an explosion does to the tree and the lamp next to it.
+  function blast(drive: Drive, tree: number, lamp: number) {
+    const leafy = tree ? drive.obstacles.get(tree) : undefined, lit = lamp ? drive.obstacles.get(lamp) : undefined, [x, z] = drive.point
+    const post = leafy && take(tree, leafy.kind), light = lit && take(lamp, lit.kind)
+    if (post && leafy) {
+      const crown = crownOf(post, leafy.crown ?? 1, leafy.top), dx = leafy.ax - x, dz = leafy.az - z, far = Math.hypot(dx, dz) || 1
+      leaves(post, 130, 5 * dx / far, 5 * dz / far)
+      crown.leaves += 220
+      shake(post, dx / far, dz / far, 22)
+      sound.brush?.(1)
+    }
+    if (light && lit) {
+      shake(light, (lit.ax - x) / 8, (lit.az - z) / 8, 18)
+      const glow = lampOf(light)
+      if (glow) {
+        const { x, y, z } = lightOf(light)
+        shatter(light, x, y, z, 0, 0, .8)
+        Object.assign(glow, { age: 0, spills: 22, next: .1 })
+      }
+    }
+  }
+
   return {
     strike,
+    blast,
     // Whether this body is one of these and has been drawn.
     show(drive: Drive, body: Loose, seconds: number, fraction: number) {
       let post = isFallen(body.kind) ? posts.get(body.id) : undefined
@@ -690,7 +737,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
       if (!post) return isFallen(body.kind)
       if (isRod(body)) fall(drive, body, post, seconds, fraction)
       else if (body.kind === 'plate') sail(body, post, fraction)
-      else tumble(body, post, seconds, fraction)
+      else tumble(drive, body, post, seconds, fraction)
       land(drive, body, post)
       return true
     },

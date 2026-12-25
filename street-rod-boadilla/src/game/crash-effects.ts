@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { outcomeOf, type Contact, type CrashTier, type Loose, type OutcomeId } from './collision.ts'
+import { crashComboBit } from './crash-combos.ts'
 import type { Drive } from './course.ts'
 import { toWay, toWorld, type Place } from './chassis.ts'
 import type { Graze, Scratch } from '../rally-car.ts'
@@ -160,7 +161,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
   const smear = smears(), carPaint = new THREE.MeshLambertMaterial({ color: 0x13899b, side: THREE.DoubleSide })
   const streaks: THREE.Mesh[] = []
   const place: Place = { x: 0, y: 0, z: 0 }, way: Place = { x: 0, y: 0, z: 0 }
-  let seen = 0, lineAhead = 0, lineRight = 0
+  let seen = 0, blown = false, lineAhead = 0, lineRight = 0
 
   function take(id: number, half = .32) {
     let entry = moved.get(id)
@@ -399,6 +400,9 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
       idle = 0
       falls.observe(drive)
       watch(drive)
+      const { begun = 0, stripped = 0, darkened = 0 } = drive.crashCombos ?? {}
+      if (begun & crashComboBit.chainReaction && !blown) posts.blast(drive, stripped, darkened)
+      blown = (begun & crashComboBit.chainReaction) !== 0
       rubbing.observe(drive)
     },
     render(drive: Drive, seconds: number, fraction: number) {

@@ -15,10 +15,19 @@ A combo is a named moment that happens when two or more outcomes of a crash coin
 | `pinball` | Three blows against walls within 4 seconds of each other | Each rebound rings higher, throws more sparks and kicks the picture harder away from the wall |
 | `runaway` | A wheel comes off above 32 km/h, and a sign, a bollard, a lamp or a young tree stands up to 45 m ahead in plain sight | The wheel hops past the car and knocks it over. The camera goes with the wheel |
 | `encore` | The hubcap of a wreck rolls away, and something that the crash has bent leans within 8 m | The hubcap rolls round the car to it and touches it. After a moment it falls over |
+| `boomerang` | A blow stops the car and tears off the bonnet, the tailgate, the spoiler or the front bumper | The part goes up end over end and comes down on the roof with a clang. It stays there |
+| `christmasTree` | A lamp that holds ends the race of the car, and drops its lantern | The lantern waits for the wreck to stand still, lands on its roof and burns on. The lamps of the car blink in turns with it, and the horn honks along |
+| `convertible` | The car slides on its roof, with four windows or more gone | The skin of the roof peels off and stays behind on the road |
+| `chainReaction` | The wreck explodes next to something loose or leaning, up to 9 m away | What is loose flies outwards and what leans falls. The nearest tree loses its leaves, and the nearest lamp goes out in sparks |
+| `lastStraw` | The driver kicks a wreck that stands on its four wheels | Its wheels fold out, or, less often, it blows up in his face |
+| `softLanding` | The driver is thrown out, and a hedge stands 5 to 13 m ahead of him | He lands in it head first. His legs kick in the air until he climbs out, and he sheds leaves for a while |
+| `buriedTwice` | The wall has come down on the nose, and it has eaves | A piece of the eaves falls on the tail, which loses its tailgate and its bumper. A moment later comes one last brick |
 
 The things that fall go through `knockOver` in [`src/game/collision.ts`](../../src/game/collision.ts). A pole goes over about its foot, and a bollard jumps out of its hole. From then on they are as loose as anything that the car tears out: they lie there, and the car can strike them. `order` says as the how manieth of a row something fell, and `aim` which obstacle a loose body is on its way to. The [crash effects](collisions.md) show both.
 
-[`src/game/crash-combo-shows.ts`](../../src/game/crash-combo-shows.ts) has the shows that belong to no other module, and hands the wheel or the hubcap to the camera of the [director](crash-finales.md).
+A combo may set off an ending of its own accord, through `setOff` in [`src/game/wreck.ts`](../../src/game/wreck.ts): the horn, the lamps, the wheels that fold out or the late explosion.
+
+[`src/game/crash-combo-shows.ts`](../../src/game/crash-combo-shows.ts) has the shows that belong to no other module, such as the roof that peels off. The part that comes back belongs to the loose parts, the lantern to the posts, the concert to the wreck and the hedge to the acts of the driver. The module also hands the wheel or the hubcap to the camera of the [director](crash-finales.md).
 
 ## In the lab
 

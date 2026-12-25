@@ -1,6 +1,6 @@
 // What the car hits, where on the car, how hard, and what that does to both. Part of the simulation:
 // it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
-import { calmTilt, perform, push, rearUp, setRates, steadiness, tiltOf, stepFlight, takeOff, toCar, toWay, yieldAt, centre, type Place, type Stunt, type Vehicle } from './chassis.ts'
+import { calmTilt, perform, push, rearUp, setRates, steadiness, tiltOf, stepFlight, takeOff, toCar, toWay, toWorld, yieldAt, centre, type Place, type Stunt, type Vehicle } from './chassis.ts'
 import { detail, scramble } from './random.ts'
 import { fallOf, isRod, overlap, placeRod, reboundRod, stepRod, type LooseRod, type Ride, type Rod } from './rods.ts'
 import { shake } from './suspension.ts'
@@ -189,6 +189,8 @@ export type Loose = Obstacle & {
   aim?: number                            // the obstacle that the combos let it knock over, which does not stop it
   order?: number                          // that something else than the car knocked it over, and as the how manieth of a row
   judged?: boolean                        // the combos have looked at it
+  sure?: boolean                          // it comes down on the car, however far away that is
+  perch?: { ahead: number; right: number } // it has come to lie on the roof of the car, there
 }
 
 export type Leaning = { id: number; angle: number; heading: number } // radians from upright, and the way it leans
@@ -558,7 +560,7 @@ function crumble(car: Body, { eaves = 0, base, ax, az, bx, bz }: Obstacle, { x, 
 }
 
 // Leave something hanging up there that comes down on the car after `wait` seconds.
-function letFall(car: Body, kind: KindId, id: number, { half, radius, x, y, z, acrossX = 0, acrossZ = 0 }: { half: number; radius: number; x: number; y: number; z: number; acrossX?: number; acrossZ?: number },
+export function letFall(car: Body, kind: KindId, id: number, { half, radius, x, y, z, acrossX = 0, acrossZ = 0 }: { half: number; radius: number; x: number; y: number; z: number; acrossX?: number; acrossZ?: number },
   { wait, aimAhead, aimRight, spin }: { wait: number; aimAhead: number; aimRight: number; spin: number }) {
   car.loose.push({
     id, run: id, kind, radius, bottom: 0, top: 2 * radius, base: y - radius, half, ax: x - acrossX, az: z - acrossZ, bx: x + acrossX, bz: z + acrossZ,
@@ -589,7 +591,7 @@ function comeDown(car: Body, body: Loose, dt: number) {
   if (body.age <= dt) {
     const fall = Math.sqrt(2 * Math.max(.1, body.y - body.radius - (car.bodyY + 1.2)) / gravity)
     const wx = (car.point[0] + body.aimAhead * cos - body.aimRight * sin - body.x) / fall, wz = (car.point[1] + body.aimAhead * sin + body.aimRight * cos - body.z) / fall
-    const slower = Math.min(1, 4.5 / (Math.hypot(wx, wz) || 1))
+    const slower = body.sure ? 1 : Math.min(1, 4.5 / (Math.hypot(wx, wz) || 1))
     body.vx = wx * slower
     body.vz = wz * slower
   }
@@ -839,6 +841,18 @@ function block(car: Pick<Body, 'loose' | 'obstacles' | 'gone'>, body: Loose) {
   }
 }
 
+// It goes where the roof goes, until the car lies on it.
+function ride(car: Body, body: Loose, { ahead, right }: { ahead: number; right: number }) {
+  if (toWay(car, 0, 1, 0, way).y < .5) {
+    body.perch = undefined
+    body.ghost = .5
+    body.resting = false
+    return
+  }
+  Object.assign(body, toWorld(car, right, lid.roof + body.radius, -ahead, spot))
+  place(body)
+}
+
 // Move everything that is loose through one tick. At rest it costs nothing.
 export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 'vz' | 'obstacles' | 'gone'>, dt: number) {
   for (const body of car.loose) {
@@ -846,6 +860,10 @@ export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 
     body.px = body.x
     body.py = body.y
     body.pz = body.z
+    if (body.perch) {
+      ride(car as Body, body, body.perch)
+      continue
+    }
     if (body.resting) continue
     body.age += dt
     if (body.age < 0) continue

@@ -9,7 +9,7 @@ import type { PostKind } from './dev/crash-stage.ts'
 import { drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit, type Aloft } from './chase.ts'
 import { centre as centreHeight, createFlight } from './chassis.ts'
-import { createObstacles, kinds, lineOfSight, stepLoose } from './collision.ts'
+import { createObstacles, kinds, knockOver, lineOfSight, stepLoose, type Outcome, type OutcomeId } from './collision.ts'
 import { crashComboBit, type CrashComboId } from './crash-combos.ts'
 import { createCrashComboShows } from './crash-combo-shows.ts'
 import { createCrashDirector } from './crash-director.ts'
@@ -18,8 +18,9 @@ import { drivingClock, tickSeconds } from './clock.ts'
 import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
   type DriveInput, type Gear, type Mode } from './course.ts'
 import { createDamageEffects } from './damage-effects.ts'
-import { createHarm, inflict } from './damage.ts'
-import { endingBit } from './endings.ts'
+import { driverBit } from './driver-events.ts'
+import { burstWindow, createHarm, drop as dropPart, inflict } from './damage.ts'
+import { endingBit, type Rest } from './endings.ts'
 import { drawHarm, harmBit } from './damage-outcomes.ts'
 import { createDebris } from './debris.ts'
 import { createDriver } from './driver-show.ts'
@@ -374,7 +375,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       pieces: createSetPieces({ car, scene: map.scene, models, ground: surface, particles, debris, sound, camera: chase, refreshShadows: map.refreshShadows }),
     })
     for (const { dispose } of [stains, blaze, finale]) active.addEventListener('abort', dispose, { once: true })
-    const together = createCrashComboShows({ particles, sound, camera: chase })
+    const together = createCrashComboShows({ car, scene: map.scene, ground: surface, particles, debris, sound, camera: chase })
+    active.addEventListener('abort', together.dispose, { once: true })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })
@@ -976,16 +978,84 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         // A gentle blow bends the sign, and then the car dies in front of it.
         encore() {
           settle(5, 0, false, 1)
-          drive.crashPlan = kinds.sign.outcomes.find(({ id }) => id === 'lean')!.bit
+          drive.crashPlan = outcomeBit('sign', 'lean')
           plant(3.4, .7, 'sign')
           later(1.1, () => {
-            settle(0, 0, false, 1)
-            const { plan } = drive.crashCombos
-            wreckHere(drive, 'wheels', endingBit.hubcap)
-            drive.crashCombos.plan = plan
+            wreckAgain('wheels', endingBit.hubcap)
           })
         },
+        // Against a low obstacle that holds, so that nothing stands in the way of what comes back.
+        boomerang() {
+          settle(25, 0, false, 3)
+          plant(8, .1, 'tree')
+          drive.crashPlan = outcomeBit('tree', 'strip')
+          drive.wreck.plan = endingBit.ticking
+          drive.harm.parts.bonnet.state = 'loose'
+          const thrown = () => { if (drive.contactCount && drive.harm.parts.bonnet.state !== 'gone' && drive.touchAge < 1) dropPart(drive.harm, 'bonnet'); else if (!drive.contactCount) later(.01, thrown) }
+          thrown()
+        },
+        christmasTree() {
+          settle(42, 0, false, 4)
+          plant(13, .1, 'lamppost')
+          drive.crashPlan = outcomeBit('lamppost', 'drop')
+          drive.wreck.plan = endingBit.ticking
+        },
+        convertible() {
+          const { zone, kmh } = stuntStages.roof, stage = stageImpact(zone, kmh, bollardSize.radius)
+          settle(stage.speed, 0, false, cruise(stage.speed))
+          for (let pane = 0; pane < 6; pane++) burstWindow(drive.harm, pane)
+          drive.flight.plan = 'roof'
+          drive.wreck.plan = endingBit.ticking
+          plant(stage.ahead, stage.right)
+        },
+        // What has just been knocked over lies around a car that is about to go.
+        chainReaction() {
+          const places = [[4.6, 2.6, 'bollard'], [3.2, -3.4, 'bollard'], [-1, 4.4, 'sign'], [-3.5, -3.6, 'bollard'], [5.4, -1, 'sign'], [1.5, -7.5, 'youngTree'], [6.5, 5.5, 'lamppost']] as const
+          for (const [ahead, right, kind] of places) plant(ahead, right, kind)
+          for (const { id } of planted.slice(0, 5)) knockOver(drive, obstacles.get(id)!, Math.cos(drive.heading), Math.sin(drive.heading), 3)
+          for (const body of drive.loose) body.order = 1
+          later(1.4, () => wreckAgain('wheels', endingBit.lateBlast))
+        },
+        lastStraw() {
+          drive.pilot.plan = driverBit.kick
+          wreckAgain('wheels', endingBit.ticking)
+        },
+        softLanding() {
+          settle(39, 0, false, 4)
+          plant(14, .1, 'tree')
+          plantHedge(24, .6)
+          drive.pilot.plan = driverBit.throwAhead
+          drive.wreck.plan = endingBit.ticking
+        },
+        buriedTwice() {
+          const face = wallFor('wall')
+          if (!face) return
+          setDown(stageWall(face, 90, 160, .16, .3))
+          const speed = 160 / 3.6
+          settle(speed, 0, false, cruise(speed))
+          Object.assign(drive, { vx: speed * Math.cos(drive.heading), vz: speed * Math.sin(drive.heading), crashPlan: outcomeBit('wall', 'embed') })
+          drive.wreck.plan = endingBit.buried
+        },
       }
+      // Lay the car down as a wreck, with the combo still in force.
+      const wreckAgain = (rest: Rest, plan: number) => {
+        settle(0, 0, false, 1)
+        const { plan: kept } = drive.crashCombos
+        wreckHere(drive, rest, plan)
+        drive.crashCombos.plan = kept
+      }
+      const plantHedge = (ahead: number, right: number) => {
+        const { point: [x, z], heading } = drive, dx = Math.cos(heading), dz = Math.sin(heading), half = 2.4
+        const px = x + ahead * dx - right * dz, pz = z + ahead * dz + right * dx, base = surface(px, pz)
+        const model = new THREE.Mesh(new THREE.BoxGeometry(2 * half, 1.05, .8).translate(0, .5, 0), new THREE.MeshLambertMaterial({ color: 0x5d7a3c }))
+        model.position.set(px, base, pz)
+        model.rotation.y = -heading - Math.PI / 2
+        model.castShadow = model.receiveShadow = true
+        map.scene.add(model)
+        map.refreshShadows()
+        planted.push({ id: obstacles.add({ kind: 'hedge', at: [px + half * dz, pz - half * dx], to: [px - half * dz, pz + half * dx], radius: .4, base, bottom: 0, top: 1.05 }), model })
+      }
+      const outcomeBit = (kind: 'wall' | 'lamppost' | 'sign' | 'tree', name: OutcomeId) => (kinds[kind].outcomes as readonly Outcome[]).find(({ id }) => id === name)!.bit
       // Metres ahead and to the right of the car, and the degrees by which each wall stands across its way.
       const chicane = [[12, 2.3, 24], [24, -4.2, 2], [34, -1.4, 22], [45, -6.6, 0]] as const
       const plaster = new THREE.MeshLambertMaterial({ color: 0xe9dcc3 })

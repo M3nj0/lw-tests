@@ -37,6 +37,8 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
   // The way that he is thrown or runs, on the map.
   const way = { x: 1, z: 0 }
   let act = -1, age = 0, seed = 0, down = 0, lying = 0, owed = 0, rubs = 0, turned = 0, seconds = 0, pace = 0, stage = 0, scenes = 0, over = false, soot = 0, smokes = 0, fumes = 0
+  // The hedge that catches him, whether he is in it, and the leaves that he still carries.
+  let nest: { x: number; z: number; top: number } | undefined, nested = false, leaves = 0, footing = 0
   const chance = (slot: number) => detail(seed, 130 + act, slot)
   const between = (range: readonly [number, number] | readonly number[], share: number) => range[0] + (range[1] - range[0]) * share
   const spread = (reach: number) => (random() * 2 - 1) * reach
@@ -119,6 +121,13 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
 
   function aim(drive: Drive, side: boolean) {
     const { pilot, wreck } = drive, exit = side ? windows.side : windows.ahead
+    nest = drive.crashCombos?.nest
+    if (nest) {
+      const { x, z } = car.localToWorld(spot.set(side ? pilot.side * exit[0] : 0, exit[1], exit[2])), dx = nest.x - x, dz = nest.z - z, far = Math.hypot(dx, dz) || 1
+      way.x = dx / far
+      way.z = dz / far
+      return
+    }
     spot.set(pilot.side, 0, 0).transformDirection(car.matrixWorld)
     const angle = side ? Math.atan2(spot.z, spot.x) : Math.atan2(wreck.wayZ, wreck.wayX)
     choose(drive, car.localToWorld(spot.set(side ? pilot.side * exit[0] : 0, exit[1], exit[2])), angle, side ? 1 : 1.6, side ? 9 : 14)
@@ -151,13 +160,83 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
     if (!lying) {
       // The car has moved on meanwhile.
       aim(drive, side)
+      if (nest) {
+        const rise = 5.4, high = at.y - body.floorAt(nest.x, nest.z) - nest.top, takes = (rise + Math.sqrt(rise ** 2 + 2 * fallGravity * Math.max(.1, high))) / fallGravity
+        const pace = Math.hypot(nest.x - at.x, nest.z - at.z) / takes
+        launch(way.x * pace, rise, way.z * pace)
+        lying = takes
+        return
+      }
       const pace = side ? between(throwing.side, chance(2)) : clamp(.24 * drive.wreck.force, ...throwing.ahead)
       // Out of a side window he keeps a little of the speed of the car.
       const keeps = side ? Math.min(.16, 4 / Math.max(1, drive.speed)) : 0
       launch(way.x * pace + keeps * drive.vx, side ? throwing.up[1] : throwing.up[0], way.z * pace + keeps * drive.vz)
       if (side) sound.knock(.3)
     }
-    tumble(drive, throwing.out)
+    if (nest) dive(nest)
+    else tumble(drive, throwing.out)
+  }
+
+  // Over in a somersault and head first into the hedge.
+  function dive(hedge: NonNullable<typeof nest>) {
+    if (nested) return kickAbout(1)
+    const share = clamp((age - throwing.out) / lying)
+    body.towards(poses.flail, 9, seconds)
+    windmill(1)
+    body.pitch = turned + (Math.PI + .05 - turned) * smooth(share)
+    velocity.y -= fallGravity * seconds
+    at.addScaledVector(velocity, seconds)
+    body.pin(seconds)
+    if (share < 1) return
+    nested = true
+    leaves = 5
+    at.set(hedge.x, body.floorAt(hedge.x, hedge.z) + hedge.top + .12, hedge.z)
+    sound.brush(1)
+    sound.thud(.6)
+    shed(60, 1.6)
+  }
+
+  // Only his legs stick out, and they kick.
+  function kickAbout(share: number) {
+    body.towards(poses.stand, 7, seconds)
+    body.pitch += (Math.PI + .12 * Math.sin(5 * age) - body.pitch) * (1 - Math.exp(-8 * seconds))
+    const swing = 11 * age
+    rig.turn('thighL', .75 * share * Math.sin(swing) - .3, 0, .3)
+    rig.turn('thighR', -.75 * share * Math.sin(swing) - .3, 0, -.3)
+    rig.turn('shinL', .55 * share * (1 + Math.sin(swing + 1)))
+    rig.turn('shinR', .55 * share * (1 - Math.sin(swing + 1)))
+    body.pin(seconds)
+    if (random() < 9 * share * seconds) shed(2, .8)
+    if (share > .5 && (rubs -= seconds) < 0) {
+      sound.brush(.25)
+      rubs = .3
+    }
+  }
+
+  // Leaves fly out of the hedge, or off him.
+  function shed(count: number, force: number) {
+    for (let i = 0; i < count; i++) {
+      const shade = .75 + .5 * random()
+      particles.emit({ x: at.x + spread(.4), y: at.y + spread(.35), z: at.z + spread(.4), vx: spread(1.6 * force), vy: .6 + 2 * force * random(), vz: spread(1.6 * force), shape: 2, r: .3 * shade, g: .46 * shade, b: .17 * shade, alpha: 1, size: .17, grow: .17, life: 1.4 + 1.2 * random(), drag: 1.6, lift: -3.6 })
+    }
+  }
+
+  // Out of the hedge towards the car, feet first, and on to them.
+  function clamber(drive: Drive, takes: number) {
+    if (age === 0) {
+      start.copy(at)
+      const dx = drive.point[0] - at.x, dz = drive.point[1] - at.z, far = Math.hypot(dx, dz) || 1
+      last.set(at.x + 1.35 * dx / far, 0, at.z + 1.35 * dz / far)
+      last.y = body.floorAt(last.x, last.z) + .55
+      sound.brush(.8)
+      shed(24, 1)
+    }
+    const share = age / takes
+    body.towards(share < .6 ? poses.tuck : poses.squat, 9, seconds)
+    at.lerpVectors(start, last, smooth(share))
+    at.y += .35 * Math.sin(Math.PI * clamp(share))
+    body.pitch = Math.PI + Math.PI * smooth(share)
+    body.pin(seconds)
   }
 
   function launch(x: number, y: number, z: number) {
@@ -230,6 +309,7 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
     throwSide: drive => thrown(drive, true),
     // He sits there and shakes his head until it is clear again.
     daze(drive) {
+      if (nested) return kickAbout(.55 + .45 * Math.sin(1.9 * age))
       onSeat(drive)
       body.towards(poses.sit, 5, seconds)
       const shake = smooth((age - .7) / .25) * (1 - smooth((age - 1.9) / .4)), sway = 1 - smooth((age - .5) / .8)
@@ -241,6 +321,10 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
     },
     // He has had enough for today: his arms on his knees, and now and then he shakes his head at it.
     staySitting(drive) {
+      if (nested) {
+        over = age > 6
+        return kickAbout(.3 * Math.max(0, Math.sin(1.1 * age)))
+      }
       onSeat(drive)
       body.towards(poses.rest, 4, seconds)
       const breath = Math.sin(1.9 * age), beat = age % 7, no = smooth((beat - 3) / .3) * (1 - smooth((beat - 4.6) / .4))
@@ -403,9 +487,18 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
       }
       body.stand(seconds, .02 * dizzy, 1 + .5 * dizzy)
     },
-    getUp() {
-      if (age === 0) body.footprints()
-      upright(1.5)
+    getUp(drive) {
+      if (nested) {
+        if (age < 1.1) return clamber(drive, 1.1)
+        nested = false
+        body.pitch = 0
+        footing = 1.1
+        body.footprints()
+      } else if (age === 0) {
+        footing = 0
+        body.footprints()
+      }
+      upright(1.5, footing)
       // His legs are not with him yet.
       const dizzy = smooth((age - 1.1) / .5) * (.25 + .75 * Math.exp(-.35 * Math.max(0, age - 1.6)))
       reel(dizzy)
@@ -894,8 +987,9 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
     get over() { return over },
     reset() {
       act = -1
-      over = false
-      soot = smokes = 0
+      over = nested = false
+      nest = undefined
+      soot = smokes = leaves = 0
       tint()
       wear()
     },
@@ -916,6 +1010,11 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
       carryShell()
       tint()
       if (smokes > 0) fume()
+      // They fall off him wherever he goes.
+      if (leaves > 0 && !nested && driverEvents[act].group !== 'throw') {
+        leaves -= dt
+        if (random() < 14 * dt * Math.min(1, leaves / 2)) shed(1, .25)
+      }
     },
   }
 }

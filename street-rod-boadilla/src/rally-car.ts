@@ -163,7 +163,7 @@ function cabinet({ box, ring, panel, as }: ReturnType<typeof assembly>) {
   for (const s of [-1, 1]) panel(lining, [s * x, high, -1.05], [s * .8, high, -1.05], [s * .8, high, 1.78], [s * x, high, 1.78])
   panel(lining, [-x, high, back], [x, high, back], [x, high, 1.78], [-x, high, 1.78])
   panel(lining, [-x, high, -1.05], [x, high, -1.05], [x, high, front], [-x, high, front])
-  panel(lining, [-.66, 1.38, -.36], [.66, 1.38, -.36], [.66, 1.38, 1.3], [-.66, 1.38, 1.3])
+  as('roof', () => panel(lining, [-.66, 1.38, -.36], [.66, 1.38, -.36], [.66, 1.38, 1.3], [-.66, 1.38, 1.3]))
   as('interior', () => {
     box(trim, [0, .905, -.72], [1.24, .13, .3])
     box(cabin, [-.36, .985, -.66], [.34, .07, .16])
@@ -197,7 +197,7 @@ function body(hollow: boolean) {
   as('frontBumper', () => bumper(box, -1))
 
   // Tapered cabin, separate panes and pillars.
-  box(highlight, [0, 1.432, .47], [1.394, .102, 1.762], .048)
+  as('roof', () => box(highlight, [0, 1.432, .47], [1.394, .102, 1.762], .048))
   for (const [bottom, top, direction] of [[-1.12, -.38, -1], [1.817, 1.3, 1]]) {
     const edge = (fraction: number, out = .009) => THREE.MathUtils.lerp(bottom, top, fraction) + direction * out
     const outer: Point[] = [[-.826, .88, bottom], [.826, .88, bottom], [.672, 1.43, top], [-.672, 1.43, top]]
@@ -274,7 +274,7 @@ function body(hollow: boolean) {
     }
     box(rubber, [s * .749, .266, 1.597], [.283, .346, .035])
     box(paint, [s * .775, .814, -1.54], [.19, .216, .84], .06)
-    box(cream, [s * .46, 1.486, .47], [.118, .013, 1.686])
+    as('roof', () => box(cream, [s * .46, 1.486, .47], [.118, .013, 1.686]))
     box(trim, [s * .58, .724, -1.958], [.461, .203, .055], .026)
     const lit = s < 0 ? 'Left' : 'Right'
     // Each unit has its wire behind it, hidden until it comes out.
@@ -302,8 +302,10 @@ function body(hollow: boolean) {
     for (const y of [.68, .74, .8]) box(steel, [0, y, -1.99], [.637, .012, .014])
   })
   as('plate', () => box(cream, [0, .696, 1.969], [.418, .128, .02]))
-  box(paint, [0, 1.506, -.026], [.503, .084, .338], .035)
-  box(trim, [0, 1.517, -.194], [.412, .04, .013])
+  as('roof', () => {
+    box(paint, [0, 1.506, -.026], [.503, .084, .338], .035)
+    box(trim, [0, 1.517, -.194], [.412, .04, .013])
+  })
   return finish()
 }
 
