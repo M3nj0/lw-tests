@@ -45,7 +45,7 @@ Follow the white course outline at the top right. It turns around your car. A br
 
 **Time** counts down to the next checkpoint or the finish. **LAP** shows elapsed time beside it. Track 1 gives you 32 seconds to reach the first checkpoint. The four checkpoints replace the remaining time with 21, 24, 19 and 21 seconds respectively. Cross each one in order. Running out of time ends the run.
 
-The limits apply to the centre of the car, measured from the road edge. On the inside of a bend you can go up to 2 m beyond the edge for up to five consecutive seconds. On the outside or along a straight you can go up to 5 m beyond the edge for any length of time. Exceeding a limit puts you back on the road up to 10 m behind, facing forward at the same speed. Your damage, clock and completed checkpoints carry over.
+**OFF TRACK** appears as soon as the centre of the car passes the drawn edge of the carriageway. On the inside of a bend you can go up to 2 m beyond that edge for up to five consecutive seconds. On the outside or along a straight you can go up to 5 m beyond the edge for any length of time. The paved part of the roundabout is open in both directions.
 
 After the Palace crossing the hatch drives back across the bridge, crosses the start and reverses into its original space. The full-screen results count up to the final time, cumulative checkpoint times, top speed and distance. Each value settles with a click. With reduced motion enabled the numbers appear immediately. A destructive crash freezes your result at impact and plays out before the report appears. After a crash or a timeout the game returns to the parked car automatically. Escape returns to the menu early.
 

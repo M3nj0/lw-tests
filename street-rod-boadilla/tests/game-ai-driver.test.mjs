@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { streetBands } from '../src/editor/corridor-catalog.ts'
 import { runEpisode } from '../src/game/ai/episode.ts'
 import { decodeModel } from '../src/game/ai/model.ts'
 import { createPolicy } from '../src/game/ai/policy.ts'
@@ -144,7 +145,9 @@ test('the clean driver can complete every sector under the live race rules', asy
   const { drive } = session
   drive.signalAt = 3
   const race = raceControl(drive, plan.seconds)
-  const limits = createTrackLimits(createRoute(track, world.terrain), track)
+  const surfaces = await Promise.all(['nacedero', ...streetBands.map(([id]) => id)].map(async id =>
+    JSON.parse(await readFile(`public/map-details/corridors/${id}-surfaces.json`, 'utf8'))))
+  const limits = createTrackLimits(createRoute(track, world.terrain), track, surfaces)
   while (!race.result && drive.activeTime < 130) {
     const [frame, shift] = ai.frame(drive, idleFrame)
     race.observe(session.step({ ...frame, shift }))

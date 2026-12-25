@@ -1,3 +1,4 @@
+import type { CorridorSurfaces } from '../editor/corridor-surfaces.ts'
 import type { Track, TrackPoint } from '../track.ts'
 import { wrap, type Hint, type Place, type Route } from './ai/route.ts'
 import { gearAt } from './ai/trial.ts'
@@ -5,11 +6,14 @@ import { createFlight } from './chassis.ts'
 import { lockedRpm, type Drive } from './course.ts'
 import { createSuspension } from './suspension.ts'
 import { surfaceNumber } from './surfaces.ts'
+import { createRoadSurface } from './track-road-edge.ts'
 
 type Turn = 'left' | 'right'
 type Leg = Track['legs'][number] & { from?: string; to?: string }
 type Passage = { fork: string; branch: number; entry: number; exit: number; turn?: Turn }
 type Warning = { at: number; end: number; turn: Turn }
+type Leaving = Readonly<{ side: 'inside' | 'outside'; metres: number; seconds: number }>
+type SurfaceAt = ReturnType<typeof createRoadSurface>
 
 const insideMetres = 2, outsideMetres = 5, insideSeconds = 5, setback = 10
 const precision = 1e-7
@@ -65,43 +69,62 @@ function warningsOf(route: Route, branch: number, { length }: Route['branches'][
   return warnings.sort((a, b) => a.at - b.at)
 }
 
-// The measured width gives the carriageway's extent at a junction, where a ray may never find an edge.
-// Elsewhere the first break in the surface gives the local edge, including a narrower verge or kerb.
-function beyondEdge(route: Route, { point, terrain }: Pick<Drive, 'point' | 'terrain'>, { branch, distance, offset, heading }: Place) {
-  const away = Math.abs(offset), width = offset < 0 ? route.leftAt(branch, distance) : route.rightAt(branch, distance)
-  const nominal = Math.max(0, away - width)
-  if (!terrain || away <= precision) return nominal
-  const [x, z] = route.pointAt(branch, distance)
-  if (!isRoad(terrain.surfaceAt(x, z))) return nominal
-
-  const dx = point[0] - x, dz = point[1] - z, length = Math.hypot(dx, dz)
-  const nx = Math.abs(away - length) <= precision ? dx / length : -Math.sin(heading) * Math.sign(offset)
-  const nz = Math.abs(away - length) <= precision ? dz / length : Math.cos(heading) * Math.sign(offset)
-  const surfaceAt = (metres: number) => terrain.surfaceAt(x + nx * metres, z + nz * metres)
-  const end = width + 1.5
+function edgeAlong(across: (metres: number) => number, end: number, enough = Infinity) {
+  const center = across(0)
+  if (!isRoad(center) && center !== surfaceNumber.paving) return
   let edge = 0
+  if (center === surfaceNumber.paving) {
+    while (edge < .75 && across(edge) === surfaceNumber.paving) edge += .25
+    if (!isRoad(across(edge))) return
+  }
   while (edge < end) {
     let off = Math.min(edge + .25, end)
-    let surface = surfaceAt(off)
+    let surface = across(off)
     // Narrow paving seams also run within the carriageway. They count only when road resumes on the other side.
     let beyondSeam = off
     while (surface === surfaceNumber.paving && beyondSeam + .25 <= Math.min(end, edge + .75)) {
       beyondSeam += .25
-      surface = surfaceAt(beyondSeam)
+      surface = across(beyondSeam)
     }
     if (isRoad(surface)) {
       edge = beyondSeam
-      if (away <= Math.min(edge, width)) return 0
+      if (enough <= edge) return edge
     } else {
       while (off - edge > precision) {
         const middle = (edge + off) / 2
-        if (isRoad(surfaceAt(middle))) edge = middle
+        if (isRoad(across(middle))) edge = middle
         else off = middle
       }
-      return Math.max(0, away - edge)
+      return edge
     }
   }
-  return nominal
+}
+
+function beyondEdge(route: Route, point: TrackPoint, { branch, distance, offset, heading }: Place, surfaceAt?: SurfaceAt, junction = false) {
+  const away = Math.abs(offset), width = offset < 0 ? route.leftAt(branch, distance) : route.rightAt(branch, distance)
+  const nominal = Math.max(0, away - width)
+  if (!surfaceAt || away <= precision) return nominal
+
+  const [x, z] = route.pointAt(branch, distance), side = Math.sign(offset)
+  const dx = point[0] - x, dz = point[1] - z, length = Math.hypot(dx, dz)
+  const radial = Math.abs(away - length) <= precision
+  const nx = radial ? dx / length : -Math.sin(heading) * side
+  const nz = radial ? dz / length : Math.cos(heading) * side
+  const across = (metres: number) => surfaceAt(x + nx * metres, z + nz * metres)
+  const reach = junction ? width + 12 : width + 2.5
+  let edge = edgeAlong(across, reach, away <= width ? away : Infinity)
+  if (edge === undefined && !junction && away > width && isRoad(across(reach))) {
+    // At a side street, continue the edges of the carriageway on either side of the opening.
+    // An unusually wide section stays wide at both of those cross-sections.
+    const [before, after] = [-8, 8].map(delta => {
+      const at = distance + delta, [px, pz] = route.pointAt(branch, at), angle = route.headingAt(branch, at)
+      return edgeAlong(metres => surfaceAt(px - side * metres * Math.sin(angle), pz + side * metres * Math.cos(angle)), reach)
+    })
+    if (before === undefined && after === undefined) edge = edgeAlong(across, 24)
+    else if (before === undefined || after === undefined) edge = before ?? after
+    else edge = (before + after) / 2
+  }
+  return Math.max(0, away - (edge ?? width))
 }
 
 function pastEnd(route: Route, track: Track, point: TrackPoint, { branch, distance }: Place) {
@@ -127,43 +150,49 @@ function rejoin(drive: Drive, route: Route, { branch, distance }: Hint) {
   })
 }
 
-export function createTrackLimits(route: Route, track: Track) {
+export function createTrackLimits(route: Route, track: Track, surfaces?: readonly CorridorSurfaces[]) {
   const passages = passagesOf(track), allPassages = passages.flat()
   const warnings = route.branches.map((line, branch) => warningsOf(route, branch, line, passages[branch]))
-  let hint: Hint = { branch: 0, distance: 0 }, timeInside = 0, turn: Turn | undefined
+  const painted = surfaces?.length ? createRoadSurface(surfaces) : undefined
+  let hint: Readonly<Hint> = { branch: 0, distance: 0 }, turn: Turn | undefined, outside: Leaving | undefined
 
   // An asphalt apron can connect the carriageway on both sides of an island. Check the other line there only.
-  function nearbyPassage(drive: Drive, { branch, distance }: Place) {
-    if (!drive.terrain || !isRoad(drive.terrain.surfaceAt(...drive.point))) return
-    const passage = passages[branch].find(({ entry, exit }) => distance >= entry - 4 && distance <= exit + 4)
-    if (!passage) return
+  function nearbyPassage(point: TrackPoint, passage: Passage, surfaceAt: SurfaceAt) {
+    if (!isRoad(surfaceAt(...point))) return
     for (const other of allPassages) {
-      if (other.fork !== passage.fork || other.branch === branch) continue
+      if (other.fork !== passage.fork || other.branch === passage.branch) continue
       for (let at = other.entry; at < other.exit + 8; at += 12) {
-        const place = route.locate(drive.point, { branch: other.branch, distance: at })
-        if (place.branch === other.branch && !beyondEdge(route, drive, place)) return place
+        const place = route.locate(point, { branch: other.branch, distance: at })
+        if (place.branch === other.branch && !beyondEdge(route, point, place, surfaceAt, true)) return place
       }
     }
   }
 
   return {
     get turn() { return turn },
+    get outside() { return outside },
+    get position() { return hint },
+    follow(point: TrackPoint) { hint = route.locate(point, hint) },
     step(drive: Drive, seconds: number) {
-      let place = route.locate(drive.point, hint), beyond = beyondEdge(route, drive, place)
-      if (beyond > precision) {
-        const other = nearbyPassage(drive, place)
+      const surfaceAt = painted ?? drive.terrain?.surfaceAt
+      let place = route.locate(drive.point, hint)
+      const passage = passages[place.branch].find(({ entry, exit }) => place.distance >= entry - 4 && place.distance <= exit + 4)
+      let beyond = beyondEdge(route, drive.point, place, surfaceAt, !!passage)
+      if (beyond > precision && passage && surfaceAt) {
+        const other = nearbyPassage(drive.point, passage, surfaceAt)
         if (other) { place = other; beyond = 0 }
       }
       hint = place
       const { branch, distance, offset } = place
       const bend = wrap(route.headingAt(branch, distance + 7) - route.headingAt(branch, distance - 7))
-      const inside = Math.abs(bend) >= .02 && offset * bend > 0
+      const inside = Math.abs(bend) >= .05 && offset * bend > 0
       const depth = Math.hypot(beyond, pastEnd(route, track, drive.point, place))
-      timeInside = inside && beyond > precision ? timeInside + seconds : 0
-      if (depth > (inside ? insideMetres : outsideMetres) + precision || timeInside > insideSeconds + precision) {
+      const side = inside ? 'inside' : 'outside'
+      outside = depth > precision ? { side, metres: depth, seconds: (outside?.side === side ? outside.seconds : 0) + seconds } : undefined
+      if (outside && (depth > (inside ? insideMetres : outsideMetres) + precision || inside && outside.seconds > insideSeconds + precision)) {
         hint = { branch, distance: Math.max(0, distance - setback) }
         rejoin(drive, route, hint)
-        timeInside = 0
+        outside = undefined
         turn = undefined
         return true
       }
