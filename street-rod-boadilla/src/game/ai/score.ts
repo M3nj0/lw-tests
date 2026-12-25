@@ -1,0 +1,65 @@
+// What a drive is worth, and when a car is out. It only watches the drive.
+import { tickSeconds } from '../clock.ts'
+import type { Drive } from '../course.ts'
+import { driverConfig, type DriverConfig } from './config.ts'
+import type { Place, Route } from './route.ts'
+
+export const endings = ['finished', 'engine', 'wreck', 'stalled', 'backwards', 'offRoad', 'timeout', 'shortcut'] as const
+export type Ending = typeof endings[number]
+
+export type Episode = {
+  progress: number                        // metres along the route at its furthest point
+  length: number                          // of the branch that the car took
+  centre: number                          // 0 in the middle of the road all the way, 1 at its edge or beyond
+  time?: number                           // seconds from the start crossing to the finish crossing, only after the whole route
+  ending?: Ending
+}
+
+export function scoreOf({ progress, centre, time }: Pick<Episode, 'progress' | 'centre' | 'time'>, points: DriverConfig['score'] = driverConfig.score) {
+  const metres = progress * (1 - points.centre * centre)
+  return time === undefined ? metres : metres + points.finish + points.second * (points.par - time)
+}
+
+export function watchDrive(drive: Drive, route: Route, { score, out, decisionTicks }: DriverConfig = driverConfig) {
+  let place: Place = route.locate(drive.point), best = place.distance, travelled = 0, strayed = 0, offRoadSince: number | undefined
+  let ending: Ending | undefined
+  // The distance at each decision of the last few seconds.
+  const trail: number[] = [], reach = Math.round(out.stall.seconds / tickSeconds / decisionTicks)
+
+  function judge(): Ending | undefined {
+    const { wreck, harm, pilot, activeTime } = drive
+    trail.push(place.distance)
+    if (trail.length > reach + 1) trail.shift()
+    if (drive.engineFailed) return 'engine'
+    if (harm.dead || wreck.rest !== undefined || !pilot.aboard) return 'wreck'
+    if (best - place.distance > out.lost) return 'backwards'
+    if (offRoadSince !== undefined && activeTime - offRoadSince >= out.offRoad.seconds - 1e-6) return 'offRoad'
+    if (activeTime >= out.stall.grace && trail.length > reach && place.distance - trail[0] < out.stall.metres) return 'stalled'
+    if (activeTime >= out.seconds - 1e-6) return 'timeout'
+  }
+
+  return {
+    get place() { return place },
+    get ending() { return ending },
+    // After every tick, with the metres it covered. The rules are checked on the ticks of a decision.
+    observe(metres: number, decision: boolean) {
+      if (ending) return ending
+      place = route.locate(drive.point, place)
+      best = Math.max(best, place.distance)
+      travelled += metres
+      strayed += metres * Math.min(1, Math.abs(place.offset) / place.halfWidth) ** 2
+      if (Math.abs(place.offset) <= place.halfWidth + out.offRoad.metres) offRoadSince = undefined
+      else offRoadSince ??= drive.activeTime
+      // The track has no checkpoints, and its end passes close to its beginning. Only a car that has come all the way has finished.
+      if (drive.finishedAt !== undefined) ending = best >= route.branches[place.branch].length - score.arrival ? 'finished' : 'shortcut'
+      else if (decision) ending = judge()
+      return ending
+    },
+    result(): Episode {
+      return {
+        progress: best, length: route.branches[place.branch].length, centre: travelled ? strayed / travelled : 0, ending,
+        time: ending === 'finished' ? drive.finishedAt! - drive.startedAt! : undefined,
+      }
+    },
+  }
+}
