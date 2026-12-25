@@ -28,6 +28,7 @@ export type Wreck = {
   drawn: boolean                          // the first one has been drawn
   wheel: number                           // the one that goes on turning
   opened?: PartId                         // what dropped open
+  owes?: Ending                           // a fire or an explosion on the way, which something still has to follow
   fling: number                           // how hard the parts that come off now are thrown, 1 in a crash
   blasts: number                          // how often something exploded
   fuse: number                            // seconds until the next time, 0 when nothing is on its way
@@ -383,7 +384,15 @@ function start(car: Wrecked, ending: Ending) {
   deeds[id]?.(car, slot => detail(wreck.seed, 80 + index, slot))
   if (group === 'set' && begins) return
   if (wreck.plan || group === 'quiet' && count(wreck.endings | wreck.coming) >= most || detail(wreck.seed, 72, index) >= then) return
-  const next = drawEnding(sceneOf(car), wreck.seed, 1 + index, wreck.endings | wreck.coming, ending)
+  goesOn(car, ending)
+}
+
+// What follows an ending. After a fire or an explosion on the way it has to wait until it is clear how the car lies.
+function goesOn(car: Wrecked, ending: Ending) {
+  const { wreck } = car
+  wreck.owes = wreck.rest ? undefined : ending
+  if (!wreck.rest) return
+  const next = drawEnding(sceneOf(car), wreck.seed, 1 + ending.index, wreck.endings | wreck.coming, ending)
   if (next) schedule(car, next)
 }
 
@@ -407,6 +416,7 @@ function dwell(car: Wrecked, dt: number) {
   wreck.rested += dt
   if (!wreck.blasts && (wreck.rest === 'roof' || wreck.rest === 'side')) runDown(car, dt)
   if (!wreck.drawn) drawFirst(car)
+  if (wreck.owes) goesOn(car, wreck.owes)
 }
 
 // Let the endings run their time. What burns goes on while the car is in the air.

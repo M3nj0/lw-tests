@@ -452,6 +452,20 @@ test('a crash can blow the car up at once, a dead one can burn as it rolls, and 
   assert.ok(shells > 15 && late > 1 && late < shells / 2, `${shells} ${late}`)
 })
 
+test('a fire or an explosion on the way burns out like any other, once the car lies still', () => {
+  const rolling = run(lying('wheels', { plan: 0 }), 0)
+  assert.equal(rolling.wreck.owes, undefined)
+  let burnt = 0, fires = 0
+  for (let seed = 1; seed <= 60; seed++) {
+    const drive = run(car([wallAt(8)], 160, { seed }), 48)
+    if (!(drive.wreck.endings & (endingBit.blowUp | endingBit.rollingFire))) continue
+    fires++
+    if (drive.wreck.endings & endingBit.burntShell) burnt++
+  }
+  assert.ok(fires > 2, `${fires}`)
+  assert.equal(burnt, fires)
+})
+
 test('the soot goes on what stands beside the fire', () => {
   for (const [thing, mark] of [[wallAt(3.4), 0], [post('tree', 3.2), 1], [post('bollard', 3.2), undefined], [wallAt(12), undefined]]) {
     const drive = car([thing], 0)

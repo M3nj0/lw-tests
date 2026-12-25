@@ -74,7 +74,7 @@ A wreck that lies still draws an ending. A car that drives on has none. [endings
 | 17 | `teeterOver` | side | 6 % of the `square` crashes with the nose | Rare. The car stands up on its nose, rocks there for 1.9 s and falls on its side. |
 | 18 | `splay` | wheels | 1.4 | Rare. The car sits there. Then its wheels fold out one after another, and both bumpers fall off. |
 
-`blowUp`, `wrapAround`, `buried` and `teeterOver` come with the blow, and `rollingFire` and `roofSpin` while the car moves, so they have a chance of their own instead of a weight. At most one of them comes with a blow. A fire or an explosion is always followed by `lateBlast` or `burntShell`, and `lateBlast` by `burntShell`.
+`blowUp`, `wrapAround`, `buried` and `teeterOver` come with the blow, and `rollingFire` and `roofSpin` while the car moves, so they have a chance of their own instead of a weight. At most one of them comes with a blow. A fire or an explosion is always followed by `lateBlast` or `burntShell`, and `lateBlast` by `burntShell`. One that comes on the way, before it is clear how the car lies, stays in `owes` until the wreck lies still, and what follows it is drawn then.
 
 The seed of the crash decides all of it as hashes, so a recorded drive ends the same way every time and no draw of an obstacle moves. `endings` holds the bits that have begun, `coming` those on their way, and `ages` the seconds since each began, so another feature can count and combine them. `wreck.plan` forces them. The engine of a wreck still answers the throttle, as long as the radiator holds.
 
