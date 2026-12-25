@@ -115,6 +115,7 @@ test('a trunk stops the car at any speed and never lets it through', () => {
 test('off its middle the car turns round the trunk, and a glancing blow only turns it aside', () => {
   const turned = ({ car }) => car.heading * 180 / Math.PI
   assert.ok(turned(meet('tree', 90, { right: .5 })) > 60, 'its nose stays at the trunk and its tail comes round')
+  for (const right of [.6, .66, .72]) assert.ok(turned(meet('tree', 90, { right })) > 60, `also ${right} m off it`)
   const corner = meet('tree', 90, { right: .8, seconds: .6 })
   assert.ok(turned(corner) < -40 && corner.car.speed > 3, 'a corner folds back and slips past')
   const brushed = meet('tree', 90, { right: footprint.width + .18 })
@@ -144,7 +145,7 @@ test('a sign quivers at a tap, leans for good when pushed and gives way when the
   const tap = meet('sign', 4)
   assert.equal(tap.contact.tier, 'tap')
   assert.equal(tap.car.leaning.length + tap.car.gone.length, 0)
-  const lean = meet('sign', 22), softer = meet('sign', 10)
+  const lean = meet('sign', 18), softer = meet('sign', 10)
   assert.ok(lean.car.leaning[0].angle > softer.car.leaning[0].angle && softer.car.leaning[0].angle > .1)
   assert.equal(lean.car.gone.length, 0)
   const pushed = meet('sign', 10, { input: { ...coast, throttle: true }, gear: 1, seconds: 5 })
@@ -152,13 +153,13 @@ test('a sign quivers at a tap, leans for good when pushed and gives way when the
   assert.ok(pushed.car.leaning[0].angle > 1.4 && pushed.car.point[0] > 5, 'flat, and the car goes on over it')
 })
 
-test('from 30 km/h a sign folds or flies and takes 2 to 5% of the speed', () => {
+test('from 20 km/h a sign folds or flies and takes 2 to 5% of the speed', () => {
   const drawn = new Set()
-  for (let seed = 1; seed <= 40; seed++) for (const kmh of [40, 90, 150]) {
+  for (let seed = 1; seed <= 40; seed++) for (const kmh of [24, 40, 90, 150]) {
     const { car, contact } = meet('sign', kmh, { seed, seconds: .4 + .1 }), id = kinds.sign.outcomes.find(({ bit }) => bit === contact.outcome).id
     drawn.add(id)
     assert.ok(id !== 'hold' && id !== 'lean')
-    assert.ok(car.speed * 3.6 > .92 * kmh, `${car.speed * 3.6} of ${kmh} km/h left after ${id}`)
+    assert.ok(car.speed * 3.6 > (kmh < 30 ? .88 : .92) * kmh, `${car.speed * 3.6} of ${kmh} km/h left after ${id}`)
     assert.ok(!car.flight.flying)
   }
   assert.deepEqual([...drawn].sort(), ['fold', 'hook', 'shear', 'tear'])
@@ -231,7 +232,7 @@ test('a sign shows what became of it, and stands again for the next drive', () =
   const tap = stagePost('sign', 4, { seconds: 3, pure: true, watch: (_, model) => { most = Math.max(most, 1 - topOf(model).y) } })
   assert.ok(most > 1e-5 && topOf(tap.model).y > .9999, 'it quivers and is still again')
   assert.ok(tap.calls.tube && !tap.calls.scratch)
-  const lean = stagePost('sign', 22)
+  const lean = stagePost('sign', 18)
   assert.ok(topOf(lean.model).x > .3, 'it leans away from the car')
   const fold = stagePost('sign', 50, { plan: bitOf('sign', 'fold') })
   assert.ok(topOf(fold.model).x > .8 && topOf(fold.model).y < .1 && fold.calls.scratch.length > 1)

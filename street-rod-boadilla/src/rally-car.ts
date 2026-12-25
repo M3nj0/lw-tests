@@ -403,7 +403,14 @@ export function createRallyCar(fine = false) {
       }
       if (stumps[index]) stumps[index]!.visible = lost
     },
-    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, ...colours, dent, crush, beat, skin, ranges,
+    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, ...colours,
+    // The pipes and the wheels have colours of their own, and they burn too.
+    char(nose: number, all: number) {
+      colours.char(nose, all)
+      ;(pipes.material as THREE.MeshStandardMaterial).color.setScalar(1 - .93 * all)
+      ;(tyre.material as THREE.MeshStandardMaterial).color.setScalar(1 - .85 * all)
+    },
+    dent, crush, beat, skin, ranges,
     // Radians from shut. The engine only shows while something uncovers it.
     setBonnet(angle: number) {
       bonnet.rotation.x = angle

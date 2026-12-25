@@ -10,7 +10,7 @@ export type Particle = {
   alpha: number                        // peak opacity or peak intensity
   drag?: number                        // 1/s
   lift?: number                        // vertical acceleration, m/s², positive rises
-  shape?: 0 | 1 | 2                    // puff, streak or disc
+  shape?: 0 | 1 | 2 | 3                // puff, streak, disc or leaf
   glow?: number                        // 0 lit and blended, 1 unlit and additive
   spin?: number                        // rad/s
 }
@@ -52,7 +52,9 @@ const vertexShader = `
       offset = along * position.y * max(diameter, speed * 0.035) + vec2(along.y, -along.x) * position.x * diameter;
     } else {
       float angle = seed * 6.283 + a4.w * t;
-      offset = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * position.xy * diameter;
+      // A leaf turns over as it falls, so it shows its edge now and then.
+      vec2 plane = shape > 2.5 ? position.xy * vec2(sin(seed * 40.0 + (4.0 + 5.0 * seed) * t), 1.0) : position.xy;
+      offset = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * plane * diameter;
     }
     facing = offset / diameter;
     mv.xy += offset * 0.5;
@@ -60,7 +62,7 @@ const vertexShader = `
     gl_Position = projectionMatrix * mv;
     // Pull the depth test towards the camera, so the road does not slice low puffs.
     // A disc is a flash of light. It tests at 40% of its distance, so it also draws over nearer bodywork.
-    mv.z += shape > 1.5 ? depth * 0.6 : min(min(diameter * 1.5, 1.0), depth * 0.5);
+    mv.z += shape > 1.5 && shape < 2.5 ? depth * 0.6 : min(min(diameter * 1.5, 1.0), depth * 0.5);
     vec4 front = projectionMatrix * mv;
     gl_Position.z = front.z / front.w * gl_Position.w;
   }`
@@ -98,6 +100,11 @@ const fragmentShader = `
     } else if (shape < 1.5) {
       density = (1.0 - abs(disc.x)) * (1.0 - smoothstep(0.2, 1.0, abs(disc.y)));
       opacity = density * (1.0 - f);
+    } else if (shape > 2.5) {
+      // Pointed at both ends, with a rib.
+      float blade = 0.52 * (1.0 - disc.y * disc.y);
+      density = 1.0 - smoothstep(blade - 0.1, blade, abs(disc.x));
+      opacity = density * (1.0 - smoothstep(0.85, 1.0, f));
     } else {
       density = pow(1.0 - min(radius, 1.0), 2.0);
       opacity = density * (1.0 - f);
@@ -110,7 +117,7 @@ const fragmentShader = `
       color = shape < 0.5 ? mix(tint.rgb * vec3(1.0, 0.35, 0.1), tint.rgb * 2.4, heat) : tint.rgb * 2.0;
     } else {
       vec3 normal = vec3(facing, sqrt(max(0.0, 1.0 - dot(facing, facing))));
-      float wrap = 0.5 + 0.5 * dot(normal, sunView);
+      float wrap = shape > 2.5 ? (0.45 + 0.5 * fract(seed * 7.3)) * (0.7 + 0.3 * smoothstep(0.02, 0.12, abs(disc.x))) : 0.5 + 0.5 * dot(normal, sunView);
       // Same diffuse scale as the lit materials around the smoke.
       color = tint.rgb * RECIPROCAL_PI * (ambient + sun * wrap);
     }

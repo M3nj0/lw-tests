@@ -66,7 +66,7 @@ The shell is still one draw call. [car-parts.ts](../../src/car-parts.ts) gives e
 
 A part is fixed, loose or gone, and each outcome takes it one step further. A hit takes it straight off one time in ten, a crash 35 times in a hundred and a wreck 65. A loose one lets go after 6 to 25 s at 50 km/h, sooner at speed and never while the car stands. A door takes its mirror and its window along, and the tailgate the spoiler and the rear window.
 
-[loose-parts.ts](../../src/game/loose-parts.ts) shows them. A loose bumper or exhaust drags on the road with sparks and a rasp, the bonnet and the tailgate flap in the wind, a door swings out in corners, and the rest dangle and rattle. Each part has a row with its hinge, its springs and how it leaves. A part that goes tumbles over the road and lies there for the rest of the run.
+[loose-parts.ts](../../src/game/loose-parts.ts) shows them. A loose bumper or exhaust drags on the road with sparks and a rasp, the bonnet and the tailgate flap in the wind, a door swings out in corners, and the rest dangle and rattle. Each part has a row with its hinge, its springs and how it leaves. A part that goes tumbles over the road, comes back from a wall, and lies there for the rest of the run.
 
 `carve` in [car-parts.ts](../../src/car-parts.ts) cuts the doors out of the flanks of the merged shell along straight lines, so the car looks the same until one opens. What lies behind a door, a bumper, the grille and the plate is dark. The matrix of a piece that has gone shrinks it to nothing, and a copy of its triangles, dents and scratches included, flies away as a mesh of its own. So a loose part costs no draw call, and each one on the road costs one, twelve at most, besides lost wheels. The bonnet, the rear bumper and the exhaust were meshes of their own already. While an [engine failure](engine-failures.md) runs, it moves those three, and one that a blow has taken off is not there for it.
 
@@ -83,7 +83,7 @@ From a hit on, a blow can also change how the car drives. After a hit at a front
 | Bare rim | 30% | 1.4 m/s² | 60% | 12.5 cm | Sparks. |
 | Bent wheel | 80% | 0.5 m/s² | 95% | | Leans 14 to 21° and wobbles. The car goes 2.6° askew, and a front one also steers 5% of the lock. |
 | Bent steering | | | | | Off by 8 to 16% of the lock, 20% at most. |
-| Lost wheel | 12% | 2.2 m/s² | 40% | 27 cm | The corner drags on its brake disc in a fan of sparks. |
+| Lost wheel | 12% | 2.2 m/s² | 40% | 27 cm | The corner drags on its brake disc in a fan of sparks, and ploughs a pale scar into the road that stays for the rest of the run. |
 
 Two seconds of coasting from 100 km/h take the car 6 m to the side with a jammed wing, 4 m with a flat and 6 m without a front wheel. On three wheels it still reaches some 70 km/h.
 

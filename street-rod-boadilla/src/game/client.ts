@@ -360,9 +360,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const pebbles = createGlassPebbles(surface)
     map.scene.add(pebbles.mesh)
     active.addEventListener('abort', pebbles.dispose, { once: true })
-    const loose = createLooseParts({ car, scene: map.scene, ground: surface, particles, sound })
+    const loose = createLooseParts({ car, scene: map.scene, ground: surface, particles, sound, sight: lineOfSight(obstacles, .12) })
     active.addEventListener('abort', loose.dispose, { once: true })
-    const limping = createLimpingWheels({ car, scene: map.scene, ground: surface, particles, debris, sound })
+    const limping = createLimpingWheels({ car, scene: map.scene, ground: surface, particles, debris, sound, sight: lineOfSight(obstacles, .3) })
+    map.scene.add(limping.marks)
     active.addEventListener('abort', limping.dispose, { once: true })
     const wounds = createDamageEffects({ car, particles, debris, pebbles, loose, wheels: limping, steam: createRadiatorSteam({ car, particles, sound }), sound })
     // The marks of a wreck stay for the rest of the run, so they have a pool of their own.

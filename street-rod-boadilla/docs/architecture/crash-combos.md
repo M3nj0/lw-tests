@@ -48,7 +48,7 @@ A touch is a small thing that now and then goes with a crash, so that two of the
 
 [`tests/crash-count.mjs`](../../tests/crash-count.mjs) walks the real catalogues with their real weights and conditions. Run it with `node tests/crash-count.mjs`. It takes under two minutes.
 
-**Without the zone of the car that was struck there are 12,850,267,906,051 different results. With it there are 26,164,853,719,377.** Each column adds one more thing that has to differ:
+**Without the zone of the car that was struck there are 12,850,267,906,031 different results. With it there are 26,164,853,719,269.** Each column adds one more thing that has to differ:
 
 | Thing | Outcomes | With car damage | With endings | With the driver | With combos | With touches | Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -56,15 +56,15 @@ A touch is a small thing that now and then goes with a crash, so that two of the
 | `wall` | 6 | 114,795 | 214,872,437 | 14,616,722,691 | 147,181,752,950 | 2,354,908,047,140 | 554,198 |
 | `parapet` | 4 | 74,328 | 197,860,268 | 15,370,074,204 | 166,458,412,068 | 2,663,334,593,028 | 414,800 |
 | `railing` | 1 | 37,631 | 100,285,801 | 6,891,347,639 | 35,101,760,577 | 386,119,366,347 | 183,369 |
-| `sign` | 5 | 17,602 | 18,321,602 | 814,968,002 | 3,038,053,002 | 33,418,583,022 | 185,221 |
+| `sign` | 5 | 17,602 | 18,321,602 | 814,968,002 | 3,038,053,002 | 33,418,583,002 | 185,221 |
 | `lamppost` | 4 | 79,664 | 213,434,223 | 12,768,581,388 | 118,585,719,951 | 1,897,371,519,186 | 453,480 |
 | `tallLamp` | 4 | 79,664 | 213,434,223 | 12,768,581,388 | 118,585,719,951 | 1,897,371,519,186 | 453,480 |
 | `mast` | 1 | 37,631 | 102,075,820 | 6,139,374,241 | 34,976,512,779 | 384,741,640,569 | 163,511 |
 | `plinth` | 1 | 37,631 | 102,075,820 | 6,139,374,241 | 34,976,512,779 | 384,741,640,569 | 163,511 |
 | `tree` | 4 | 74,964 | 201,440,942 | 12,112,595,384 | 69,284,414,518 | 1,108,550,632,258 | 327,024 |
 | `youngTree` | 4 | 113,693 | 117,522,413 | 5,227,511,165 | 36,877,662,063 | 590,042,593,008 | 138,916 |
-| **All** | **39** | **780,662** | **1,759,604,960** | **107,397,990,098** | **869,581,772,616** | **12,850,267,906,051** | **3,424,131** |
-| **All, with the zone** | **39** | **1,606,078** | **3,615,179,334** | **220,598,192,766** | **1,770,617,347,265** | **26,164,853,719,377** | **27,393,048** |
+| **All** | **39** | **780,662** | **1,759,604,960** | **107,397,990,098** | **869,581,772,616** | **12,850,267,906,031** | **3,424,131** |
+| **All, with the zone** | **39** | **1,606,078** | **3,615,179,334** | **220,598,192,766** | **1,770,617,347,265** | **26,164,853,719,269** | **27,393,048** |
 
 Two crashes are different when at least one of these is:
 
@@ -83,7 +83,7 @@ The last column is closer to what a player would tell afterwards: what became of
 What comes up in play says more:
 
 - 1,000,000 drawn blows gave 107,425 different pairs of what the thing did and the set of damage.
-- 5,000 crashes, played with the real simulation at 60 to 210 km/h into one thing each, ended the race 2,026 times. Those were 1,845 different stories with their combos. Without what was struck and the combos, they were 1,213.
+- 5,000 crashes, played with the real simulation at 60 to 210 km/h into one thing each, ended the race 2,024 times. Those were 1,840 different stories with their combos. Without what was struck and the combos, they were 1,210.
 
 ## In the lab
 

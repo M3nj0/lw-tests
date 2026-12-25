@@ -1,9 +1,11 @@
 // Shows what is wrong with the wheels: the smoke of a wing on a tyre, a flat that goes to pieces, sparks from a bare rim or a brake disc,
 // and the wheel that rolls away. Presentation only. The simulation decides all of it.
 import * as THREE from 'three'
+import type { LineOfSight } from './collision.ts'
 import type { Drive } from './course.ts'
 import type { Limb } from './damage.ts'
 import type { Debris } from './debris.ts'
+import { createGroundRibbon } from './ground-ribbon.ts'
 import type { Particles } from './particles.ts'
 import { createProps } from './props.ts'
 
@@ -23,20 +25,33 @@ export type WheelSound = {
   hold(voice: 'howl' | 'rim', level: number): void
 }
 
+// The road where bare metal has ploughed it: a pale scar with a dark middle, for the rest of the run.
+const createGouge = () => createGroundRibbon({
+  capacity: 1400, lifetime: 900, fade: 5,
+  fragment: `
+      float side = abs(tread.x);
+      float line = fract(sin(floor((tread.x + 1.0) * 5.0) * 12.9898) * 43758.5453);
+      float grain = fract(sin(dot(floor(road * 28.0), vec2(12.9898, 78.233))) * 43758.5453);
+      float alpha = tread.y * (1.0 - smoothstep(0.6, 1.0, side)) * (0.45 + 0.4 * line) * (0.75 + 0.25 * grain);
+      gl_FragColor = vec4(mix(vec3(0.03, 0.028, 0.026), vec3(0.42, 0.39, 0.35), smoothstep(0.1, 0.5, line)), alpha);`,
+})
+
 const stateOf = ({ lost, rim, flat }: Limb): WheelState => lost ? 'lost' : rim ? 'rim' : flat ? 'flat' : 'whole'
 const places = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => ({ x, z })))
 
-export function createLimpingWheels({ car, scene, ground, particles, debris, sound, random = Math.random }: {
+export function createLimpingWheels({ car, scene, ground, particles, debris, sound, sight, random = Math.random }: {
   car: LimpingCar
   scene: THREE.Object3D
   ground(x: number, z: number): number
   particles: Pick<Particles, 'emit'>
   debris: Pick<Debris, 'throw'>
   sound: WheelSound
+  sight?: LineOfSight                     // what a thrown part cannot pass
   random?: () => number
 }) {
-  const props = createProps(ground), thrown: THREE.Mesh[] = [], spot = new THREE.Vector3(), way = new THREE.Vector3()
+  const props = createProps(ground, 4, sight), thrown: THREE.Mesh[] = [], spot = new THREE.Vector3(), way = new THREE.Vector3()
   const shown: WheelState[] = places.map(() => 'whole'), beats = places.map(() => 0)
+  const gouge = createGouge()
   const levels = { howl: 0, rim: 0 }
   let runaway: THREE.Mesh | undefined, hops = 0, falling = 0
   let smoke = 0, sparks = 0, shreds = 0, touched = false
@@ -121,12 +136,25 @@ export function createLimpingWheels({ car, scene, ground, particles, debris, sou
     }
   }
 
+  // Metal on the road leaves a scar behind the wheel that is gone.
+  function plough(drive: Drive, index: number, wide: number) {
+    const { x, z } = places[index], at = car.anchor([x, .03, z + .1], spot), side = wide / (drive.speed || 1), wx = -drive.vz * side, wz = drive.vx * side
+    const left = ground(at.x - wx, at.z - wz), right = ground(at.x + wx, at.z + wz)
+    if (!Number.isFinite(left + right) || left === -50 || right === -50) return gouge.lift(index)
+    gouge.lay(index, at.x - wx, left + .016, at.z - wz, at.x + wx, right + .016, at.z + wz, .9)
+  }
+
   return {
-    dispose: clearThrown,
+    marks: gouge.mesh,                    // the scars, for the scene
+    dispose() {
+      clearThrown()
+      gouge.dispose()
+    },
     reset() {
       if (!touched) return
       touched = false
       clearThrown()
+      gouge.clear()
       shown.fill('whole')
       car.mendWheels()
       hold('howl', 0)
@@ -150,11 +178,13 @@ export function createLimpingWheels({ car, scene, ground, particles, debris, sou
       chase(drive)
       const { harm: { limbs }, speed } = drive, rolling = !drive.airborne && !drive.flight.flying && speed > 1
       let howl = 0, rim = 0
+      gouge.advance(seconds)
       for (let i = 0; i < 4 && rolling; i++) {
         const { jam, flat, rim: bare, lost } = limbs[i], { x, z } = places[i], pace = Math.min(1, speed / 16)
         if (lost || bare) {
           rim = Math.max(rim, (lost ? 1 : .6) * (.2 + .8 * pace))
           grind(drive, i, lost ? 3 : 1.4, lost ? 420 : 110, seconds)
+          plough(drive, i, lost ? .1 : .06)
           continue
         }
         if (jam) {
@@ -180,6 +210,7 @@ export function createLimpingWheels({ car, scene, ground, particles, debris, sou
         shreds += seconds * 2.5 * pace
         for (; shreds >= 1; shreds--) strips(drive, i, 1)
       }
+      if (!rolling) for (let i = 0; i < 4; i++) gouge.lift(i)
       hold('howl', howl)
       hold('rim', rim)
     },

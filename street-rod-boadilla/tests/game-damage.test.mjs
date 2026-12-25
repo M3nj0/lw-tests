@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { Scene } from 'three'
+import { BoxGeometry, Mesh, Scene } from 'three'
 import test from 'node:test'
-import { createObstacles, kinds } from '../src/game/collision.ts'
+import { createObstacles, kinds, lineOfSight } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
 import { biteOf, inflict, limits, parts, suffer } from '../src/game/damage.ts'
 import { drawHarm, harmBit, harmOutcomes, harmsIn } from '../src/game/damage-outcomes.ts'
@@ -10,6 +10,7 @@ import { createDamageEffects } from '../src/game/damage-effects.ts'
 import { stageImpact, stageSpeeds } from '../src/game/dev/crash-stage.ts'
 import { createLimpingWheels } from '../src/game/limping-wheels.ts'
 import { createLooseParts } from '../src/game/loose-parts.ts'
+import { createProps } from '../src/game/props.ts'
 import { createRadiatorSteam } from '../src/game/radiator-steam.ts'
 import { audioLevels } from '../src/game/sound.ts'
 import { createDrivingCar } from '../src/game/vehicle.ts'
@@ -437,4 +438,17 @@ test('every obstacle draws from the catalogue, and nothing small does more than 
   }
   assert.ok(Object.values(seen).every(count => count > 0), JSON.stringify(seen))
   assert.ok(seen.wall > seen.plate, JSON.stringify(seen))
+})
+
+test('a part that flies off bounces back from a wall', () => {
+  const walls = createObstacles()
+  walls.add({ kind: 'wall', at: [6, -8], to: [6, 8], radius: .15, base: 0, bottom: 0, top: 4 })
+  for (const [sight, passes] of [[undefined, true], [lineOfSight(walls, .1), false]]) {
+    const scene = new Scene(), props = createProps(() => 0, 1, sight), mesh = new Mesh(new BoxGeometry(.4, .1, .4))
+    mesh.position.set(0, 1, 0)
+    props.launch(mesh, scene, { vx: 14, vy: 3, vz: 1, spin: [3, 0, 0], radius: .15 })
+    for (let i = 0; i < 240; i++) props.update(1 / 60)
+    assert.equal(mesh.position.x > 6, passes, `${mesh.position.x}`)
+    assert.ok(Math.abs(mesh.position.y) < .3)
+  }
 })

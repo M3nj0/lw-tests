@@ -128,9 +128,8 @@ A trunk is as hard as a wall, but the car turns about it.
 | Where it hits the nose, at 80 to 90 km/h | What happens |
 | --- | --- |
 | Up to 0.3 m from the middle | The car stops and its tail goes up, [as at a wall](#square-on). |
-| 0.3 to 0.6 m | The nose stays and the tail comes round, by 55 to 90°. |
-| 0.6 to 0.74 m | The nose hooks on it. The car stops at 25 to 40° to its way. |
-| From 0.75 m to the corner | The metal folds back. `foldCorner` turns the blow to the side, and the car slips past with 20 to 70% of its speed, the less broadside the less of the post stood in its way. |
+| 0.3 to 0.73 m | The nose stays and the tail hops round, by 70 to 100°. |
+| From 0.73 m to the corner | The metal folds back. `foldCorner` turns the blow to the side, and the car slips past with 20 to 70% of its speed, the less broadside the less of the post stood in its way. |
 | The flank | It scrapes past. |
 
 ### Signs
@@ -138,13 +137,13 @@ A trunk is as hard as a wall, but the car turns about it.
 | Outcome | Speed | What happens |
 | --- | --- | --- |
 | `hold` | a tap | The tube quivers and the plate rattles. |
-| `lean` | 6 to 30 km/h | It stops the car and leans by 9 to 36° for good. A car that keeps pushing, or comes again, folds it. |
-| `fold` | from 30 km/h, 4 in 11 | It lies flat at its foot, and the car goes over it. |
-| `tear` | from 30 km/h, 5 in 11 | The bumper sweeps its foot away. The top comes back over the car, and the pole cartwheels off. |
+| `lean` | 6 to 20 km/h | It stops the car and leans by 9 to 36° for good. A car that keeps pushing, or comes again, folds it. |
+| `fold` | from 20 km/h, 4 in 11 | It lies flat at its foot, and the car goes over it. |
+| `tear` | from 20 km/h, 5 in 11 | The bumper sweeps its foot away. The top comes back over the car, and the pole cartwheels off. |
 | `shear` (rare) | from 60 km/h, 1 in 11 | The pole folds, and the plate sails on ahead of the car like a disc. |
 | `hook` (rare) | from 40 km/h, 1 in 11 | The pole goes under the car and drags behind it for 2.6 to 4.2 s, sparking. |
 
-Whatever it does above 30 km/h takes about 4% of the speed, and hardly rocks the car. The blow marks the bumper, the pole scratches the bonnet, and one that comes back over the car scratches the roof as well.
+Whatever it does above 20 km/h takes about 4% of the speed, and hardly rocks the car. The blow marks the bumper, the pole scratches the bonnet, and one that comes back over the car scratches the roof as well.
 
 ### Lamps
 
@@ -177,7 +176,7 @@ A corner of the car folds back further round a lamp than round a trunk (`glance`
 | `snap` | from 50 km/h, 4 in 9 | It breaks at the bumper and leaves a splintered stump. |
 | `carry` (rare) | from 100 km/h, 1 in 10 | It lies down across the bonnet and rides along for 1.5 to 2.6 s. |
 
-A young tree takes about 15% of the speed. A grown one holds at any speed, and a square blow [throws the tail up](#square-on) with the endings of a wreck. The leaves have the colour of their tree, and the harder the blow, the more of them fall and the longer it goes on. A fallen tree lies on its trunk and its crown and is in the way.
+A young tree takes about 15% of the speed. A grown one holds at any speed, and a square blow [throws the tail up](#square-on) with the endings of a wreck. The leaves are pointed and turn over as they fall. They have the colour of their tree, and the harder the blow, the more of them fall and the longer it goes on. A fallen tree lies on its trunk and its crown and is in the way.
 
 ### Posts from the air
 

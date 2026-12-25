@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { LineOfSight } from './collision.ts'
 
 export type Carrier = { x: number; z: number; heading: number; vx: number; vz: number }
 export type Flight = {
@@ -28,7 +29,7 @@ const gravity = 9.81
 const missing = -50
 
 // Pieces of the car itself that fly off, bounce and stay on the road.
-export function createProps(ground: (x: number, z: number) => number, limit = 4) {
+export function createProps(ground: (x: number, z: number) => number, limit = 4, sight?: LineOfSight) {
   const props: Prop[] = []
   const up = new THREE.Vector3(0, 1, 0), upright = [0, 1, 0] as const, own = new THREE.Vector3(), offset = new THREE.Vector3()
   const level = new THREE.Quaternion(), tumble = new THREE.Quaternion(), rates = new THREE.Euler()
@@ -48,6 +49,13 @@ export function createProps(ground: (x: number, z: number) => number, limit = 4)
       velocity.x = .6 * vx
       velocity.z = .6 * vz
     } else {
+      // A wall sends it back, a little askew.
+      if (sight && Math.abs(velocity.x) + Math.abs(velocity.z) > .3 && sight(at.x, at.y, at.z, at.x + 2 * velocity.x * dt, at.y, at.z + 2 * velocity.z * dt) < 1) {
+        const { x, z } = velocity
+        velocity.x = -.35 * x + .12 * z
+        velocity.z = -.35 * z - .12 * x
+        onBounce?.(at.x, at.y, at.z, .5 * Math.hypot(x, z), true)
+      }
       at.x += velocity.x * dt
       at.z += velocity.z * dt
     }

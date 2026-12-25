@@ -111,7 +111,7 @@ export const kinds = {
   // Steel tubes with a plate.
   sign: {
     mass: 40, restitution: .05, heft: .5, jolt: .3, lift: 0, bends: [9, 36], yields: 2, falls: { kind: 'fallenSign', foot: .035, head: .06 }, outcomes: [
-      outcome(0, 'hold', 0, tapSpeed), outcome(1, 'lean', tapSpeed, 30), outcome(2, 'tear', 30, Infinity, 5), outcome(3, 'fold', 30, Infinity, 4),
+      outcome(0, 'hold', 0, tapSpeed), outcome(1, 'lean', tapSpeed, 20), outcome(2, 'tear', 20, Infinity, 5), outcome(3, 'fold', 20, Infinity, 4),
       outcome(4, 'shear', 60, Infinity, 1, true), outcome(5, 'hook', 40, Infinity, 1, true),
     ],
   },
@@ -1009,12 +1009,12 @@ const bounceOf = ({ restitution, solid }: Kind, closing: number, sliding: number
 // A car that goes on rubbing gets the full lever, which presses its flank flat.
 const cornering = .5
 // Metres off the middle of the nose within which a post stops the car, and those over which it turns the car round itself instead.
-const centred = { full: .3, none: .62 }
-// The metal next to a corner folds back and lets the post slip past. Metres off the middle from which it begins, metres to the end of it, and radians that the blow then turns to the side. The less of the post lies in the way of the car, the further it turns.
-const corner = { from: .7, over: .12, turn: 1.05, most: 1.46 }
+const centred = { full: .3, none: .78 }
+// The metal next to a corner folds back and lets the post slip past. Metres off the middle from which it begins, metres to the end of it, metres from which it folds at all and the least share it then folds, and radians that the blow then turns to the side. The less of the post lies in the way of the car, the further it turns.
+const corner = { from: .7, over: .12, starts: .73, least: .48, turn: 1.05, most: 1.46 }
 
 function foldCorner(at: Probe, turn = corner.turn) {
-  const flank = Math.abs(at.normalAhead) < .1, along = flank ? 0 : clamp((Math.abs(at.right) - corner.from) / corner.over)
+  const flank = Math.abs(at.normalAhead) < .1, off = Math.abs(at.right), along = flank || off < corner.starts ? 0 : Math.max(corner.least, clamp((off - corner.from) / corner.over))
   if (!along) return
   const past = Math.abs(at.normalRight)
   const angle = Math.max(Math.atan2(Math.abs(at.normalRight), Math.abs(at.normalAhead)), (turn + (corner.most - turn) * past) * along)

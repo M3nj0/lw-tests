@@ -184,8 +184,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
       const turn = 2 * Math.PI * random(), out = .9 * wide * Math.sqrt(random()), shade = .9 + .8 * random()
       along.set(out * Math.cos(turn), tall * (.4 + .5 * random()), out * Math.sin(turn)).applyQuaternion(post.model.quaternion).add(post.model.position)
       particles.emit({
-        x: along.x, y: along.y, z: along.z, vx: vx + spread(1.3), vy: spread(.8), vz: vz + spread(1.3), shape: 2, r: tint.r * shade, g: tint.g * shade, b: tint.b * shade, alpha: 1,
-        size: .24 + .16 * random(), grow: .24, life: 1.9 + 1.7 * random(), drag: 1.5, lift: -3.4 - 2 * random(),
+        x: along.x, y: along.y, z: along.z, vx: vx + spread(1.3), vy: spread(.8), vz: vz + spread(1.3), shape: 3, spin: spread(3), r: tint.r * shade, g: tint.g * shade, b: tint.b * shade, alpha: 1,
+        size: .32 + .2 * random(), grow: .32, life: 1.9 + 1.7 * random(), drag: 1.5, lift: -3.4 - 2 * random(),
       })
     }
   }

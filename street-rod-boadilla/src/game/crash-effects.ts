@@ -229,13 +229,13 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     }
     if (stuff.part) rubble(masonry ? 'plasterChip' : stuff.part, Math.floor(chips * force * stuff.chips), x, y, z, drive.vx + 2 * outX, drive.vz + 2 * outZ, 1.6 * lift, 1.8)
     // A slow scrape throws few sparks, so each has to show.
-    const glint = tier === 'scrape' ? .055 : .035
+    const hidden = tier === 'scrape' && Math.abs(normalAhead) > .7, glint = hidden ? .08 : tier === 'scrape' ? .055 : .035
     // Sparks leave along the bodywork. From a blow on either end they shoot out past both flanks, where the car does not hide them.
-    for (let i = 0; i < Math.round(sparks * force * stuff.sparks); i++) {
-      const fan = (i % 2 ? 1 : -1) * Math.abs(normalAhead) * (3 + 5 * random()), fly = tier === 'scrape' ? 1.5 : 5
+    for (let i = 0; i < Math.round((hidden ? 2.2 : 1) * sparks * force * stuff.sparks); i++) {
+      const fan = (i % 2 ? 1 : -1) * Math.abs(normalAhead) * (hidden ? 3.5 + 3 * random() : 3 + 5 * random()), fly = tier === 'scrape' ? 1.5 : 5
       particles.emit({
-        x, y, z, vx: .8 * drive.vx + spread(fly) - fan * sin, vy: 1 + 4 * random(), vz: .8 * drive.vz + spread(fly) + fan * cos,
-        shape: 1, glow: 1, r: 1, g: .72, b: .35, alpha: 1, size: glint, grow: glint, life: .25 + .4 * random(), drag: .6, lift: -9.8,
+        x, y, z, vx: .8 * drive.vx + spread(fly) - fan * sin, vy: (hidden ? 2.4 : 1) + 4 * random(), vz: .8 * drive.vz + spread(fly) + fan * cos,
+        shape: 1, glow: 1, r: 1, g: .72, b: .35, alpha: 1, size: glint, grow: glint, life: (hidden ? .5 : .25) + .4 * random(), drag: .6, lift: -9.8,
       })
     }
   }

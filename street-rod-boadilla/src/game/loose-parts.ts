@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { Piece } from '../car-parts.ts'
 import { boomerang, comboAt } from './crash-combos.ts'
 import { touchAt } from './crash-touches.ts'
+import type { LineOfSight } from './collision.ts'
 import type { Drive } from './course.ts'
 import { parts, type PartId, type PartState } from './damage.ts'
 import type { Particles } from './particles.ts'
@@ -101,15 +102,16 @@ export type PartSound = {
   hold(voice: 'rasp', level: number): void
 }
 
-export function createLooseParts({ car, scene, ground, particles, sound, random = Math.random }: {
+export function createLooseParts({ car, scene, ground, particles, sound, sight, random = Math.random }: {
   car: PartedCar
   scene: THREE.Object3D
   ground(x: number, z: number): number
   particles: Pick<Particles, 'emit'>
   sound: PartSound
+  sight?: LineOfSight                     // what a thrown part cannot pass
   random?: () => number
 }) {
-  const props = createProps(ground, parts.length)
+  const props = createProps(ground, parts.length, sight)
   const thrown: THREE.Mesh[] = []
   const shown = Object.fromEntries(parts.map(id => [id, 'fixed'])) as Record<PartId, PartState>
   const swings = Object.fromEntries(parts.map(id => [id, { a: 0, b: 0, aRate: 0, bRate: 0 }])) as Record<PartId, Swing>

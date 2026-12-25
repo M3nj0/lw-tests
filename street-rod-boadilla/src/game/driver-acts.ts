@@ -217,7 +217,7 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
   function shed(count: number, force: number) {
     for (let i = 0; i < count; i++) {
       const shade = .75 + .5 * random()
-      particles.emit({ x: at.x + spread(.4), y: at.y + spread(.35), z: at.z + spread(.4), vx: spread(1.6 * force), vy: .6 + 2 * force * random(), vz: spread(1.6 * force), shape: 2, r: .3 * shade, g: .46 * shade, b: .17 * shade, alpha: 1, size: .17, grow: .17, life: 1.4 + 1.2 * random(), drag: 1.6, lift: -3.6 })
+      particles.emit({ x: at.x + spread(.4), y: at.y + spread(.35), z: at.z + spread(.4), vx: spread(1.6 * force), vy: .6 + 2 * force * random(), vz: spread(1.6 * force), shape: 3, spin: spread(3), r: .3 * shade, g: .46 * shade, b: .17 * shade, alpha: 1, size: .17, grow: .17, life: 1.4 + 1.2 * random(), drag: 1.6, lift: -3.6 })
     }
   }
 

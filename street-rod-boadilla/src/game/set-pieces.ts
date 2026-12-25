@@ -68,7 +68,7 @@ export function createSetPieces({ car, scene, models, ground, particles, debris,
     for (let i = 0; i < count; i++) {
       spot.set(spread(1.8), 2.4 + 2.6 * random(), spread(1.8)).applyQuaternion(model.quaternion).add(model.position)
       const shade = .8 + .8 * random()
-      particles.emit({ x: spot.x, y: Math.max(.3, spot.y), z: spot.z, vx: spread(1.8), vy: spread(1), vz: spread(1.8), shape: 2, r: .15 * shade, g: .22 * shade, b: .08 * shade, alpha: 1, size: .26 + .14 * random(), grow: .24, life: 1.9 + 1.7 * random(), drag: 1.5, lift: -3.4 - 2 * random() })
+      particles.emit({ x: spot.x, y: Math.max(.3, spot.y), z: spot.z, vx: spread(1.8), vy: spread(1), vz: spread(1.8), shape: 3, spin: spread(3), r: .15 * shade, g: .22 * shade, b: .08 * shade, alpha: 1, size: .26 + .14 * random(), grow: .24, life: 1.9 + 1.7 * random(), drag: 1.5, lift: -3.4 - 2 * random() })
     }
   }
   const casts = (on: boolean) => {

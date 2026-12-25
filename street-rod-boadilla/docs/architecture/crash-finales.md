@@ -67,7 +67,7 @@ A wreck that lies still draws an ending. A car that drives on has none. [endings
 | 10 | `blowUp` | any | 7 % of the `square` and `embed` crashes | Rare. The crash sets the tank off 0.1 to 0.2 s after the blow, while the slow motion lasts. Never while a piece of the wall is on its way down. |
 | 11 | `lateBlast` | any, after a fire or an explosion | 1 | Rare. 12.5 to 16 s after the fire began, when it seems to be over, the car explodes again. |
 | 12 | `rollingFire` | none | 35 % of the cars that roll out of a crash with a dead engine | The car burns while it rolls to a stop. |
-| 13 | `burntShell` | any, after a fire or an explosion | 3 | The whole car burns out, and it smokes for the rest of the run. |
+| 13 | `burntShell` | any, after a fire or an explosion | 3 | The whole car burns out, pipes and wheels included, and it smokes for the rest of the run. |
 | 14 | `wrapAround` | embedded | 12 % of the `square` crashes into a tree or a pole that stays up | Rare. The car stays wrapped round the trunk, which snaps 1.3 s later and comes down across it. |
 | 15 | `buried` | embedded | 35 % of the `embed` crashes | Rare. The masonry over the hole comes down on the nose in two lots. |
 | 16 | `roofSpin` | roof | 16 % of the cars that slide on their roof at 27 to 47 km/h | Rare. The slide turns into a spin that takes 4.6 s to die. |
