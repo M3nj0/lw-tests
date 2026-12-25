@@ -182,6 +182,40 @@ test('a run with the road rule records it, goes on with it and hands it on', asy
   assert.deepEqual(rule('heir'), stayOnRoad)
 })
 
+test('a run from before the last metres were strict goes on without them', async () => {
+  const folder = join(root, 'lenient'), rule = run => JSON.parse(file(run, 'state.json')).config.out.stayOnRoad, { strictMetres, ...earlier } = stayOnRoad
+  const model = { ...champion, config: { ...champion.config, out: { ...champion.config.out, stayOnRoad: earlier } } }
+  await train({ ...small, population: 8, folder, generations: 1, from: model })
+  await train({ folder, resume: true, workers: 2, generations: 2 })
+  assert.deepEqual(rule('lenient'), earlier)
+  await train({ ...small, population: 8, folder: join(root, 'stricter'), generations: 1, from: model, stayOnRoad: true })
+  assert.deepEqual(rule('stricter'), stayOnRoad)
+})
+
+test('the weight of the lap multiplies its score, is recorded and stays', async () => {
+  const weighted = { ...small, population: 8, episodes: 'robust', from: champion, lapWeight: 3 }, state = run => JSON.parse(file(run, 'state.json'))
+  await train({ ...weighted, folder: join(root, 'weighted'), generations: 2 })
+  await train({ ...weighted, folder: join(root, 'weighted-parts'), generations: 1 })
+  await train({ folder: join(root, 'weighted-parts'), resume: true, workers: 1, generations: 2, simulation: 'test' })
+  assert.deepEqual(lines('weighted-parts'), lines('weighted'))
+  for (const name of ['population.bin', 'state.json', 'best.json']) assert.ok(file('weighted-parts', name).equals(file('weighted', name)), name)
+  const { training, config, weights, layers } = decodeModel(file('weighted', 'best.json').toString())
+  assert.deepEqual([state('weighted').lapWeight, training.lapWeight, state('mixed').lapWeight], [3, 3, 1])
+
+  const route = createRoute(world.track, world.terrain), lap = runEpisode(world, route, createPolicy(weights, config, layers), driveSeed(4, training.generation), config).score
+  const { champion: { score, others } } = lines('weighted')[training.generation]
+  assert.ok(Math.abs(score - 3 * lap - others) < 1e-6, `${score} for ${lap} and ${others}`)
+
+  // A run from before there was a choice.
+  const { lapWeight, ...rest } = state('mixed')
+  writeFileSync(join(root, 'mixed', 'state.json'), JSON.stringify(rest))
+  await train({ folder: join(root, 'mixed'), resume: true, workers: 2, generations: 3 })
+  await train({ folder: join(root, 'mixed-parts'), resume: true, workers: 2, generations: 3 })
+  assert.deepEqual(lines('mixed'), lines('mixed-parts'))
+  await assert.rejects(train({ ...small, folder: join(root, 'other'), lapWeight: 2 }), /weight/)
+  await assert.rejects(train({ ...weighted, folder: join(root, 'other'), lapWeight: 0 }), /weight/)
+})
+
 test('a run refuses episodes that it does not know and a model with another policy', async () => {
   await assert.rejects(train({ ...small, folder: join(root, 'other'), episodes: 'other' }), /episodes/)
   await assert.rejects(train({ ...small, folder: join(root, 'other'), from: champion, policy: 'shift-events' }), /policy/)

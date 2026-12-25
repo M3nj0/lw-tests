@@ -20,9 +20,10 @@ npm run ai:watch -- --run night-1
 | `--score` | `score-v2` | How dear it is to leave the road, or `score-v1`. See [the score](#the-score). |
 | `--episodes` | `lap` | `robust` adds [other drives](#robust-episodes) to the plain lap. |
 | `--mix` | `1,1,1` | With robust episodes, how many standing starts, rolling starts and scares each driver has. |
+| `--lap-weight` | 1 | With robust episodes, how many times the score of the plain lap counts next to [the mean of the other drives](#robust-episodes). |
 | `--stay-on-road` | off | Puts out every car that [leaves the road](#the-road-rule). |
 | `--from` | none | A model file. The first drivers are four copies of it and mutations of it, instead of random ones. The run takes its policy and settings, but not the version of its score. |
-| `--resume` | off | Go on with an existing run, with its population, seed, policy, score, episodes, rules and settings. |
+| `--resume` | off | Go on with an existing run, with its population, seed, policy, score, episodes, weights, rules and settings. |
 
 Ctrl+C stops after the current generation. A run that was interrupted at any moment and then resumed gives the same result as a whole one. `ai:watch` prints the last 20 generations, or as many as `--lines` says. An asterisk marks a new best driver.
 
@@ -87,7 +88,7 @@ Crashes cost what they cost in the game and nothing else. With `score-v1` a fini
 | `stalled` | Less than 3 m in the last 4 s, after the first 5 s. |
 | `backwards` | 15 m back from its furthest point. |
 | `offRoad` | More than 8 m beyond the edge of the road for 2 s. |
-| `leftRoad` | Only with `--stay-on-road`: more than 0.6 m beyond the edge of the road for more than 0.3 s. |
+| `leftRoad` | Only with `--stay-on-road`: more than 0.6 m beyond the edge of the road for more than 0.3 s, or at all in the last 80 m of the route. |
 | `timeout` | 180 s. |
 
 `shortcut` is needed because track 1 has no checkpoints and its finish lies 28 m from the exit of the roundabout, about 400 m after the start.
@@ -97,6 +98,8 @@ Crashes cost what they cost in the game and nothing else. With `score-v1` a fini
 Charging more for the metres beside the road did not stop the driver from cutting the last bend. With `--stay-on-road` a car that does it is out and keeps the score that it has. The rule is `out.stayOnRoad` in the config of the state and of the model. A run that starts `--from` such a model has it too.
 
 The centre of the car counts. It must be more than 0.6 m beyond the edge for more than 0.3 s in a row. The rule does not count in the first second after a standing or rolling start, nor from the start of a scare until 2.5 s after its end, so that the car can come back.
+
+In the last 80 m of the route there are no 0.3 s: the car is out on the first tick that it is more than 0.6 m beyond the edge. The lap would otherwise end before they are over, and nothing can be judged after the finish. A finish crossed out there does not count either. The pause after a scare still applies. This is `strictMetres` of the rule. A run or a model from before 2026-12-25 with the rule but without that number keeps the 0.3 s to the end. A run that starts `--from` such a model keeps them too, unless it gets `--stay-on-road` itself.
 
 The edge is the one on the side of the car, and a centre on asphalt or stone is never beside the road. The half width of the score is the mean of both sides, which is too coarse for this. On 2026-12-25 a scratch script looked for places more than 0.6 m beyond that mean, up to 5 m from it, and found asphalt or stone at 1,076 of the 2,301 m of the first branch. On a lopsided road the mean also reaches over the pavement of the narrow side.
 
@@ -113,7 +116,7 @@ So with the rule the robust model is out at 311 m and the other one at 2,290 m. 
 
 `ai:robust` prints how many metres of the plain lap a model drives that far beside the road, by the same measure: 39.3 m for `track-1-robust.json` and 3.6 m for `track-1-clean.json`, which learned with the rule. It judges a model with the rules that it learned with, so a model with this rule finishes fewer drives than the same one without it. For `track-1-clean.json` on suite 2 it prints 31, 28 and 8 finishes, and without the rule there are 31, 31 and 15.
 
-The rule did not cure the end of the lap. `track-1-clean.json` is still up to 2.58 m beyond the edge there, but it crosses the finish before the 0.3 s are over.
+Without the strict last 80 m the rule did not cure the end of the lap. `track-1-clean.json`, which learned that way, is still up to 2.58 m beyond the edge there, but it crosses the finish before the 0.3 s are over. With them it is out at 2,296 m.
 
 ## A generation
 
@@ -121,9 +124,9 @@ All drivers of a generation drive with the same seed, and each generation has an
 
 ### Robust episodes
 
-With `--episodes robust` every driver of a generation drives the plain lap and three more drives, one of [each kind](#off-its-line). `--mix 1,1,3` makes that one standing start, one rolling start and three scares, and the state and the model name the mix. They are drawn anew for each generation and are the same for all its drivers. A driver is worth the score of its lap plus the mean score of the others. Those are on the scale of a whole route, so a second on the lap counts as much as before.
+With `--episodes robust` every driver of a generation drives the plain lap and three more drives, one of [each kind](#off-its-line). `--mix 1,1,3` makes that one standing start, one rolling start and three scares, and the state and the model name the mix. They are drawn anew for each generation and are the same for all its drivers. A driver is worth the score of its lap plus the mean score of the others. Those are on the scale of a whole route, so a second on the lap counts as much as before. `--lap-weight 2` counts the score of the lap twice, so its time matters more against the other drives. The state and the model name the weight, and a run from before there was a choice has 1. The mean of the others keeps its weight of 1.
 
-The best driver of the generation then drives the plain lap and all 96 drives of suite 1, and is worth the same sum. It becomes the best of the run only if that beats the earlier ones. Its scores are about twice those of a run on laps, so the two do not compare. Because suite 1 chooses the best of the run, judge that driver with another suite, such as `npm run ai:robust -- --model <file> --suite 2`.
+The best driver of the generation then drives the plain lap and all 96 drives of suite 1, and is worth the same weighted sum. It becomes the best of the run only if that beats the earlier ones. With a weight of 1 its scores are about twice those of a run on laps. Scores of runs with other episodes or weights do not compare. Because suite 1 chooses the best of the run, judge that driver with another suite, such as `npm run ai:robust -- --model <file> --suite 2`.
 
 The mutations of a `--from` model start at sizes between 0.01 and 0.15, spread evenly by their ratio. The observation is still `obs-v1`, so any model of that version can be a start.
 
@@ -132,7 +135,7 @@ The mutations of a `--from` model start at sizes between 0.01 and 0.15, spread e
 | File | Content |
 | --- | --- |
 | `progress.jsonl` | A line for each generation: scores, furthest metre, finishers, best time, endings, the champion on the other seeds, ticks per second and core, seconds. After robust episodes the finishers and the endings are those of the plain lap, `others` counts the finished drives of each other kind, and the champion has its lap time and its finishes of each kind in the suite. |
-| `best.json` | The model: `schema`, `observation`, `layers`, `config`, `weights` and `training`. In `training` the score and the time are the means of the 16 other seeds, and the time is null if one of them did not finish. After robust episodes it names the mix, and holds the score of the lap and the suite, the time of the lap and the seeds of all 97 drives. |
+| `best.json` | The model: `schema`, `observation`, `layers`, `config`, `weights` and `training`. In `training` the score and the time are the means of the 16 other seeds, and the time is null if one of them did not finish. After robust episodes it names the mix and the weight of the lap, and holds the weighted score of the lap and the suite, the time of the lap and the seeds of all 97 drives. |
 | `best-lap.json` | The reference lap of the same driver on the seed of its generation. |
 | `population.bin`, `state.json` | What `--resume` needs. |
 

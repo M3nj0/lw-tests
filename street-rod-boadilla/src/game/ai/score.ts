@@ -62,7 +62,12 @@ export function watchDrive(drive: Drive, route: Route, { score, out, decisionTic
       strayed += metres * Math.min(most, Math.abs(place.offset) / place.halfWidth) ** 2
       if (Math.abs(place.offset) <= place.halfWidth + out.offRoad.metres) offRoadSince = undefined
       else offRoadSince ??= drive.activeTime
-      if (out.stayOnRoad) ticksOut = !pardoned && route.beyondRoad(drive.point, place) > out.stayOnRoad.metres ? ticksOut + 1 : 0
+      if (out.stayOnRoad) {
+        const { metres: limit, strictMetres = 0 } = out.stayOnRoad, beside = !pardoned && route.beyondRoad(drive.point, place) > limit
+        ticksOut = beside ? ticksOut + 1 : 0
+        // Near the end the lap would be over before the seconds are. Checked before the finish, so that crossing it beside the road does not count.
+        if (beside && strictMetres && place.distance >= route.branches[place.branch].length - strictMetres) return ending = 'leftRoad'
+      }
       // The track has no checkpoints, and its end passes close to its beginning. Only a car that has come all the way has finished.
       if (drive.finishedAt !== undefined) ending = best >= route.branches[place.branch].length - score.arrival ? 'finished' : 'shortcut'
       else if (decision) ending = judge()

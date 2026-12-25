@@ -29,7 +29,10 @@ export const driverConfig = {
 // The optional rule that puts a car out for leaving the road. A run that uses it carries it as `out.stayOnRoad`.
 export const stayOnRoad = {
   metres: .6, seconds: .3,                // its centre is further beyond the edge than this, for longer than this
+  strictMetres: 80,                       // before the end of the route, where it is out at once
   afterStart: 1, afterScare: 2.5,         // seconds without the rule after a start on the way, and after a scare
 }
-type Out = typeof driverConfig.out & { stayOnRoad?: typeof stayOnRoad }
+// Runs and models from before the end of the route was strict name no `strictMetres`.
+type RoadRule = Omit<typeof stayOnRoad, 'strictMetres'> & Partial<Pick<typeof stayOnRoad, 'strictMetres'>>
+type Out = typeof driverConfig.out & { stayOnRoad?: RoadRule }
 export type DriverConfig = Omit<typeof driverConfig, 'out'> & { out: Out }

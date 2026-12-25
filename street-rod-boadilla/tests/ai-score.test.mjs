@@ -99,6 +99,27 @@ test('with the rule a car beside the road is out after 0.3 s, and only with it',
   assert.ok(pardoned.ending === 'leftRoad' && pardoned.seconds > 1.3 && pardoned.seconds < 1.36, `after ${pardoned.seconds} s`)
 })
 
+test('in the last 80 m a car beside the road is out at once, and its finish does not count', () => {
+  const { length } = route.branches[0], { strictMetres, ...earlier } = stayOnRoad, before = { ...driverConfig, out: { ...driverConfig.out, stayOnRoad: earlier } }
+  assert.equal(strictMetres, 80)
+  // Pavement on the left, further out than the rule allows. The car reaches the last 80 m after 0.1 s.
+  const beside = { along: length - 81, aside: -route.leftAt(0, length - 80) - 1.5, speed: 10, seconds: .25 }
+  const out = stage(undefined, { ...beside, config: strict })
+  assert.equal(out.ending, 'leftRoad')
+  assert.ok(Math.abs(out.seconds - .1) < .02, `after ${out.seconds} s`)
+  assert.equal(stage(undefined, { ...beside, config: before }).ending, undefined, 'a run from before keeps its 0.3 s')
+  assert.equal(stage(undefined, { ...beside, config: strict, pardoned: () => true }).ending, undefined, 'after a scare it still has its time')
+
+  // Across the line on the first tick, on its left.
+  const cross = drive => Object.assign(drive, { startedAt: 1, finishedAt: 91 }), left = route.leftAt(0, length - 1)
+  const finish = (beyond, config, pardoned) => { const { ending, time } = stage(cross, { along: length - 1, aside: -left - beyond, config, pardoned }); return [ending, time] }
+  assert.deepEqual(finish(1.5, strict), ['leftRoad', undefined])
+  assert.deepEqual(finish(.4, strict), ['finished', 90])
+  assert.deepEqual(finish(1.5, strict, () => true), ['finished', 90])
+  assert.deepEqual(finish(1.5, before), ['finished', 90])
+  assert.deepEqual(finish(1.5), ['finished', 90])
+})
+
 test('asphalt and stone are road on either side, however lopsided the road is', () => {
   const beyond = (distance, aside) => {
     const [x, z] = route.pointAt(0, distance), heading = route.headingAt(0, distance), point = [x - aside * Math.sin(heading), z + aside * Math.cos(heading)]

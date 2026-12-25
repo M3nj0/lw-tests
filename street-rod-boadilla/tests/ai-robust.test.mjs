@@ -103,8 +103,8 @@ test('the champion is out where it leaves the road, but not after a scare or rig
   assert.equal(out.score, scoreOf(out, config.score))
   assert.deepEqual(out.beyond, free.beyond.slice(0, out.ticks), 'the rule changes nothing until then')
 
-  // The same bend within 2.5 s after a scare that changes nothing.
-  const scares = [{ metre: 2200, seconds: 4 / 120, held: { ...idleFrame, throttle: true } }]
+  // The same bend, up to the finish, within 2.5 s after a scare that changes nothing.
+  const scares = [{ metre: 2250, seconds: 4 / 120, held: { ...idleFrame, throttle: true } }]
   const scared = drive(strict, { scares })
   assert.ok(scared.beyond.some(metres => metres > stayOnRoad.metres), 'it left the road')
   assert.equal(scared.ending, drive(config, { scares }).ending)

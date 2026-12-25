@@ -11,6 +11,7 @@ export type Training = {
   seeds: number[]
   episodes?: 'robust'                     // it also learned and was judged on drives that begin or go differently
   mix?: Readonly<Record<string, number>>  // how many of those each driver of a generation had, by their kind
+  lapWeight?: number                      // how many times the score of the plain lap counted, next to the mean of those drives
   simulation: string                      // the git commit whose physics it learned
 }
 export type Model = { schema: 1; observation: typeof observationVersion; layers: number[]; config: DriverConfig; weights: Float32Array; training: Training }
