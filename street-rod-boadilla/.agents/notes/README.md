@@ -172,3 +172,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Keep the driver in control during collision protection](2026-12-25-manual-recovery.md)
 - [Measure the gap after the whole car leaves the road](2026-12-25-carriageway-overlap.md)
 - [Keep Pamela present through the return and parking](2026-12-25-starter-return.md)
+- [Give the roundabout one left turn cue](2026-12-25-roundabout-cue.md)

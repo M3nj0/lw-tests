@@ -13,7 +13,7 @@ import { createRoadDistance, type SurfaceAt } from './track-road-edge.ts'
 type Turn = 'left' | 'right'
 type Leg = Track['legs'][number] & { from?: string; to?: string }
 type Passage = { fork: string; branch: number; entry: number; exit: number; turn?: Turn }
-type Warning = { at: number; end: number; turn: Turn }
+type Warning = { at: number; end: number; turn: Turn; fork?: string }
 type Leaving = Readonly<{ side: 'inside' | 'outside'; metres: number; seconds: number }>
 
 const insideMetres = 2, outsideMetres = 5, insideSeconds = 10, setback = 10
@@ -48,11 +48,12 @@ function passagesOf(track: Track) {
 }
 
 function warningsOf(route: Route, branch: number, { length }: Route['branches'][number], passages: readonly Passage[]) {
-  const warnings: Warning[] = passages.flatMap(({ entry, turn }) => turn ? [{ at: entry, end: entry + 2, turn }] : [])
+  const warnings: Warning[] = passages.flatMap(({ entry, turn, fork }) => turn ? [{ at: entry, end: entry + 2, turn, fork }] : [])
   let turn: Warning | undefined, strongest = 0
   for (let distance = 0; distance <= length; distance++) {
     const angle = wrap(route.headingAt(branch, distance + 12) - route.headingAt(branch, distance - 12))
-    if (Math.abs(angle) < Math.PI / 5 || passages.some(({ entry, exit }) => distance >= entry - 16 && distance <= exit + 14)) {
+    // Reserve the entire approach for the exit cue, including the bend before the island.
+    if (Math.abs(angle) < Math.PI / 5 || passages.some(({ entry, exit }) => distance >= entry - 90 && distance <= exit + 14)) {
       turn = undefined
       continue
     }
@@ -136,6 +137,8 @@ function rejoin(drive: Drive, route: Route, { branch, distance }: Hint) {
 export function createTrackLimits(route: Route, track: Track, surfaces?: readonly CorridorSurfaces[]) {
   const passages = passagesOf(track), allPassages = passages.flat()
   const warnings = route.branches.map((line, branch) => warningsOf(route, branch, line, passages[branch]))
+  const announced = new Set<string>()
+  let approach: string | undefined
   const painted = surfaces?.length ? createRoadDistance(surfaces, outsideMetres) : undefined
   let hint: Readonly<Hint> = { branch: 0, distance: 0 }, turn: Turn | undefined, outside: Leaving | undefined
 
@@ -188,11 +191,22 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
         hint = { branch, distance: Math.max(0, distance - setback) }
         rejoin(drive, route, hint)
         outside = undefined
+        approach = undefined
         turn = undefined
         return true
       }
       const ahead = Math.min(90, 18 + drive.forwardSpeed * 1.35)
-      turn = drive.forwardSpeed < 3 ? undefined : warnings[branch].find(({ at, end }) => distance <= end && at - distance <= ahead)?.turn
+      // Share a single cue between both ways around the same island. Braking
+      // shortens the look-ahead, but must not retrigger the cue on acceleration.
+      const cue = warnings[branch].find(({ at, end, fork }) =>
+        distance <= end && (fork && fork === approach || drive.forwardSpeed >= 3 && at - distance <= ahead))
+      if (cue?.fork && cue.fork !== approach && announced.has(cue.fork)) {
+        turn = undefined
+      } else {
+        approach = cue?.fork
+        if (approach) announced.add(approach)
+        turn = cue?.turn
+      }
       return false
     },
   }

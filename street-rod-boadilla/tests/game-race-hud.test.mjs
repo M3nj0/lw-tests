@@ -113,14 +113,18 @@ test('false start takes priority over the count, then the race displays the cloc
   assert.equal(notice.textContent, 'CHECKPOINT')
   assert.equal(find(view, 'remaining').dataset.critical, 'false')
   assert.equal(turn.dataset.direction, 'left')
+  assert.equal(turn.dataset.visible, 'true')
   assert.equal(turn.textContent, '')
   update({ elapsed: 18.51, checkpoint: 1, turn: 'left' })
-  assert.equal(turn.dataset.direction, '')
+  assert.equal(turn.dataset.visible, 'false')
+  assert.equal(turn.dataset.direction, 'left', 'the arrow cannot flip right while fading out')
   assert.equal(notice.textContent, '')
   update({ elapsed: 19, checkpoint: 1, turn: 'right' })
   assert.equal(turn.dataset.direction, 'right')
+  assert.equal(turn.dataset.visible, 'true')
   update({ elapsed: 19.1, checkpoint: 1 })
-  assert.equal(turn.dataset.direction, '')
+  assert.equal(turn.dataset.visible, 'false')
+  assert.equal(turn.dataset.direction, 'right')
 })
 
 test('leaving the road shows an immediate warning and clears as soon as the car returns', t => {
@@ -130,9 +134,19 @@ test('leaving the road shows an immediate warning and clears as soon as the car 
   assert.equal(notice.textContent, 'OFF TRACK')
   update({ elapsed: 18, offTrack: true, turn: 'left' })
   assert.equal(notice.textContent, 'OFF TRACK')
-  assert.equal(find(view, 'turn').dataset.direction, '')
+  assert.equal(find(view, 'turn').dataset.visible, 'false')
   update({ elapsed: 19 })
   assert.equal(notice.textContent, '')
+})
+
+test('a brief off-track warning cannot restart the same turn animation', t => {
+  const { view, update } = mount(t)
+  const turn = find(view, 'turn')
+  update({ elapsed: 10, turn: 'left' })
+  assert.equal(turn.dataset.visible, 'true')
+  update({ elapsed: 10.1, turn: 'left', offTrack: true })
+  update({ elapsed: 10.2, turn: 'left' })
+  assert.equal(turn.dataset.visible, 'false')
 })
 
 test('results show the outcome, cumulative splits and driving statistics until reset', t => {

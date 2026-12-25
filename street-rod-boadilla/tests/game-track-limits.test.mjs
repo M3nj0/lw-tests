@@ -343,6 +343,23 @@ test('the inner edge of the real Nacedero curve starts both limits as the car le
   }
 })
 
+test('only one left cue covers the approach and the entire roundabout at any speed', () => {
+  for (const line of [0, 1]) for (const speed of [10, 25, 60]) {
+    const setup = prepareTrack1(), { drive, limits } = setup
+    const start = Math.floor(roundaboutEntry - 100)
+    follow(setup, line, start)
+    const cues = []
+    let previous
+    for (let distance = start; distance <= roundaboutEntry + 100; distance++) {
+      drive.forwardSpeed = distance === 346 ? 1 : speed
+      follow(setup, line, distance, 0, distance)
+      if (limits.turn && limits.turn !== previous) cues.push(limits.turn)
+      previous = limits.turn
+    }
+    assert.deepEqual(cues, ['left'])
+  }
+})
+
 test('Track 1 allows the pavement of the roundabout and gives one left warning', () => {
   for (const side of [-2.5, 0, 2.5]) for (const line of [0, 1]) {
     const setup = prepareTrack1(), { route, drive, limits } = setup
