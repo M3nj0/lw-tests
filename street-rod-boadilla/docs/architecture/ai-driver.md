@@ -1,6 +1,6 @@
 # The AI driver
 
-A small neural network learns to drive the rally hatch along track 1. It uses the simulation of the game itself: the same car, ground, surfaces and obstacles at 120 ticks a second. Nothing of it runs in the game yet.
+A small neural network learns to drive the rally hatch along track 1. It uses the simulation of the game itself: the same car, ground, surfaces and obstacles at 120 ticks a second. In development builds it can also [drive in the game](#watch-it-in-the-game). The production build contains none of it.
 
 ## Train one
 
@@ -95,9 +95,23 @@ The reference lap has two parts. `recording` holds the frames as spans in the [p
 
 ## The champion
 
-`src/game/ai/models/` keeps the drivers that are worth keeping. [track-1.json](../../src/game/ai/models/track-1.json) is the `best.json` of the run `real-3`, which used `gear-target`. It comes from generation 557 and finished on all 16 seeds, in 59.7 s on average. [track-1-lap.json](../../src/game/ai/models/track-1-lap.json) is the `best-lap.json` of the same run.
+`src/game/ai/models/` keeps the drivers that are worth keeping. [track-1.json](../../src/game/ai/models/track-1.json) is the `best.json` of the run `real-3`, which used `gear-target`. It comes from generation 557 and finished on all 16 seeds, in 59.7 s on average. The seed only decides what crashes and engine failures do, and this driver touches nothing, so those 16 drives are the same drive. They say nothing about how it copes with a different start or a push. [track-1-lap.json](../../src/game/ai/models/track-1-lap.json) is the `best-lap.json` of the same run.
 
 To replace it, copy `best.json` and `best-lap.json` of a better run over these two files, and name the run and its numbers here. Only development code may load them, through a dynamic import behind `import.meta.env.DEV`, so that the production build leaves them out.
+
+## Watch it in the game
+
+1. Run `npm run game:dev` and open the game.
+2. Press **F2**, open the **AI driver** section and tick **Let the AI drive**. This works in the menu and during a drive.
+3. Start a drive as usual.
+
+The section also shows the time of its last finish. While the box is ticked, the keyboard and the shifter do nothing to the car. Without the tick the player has the controls again from the next tick on. A new drive starts with a fresh policy, and a car that the lab has moved finds its place on the route again.
+
+[ai-driver.ts](../../src/game/dev/ai-driver.ts) stands between the clock and the `tick` of the client. It replaces the input and the shift of the player with those of the model, through the code that the trainer uses, and changes nothing else. The client passes it every tick only in development. The [adapter suite](../../tests/game-ai-driver.test.mjs) checks that it gives the same frames as `runEpisode` for a whole lap.
+
+The lever of the shift indicator belongs to the player and does not follow the gears of the AI driver. It goes to the gear of the car when the box changes.
+
+On 2026-12-25 the champion finished four of four whole laps in Chrome, each in 58.515 s and without a contact. The game starts its clock with the signal at 3 s, about 1.5 s after this driver has crossed the start. With that clock the headless lap takes 58.181 s. The remaining 0.33 s fit the [bridge](#differences-from-the-browser), where the two grounds differ, but that was not isolated.
 
 ## Differences from the browser
 

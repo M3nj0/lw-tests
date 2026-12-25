@@ -417,8 +417,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let pulloutTurn = 0
     let selectedMode: HTMLButtonElement | undefined
     let departure: ReturnType<typeof pullOut> | undefined
-    // Only the development lab sets these two.
-    let inspect: (() => void) | undefined, clearLab: (() => void) | undefined
+    // Only the development lab sets these three.
+    let inspect: (() => void) | undefined, clearLab: (() => void) | undefined, labTick: typeof tick | undefined
 
     function menuRadius() {
       return orbitRadius * Math.max(1, .7 / camera.aspect)
@@ -613,7 +613,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function pump() {
       clearTimeout(timer)
       if (!driving()) return
-      if (simulation.pump(performance.now(), tick) === 'paused') return pause()
+      if (simulation.pump(performance.now(), labTick ?? tick) === 'paused') return pause()
       if (drive.finishedAt !== undefined) {
         stopDriving()
         music.stop()
@@ -847,10 +847,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         car.restore()
         effects.reset()
       }
-      const [{ mountFailureLab }, { approach, facingPost, openWall, placeOf, stageImpact, stageRow, stageTrees, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }] = await Promise.all([
-        import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'),
+      const [{ mountFailureLab }, { approach, facingPost, openWall, placeOf, stageImpact, stageRow, stageTrees, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }, { loadAiDriver }] = await Promise.all([
+        import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'), import('./dev/ai-driver.ts'),
       ])
+      const ai = await loadAiDriver(track, terrain)
       active.throwIfAborted()
+      labTick = (input, gear) => tick(...ai.frame(drive, input, gear))
       const colliders = createColliderView(surface)
       map.scene.add(colliders.lines)
       active.addEventListener('abort', colliders.dispose, { once: true })
@@ -1228,6 +1230,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         repair,
         boom: effects.boom,
         openOptions: () => showOptions('sound', true),
+        aiDrive(on) {
+          ai.enable(on)
+          // The lever of the player goes on from the gear that the car is in.
+          selectedGear = drive.gear
+        },
+        aiFinish: () => ai.finish === undefined ? undefined : formatTime(ai.finish),
         stats: () => ({ particles: particles.stats().live, debris: debris.stats().live, calls: view.info.render.calls }),
       })
     }

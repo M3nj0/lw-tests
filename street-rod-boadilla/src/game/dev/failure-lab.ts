@@ -51,6 +51,8 @@ export type LabHost = {
   hideDriver(on: boolean): void
   seatDriver(): void // put him back at the wheel
   openOptions(): void
+  aiDrive(on: boolean): void // the trained driver takes the wheel, or gives it back
+  aiFinish(): string | undefined // the time of its last finish
   stats(): { particles: number; debris: number; calls: number }
 }
 
@@ -202,7 +204,9 @@ ${[70, 100].map(kmh => `
           <button type="button" data-lab="seat">Put the driver back</button>
         </div>
         <label><input type="checkbox" data-hide-driver> Hide the driver</label>
-        <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('Car', `
+        <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('AI driver', `
+        <label><input type="checkbox" data-ai> Let the AI drive</label>
+        <span>Last finish: <output data-ai-finish>none yet</output></span>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
         <button type="button" data-lab="repair">Repair engine</button>
         <button type="button" data-lab="options">Options</button>`)}
@@ -217,6 +221,7 @@ ${[70, 100].map(kmh => `
   const target = lab.querySelector<HTMLSelectElement>('select[data-post]')!
   const place = lab.querySelector<HTMLSelectElement>('select[data-place]')!
   const lying = lab.querySelector<HTMLSelectElement>('select[data-rest]')!
+  const aiFinish = lab.querySelector<HTMLOutputElement>('output[data-ai-finish]')!
   let notice = ''
 
   // The combos and extras use the selection and the severity too, so the summary shows both.
@@ -238,6 +243,7 @@ ${[70, 100].map(kmh => `
 
   function refresh() {
     const drive = host.drive()
+    aiFinish.textContent = host.aiFinish() ?? 'none yet'
     const names = outcomesIn(drive.failures).map(({ id }) => id).join(', ')
     const together = combosIn(drive.combos).map(({ id }) => id).join(', ')
     const touches = extrasIn(drive.extras).map(({ id }) => id).join(', ')
@@ -424,6 +430,8 @@ ${[70, 100].map(kmh => `
   colliders.addEventListener('change', () => host.showColliders(colliders.checked), { signal })
   const unseen = lab.querySelector<HTMLInputElement>('input[data-hide-driver]')!
   unseen.addEventListener('change', () => host.hideDriver(unseen.checked), { signal })
+  const ai = lab.querySelector<HTMLInputElement>('input[data-ai]')!
+  ai.addEventListener('change', () => host.aiDrive(ai.checked), { signal })
   const directed = lab.querySelector<HTMLInputElement>('input[data-director]')!, slow = lab.querySelector<HTMLInputElement>('input[data-slow]')!
   directed.addEventListener('change', () => host.direct(directed.checked), { signal })
   slow.addEventListener('input', () => host.slowTo(Number(slow.value)), { signal })
