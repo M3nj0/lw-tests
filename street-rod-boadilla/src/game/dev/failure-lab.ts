@@ -63,6 +63,7 @@ const driverNames: Record<DriverEventId, string> = {
   throwAhead: 'driver thrown ahead', throwSide: 'driver thrown sideways', daze: 'driver dazed', staySitting: 'driver stays sitting', getUp: 'driver gets up',
   stepOut: 'driver steps out', climbOut: 'driver climbs out of the window', crawlOut: 'driver crawls out', tailgateOut: 'driver leaves by the tailgate',
   handsOnHelmet: 'hands on his helmet', kick: 'kicks the car', sitOnKerb: 'shrugs and sits on the kerb', throwHelmet: 'throws his helmet', wave: 'waves that all is well',
+  runClear: 'driver runs from the fire', walkAway: 'driver walks away', backForHelmet: 'driver goes back for his helmet', caughtByBlast: 'driver caught by the blast',
 }
 
 const rests: readonly Rest[] = ['roof', 'side', 'wheels', 'embedded']
@@ -345,12 +346,12 @@ ${[70, 100].map(kmh => `
       case 'driver': {
         const id = button.dataset.event as DriverEventId, { pilot } = host.drive()
         // What comes after a throw needs one.
-        const { group, rests: ways } = driverEvents.find(one => one.id === id)!, leaves = group === 'exit' || group === 'reaction'
+        const { group, rests: ways } = driverEvents.find(one => one.id === id)!, burns = group === 'escape' || group === 'blast', leaves = burns || group === 'exit' || group === 'reaction'
         pilot.plan = driverBit[id] | (id === 'throwSide' || leaves ? 0 : driverBit.throwAhead)
         if (leaves) {
           // He reacts to a wreck that lies as the selection says.
           const chosen: Rest = lying.value === 'next' ? 'wheels' : lying.value as Rest
-          host.wreckHere(ways && !ways.includes(chosen) ? ways[0] : chosen, endingBit.ticking)
+          host.wreckHere(ways && !ways.includes(chosen) ? ways[0] : chosen, burns ? endingBit.fuelFire : endingBit.ticking)
         } else if (id === 'throwSide') host.stunt('roof')
         else {
           // No tree may come down on him.

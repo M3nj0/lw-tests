@@ -12,7 +12,7 @@ const smooth = (t: number) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)
 const missing = -50
 export const fallGravity = 9.2
 
-const names = ['footL', 'footR'] as const
+const names = ['footL', 'footR'] as const, arms = ['armL', 'armR'] as const
 type Foot = { x: number; z: number; lift: number; pitch: number; yaw: number; step: number; fromX: number; fromZ: number; fromYaw: number }
 
 // Metres that a cycle of two steps covers, the share of it that a foot spends on the ground, and how high it swings.
@@ -122,7 +122,8 @@ export function createBody(figure: BuiltFigure, ground: (x: number, z: number) =
       }
       at.y -= clear
       const hit = Math.max(0, -velocity.y)
-      velocity.y = hit > 1.6 ? bounce * hit : 0
+      // One who takes off still has his feet on the ground.
+      if (velocity.y <= 0) velocity.y = hit > 1.6 ? bounce * hit : 0
       group.position.copy(at)
       group.updateMatrixWorld(true)
       return hit
@@ -180,6 +181,11 @@ export function createBody(figure: BuiltFigure, ground: (x: number, z: number) =
       } else at.y += (hips - at.y) * (1 - Math.exp(-24 * seconds))
       body.pin(seconds)
       body.plant(share)
+      // Half way up a hand or a knee may still be on the ground.
+      const sunk = share < 1 ? rig.clearance(ground, floor) : 0
+      if (sunk >= 0) return
+      group.position.y = at.y -= sunk
+      group.updateMatrixWorld(true)
     },
     plant(share: number) {
       const sin = Math.sin(body.yaw), cos = Math.cos(body.yaw)
@@ -252,7 +258,7 @@ export function createBody(figure: BuiltFigure, ground: (x: number, z: number) =
     // The hands go last, once the body has its place.
     hands(seconds: number) {
       const sin = Math.sin(body.yaw), cos = Math.cos(body.yaw)
-      for (const name of ['armL', 'armR'] as const) {
+      for (const name of arms) {
         const hold = holds[name], side = name === 'armL' ? 1 : -1
         hold.share += (hold.wanted - hold.share) * (1 - Math.exp(-9 * seconds))
         hold.wanted = 0

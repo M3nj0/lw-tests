@@ -21,15 +21,25 @@ The tone is a stunt film. He is never hurt, never lies still and always at least
 | 6 | `climbOut` | in a wreck on its side | always | Up through the window that faces the sky, a rest on the edge, and a jump off the roof. |
 | 7 | `crawlOut` | in a wreck on its roof | always | Out of the window on his hands and knees. |
 | 8 | `tailgateOut` | in a wreck in a wall, or with both doors blocked | always | Through the car and out at the tailgate. |
-| 9 | `handsOnHelmet` | an exit, `getUp` | 3 | Both hands on his helmet, he shakes his head at the wreck. |
+| 9 | `handsOnHelmet` | an exit, `getUp`, a fire | 3 | Both hands on his helmet, he shakes his head at the wreck. |
 | 10 | `kick` | an exit, `handsOnHelmet` | 3 | He kicks the car, a part falls off, and he hops about with his foot in his hands. |
-| 11 | `sitOnKerb` | an exit, `getUp`, a reaction | 2 | He shrugs, walks to the nearest kerb within 9 m and sits down. Without one he sits down where he is. |
-| 12 | `throwHelmet` | an exit, `getUp`, a reaction | 2 | Off comes the helmet and down it goes, and he stands there with his hands on his hips. |
-| 13 | `wave` | an exit, `getUp`, a reaction | 1.5 | He waves at the camera that all is well. |
+| 11 | `sitOnKerb` | an exit, `getUp`, a fire, a reaction | 2 | He shrugs, walks to the nearest kerb within 9 m and sits down. Without one he sits down where he is. |
+| 12 | `throwHelmet` | an exit, `getUp`, a fire, a reaction | 2 | Off comes the helmet and down it goes, and he stands there with his hands on his hips. |
+| 13 | `wave` | an exit, `getUp`, a fire, a reaction | 1.5 | He waves at the camera that all is well. |
+| 14 | `runClear` | an exit or a reaction, when the car burns | 6 in 8 | He runs up to 14 m, gets his breath back and ducks when it explodes. |
+| 15 | `walkAway` | an exit, 1.3 to 6 s before an explosion | 1 in 8 | Rare. He walks off and does not look back when it explodes behind him. |
+| 16 | `backForHelmet` | an exit, when there is time | 1 in 8 | Rare. He loses his helmet on the run, goes back for it and runs again. |
+| 17 | `caughtByBlast` | the explosion, when he is still near | 1 in 8 | Rare. It throws him ahead into a roll. He gets up black, coughs a small cloud and smokes for a while. |
 
 `throwAhead` needs a `square` crash with the nose that bursts the windscreen and leaves the car at less than 8 m/s, against a post or something lower than 1.6 m. In front of a house he stays in his belt, because there is no room for a flight. A car that a tree is going to come down on keeps him as well. `throwSide` needs a side window that has burst and looks up and out while the car rolls at 4 m/s or more.
 
 A driver who is still in the car when the wreck lies still waits 1.8 to 3.2 s and gets out. In a car that has struck nothing and whose engine still runs he hopes for 6.5 to 8 s that it still goes, from the last time that the player pressed the throttle. The door, the window or the tailgate that he needs opens in the damage of the car, as `pilot.door` or a burst pane. Reactions follow each other until he sits down or waves, and none comes twice. A kick needs a part that is still on the car and a driver who is next to it, so not one who was thrown out.
+
+## Fire
+
+As soon as the wreck burns he waits no more than 0.4 s, gets out at 1.9 times the pace and runs. A fire that starts while he stands next to the car makes him drop whatever he does. One in eight times he looks at the flames until 0.95 s before the explosion, and it catches him.
+
+Nobody is ever left in a car that explodes. If the tank goes while he is still inside, or on his way out, the blast takes him along, which is the only way that `caughtByBlast` comes more often than that.
 
 ## On the screen
 
@@ -37,6 +47,6 @@ A driver who is still in the car when the wreck lies still waits 1.8 to 3.2 s an
 
 His helmet is a joint of the same mesh, so it can fly without another draw call.
 
-The director cuts to him when an act asks for it with `scenes`. That camera goes ahead of him and looks back, with the car behind him when it is near, and stays until he has nothing new to show.
+The director cuts to him when an act asks for it with `scenes`. That camera goes ahead of him and looks back, with the car behind him when it is near, and stays until he has nothing new to show. It keeps clear of the car and of the starter.
 
 In the **Crashes** section of the [lab](collisions.md#crash-lab) every event has a button, **Put the driver back** seats him again, and **Hide the driver** takes him out of the picture.

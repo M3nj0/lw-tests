@@ -387,7 +387,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let previous: number | undefined
     const simulation = drivingClock()
     // Slow motion and other angles on a crash that ends the race. The game takes fewer ticks for each real second.
-    const director = createCrashDirector(surface)
+    const director = createCrashDirector(surface, { get visible() { return starter.group.visible }, position: starter.group.children[0].position })
     function setPace(rate: number) {
       simulation.setRate(performance.now(), rate)
       sound.slow(rate)

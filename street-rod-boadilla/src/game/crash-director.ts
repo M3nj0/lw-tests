@@ -42,7 +42,7 @@ export type Jolt = { slide: number; rise: number; roll: number; pan: number; til
 export type Star = { centre: Vector3; nose: Vector3 }
 type Way = { angle: number; radius: number; height: number; high: number }
 
-export function createCrashDirector(ground: (x: number, z: number) => number = () => 0) {
+export function createCrashDirector(ground: (x: number, z: number) => number = () => 0, bystander?: { visible: boolean; position: Point }) {
   const dips: Dip[] = Array.from({ length: 4 }, () => ({ age: Infinity, hold: 0, depth: 1 }))
   let enabled = true, depth = slowest, crashes = 0, rising = false, rate = 1
 
@@ -199,14 +199,15 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
   }
 
   // Find a place from which the driver is in plain sight, with the car behind him if it can be.
-  function stageStar({ x, y, z, wayX, wayZ }: Cast, seed: number) {
+  function stageStar(cast: Cast, seed: number) {
+    const { x, y, z, wayX, wayZ } = cast, low = sightOf(cast)
     const ahead = Math.atan2(wayZ, wayX), first = detail(seed, 66, star.scenes) < .5 ? -1 : 1
     for (const off of solo.ways) for (const far of solo.far) for (const side of [first, -first]) {
       const turn = ahead + side * off
       trial.x = x + far * Math.cos(turn)
       trial.z = z + far * Math.sin(turn)
       trial.y = Math.max(ground(trial.x, trial.z) || -Infinity, y - 1) + solo.high
-      if (buried(trial) || !clearView(scene, trial, x, y + .3, z) || !clearView(scene, trial, x + 1.5 * wayX, y + .3, z + 1.5 * wayZ) || crosses(trial, x, z)) continue
+      if (buried(trial) || !clearView(scene, trial, x, low, z) || !clearView(scene, trial, x + 1.5 * wayX, y + .3, z + 1.5 * wayZ) || crosses(trial, x, z)) continue
       Object.assign(star, { on: true, age: 0, blind: 0, turn, far })
       return true
     }
@@ -215,7 +216,23 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
   // Whether the car stands between the camera and him, or around the camera.
   function crosses(at: Point, x: number, z: number) {
     const dx = x - at.x, dz = z - at.z, share = clamp(((subject.x - at.x) * dx + (subject.z - at.z) * dz) / (dx * dx + dz * dz))
-    return share < .75 && Math.hypot(at.x + share * dx - subject.x, at.z + share * dz - subject.z) < 1.9
+    if (share < .75 && Math.hypot(at.x + share * dx - subject.x, at.z + share * dz - subject.z) < 1.9) return true
+    // And the one who starts the race, if she is there.
+    if (!bystander?.visible) return false
+    const { x: px, z: pz } = bystander.position, along = clamp(((px - at.x) * dx + (pz - at.z) * dz) / (dx * dx + dz * dz))
+    return along < .95 && Math.hypot(at.x + along * dx - px, at.z + along * dz - pz) < .3 + .5 * (1 - along)
+  }
+  // The height at which one has to see him: his legs too, once he stands.
+  const sightOf = ({ x, y, z }: Cast) => y - ground(x, z) > .8 ? y - .3 : y + .3
+
+  // Where the camera stands from him now, in `trial`.
+  function placeStar(seconds: number) {
+    trial.x = focus.x + star.far * Math.cos(star.turn)
+    trial.z = focus.z + star.far * Math.sin(star.turn)
+    const floor = ground(trial.x, trial.z)
+    const height = (Number.isFinite(floor) ? Math.max(floor, focus.y - 1.6) : focus.y - 1) + solo.high
+    trial.y = star.age ? eye.y + (height - eye.y) * (1 - Math.exp(-seconds * 5)) : height
+    if (Number.isFinite(floor)) trial.y = Math.max(trial.y, floor + .4)
   }
 
   // Follow him, at the pace of the game, from in front of him. Returns false when there is nothing more to see.
@@ -237,22 +254,14 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
     star.age += seconds
     star.turn += .035 * seconds
     focus.lerp(look.set(x, y, z), star.age ? 1 - Math.exp(-seconds * 16) : 1)
-    const place = () => {
-      trial.x = focus.x + star.far * Math.cos(star.turn)
-      trial.z = focus.z + star.far * Math.sin(star.turn)
-      const floor = ground(trial.x, trial.z)
-      const height = (Number.isFinite(floor) ? Math.max(floor, focus.y - 1.6) : focus.y - 1) + solo.high
-      trial.y = star.age ? eye.y + (height - eye.y) * (1 - Math.exp(-seconds * 5)) : height
-      if (Number.isFinite(floor)) trial.y = Math.max(trial.y, floor + .4)
-    }
-    place()
-    star.blind = clearView(scene, trial, x, y + .3, z) && !crosses(trial, x, z) ? 0 : star.blind + seconds
+    placeStar(seconds)
+    star.blind = clearView(scene, trial, x, sightOf(cast), z) && !crosses(trial, x, z) ? 0 : star.blind + seconds
     if (star.blind > solo.hidden) {
       if (!stageStar(cast, drive.wreck.seed)) {
         star.on = false
         return false
       }
-      place()
+      placeStar(seconds)
     }
     Object.assign(eye, trial)
     camera.position.set(eye.x, eye.y, eye.z)

@@ -153,7 +153,13 @@ export function createDriver({ car, scene, ground, view, kerbs, particles, shado
       }
       acts.play(drive, seconds)
       const { x, y, z } = body.at
-      Object.assign(cast, { x, y, z, wayX: acts.way.x, wayZ: acts.way.z, scenes: acts.scenes, busy: !acts.over })
+      cast.x = x
+      cast.y = y
+      cast.z = z
+      cast.wayX = acts.way.x
+      cast.wayZ = acts.way.z
+      cast.scenes = acts.scenes
+      cast.busy = !acts.over
       if (!hidden) shadows.cast(x, y - .75 * body.planted, z, Math.PI / 2 - body.yaw, .42 + .2 * (1 - body.planted), .34)
     },
     dispose() {

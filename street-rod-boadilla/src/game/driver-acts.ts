@@ -6,7 +6,7 @@ import type { Drive } from './course.ts'
 import { fallGravity, poses, type Body } from './driver-body.ts'
 import { driverEvents, type DriverEventId } from './driver-events.ts'
 import type { Particles } from './particles.ts'
-import { kickAt, roomAt } from './pilot.ts'
+import { kickAt, roomAt, rush } from './pilot.ts'
 import { detail } from './random.ts'
 import type { DriverSound } from './driver-show.ts'
 
@@ -36,7 +36,7 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
   const spot = new THREE.Vector3(), start = new THREE.Vector3()
   // The way that he is thrown or runs, on the map.
   const way = { x: 1, z: 0 }
-  let act = -1, age = 0, seed = 0, down = 0, lying = 0, owed = 0, rubs = 0, turned = 0, seconds = 0, pace = 0, stage = 0, scenes = 0, over = false
+  let act = -1, age = 0, seed = 0, down = 0, lying = 0, owed = 0, rubs = 0, turned = 0, seconds = 0, pace = 0, stage = 0, scenes = 0, over = false, soot = 0, smokes = 0, fumes = 0
   const chance = (slot: number) => detail(seed, 130 + act, slot)
   const between = (range: readonly [number, number] | readonly number[], share: number) => range[0] + (range[1] - range[0]) * share
   const spread = (reach: number) => (random() * 2 - 1) * reach
@@ -154,13 +154,21 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
       const pace = side ? between(throwing.side, chance(2)) : clamp(.24 * drive.wreck.force, ...throwing.ahead)
       // Out of a side window he keeps a little of the speed of the car.
       const keeps = side ? Math.min(.16, 4 / Math.max(1, drive.speed)) : 0
-      velocity.set(way.x * pace + keeps * drive.vx, side ? throwing.up[1] : throwing.up[0], way.z * pace + keeps * drive.vz)
-      lying = (velocity.y + Math.sqrt(velocity.y ** 2 + 2 * fallGravity * Math.max(.2, at.y - body.floorAt(at.x, at.z) - .35))) / fallGravity
-      turned = 1.25
+      launch(way.x * pace + keeps * drive.vx, side ? throwing.up[1] : throwing.up[0], way.z * pace + keeps * drive.vz)
       if (side) sound.knock(.3)
     }
+    tumble(drive, throwing.out)
+  }
+
+  function launch(x: number, y: number, z: number) {
+    velocity.set(x, y, z)
+    lying = (y + Math.sqrt(y ** 2 + 2 * fallGravity * Math.max(.2, at.y - body.floorAt(at.x, at.z) - .35))) / fallGravity
+    turned = body.pitch
+  }
+  // Through the air since `from`, and on over the ground.
+  function tumble(drive: Drive, from: number) {
     if (!down) {
-      const t = age - throwing.out, share = t / lying
+      const t = age - from, share = t / lying
       const tucks = smooth((share - .62) / .3)
       body.towards(tucks > .3 ? poses.tuck : poses.flail, tucks > .3 ? 11 : 9, seconds)
       windmill(1 - tucks)
@@ -241,6 +249,160 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
       rig.turn('head', .22 * (1 - no) + .02 * breath, .34 * no * Math.sin(6.5 * age))
       body.fall(seconds, 0, true)
     },
+    // He puts some ground between himself and the car, and looks round when he is far enough away.
+    runClear(drive) {
+      if (age === 0) {
+        stage = pace = 0
+        chooseWay(drive)
+      }
+      const { wreck, pilot } = drive
+      if (stage === 0) {
+        // Is it burning? It is.
+        if (pilot.late && wreck.fuse > .95) {
+          faceCar(drive)
+          const looks = smooth((age - .2) / .3)
+          rig.turn('spine', .3 * looks)
+          rig.turn('head', .1 * looks, .3 * looks * Math.sin(4 * age))
+          body.touch('armR', 'head', -.1, 1.76, .16, looks, .4)
+          return body.stand(seconds, .06 * looks)
+        }
+        stage = 1
+        turned = 0
+        chooseWay(drive)
+      }
+      if (stage === 1) {
+        turned += run(drive, 5.4)
+        if (turned < 14 && (pace > .4 || turned < .5) && (pilot.lasts - age > .9 || pilot.late)) return
+        stage = 2
+        turned = age
+      }
+      pant(drive, age - turned)
+    },
+    // Straight ahead, at his own pace. Whatever happens behind him is none of his business.
+    walkAway(drive) {
+      if (age === 0) {
+        stage = pace = 0
+        chooseWay(drive)
+      }
+      const blown = drive.wreck.blasts ? drive.wreck.age : -1, visor = blown < 0 ? 0 : smooth((blown - .9) / .4) * (1 - smooth((blown - 2.1) / .5))
+      if (room(drive, at.x + way.x, at.z + way.z) < .4) face(at.x + way.x, at.z + way.z)
+      else {
+        body.turnTo(Math.atan2(way.x, way.z), 5, seconds)
+        pace += (1.55 - pace) * (1 - Math.exp(-4 * seconds))
+        level()
+        body.towards(poses.stand, 8, seconds)
+      }
+      // The blast pushes him a little, and he takes no notice.
+      if (blown >= 0) rig.turn('spine', .16 * Math.exp(-5 * blown) * Math.sin(16 * blown))
+      if (pace) body.go(pace, 0, seconds)
+      else body.stand(seconds)
+      body.touch('armR', 'head', -.16, 1.79, .12, visor, .2)
+    },
+    // A few steps, and the helmet is gone. So he goes back for it, and runs again.
+    backForHelmet(drive) {
+      if (age === 0) {
+        stage = pace = 0
+        chooseWay(drive)
+      }
+      if (stage === 0) {
+        run(drive, 5)
+        if (age < .95) return
+        stage = 1
+        takeOff()
+        hurl(-1.1 * way.x + .4 * way.z, 2.6, -1.1 * way.z - .4 * way.x)
+        fromAside(at.x + way.x, at.z + way.z)
+      }
+      if (stage === 1) {
+        // Two more steps, and his hand goes to his head.
+        run(drive, 4)
+        rig.turn('head', -.1)
+        body.touch('armR', 'head', -.1, 1.82, -.03, smooth((age - 1.05) / .2), .2)
+        if (age < 1.55) return
+        stage = 2
+        pace = .4
+      }
+      if (stage === 2) {
+        const dx = shell.at.x - at.x, dz = shell.at.z - at.z, far = Math.hypot(dx, dz) || 1
+        const short = .42 / far
+        if (walk(at.x + dx * (1 - short), at.z + dz * (1 - short), 3.6, .5) > .15 && age < 3.6) return
+        stage = 3
+        turned = age
+      }
+      if (stage === 3) {
+        // Down for it, and up with it.
+        const t = age - turned, bends = smooth(t / .3) * (1 - smooth((t - .5) / .3))
+        face(shell.state === 'loose' ? shell.at.x : at.x + Math.sin(body.yaw), shell.state === 'loose' ? shell.at.z : at.z + Math.cos(body.yaw))
+        body.mix(poses.squat, .8 * bends)
+        body.stand(seconds, .5 * bends)
+        if (t < .4) {
+          body.grab('armL', shell.at, bends)
+          body.grab('armR', shell.at, bends)
+          return
+        }
+        if (shell.state === 'loose') shell.state = 'held'
+        body.touch('armL', 'chest', .14, 1.14, .3, 1, -.2)
+        body.touch('armR', 'chest', -.14, 1.14, .3, 1, -.2)
+        if (t < .8) return
+        stage = 4
+        turned = 0
+        pace = 0
+      }
+      const put = age > 6.6 ? smooth((age - 6.6) / .5) : 0
+      if (stage === 4) {
+        turned += run(drive, 5.4)
+        body.touch('armL', 'chest', .14, 1.14, .28, 1, -.2)
+        body.touch('armR', 'chest', -.14, 1.14, .28, 1, -.2)
+        if (turned < 14 && age < 6.4 && (pace > .4 || turned < .5)) return
+        stage = 5
+      }
+      // Far enough. On with it.
+      faceCar(drive)
+      body.stand(seconds)
+      if (shell.state === 'held') {
+        body.touch('armL', 'chest', .15, 1.14 + .62 * put, .3 - .28 * put, 1, -.2)
+        body.touch('armR', 'chest', -.15, 1.14 + .62 * put, .3 - .28 * put, 1, -.2)
+        if (put >= 1) wear()
+      }
+    },
+    // It lifts him off his feet, over himself and on into a roll. Then he gets up, black from head to foot, and smokes.
+    caughtByBlast(drive) {
+      if (age === 0) {
+        const { point, pilot } = drive, inside = Math.hypot(at.x - point[0], at.z - point[1]) < 1.2
+        if (inside) lookOut(drive, pilot.side, 0, 0)
+        chooseWay(drive, inside)
+        scenes++
+        stage = pace = down = 0
+        body.halt()
+        body.planted = 0
+        if (inside) at.y += .5
+        launch((inside ? 6.4 : 5.4) * way.x, inside ? 6.6 : 4.4, (inside ? 6.4 : 5.4) * way.z)
+        soot = 1
+        smokes = 9
+        sound.thud(.6)
+      }
+      body.turnTo(Math.atan2(way.x, way.z), 14, seconds)
+      body.roll *= Math.exp(-7 * seconds)
+      if (age < 3.7) {
+        tumble(drive, 0)
+        return
+      }
+      if (stage < 1) {
+        stage = 1
+        body.footprints()
+      }
+      upright(1.3, 3.7)
+      const dizzy = smooth((age - 4.8) / .4) * Math.exp(-.5 * Math.max(0, age - 5.2)), puff = age - 5.6
+      reel(.6 * dizzy)
+      // One cough, and a small cloud comes out of the visor.
+      const cough = smooth(puff / .1) * (1 - smooth((puff - .15) / .35))
+      rig.turn('chest', .3 * cough)
+      rig.turn('head', .25 * cough)
+      if (puff >= 0 && puff - seconds < 0) {
+        rig.spot('head', 0, 1.69, .2, spot)
+        for (let i = 0; i < 9; i++) particles.emit({ x: spot.x, y: spot.y, z: spot.z, vx: (.8 + .5 * random()) * Math.sin(body.yaw) + spread(.25), vy: spread(.2), vz: (.8 + .5 * random()) * Math.cos(body.yaw) + spread(.25), r: .05, g: .05, b: .055, alpha: .7, size: .12, grow: .5, life: .9 + .5 * random(), drag: 2.2, lift: .5, spin: spread(1) })
+      }
+      body.stand(seconds, .02 * dizzy, 1 + .5 * dizzy)
+    },
     getUp() {
       if (age === 0) body.footprints()
       upright(1.5)
@@ -268,7 +430,9 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
         along(climbs, side)
         body.pin(seconds)
         // His hands are on the edge of the window.
-        for (const [hand, z] of [['armL', .75], ['armR', .1]] as const) body.grab(hand, car.localToWorld(spot.set(side * .93, 1.12, z)), smooth((age - .5) / .3) * (1 - smooth((age - top + .1) / .1)))
+        const holds = smooth((age - .5) / .3) * (1 - smooth((age - top + .1) / .1))
+        body.grab('armL', car.localToWorld(spot.set(side * .93, 1.12, .75)), holds)
+        body.grab('armR', car.localToWorld(spot.set(side * .93, 1.12, .1)), holds)
         start.copy(at)
         return
       }
@@ -361,7 +525,7 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
         at.x += away * dx / far
         at.z += away * dz / far
         body.yaw += .5 * hurts * seconds
-        if (body.hop > .03) for (const name of ['footL', 'footR'] as const) {
+        if (body.hop > .03) for (const name of soles) {
           body.feet[name].x += away * dx / far
           body.feet[name].z += away * dz / far
         }
@@ -546,6 +710,38 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
     body.go(Math.min(pace, far / Math.max(seconds, .001)), running, seconds)
     return far
   }
+  // Away from the car, in the way that has the most room.
+  function chooseWay(drive: Drive, out = false) {
+    const { point } = drive, dx = out ? outward.x : at.x - point[0], dz = out ? outward.z : at.z - point[1]
+    choose(drive, at, Math.atan2(dz, dx), 0, 16)
+    scenes++
+  }
+  // Run on that way, and stop before whatever stands there. Returns the metres that he has made.
+  function run(drive: Drive, speed: number) {
+    const free = room(drive, at.x + 1.4 * way.x, at.z + 1.4 * way.z), off = body.turnTo(Math.atan2(way.x, way.z), 9, seconds)
+    pace += (speed * clamp((free - .2) / .5) * clamp(1.6 - off, .1, 1) - pace) * (1 - Math.exp(-4.5 * seconds))
+    level()
+    body.towards(poses.stand, 9, seconds)
+    body.go(pace, clamp((pace - 1.4) / 2.4), seconds)
+    return pace * seconds
+  }
+  // Out of breath, his hands on his knees. When it goes off he ducks.
+  function pant(drive: Drive, since: number) {
+    faceCar(drive)
+    const blown = drive.wreck.blasts ? drive.wreck.age : 9, ducks = smooth(blown / .12) * (1 - smooth((blown - .7) / .5)), bends = smooth((since - .3) / .4) * (1 - ducks) * (1 - smooth((since - 4.5) / .6)), breath = Math.sin(7 * since)
+    rig.turn('spine', .5 * bends + .3 * ducks + .03 * bends * breath)
+    rig.turn('chest', .25 * bends + .3 * ducks)
+    rig.turn('head', -.55 * bends + .2 * ducks)
+    body.stand(seconds, .1 * bends + .3 * ducks)
+    const knees = ducks > .1 ? 0 : bends
+    if (ducks > .1) {
+      body.touch('armL', 'head', .12, 1.86, .02, ducks, .1)
+      body.touch('armR', 'head', -.12, 1.86, .02, ducks, .1)
+    } else {
+      body.touch('armL', 'shinL', .11, .6, .1, knees, .5)
+      body.touch('armR', 'shinR', -.11, .6, .1, knees, .5)
+    }
+  }
   // Stand there and look at something.
   function face(x: number, z: number) {
     pace = 0
@@ -622,7 +818,7 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
 
   // The helmet leaves the figure as a joint of its own, so it costs no draw call.
   const { bones } = body.figure, { helmet } = bones, home = helmet.position.clone(), shell = { at: new THREE.Vector3(), velocity: new THREE.Vector3(), turn: new THREE.Quaternion(), spin: new THREE.Quaternion(), axis: new THREE.Vector3(1, 0, 0), rate: 0, state: 'worn' as 'worn' | 'held' | 'loose' }
-  const shellRadius = .17
+  const shellRadius = .17, soles = ['footL', 'footR'] as const
   function wear() {
     if (shell.state === 'worn') return
     shell.state = 'worn'
@@ -677,6 +873,18 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
     helmet.updateMatrixWorld(true)
   }
 
+  const { material } = body.figure.mesh
+  function tint() { material.color.setScalar(1 - .8 * soot) }
+  // Wisps rise from him, fewer and fewer.
+  function fume() {
+    smokes -= seconds
+    fumes += Math.min(1, smokes / 5) * 22 * seconds
+    for (; fumes >= 1; fumes--) {
+      rig.spot(random() < .5 ? 'chest' : 'head', spread(.16), 1.2 + .6 * random(), spread(.12), spot)
+      particles.emit({ x: spot.x, y: spot.y, z: spot.z, vx: spread(.12), vy: .5 + .4 * random(), vz: spread(.12), r: .09, g: .09, b: .095, alpha: .42, size: .14, grow: .6, life: 1 + .7 * random(), drag: .8, lift: .4, spin: spread(1) })
+    }
+  }
+
   function touchHelmet(share: number) { if (share > 0) body.touch('armR', 'head', -.13, 1.78, .05, share) }
 
   return {
@@ -687,6 +895,8 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
     reset() {
       act = -1
       over = false
+      soot = smokes = 0
+      tint()
       wear()
     },
     // One frame of what he does now.
@@ -699,11 +909,13 @@ export function createActs({ body, car, scene, view, kerbs, particles, sound, ra
         over = false
         seed = pilot.seed
         if (body.figure.group.parent !== scene) body.leaveSeat(scene)
-      } else age += dt
+      } else age += dt * (pilot.hurry && driverEvents[act].out ? rush : 1)
       const { id } = driverEvents[act]
       acts[id](drive)
       body.hands(dt)
       carryShell()
+      tint()
+      if (smokes > 0) fume()
     },
   }
 }

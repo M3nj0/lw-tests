@@ -315,3 +315,93 @@ test('in a car that struck nothing he stays as long as somebody tries the thrott
   run(drive, 9)
   assert.ok(did(drive, 'crawlOut'))
 })
+
+// A wreck whose tank explodes about five seconds after the fuel begins to burn.
+function burning(rest, ...ids) {
+  const drive = lying(rest, ...ids)
+  drive.wreck.plan = endingBit.fuelFire
+  return drive
+}
+const farOf = ({ point }, { at }) => Math.hypot(at.x - point[0], at.z - point[1])
+
+test('from a car that burns he gets out in a hurry and is clear before it goes', () => {
+  for (const rest of ['wheels', 'side', 'roof', 'embedded']) {
+    const drive = burning(rest, 'runClear', 'wave')
+    let far, calm = lying(rest, 'wave'), hurried
+    shown(drive, 9, { each({ show }) {
+      if (did(drive, 'runClear')) hurried ??= drive.wreck.rested
+      if (drive.wreck.blasts && far === undefined) far = farOf(drive, show.body)
+    } })
+    assert.ok(far > 7, `${rest}: ${far}`)
+    let slow = 0
+    while (!did(calm, 'wave') && slow < 20) slow += run(calm, .1) && .1
+    assert.ok(hurried < 4 && hurried < slow - 2, `${rest}: ${hurried} ${slow}`)
+    assert.ok(!did(drive, 'caughtByBlast'))
+  }
+})
+
+test('one who walks away never looks back at the explosion', () => {
+  const drive = burning('wheels', 'walkAway')
+  let after = 0, first
+  shown(drive, 9, { each({ show }) {
+    if (drive.pilot.event !== 15) return
+    const { body } = show
+    if (drive.pilot.age > 1) first ??= body.yaw
+    if (first === undefined || !drive.wreck.blasts) return
+    after++
+    assert.ok(Math.abs(body.yaw - first) < .1)
+    assert.ok(farOf(drive, body) > 4)
+  } })
+  assert.ok(after > 60)
+})
+
+test('one who looks at the fire too long is thrown by the blast, and stands up black and smoking', () => {
+  const drive = burning('wheels', 'caughtByBlast'), plain = burning('wheels', 'caughtByBlast')
+  let highest = 0, least = Infinity, up = 0, black = 1
+  shown(drive, 14, { each({ show }) {
+    const { body, figure } = show
+    if (!did(drive, 'caughtByBlast')) return
+    highest = Math.max(highest, body.at.y)
+    least = Math.min(least, body.rig.clearance(() => 0, 0))
+    black = Math.min(black, figure.mesh.material.color.r)
+    up = body.at.y
+  } })
+  run(plain, 14)
+  assert.equal(picture(drive), picture(plain))
+  assert.ok(highest > 1.5 && least > -.06 && up > .95 && black < .3, `${highest} ${least} ${up} ${black}`)
+})
+
+test('he goes back for his helmet, and has it on again in the end', () => {
+  const drive = burning('wheels', 'backForHelmet')
+  let off = 0, last
+  shown(drive, 9.4, { each({ show }) {
+    const { head, helmet } = show.figure.bones
+    if (helmet.parent !== head) off++
+    last = helmet.parent === head
+    if (off) assert.ok(show.body.at.y > .5)
+  } })
+  assert.ok(off > 100 && last)
+})
+
+test('nobody is ever left in a car that explodes, and what he does then follows the seed', () => {
+  const seen = new Map()
+  for (let seed = 1; seed <= 60; seed++) for (const plan of [endingBit.fuelFire, endingBit.blowUp]) {
+    const make = () => {
+      const drive = plan === endingBit.blowUp ? moving(150, [wallAt(5)], seed) : moving(0, [], seed)
+      if (plan === endingBit.blowUp) drive.wreck.plan = plan
+      else {
+        wreckHere(drive, 'roof', plan)
+        drive.crashRng = seed
+        drive.wreck.seed = Math.imul(seed, 2654435761) >>> 0
+      }
+      return drive
+    }
+    const drive = run(make(), 9)
+    assert.ok(drive.wreck.blasts > 0 && !drive.pilot.aboard)
+    for (const { id, bit } of driverEvents) if (drive.pilot.begun & bit) seen.set(id, (seen.get(id) ?? 0) + 1)
+    if (plan === endingBit.blowUp) assert.ok(did(drive, 'caughtByBlast'))
+    if (seed < 6) assert.equal(picture(run(make(), 9)), picture(drive))
+  }
+  for (const id of ['runClear', 'walkAway', 'backForHelmet']) assert.ok(seen.get(id) > 0, `${id} ${JSON.stringify([...seen])}`)
+  assert.ok(seen.get('runClear') > 2 * seen.get('walkAway'))
+})

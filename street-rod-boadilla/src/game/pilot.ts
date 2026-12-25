@@ -22,36 +22,43 @@ export type Pilot = {
   side: -1 | 1                            // on which side of the car he left it, 1 the right one
   crashes: number                         // of the wreck, that were looked at so far
   door?: PartId                           // what he has opened
+  hurry: boolean                          // the car burns, and he gets out as fast as he can
+  late: boolean                           // he looks at the fire until it is almost too late
+  blasts: number                          // explosions that he knows of
   tried: number                           // seconds that the wreck had lain there when somebody last pressed the throttle
   tumbled: boolean                        // it has been settled whether he falls out of this roll
   falls: boolean                          // he does, as soon as a window faces the sky
 }
 
 export function createPilot(): Pilot {
-  return { aboard: true, event: -1, age: 0, lasts: 0, begun: 0, count: 0, plan: 0, seed: 0, side: -1, crashes: 0, tried: 0, tumbled: false, falls: false }
+  return { aboard: true, event: -1, age: 0, lasts: 0, begun: 0, count: 0, plan: 0, seed: 0, side: -1, crashes: 0, hurry: false, late: false, blasts: 0, tried: 0, tumbled: false, falls: false }
 }
 
 // Put somebody at the wheel again. Whatever the car went through before does not count.
-export function seatPilot(car: { pilot: Pilot; wreck: { crashes: number; rested: number } }) {
-  car.pilot = { ...createPilot(), plan: car.pilot.plan, crashes: car.wreck.crashes, tried: car.wreck.rested }
+export function seatPilot(car: { pilot: Pilot; wreck: { crashes: number; rested: number; blasts: number } }) {
+  car.pilot = { ...createPilot(), plan: car.pilot.plan, crashes: car.wreck.crashes, tried: car.wreck.rested, blasts: car.wreck.blasts }
 }
 
 // What the car gets from an empty seat. The steering comes back to the middle by itself.
 export const nobody: DriveInput = Object.freeze({ throttle: false, brake: false, steer: 0 })
 
-function begin({ pilot }: Manned, { index, bit, lasts: [from, to] }: DriverEvent) {
+function begin({ pilot }: Manned, { index, bit, lasts: [from, to], out: leaves }: DriverEvent) {
   pilot.event = index
   pilot.age = 0
   pilot.lasts = from === to ? from : from + (to - from) * detail(pilot.seed, 110, index)
+  if (pilot.hurry && leaves) pilot.lasts = leaves / rush
   pilot.begun |= bit
   pilot.count++
   pilot.aboard = false
 }
 
+// How much faster everything goes when it burns.
+export const rush = 1.9
+
 const planned = ({ pilot }: Manned, bit: number) => (pilot.plan & bit) !== 0
 const chanceOf = ({ pilot }: Manned, { index, bit, chance = 0 }: DriverEvent) => pilot.plan ? (pilot.plan & bit) !== 0 : detail(pilot.seed, 111, index) < chance
 
-const [ahead, aside] = driverEvents, kick = driverEvents.find(({ id }) => id === 'kick')!, thrown = ahead.bit | aside.bit
+const [ahead, aside] = driverEvents, thrown = ahead.bit | aside.bit
 
 // m/s that the car may still have after the blow for him to be thrown ahead of it.
 const tooFast = 8
@@ -121,6 +128,31 @@ function getOut(car: Manned) {
   begin(car, way)
 }
 
+const row = (id: DriverEvent['id']) => driverEvents.find(one => one.id === id)!
+const runClear = row('runClear'), walkAway = row('walkAway'), backForHelmet = row('backForHelmet'), caughtByBlast = row('caughtByBlast'), kick = row('kick')
+const away = runClear.bit | walkAway.bit | backForHelmet.bit | caughtByBlast.bit
+const fires = endingBit.bonnetFire | endingBit.fuelFire | endingBit.rollingFire | endingBit.lateBlast | endingBit.burntShell
+const burns = ({ wreck }: Manned) => (wreck.endings & fires) !== 0 || wreck.fuse > 0
+
+// Away from the fire, one way or another. The rare ones need the right time until it explodes, and none comes together with another.
+function flee(car: Manned) {
+  const { pilot, wreck: { fuse } } = car, draw = detail(pilot.seed, 114, 0) * 8, soon = fuse > 1.3 && fuse < 6
+  const wants = ({ bit }: DriverEvent, slot: number) => pilot.plan ? (pilot.plan & bit) !== 0 : draw >= slot && draw < slot + 1
+  const near = driverEvents[pilot.event].group === 'exit'
+  if (near && soon && wants(walkAway, 0)) return begin(car, walkAway)
+  if (near && (!fuse || fuse > 1.8) && wants(backForHelmet, 1)) return begin(car, backForHelmet)
+  pilot.late = near && soon && wants(caughtByBlast, 2)
+  begin(car, runClear)
+}
+
+// Whether an explosion finds him next to the car. Nobody is ever left inside of it.
+function isCaught({ pilot }: Manned) {
+  if (pilot.aboard) return true
+  const { id, group } = driverEvents[pilot.event]
+  if (pilot.begun & thrown || id === 'walkAway') return false
+  return group === 'escape' ? pilot.late || pilot.age < 1 : group === 'exit' || !(pilot.begun & away)
+}
+
 // What falls off when he kicks the car, the first that is still there.
 const kicked: readonly PartId[] = ['rearBumper', 'exhaust', 'spoiler', 'plate', 'tailgate', 'frontBumper', 'mirrorLeft', 'mirrorRight', 'grille']
 const partLeft = ({ harm }: Manned) => kicked.some(id => harm.parts[id].state !== 'gone')
@@ -134,11 +166,19 @@ function giveUp({ harm, wreck, pilot }: Manned) {
 
 export function stepPilot(car: Manned, dt: number) {
   const { pilot, wreck, flight, harm } = car
+  if (wreck.blasts !== pilot.blasts) {
+    pilot.blasts = wreck.blasts
+    pilot.seed ||= wreck.seed
+    if (isCaught(car)) return begin(car, caughtByBlast)
+  }
   if (pilot.event >= 0) {
     pilot.age += dt
     if (pilot.event === kick.index && pilot.age >= kickAt && pilot.age - dt < kickAt) giveUp(car)
+    // Whatever he does next to a car that begins to burn, he drops it.
+    const { group } = driverEvents[pilot.event]
+    if ((group === 'reaction' || group === 'exit' && pilot.age >= pilot.lasts) && burns(car) && !(pilot.begun & (away | thrown))) return flee(car)
     if (pilot.age < pilot.lasts) return
-    const next = drawDriverEvent(driverEvents[pilot.event], wreck.rest, pilot.seed, 1 + pilot.event, pilot.begun, pilot.plan, !(pilot.begun & thrown) && partLeft(car))
+    const next = drawDriverEvent(driverEvents[pilot.event], wreck.rest, pilot.seed, 1 + pilot.event, pilot.begun, pilot.plan, !(pilot.begun & (thrown | away)) && partLeft(car))
     if (next) begin(car, next)
     else pilot.lasts = Infinity
     return
@@ -155,6 +195,10 @@ export function stepPilot(car: Manned, dt: number) {
   }
   if (wreck.rest && car.speed < .2) {
     // A car that has struck nothing and whose engine still runs may still go. He waits as long as somebody tries.
+    if (burns(car) && wreck.rested > .4) {
+      pilot.hurry = true
+      return getOut(car)
+    }
     const hopes = !pilot.plan && !car.contactCount && !harm.dead, [from, to] = hopes ? hoping : gathers
     if (hopes && car.throttle > .1) pilot.tried = wreck.rested
     if (wreck.rested - pilot.tried > from + (to - from) * detail(pilot.seed, 113, 0)) return getOut(car)
