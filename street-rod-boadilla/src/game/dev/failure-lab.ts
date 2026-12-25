@@ -11,6 +11,7 @@ import { angleIds, type AngleId } from '../crash-shots.ts'
 import { slowest } from '../crash-director.ts'
 import { driverBit, driverEvents, driverEventsIn, type DriverEventId } from '../driver-events.ts'
 import { endingBit, endings, endingsIn, type Rest } from '../endings.ts'
+import { crashCombos, type CrashComboId } from '../crash-combos.ts'
 import { stunts, type Stunt } from '../chassis.ts'
 import { catalogue, drawFailure, failureTier, outcomesIn } from '../failure.ts'
 
@@ -32,6 +33,7 @@ export type LabHost = {
   visitPost(kind: PostKind): void
   impact(zone: Side, kmh: number, plan?: number, kind?: PostKind): void // plant something and drive into it. `plan` forces its outcome
   vault(kmh: number): void // plant six bollards in a row and drive through them
+  crashCombo(id: CrashComboId): void // stage everything that it needs, and force it
   stunt(id: Stunt): void // hit a bollard and do this in the air
   tripKerb(kmh: number): void
   visitWall(kind: WallKind): void
@@ -64,6 +66,10 @@ const driverNames: Record<DriverEventId, string> = {
   stepOut: 'driver steps out', climbOut: 'driver climbs out of the window', crawlOut: 'driver crawls out', tailgateOut: 'driver leaves by the tailgate',
   handsOnHelmet: 'hands on his helmet', kick: 'kicks the car', sitOnKerb: 'shrugs and sits on the kerb', throwHelmet: 'throws his helmet', wave: 'waves that all is well',
   runClear: 'driver runs from the fire', walkAway: 'driver walks away', backForHelmet: 'driver goes back for his helmet', caughtByBlast: 'driver caught by the blast',
+}
+
+const comboNames: Record<CrashComboId, string> = {
+  bowling: 'bowling', dominoes: 'dominoes', pinball: 'pinball', runaway: 'runaway wheel', encore: 'encore',
 }
 
 const rests: readonly Rest[] = ['roof', 'side', 'wheels', 'embedded']
@@ -172,6 +178,9 @@ ${[70, 100].map(kmh => `
         <div class="srb-failure-lab-buttons">${endings.map(({ id, bit, rare }) => `
           <button type="button" data-lab="wreck" data-plan="${bit}">${rare ? 'Rare: ' : ''}${id}</button>`).join('')}
         </div>
+        <div class="srb-failure-lab-buttons">${crashCombos.map(({ id }) => `
+          <button type="button" data-lab="crash-combo" data-combo="${id}">Combo: ${comboNames[id]}</button>`).join('')}
+        </div>
         <button type="button" data-lab="body">Repair body</button>
         <label><input type="checkbox" data-director checked> Crash director</label>
         <label>Slow motion <input type="range" min="0.05" max="1" step="0.05" value="${slowest}" data-slow></label>
@@ -234,9 +243,10 @@ ${[70, 100].map(kmh => `
     const { cause, crashes, rest, live, endings: begun, coming } = drive.wreck
     const wreck = crashes && cause ? `\nCrash ${crashes}: ${cause}${rest ? ` · rests on ${rest}` : live ? ' · goes on' : ' · drives on'}${host.angle() ? ` · camera ${host.angle()}` : ''}` : ''
     const finale = begun | coming ? `\nEnding: ${endingsIn(begun).map(({ id }) => id).join(', ')}${coming ? ` · to come: ${endingsIn(coming).map(({ id }) => id).join(', ')}` : ''}` : ''
+    const { begun: tied } = drive.crashCombos, moment = tied ? `\nCrash combo: ${crashCombos.filter(({ bit }) => bit & tied).map(({ id }) => id).join(', ')}` : ''
     const { aboard, begun: done, event: doing } = drive.pilot, man = aboard ? '' : `\nDriver: ${driverEvents[doing].id} · so far ${driverEventsIn(done).map(({ id }) => id).join(', ')}`
     const { particles, debris, calls } = host.stats()
-    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}${wreck}${finale}${man}${body}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
+    readout.textContent = `Seed ${drive.seed}${event || '\nNo failure yet'}${armed || ''}${crash || ''}${pose}${wreck}${finale}${moment}${man}${body}\nFront ${fl} | ${fr} · rear ${rl} | ${rr}\n${particles} / 2048 particles · ${debris} / 96 parts · ${calls} draw calls${notice && `\n${notice}`}`
   }
 
   function act(button: HTMLButtonElement) {
@@ -245,7 +255,7 @@ ${[70, 100].map(kmh => `
     notice = ''
     // An ending that was asked for by its button is not for the next crash.
     if (lying.value !== 'next' && button.dataset.lab !== 'angle') host.drive().wreck.plan = 0
-    if (button.dataset.lab !== 'angle') host.drive().pilot.plan = 0
+    if (button.dataset.lab !== 'angle') host.drive().pilot.plan = host.drive().crashCombos.plan = 0
     switch (button.dataset.lab) {
       case 'blow':
       case 'arm':
@@ -318,6 +328,9 @@ ${[70, 100].map(kmh => `
         break
       case 'wall':
         host.hitWall(button.dataset.kind as WallKind, Number(button.dataset.angle), Number(button.dataset.kmh), Number(button.dataset.plan ?? 0))
+        break
+      case 'crash-combo':
+        host.crashCombo(button.dataset.combo as CrashComboId)
         break
       case 'stunt':
         host.stunt(button.dataset.stunt as Stunt)

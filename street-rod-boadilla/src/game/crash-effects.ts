@@ -38,7 +38,10 @@ type Moved = {
   target?: THREE.Quaternion; age: number  // of a leaning one, and the seconds since it was pushed over
   half: number
   bounces: number; knocks: number         // seen so far
+  out: boolean                            // it has left the ground
 }
+// Every next one of a row that falls rings two semitones higher.
+export const rung = (order: number) => 1.1225 ** (order - 1)
 
 // How deep and how high up a contact marks the car. `slid` metres of the slide are still unknown when it begins.
 // A tap leaves none.
@@ -163,7 +166,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     let entry = moved.get(id)
     const model = models.get(id)
     if (entry || !model) return entry
-    entry = { model, position: model.position.clone(), quaternion: model.quaternion.clone(), turn: model.quaternion.clone(), age: 0, half, bounces: 0, knocks: 0 }
+    entry = { model, position: model.position.clone(), quaternion: model.quaternion.clone(), turn: model.quaternion.clone(), age: 0, half, bounces: 0, knocks: 0, out: false }
     moved.set(id, entry)
     return entry
   }
@@ -258,7 +261,8 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
   function clack(drive: Drive, body: Loose) {
     const near = 1 / (1 + Math.hypot(body.x - drive.point[0], body.z - drive.point[1]) / 14), force = Math.min(1, body.clout / 10)
     sound.knock((.25 + .7 * force) * near)
-    dust(body.x, body.y, body.z, 2 + Math.round(8 * force), .3 * body.vx, .3 * body.vz, .8 + force, .8, false, .7)
+    if (body.order) sound.tube?.(.8 * near, rung(body.order))
+    dust(body.x, body.y, body.z, body.order ? 3 : 2 + Math.round(8 * force), .3 * body.vx, .3 * body.vz, .8 + force, .8, false, body.order ? .4 : .7)
     rubble('graniteChip', Math.round(5 * force), body.x, body.y, body.z, .5 * body.vx, .5 * body.vz, 2, 1.6)
   }
 
@@ -300,6 +304,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
       const body = drive.loose.find(loose => loose.id === id), entry = take(id, body?.half)
       if (!entry || !body) return
       entry.target = undefined
+      entry.out = true
       entry.turn.copy(entry.model.quaternion)
       // The shadows of the map are drawn once. A piece in flight has a soft spot instead, and it gets a new one where it stops.
       cast(entry.model, false)
@@ -310,6 +315,25 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     }
   }
 
+  // Something else than the car has knocked this one out of the ground.
+  function comeOut(drive: Drive, body: Loose) {
+    const entry = take(body.id, body.half)
+    if (!entry) return
+    const near = 1 / (1 + Math.hypot(body.x - drive.point[0], body.z - drive.point[1]) / 22), { x, y, z } = entry.position, order = body.order!
+    Object.assign(entry, { out: true, target: undefined, half: body.half })
+    entry.turn.copy(entry.model.quaternion)
+    cast(entry.model, false)
+    sound.knock(near)
+    sound.thud(.6 * near)
+    sound.tube?.(.9 * near, rung(order))
+    scars.mark('hole', x, z, Math.atan2(body.vz, body.vx), .9)
+    dust(x, y + .1, z, 3, .3 * body.vx, .3 * body.vz, 1.4, 1, true, .55)
+    rubble('pavingShard', 3, x, y + .15, z, .5 * body.vx, .5 * body.vz, 3, 1.8)
+    rubble('clod', 3, x, y + .1, z, .5 * body.vx, .5 * body.vz, 3, 1.8)
+    camera.direct({ shake: .4 * near, look: .35, push: -.5, hold: .9, attack: .3, release: .7 })
+    return entry
+  }
+
   // A piece of cornice that lets go shows itself, with a trickle of dust.
   function letGo(body: Loose) {
     if (body.age < 0) {
@@ -318,7 +342,7 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
     }
     const model = wallMarks.cornice(), long = Math.hypot(body.bx - body.ax, body.bz - body.az) || 1
     model.quaternion.setFromUnitVectors(up, own.set((body.bx - body.ax) / long, 0, (body.bz - body.az) / long))
-    const entry: Moved = { model, position: model.position.clone(), quaternion: model.quaternion.clone(), turn: model.quaternion.clone(), age: 0, half: body.half, bounces: 0, knocks: 0 }
+    const entry: Moved = { model, position: model.position.clone(), quaternion: model.quaternion.clone(), turn: model.quaternion.clone(), age: 0, half: body.half, bounces: 0, knocks: 0, out: true }
     moved.set(body.id, entry)
     sound.knock(.5)
     // Look up at it.
@@ -400,7 +424,8 @@ export function createCrashEffects({ models, scars, car, particles, debris, shad
       }
       for (const body of drive.loose) {
         if (posts.show(drive, body, seconds, fraction)) continue
-        const entry = moved.get(body.id) ?? (body.kind === 'masonry' ? letGo(body) : undefined)
+        let entry = moved.get(body.id) ?? (body.kind === 'masonry' ? letGo(body) : undefined)
+        if (!entry?.out && body.order && body.kind === 'looseBollard') entry = comeOut(drive, body)
         if (!entry) continue
         fly(entry, body, seconds, fraction)
         if (body.knocks > entry.knocks) clack(drive, body)

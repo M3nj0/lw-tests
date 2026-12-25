@@ -38,6 +38,7 @@ export function createLimpingWheels({ car, scene, ground, particles, debris, sou
   const props = createProps(ground), thrown: THREE.Mesh[] = [], spot = new THREE.Vector3(), way = new THREE.Vector3()
   const shown: WheelState[] = places.map(() => 'whole'), beats = places.map(() => 0)
   const levels = { howl: 0, rim: 0 }
+  let runaway: THREE.Mesh | undefined, hops = 0, falling = 0
   let smoke = 0, sparks = 0, shreds = 0, touched = false
   const spread = (reach: number) => (random() * 2 - 1) * reach
 
@@ -66,6 +67,15 @@ export function createLimpingWheels({ car, scene, ground, particles, debris, sou
       const mesh = car.copyWheel(index), side = Math.sign(x)
       thrown.push(mesh)
       scene.add(mesh)
+      if (drive.crashCombos?.wheel.index === index) {
+        // The simulation knows where this one goes.
+        runaway = mesh
+        mesh.quaternion.identity()
+        sound.clang(1)
+        sound.thud(1)
+        car.setWheel(index, state)
+        return
+      }
       way.set(side, 0, 0).transformDirection(car.group.matrixWorld)
       // An explosion throws it further.
       const fling = Math.min(1.7, Math.max(1, drive.wreck?.fling ?? 1)), out = fling * (2.2 + 1.6 * random()), keep = .96
@@ -78,8 +88,24 @@ export function createLimpingWheels({ car, scene, ground, particles, debris, sou
 
   function clearThrown() {
     props.clear()
+    runaway = undefined
+    hops = falling = 0
     for (const mesh of thrown) mesh.removeFromParent()
     thrown.length = 0
+  }
+
+  // The wheel that goes its own way, with a puff wherever it touches down.
+  function chase({ crashCombos: { wheel: { x, y, z, vx, vy, vz, way: heading, tilt, turned } } }: Drive) {
+    if (!runaway) return
+    runaway.position.set(x, y, z)
+    // Its axle is its own X, across the way that it rolls.
+    runaway.rotation.set(-turned, -Math.PI / 2 - heading, tilt, 'YZX')
+    if (falling < -1 && vy >= 0) {
+      const force = Math.min(1, -falling / 5)
+      if (++hops < 12) sound.thud(.15 + .5 * force)
+      for (let i = 0; i < 3 + 6 * force; i++) particles.emit({ x, y: y - .3, z, vx: .3 * vx + spread(1), vy: .4 + .7 * random(), vz: .3 * vz + spread(1), r: .62, g: .55, b: .44, alpha: .6, size: .2, grow: .8 + .6 * random(), life: .6 + .4 * random(), drag: 2.4 })
+    }
+    falling = vy
   }
 
   // Sparks from metal on the road, thrown back and up by the speed.
@@ -121,6 +147,7 @@ export function createLimpingWheels({ car, scene, ground, particles, debris, sou
     render(drive: Drive, seconds: number) {
       if (seconds <= 0 || !touched) return
       if (thrown.length) props.update(seconds, (_x, _y, _z, speed) => sound.thud(Math.min(.8, .14 * speed)))
+      chase(drive)
       const { harm: { limbs }, speed } = drive, rolling = !drive.airborne && !drive.flight.flying && speed > 1
       let howl = 0, rim = 0
       for (let i = 0; i < 4 && rolling; i++) {

@@ -268,7 +268,7 @@ export function createVoices(ctx: BaseAudioContext) {
   noise.connect(filter('bandpass', 2600, leaves))
   noise.connect(filter('highpass', 4200, leaves))
   // A hollow steel pole: higher, longer partials than a panel has.
-  const pipe = [623, 1716, 3364].map((frequency, i) => {
+  const pipes = [623, 1716, 3364], pipe = pipes.map((frequency, i) => {
     const partial = ctx.createOscillator(), share = ctx.createGain()
     partial.frequency.value = frequency
     share.gain.value = [1, .6, .35][i]
@@ -506,8 +506,9 @@ export function createVoices(ctx: BaseAudioContext) {
       leaves.gain.setTargetAtTime(.32 * level, at, .012)
       leaves.gain.setTargetAtTime(0, at + .09, .09)
     },
-    tube(level: number, time = ctx.currentTime) {
+    tube(level: number, pitch = 1, time = ctx.currentTime) {
       const at = Math.max(time, last)
+      pipe.forEach((partial, i) => partial.frequency.setValueAtTime(pipes[i] * pitch, at))
       tube.gain.setTargetAtTime(.2 * level, at, .001)
       tube.gain.setTargetAtTime(0, at + .008, .1 + .16 * level)
     },
@@ -689,8 +690,8 @@ export function drivingSound(signal: AbortSignal) {
     brush(level: number) {
       if (playing && context?.state === 'running') voices?.brush(level)
     },
-    tube(level: number) {
-      if (playing && context?.state === 'running') voices?.tube(level)
+    tube(level: number, pitch?: number) {
+      if (playing && context?.state === 'running') voices?.tube(level, pitch)
     },
     iron(level: number) {
       if (playing && context?.state === 'running') voices?.iron(level)

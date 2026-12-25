@@ -184,6 +184,11 @@ export type Loose = Obstacle & {
   // A piece of a house waits up there while its age is below 0, and strikes the car at most once.
   drop?: boolean
   rod?: Rod                               // of something long, which falls and lies its own way
+  // What stands in the ground and stopped it last, and the unit vector from there to it. 0 once the combos have looked at it.
+  met?: number; metX?: number; metZ?: number
+  aim?: number                            // the obstacle that the combos let it knock over, which does not stop it
+  order?: number                          // that something else than the car knocked it over, and as the how manieth of a row
+  judged?: boolean                        // the combos have looked at it
 }
 
 export type Leaning = { id: number; angle: number; heading: number } // radians from upright, and the way it leans
@@ -502,6 +507,44 @@ function uproot(car: Body, obstacle: Obstacle, contact: Contact, id: OutcomeId, 
   car.loose.push(body)
 }
 
+// Something other than the car knocks an obstacle over the way of the unit vector, at `pace` in m/s. It goes over its foot and lies there,
+// as loose as anything that the car tears out. Returns nothing for what is too firm.
+export function knockOver(car: Pick<Body, 'gone' | 'leaning' | 'loose'>, obstacle: Obstacle, wayX: number, wayZ: number, pace: number): Loose | undefined {
+  const { id, kind, ax, az, base, bottom, top, crown } = obstacle, { falls } = kinds[kind] as Kind, half = (top - bottom) / 2
+  if (!falls && kind !== 'bollard' || car.gone.includes(id)) return
+  const body: Loose = {
+    ...obstacle, kind: falls ? falls.kind as KindId : 'looseBollard', bottom: 0, top: .3, half, x: ax, y: base + bottom + half, z: az, px: ax, py: base + bottom + half, pz: az, vx: 0, vy: 0, vz: 0, spin: 0,
+    age: 0, ghost: .35, bounces: 0, thud: 0, knocks: 0, clout: 0, rolling: false, resting: false, flight: 0, aimAhead: 0, aimRight: 0, aimHeading: 0,
+  }
+  const bent = car.leaning.findIndex(one => one.id === id)
+  if (falls) {
+    // What leans already goes on that way.
+    const { angle, heading } = bent < 0 ? { angle: .06, heading: Math.atan2(wayZ, wayX) } : car.leaning[bent]
+    // Its foot stays where it is, so its middle moves with its top.
+    body.spin = Math.min(2.6, .9 + .16 * pace) * Math.min(1, 1.6 / half) + .2
+    body.vx = half * body.spin * Math.cos(heading)
+    body.vz = half * body.spin * Math.sin(heading)
+    body.x += half * Math.sin(angle) * Math.cos(heading)
+    body.z += half * Math.sin(angle) * Math.sin(heading)
+    body.y -= half * (1 - Math.cos(angle))
+    body.ghost = Infinity
+    if (falls.foot > .1) body.radius = Math.max(.11, body.radius)
+    body.rod = { tip: angle, lay: heading, twirl: 0, foot: falls.foot, head: crown ? Math.max(falls.head, .42 * crown) : falls.head, strikes: 0, wait: .3 }
+  } else {
+    body.radius = .87 * obstacle.radius
+    body.top = 2 * body.radius + .05
+    body.vx = .42 * pace * wayX
+    body.vz = .42 * pace * wayZ
+    body.vy = Math.min(3.4, 1.5 + .09 * pace)
+    body.spin = 5 + .2 * pace
+  }
+  if (bent >= 0) car.leaning.splice(bent, 1)
+  place(body)
+  car.gone.push(id)
+  car.loose.push(body)
+  return body
+}
+
 // Metres of the piece that falls from a house.
 const cornice = { half: .85, radius: .22, highest: 6.2 }
 
@@ -744,12 +787,15 @@ function level(body: Loose, bottom: number, top: number) {
   return body.y - tall < top && body.y + tall > bottom
 }
 
+// What the combos send somewhere, or let fall, does not mind the other loose ones on its way.
+const isFalling = ({ aim, order, rod, rolling }: Loose) => Boolean(aim) || order !== undefined && rod !== undefined && !rolling
+
 // Stop a loose body at what stands or lies in its way. It moves up to half a metre in a tick, so the way is walked in short steps.
 function block(car: Pick<Body, 'loose' | 'obstacles' | 'gone'>, body: Loose) {
   const wayX = body.x - body.px, wayZ = body.z - body.pz, way = Math.hypot(wayX, wayZ)
   around.length = 0
   car.obstacles.near(body.x, body.z, body.half + way + .3, around)
-  for (const other of car.loose) if (other !== body && Math.hypot(other.x - body.x, other.z - body.z) < 1.5 + way + (body.rod ? body.half : 0) + (other.rod ? other.half : 0)) around.push(other)
+  if (!isFalling(body)) for (const other of car.loose) if (other !== body && !isFalling(other) && Math.hypot(other.x - body.x, other.z - body.z) < 1.5 + way + (body.rod ? body.half : 0) + (other.rod ? other.half : 0)) around.push(other)
   if (!around.length) return
   const steps = Math.max(1, Math.ceil(way / .12))
   for (let i = 1; i <= steps; i++) {
@@ -758,9 +804,14 @@ function block(car: Pick<Body, 'loose' | 'obstacles' | 'gone'>, body: Loose) {
     place(body)
     for (const obstacle of around) {
       const other = 'spin' in obstacle ? obstacle as Loose : undefined
-      if (!other && (soft(obstacle) || car.gone.includes(obstacle.id))) continue
+      if (!other && (soft(obstacle) || obstacle.id === body.aim || car.gone.includes(obstacle.id))) continue
       if (!level(body, obstacle.base + obstacle.bottom, obstacle.base + obstacle.top) || gapBetween(body, obstacle, between).gap >= 0) continue
       const { gap, x, z } = between
+      if (!other) {
+        body.met = obstacle.id
+        body.metX = x
+        body.metZ = z
+      }
       const vx = body.vx - (other?.vx ?? 0), vz = body.vz - (other?.vz ?? 0), closing = -(vx * x + vz * z)
       body.x -= gap * x
       body.z -= gap * z

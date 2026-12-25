@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const radius = .215, thick = .012
 // Seconds of rolling and of ringing round on its edge.
-const rolling = 2.7, settling = 1.5
+const freely = 2.7, settling = 1.5
 
 function dish() {
   const paint = (geometry: THREE.BufferGeometry, color: number) => {
@@ -19,12 +19,14 @@ function dish() {
   return mergeGeometries(parts)
 }
 
-export function createHubcap(ground: (x: number, z: number) => number, sound: { tube(level: number): void; tick(level: number): void; clang(level: number): void }) {
+export function createHubcap(ground: (x: number, z: number) => number, sound: { tube(level: number, pitch?: number): void; tick(level: number): void; clang(level: number): void }) {
   const mesh = new THREE.Mesh(dish(), new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .45, metalness: .25 }))
   mesh.castShadow = true
   mesh.visible = false
   const axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion()
   let age = Infinity, x = 0, z = 0, way = 0, bend = 1, pace = 0, wheel = 0, round = 0, beat = 0
+  // Where it goes when it has a goal, by which way, and how long it takes.
+  let rolling = freely, goal: { x: number; z: number; overX: number; overZ: number; fromX: number; fromZ: number } | undefined
 
   return {
     mesh,
@@ -36,7 +38,15 @@ export function createHubcap(ground: (x: number, z: number) => number, sound: { 
       way = heading
       bend = side
       pace = speed
+      rolling = freely
+      goal = undefined
       mesh.visible = true
+    },
+    // It leaves a point for another one, `seconds` away, in a bend past a third one, and falls over when it has touched it.
+    rollTo(fromX: number, fromZ: number, toX: number, toZ: number, overX: number, overZ: number, seconds: number) {
+      this.roll(fromX, fromZ, Math.atan2(overZ - fromZ, overX - fromX), 1, 0)
+      goal = { x: toX, z: toZ, overX, overZ, fromX, fromZ }
+      rolling = seconds
     },
     clear() {
       age = Infinity
@@ -48,7 +58,18 @@ export function createHubcap(ground: (x: number, z: number) => number, sound: { 
       age += seconds
       const t = Math.min(1, age / rolling), end = Math.max(0, Math.min(1, (age - rolling) / settling))
       let lean: number, height: number
-      if (end === 0) {
+      if (end === 0 && goal) {
+        // Slower and slower, and it just gets there.
+        const s = 1 - (1 - t) ** 1.45, a = (1 - s) ** 2, b = 2 * s * (1 - s), c = s * s, nextX = a * goal.fromX + b * goal.overX + c * goal.x, nextZ = a * goal.fromZ + b * goal.overZ + c * goal.z
+        const step = Math.hypot(nextX - x, nextZ - z)
+        if (step > 1e-4) way = Math.atan2(nextZ - z, nextX - x)
+        wheel += step / radius
+        x = nextX
+        z = nextZ
+        lean = .05 + .3 * t ** 4 + .05 * Math.sin(9 * age) * t
+        round = way + bend * Math.PI / 2
+        height = radius * Math.cos(lean)
+      } else if (end === 0) {
         const speed = pace * (1 - .82 * t)
         way += bend * (.25 + 4.2 * t * t) * seconds
         x += speed * Math.cos(way) * seconds
@@ -59,6 +80,16 @@ export function createHubcap(ground: (x: number, z: number) => number, sound: { 
         round = way + bend * Math.PI / 2
         height = radius * Math.cos(lean)
       } else {
+        if (goal) {
+          // It has touched it, and backs off.
+          sound.tube(.75, 1.3)
+          sound.tick(1)
+          goal = undefined
+          pace = .5
+        } else if (rolling !== freely) {
+          x -= pace * (1 - end) * Math.cos(way) * seconds
+          z -= pace * (1 - end) * Math.sin(way) * seconds
+        }
         // The edge runs round and round, faster and lower.
         lean = Math.min(Math.PI / 2, .68 + .89 * end ** .55)
         round += bend * (6 + 30 * end * end) * seconds

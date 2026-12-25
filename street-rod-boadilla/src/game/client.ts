@@ -9,7 +9,9 @@ import type { PostKind } from './dev/crash-stage.ts'
 import { drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit, type Aloft } from './chase.ts'
 import { centre as centreHeight, createFlight } from './chassis.ts'
-import { createObstacles, lineOfSight, stepLoose } from './collision.ts'
+import { createObstacles, kinds, lineOfSight, stepLoose } from './collision.ts'
+import { crashComboBit, type CrashComboId } from './crash-combos.ts'
+import { createCrashComboShows } from './crash-combo-shows.ts'
 import { createCrashDirector } from './crash-director.ts'
 import { createCrashEffects } from './crash-effects.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
@@ -17,6 +19,7 @@ import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, r
   type DriveInput, type Gear, type Mode } from './course.ts'
 import { createDamageEffects } from './damage-effects.ts'
 import { createHarm, inflict } from './damage.ts'
+import { endingBit } from './endings.ts'
 import { drawHarm, harmBit } from './damage-outcomes.ts'
 import { createDebris } from './debris.ts'
 import { createDriver } from './driver-show.ts'
@@ -371,6 +374,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       pieces: createSetPieces({ car, scene: map.scene, models, ground: surface, particles, debris, sound, camera: chase, refreshShadows: map.refreshShadows }),
     })
     for (const { dispose } of [stains, blaze, finale]) active.addEventListener('abort', dispose, { once: true })
+    const together = createCrashComboShows({ particles, sound, camera: chase })
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })
@@ -524,6 +528,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       crashes.reset()
       wounds.reset()
       finale.reset()
+      together.reset()
       driver.reset()
       breakage.restore()
       underfoot.reset()
@@ -589,6 +594,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       crashes.observe(drive)
       wounds.observe(drive)
       finale.observe(drive)
+      together.observe(drive)
       driver.observe(drive)
       underfoot.observe(drive)
       marks.update(drive)
@@ -660,7 +666,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, seconds, reducedMotion.matches, directed, aloft)
       star.centre.addVectors(car.group.position, middle)
       star.nose.set(0, 0, -1).applyQuaternion(car.group.quaternion)
-      director.film(camera, drive, star, chase.jolt, real, reducedMotion.matches, driver.cast)
+      director.film(camera, drive, star, chase.jolt, real, reducedMotion.matches, together.cast ?? driver.cast)
     }
 
     function update(seconds: number, visibleSeconds: number) {
@@ -690,12 +696,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
             stepWreck(drive, tickSeconds)
           }
           finale.observe(drive)
+          together.observe(drive)
           driver.observe(drive)
         }
         if (coasting) showCar(settling / tickSeconds)
         crashes.render(drive, seconds, settling / tickSeconds)
         wounds.render(drive, seconds)
         finale.render(drive, seconds)
+        together.render(drive, seconds)
         driver.render(drive, seconds)
         underfoot.render(drive, seconds)
         // The camera stays where it was, but a move or a shake in progress runs out.
@@ -711,6 +719,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           crashes.reset()
           wounds.reset()
           finale.reset()
+          together.reset()
           driver.reset()
           breakage.restore()
           underfoot.reset()
@@ -771,6 +780,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         crashes.render(drive, seconds, simulation.fraction)
         wounds.render(drive, seconds)
         finale.render(drive, seconds)
+        together.render(drive, seconds)
         driver.render(drive, seconds)
         underfoot.render(drive, seconds)
         followCar(seconds, shaking, real)
@@ -831,7 +841,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const colliders = createColliderView(surface)
       map.scene.add(colliders.lines)
       active.addEventListener('abort', colliders.dispose, { once: true })
-      inspect = () => colliders.update(drive)
       const settle = (speed: number, sideslip: number, reverse: boolean, gear: Gear) => {
         if (drive.flight.flying) rightCar()
         drive.pinned = 0
@@ -911,22 +920,94 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         renewWreck(drive)
         wounds.reset()
         finale.reset()
+        together.reset()
         car.polish()
+      }
+      // What a stage still has to do, and when.
+      let cues: { at: number; play(): void }[] = []
+      const later = (seconds: number, play: () => void) => cues.push({ at: drive.activeTime + seconds, play })
+      const nothing = 1 << 30
+      inspect = () => {
+        colliders.update(drive)
+        const due = cues.filter(({ at }) => at <= drive.activeTime)
+        if (due.length) cues = cues.filter(cue => !due.includes(cue))
+        for (const { play } of due) play()
       }
       // Set up a crash, and keep it for another take from the same spot with the same numbers.
       let take: (() => void) | undefined
       const staged = (play: () => void) => {
+        cues = []
         const { point, heading, crashRng } = drive, spot = { point, direction: [Math.cos(heading), Math.sin(heading)] as TrackPoint }
         take = () => {
           clearLab?.()
           setDown(spot)
           mendBody()
           drive.crashRng = crashRng
+          cues = []
           play()
         }
         play()
       }
+      // Everything that a combo needs, and the crash that brings it about.
+      const comboStages: Record<CrashComboId, () => void> = {
+        // A row that leads away from the car, or it would drive through it.
+        bowling() {
+          settle(17, 0, false, 2)
+          plant(7, -.1)
+          for (let i = 0; i < 6; i++) plant(16.5 + 1.9 * i, 2.2 + .3 * i)
+        },
+        dominoes() {
+          settle(25, 0, false, 3)
+          plant(8, -.4, 'lamppost')
+          plant(23, 3.6, 'tallLamp')
+          plant(28.5, 3.8, 'youngTree')
+          plant(32, 3.9, 'sign')
+          plant(34, 4, 'bollard')
+        },
+        pinball() {
+          settle(20, 0, false, 3)
+          for (const [ahead, right, turn] of chicane) plantWall(ahead, right, turn)
+        },
+        runaway() {
+          settle(21, 0, false, 3)
+          plant(27, 1.6, 'sign')
+          later(.35, () => inflict(drive, harmBit.lostWheel, { ...placeOf('front-right'), up: .5, tier: 'crash', seed: 1 + Math.floor(1e6 * Math.random()) }))
+        },
+        // A gentle blow bends the sign, and then the car dies in front of it.
+        encore() {
+          settle(5, 0, false, 1)
+          drive.crashPlan = kinds.sign.outcomes.find(({ id }) => id === 'lean')!.bit
+          plant(3.4, .7, 'sign')
+          later(1.1, () => {
+            settle(0, 0, false, 1)
+            const { plan } = drive.crashCombos
+            wreckHere(drive, 'wheels', endingBit.hubcap)
+            drive.crashCombos.plan = plan
+          })
+        },
+      }
+      // Metres ahead and to the right of the car, and the degrees by which each wall stands across its way.
+      const chicane = [[12, 2.3, 24], [24, -4.2, 2], [34, -1.4, 22], [45, -6.6, 0]] as const
+      const plaster = new THREE.MeshLambertMaterial({ color: 0xe9dcc3 })
+      const plantWall = (ahead: number, right: number, degrees: number) => {
+        const { point: [x, z], heading } = drive, dx = Math.cos(heading), dz = Math.sin(heading), way = heading - degrees * Math.PI / 180, half = 4
+        const px = x + ahead * dx - right * dz, pz = z + ahead * dz + right * dx, base = surface(px, pz)
+        const model = new THREE.Mesh(new THREE.BoxGeometry(2 * half, 2.6, .3).translate(0, 1.2, 0), plaster)
+        model.position.set(px, base, pz)
+        model.rotation.y = -way
+        model.castShadow = model.receiveShadow = true
+        map.scene.add(model)
+        map.refreshShadows()
+        const ex = half * Math.cos(way), ez = half * Math.sin(way)
+        planted.push({ id: obstacles.add({ kind: 'wall', at: [px - ex, pz - ez], to: [px + ex, pz + ez], radius: .15, base, bottom: 0, top: 2.5 }), model })
+      }
       mountFailureLab(root, active, {
+        crashCombo: id => staged(() => {
+          clearLab?.()
+          mendBody()
+          drive.crashCombos.plan = crashComboBit[id]
+          comboStages[id]()
+        }),
         drive: () => drive,
         driving,
         blow(mask, severity, combos = 0, extras = 0) {
@@ -956,6 +1037,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         },
         vault: kmh => staged(() => {
           settle(kmh / 3.6, 0, false, cruise(kmh / 3.6))
+          // Nothing clears the row before the car gets there.
+          drive.crashCombos.plan = nothing
           for (const { ahead, right } of stageRow(kmh, bollardSize.radius)) plant(ahead, right)
         }),
         stunt: id => staged(() => {

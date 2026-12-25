@@ -2,6 +2,7 @@
 // It uses the generic blocks and none of the shows of an engine failure.
 import * as THREE from 'three'
 import { pieceIndex, type Piece } from '../car-parts.ts'
+import { encore } from './crash-combos.ts'
 import type { Drive } from './course.ts'
 import { lamps } from './damage.ts'
 import { endingBit, endings } from './endings.ts'
@@ -19,7 +20,7 @@ export type WreckedCar = {
 }
 export type WreckSound = {
   tick(level: number): void
-  tube(level: number): void
+  tube(level: number, pitch?: number): void
   clang(level: number): void
   knock(level: number): void
   horn(level: number, pitch?: number): void
@@ -53,7 +54,7 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
     for (const name of [...lamps, 'spotLeft', 'spotRight'] as Piece[]) car.skin.looks[pieceIndex[name]].y = Math.max(level, 0)
   }
 
-  function begin({ wreck, harm, wheels }: Drive, bit: number) {
+  function begin({ wreck, harm, wheels, crashCombos, obstacles, point }: Drive, bit: number) {
     const chance = (slot: number) => detail(wreck.seed, 90, slot)
     if (bit === endingBit.hubcap) {
       // From the wheel that the camera sees best, across the picture and away from what the car struck.
@@ -65,6 +66,16 @@ export function createWreckEffects({ car, scene, view, ground, particles, decals
         way.copy(spot)
       })
       if (nearest === Infinity) return
+      const goal = crashCombos?.goal && obstacles.get(crashCombos.goal)
+      if (goal) {
+        // Round the car, not through it.
+        const [atX, atZ] = point, alongX = goal.ax - way.x, alongZ = goal.az - way.z, long = Math.hypot(alongX, alongZ) || 1, side = Math.sign(alongX * (way.z - atZ) - alongZ * (way.x - atX)) || 1
+        const short = 1 - (goal.radius + .23) / long
+        hubcap.rollTo(way.x, way.z, way.x + short * alongX, way.z + short * alongZ, way.x + .5 * alongX - side * .7 * alongZ, way.z + .5 * alongZ + side * .7 * alongX, encore.rolls)
+        sound.tube(.5)
+        sound.clang(.3)
+        return
+      }
       const towards = Math.atan2(view.z - way.z, view.x - way.x), side = Math.sin(towards) * wreck.wayX - Math.cos(towards) * wreck.wayZ > 0 ? 1 : -1
       hubcap.roll(way.x, way.z, towards + side * (1 + .3 * chance(0)), side, 2.3 + .7 * chance(2))
       sound.tube(.5)

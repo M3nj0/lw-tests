@@ -20,7 +20,7 @@ export type PostSound = {
   knock(level: number): void
   scrape?(level: number): void
   boom?(strength: number): void
-  tube?(level: number): void              // a thin steel tube rings
+  tube?(level: number, pitch?: number): void              // a thin steel tube rings
   iron?(level: number): void              // cast iron tolls
   glass?(level: number): void             // a pane breaks
   wood?(level: number): void              // wood splits
@@ -67,6 +67,7 @@ type Post = {
   way?: number                            // in which a falling branch lies
   turned: number                          // radians that a piece without a rod has tumbled
   down: boolean                           // it lies, and its shadow is on the map
+  out: boolean                            // it has left its place
 }
 
 const up = new THREE.Vector3(0, 1, 0)
@@ -149,7 +150,7 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     if (known || !model) return known
     const post: Post = {
       model, position: model.position.clone(), quaternion: model.quaternion.clone(), leanX: 0, leanZ: 0, toX: 0, toZ: 0, since: Infinity, quick: .06,
-      swayX: 0, swayZ: 0, sway: Infinity, swing: swings[kind] ?? swings.sign!, settled: true, bounces: 0, knocks: 0, turned: 0, down: false, marks: [],
+      swayX: 0, swayZ: 0, sway: Infinity, swing: swings[kind] ?? swings.sign!, settled: true, bounces: 0, knocks: 0, turned: 0, down: false, out: false, marks: [],
       parts: model.children.map(part => ({ part, position: part.position.clone(), quaternion: part.quaternion.clone(), visible: part.visible })),
     }
     posts.set(id, post)
@@ -621,6 +622,37 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     } else shadows.cast(body.x, body.y, body.z, post.way, body.half * Math.abs(Math.sin(post.turned)) + .2, .3)
   }
 
+  // Something else than the car has knocked this one over.
+  function comeOut(drive: Drive, body: Loose) {
+    const kind = drive.obstacles.get(body.id)?.kind, post = kind && take(body.id, kind)
+    if (!post) return
+    const near = 1 / (1 + Math.hypot(body.x - drive.point[0], body.z - drive.point[1]) / 22), { x, y, z } = post.position, pitch = 1.1225 ** (body.order! - 1), way = body.rod?.lay ?? 0
+    Object.assign(post, { out: true, settled: true, bounces: body.bounces, knocks: body.knocks })
+    cast(post, false)
+    if (body.kind === 'fallenTree') {
+      crownOf(post, body.crown ?? 1, body.half * 2)
+      post.crown!.leaves += 50
+      leaves(post, 40)
+      const clump = new THREE.Mesh(roots, wooden)
+      clump.scale.setScalar(.42)
+      post.model.add(clump)
+      post.marks.push(clump)
+      sound.wood?.(near)
+      sound.brush?.(near)
+    } else {
+      sound.tube?.(near, pitch)
+      if (body.kind === 'fallenPole') sound.iron?.(near)
+      const lamp = lampOf(post)
+      if (lamp && lamp.state !== 'dead') Object.assign(lamp, { state: 'dead', age: 0, spills: 18, next: .05 })
+      for (let i = 0; i < 18; i++) glint(x, y + body.half * (.6 + random()), z, 2 * Math.cos(way) + spread(3), 1 + 3 * random(), 2 * Math.sin(way) + spread(3), .06)
+    }
+    scars.mark('hole', x, z, way, body.kind === 'fallenSign' ? .55 : 1)
+    puff(x, y + .1, z, 12, Math.cos(way), Math.sin(way), 1.2)
+    for (let i = 0; i < 5; i++) debris.throw({ x: x + spread(.2), y: y + .1, z: z + spread(.2), vx: 1.5 * Math.cos(way) + spread(1.8), vy: 2 + 2 * random(), vz: 1.5 * Math.sin(way) + spread(1.8), part: i % 2 ? 'clod' : 'pavingShard', spin: 6 + 8 * random(), life: 14 })
+    camera.direct({ look: .8, push: -.9, shake: .35 * near, hold: 1.1, attack: .3, release: .8 })
+    return post
+  }
+
   function land(drive: Drive, body: Loose, post: Post) {
     if (body.bounces > post.bounces) {
       const near = 1 / (1 + Math.hypot(body.x - drive.point[0], body.z - drive.point[1]) / 14), force = Math.min(1, body.thud / 9)
@@ -653,7 +685,8 @@ export function createPostEffects({ models, car, scars, particles, debris, shado
     strike,
     // Whether this body is one of these and has been drawn.
     show(drive: Drive, body: Loose, seconds: number, fraction: number) {
-      const post = isFallen(body.kind) ? posts.get(body.id) : undefined
+      let post = isFallen(body.kind) ? posts.get(body.id) : undefined
+      if (body.order && !post?.out && body.id > 0 && body.age < .5 && body.kind !== 'plate' && body.ghost > 1e3) post = comeOut(drive, body)
       if (!post) return isFallen(body.kind)
       if (isRod(body)) fall(drive, body, post, seconds, fraction)
       else if (body.kind === 'plate') sail(body, post, fraction)
