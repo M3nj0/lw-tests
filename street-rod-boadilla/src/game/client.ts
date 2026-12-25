@@ -723,7 +723,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function showReport() {
       if (reported) return
       reported = true
-      raceHud.results(race.result!)
+      raceHud.results(race.result!, reducedMotion.matches)
     }
 
     function finishDrive(seconds: number, shaking: number, real: number) {
@@ -788,6 +788,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       // Whatever happens on the road keeps the time of the game. The camera shakes on in slow motion, less briskly.
       let shaking = seconds
       const real = seconds
+      if (reported && (phase === 'home' || phase === 'finish')) {
+        const cue = raceHud.advanceResults(real)
+        if (cue) sound.tally(cue)
+      }
       if (phase === 'driving' || phase === 'finish') {
         const rate = director.pace(drive, seconds, reducedMotion.matches)
         setPace(rate)
@@ -880,7 +884,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           hud.hidden = true
           raceHud.hide()
           if (race.result.outcome !== 'wreck') showReport()
-          if (race.result.outcome === 'timeout') sound.pause()
+          if (race.result.outcome === 'timeout') sound.quietRoad()
         } else driveHud()
       }
     }
@@ -900,7 +904,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       if (paused) {
         paused = false
-        if (acceptsKeys() || phase === 'home' || phase === 'finish' && race.result?.outcome !== 'timeout') playSounds()
+        if (acceptsKeys() || phase === 'home' || phase === 'finish') playSounds()
+        if (phase === 'finish' && race.result?.outcome === 'timeout') sound.quietRoad()
         if (driving()) startDriving()
       }
       const now = performance.now()

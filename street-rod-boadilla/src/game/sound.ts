@@ -580,6 +580,25 @@ export function createVoices(ctx: BaseAudioContext) {
       beep.gain.setTargetAtTime(.3, at, .004)
       beep.gain.setTargetAtTime(0, at + seconds, .03)
     },
+    quietRoad(time = ctx.currentTime) {
+      bed.gain.cancelScheduledValues(time)
+      bed.gain.setTargetAtTime(0, time, .045)
+    },
+    tally(kind: 'count' | 'lock' | 'done', time = ctx.currentTime) {
+      // The starting signal is over. Reuse its oscillators for short percussive sweeps.
+      const at = Math.max(time, last)
+      const [pitch, duration, level] = kind === 'count' ? [1650, .009, .083]
+        : kind === 'lock' ? [960, .026, .15] : [2200, .085, .19]
+      tones.forEach((tone, index) => {
+        const start = pitch * (index + 1)
+        tone.frequency.cancelScheduledValues(at)
+        tone.frequency.setValueAtTime(start, at)
+        tone.frequency.exponentialRampToValueAtTime(start * .46, at + duration)
+      })
+      beep.gain.cancelScheduledValues(at)
+      beep.gain.setTargetAtTime(level, at, .001)
+      beep.gain.setTargetAtTime(0, at + duration * .36, duration * .35)
+    },
     // A loose part touching the road.
     tick(level: number, time = ctx.currentTime) {
       const at = Math.max(time, last)
@@ -731,6 +750,10 @@ export function drivingSound(signal: AbortSignal) {
     },
     beep(kind: keyof typeof beepNotes) {
       if (playing && context?.state === 'running') voices?.beep(kind)
+    },
+    quietRoad() { voices?.quietRoad() },
+    tally(kind: 'count' | 'lock' | 'done') {
+      if (playing && context?.state === 'running') voices?.tally(kind)
     },
     pop(strength: number) {
       if (playing && context?.state === 'running') voices?.pop(strength)

@@ -138,10 +138,50 @@ function liveMap(track: Track) {
   }
 }
 
-function summaryRow(label: string, value: string) {
-  const row = html('div', 'result-row')
-  row.append(html('dt', 'label', label), html('dd', 'result-value', value))
-  return row
+// Drive the digits and their clicks from the same clock. A slow frame skips clicks instead of queuing them.
+function tallyResults(result: RaceResult, time: HTMLElement, splits: HTMLElement, statistics: HTMLElement) {
+  const values: { field: HTMLElement; start: number; duration: number; format: (share: number) => string }[] = [
+    { field: time, start: .21, duration: 1.18, format: share => clockText(result.elapsed * share) },
+  ]
+  function row(label: string, start: number, format: (share: number) => string) {
+    const row = html('div', 'result-row')
+    const field = html('dd', 'result-value')
+    row.style.animationDelay = `${start - .18}s`
+    row.append(html('dt', 'label', label), field)
+    values.push({ field, start, duration: .83, format })
+    return row
+  }
+  splits.replaceChildren(...result.splits.map((split, index) =>
+    row(`Checkpoint ${index + 1}`, .88 + index * .24, share => clockText(split * share))))
+  statistics.replaceChildren(
+    row('Top speed', .48, share => `${Math.round(result.topSpeed * 3.6 * share)} km/h`),
+    row('Distance', .66, share => result.distance < 1000
+      ? `${Math.round(result.distance * share)} m` : `${(result.distance * share / 1000).toFixed(2)} km`),
+  )
+  for (const { field } of values) field.dataset.settled = 'false'
+  let age = 0, lastSound = 0, done = false
+  return (seconds: number): 'count' | 'lock' | 'done' | undefined => {
+    if (done) return
+    age += seconds
+    let rolling = false, locked = false
+    for (const { field, start, duration, format } of values) {
+      if (field.dataset.settled === 'true') continue
+      const share = Math.max(0, Math.min(1, (age - start) / duration))
+      const value = format(1 - (1 - share) ** 2)
+      if (field.textContent !== value) field.textContent = value
+      if (share === 1) {
+        field.dataset.settled = 'true'
+        locked = true
+      }
+      else rolling = true
+    }
+    done = !rolling
+    if (done) return 'done'
+    if (locked || age > .21 && age - lastSound >= .055) {
+      lastSound = age
+      return locked ? 'lock' : 'count'
+    }
+  }
 }
 
 const resultTitles = { finish: 'FINISH', wreck: 'WRECKED', timeout: 'TIME UP' }
@@ -188,6 +228,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   hud.append(live, report)
   root.append(hud)
 
+  let tally: ReturnType<typeof tallyResults> | undefined
   let checkpoint = 0, checkpointUntil = 0, turnUntil = 0
   let lastTurn: RaceFrame['turn']
   let noticeText = ''
@@ -214,6 +255,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
 
   return {
     hide() {
+      tally = undefined
       setState('hidden')
       checkpoint = checkpointUntil = turnUntil = 0
       lastTurn = undefined
@@ -257,14 +299,15 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       if (turn.dataset.direction !== direction) turn.dataset.direction = direction
     },
 
-    results(result: RaceResult) {
+    results(result: RaceResult, reduced = false) {
       report.dataset.outcome = result.outcome
       resultTitle.textContent = resultTitles[result.outcome]
-      resultTime.textContent = clockText(result.elapsed)
-      splits.replaceChildren(...result.splits.map((split, index) => summaryRow(`Checkpoint ${index + 1}`, clockText(split))))
-      const distance = result.distance < 1000 ? `${Math.round(result.distance)} m` : `${(result.distance / 1000).toFixed(2)} km`
-      statistics.replaceChildren(summaryRow('Top speed', `${Math.round(result.topSpeed * 3.6)} km/h`), summaryRow('Distance', distance))
+      tally = tallyResults(result, resultTime, splits, statistics)
+      tally(reduced ? Infinity : 0)
       setState('results')
+    },
+    advanceResults(seconds: number) {
+      return tally?.(seconds)
     },
   }
 }

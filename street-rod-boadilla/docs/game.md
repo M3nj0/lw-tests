@@ -47,7 +47,7 @@ Follow the white course outline at the top right. It turns around your car. A br
 
 The limits apply to the centre of the car, measured from the road edge. On the inside of a bend you can go up to 2 m beyond the edge for up to five consecutive seconds. On the outside or along a straight you can go up to 5 m beyond the edge for any length of time. Exceeding a limit puts you back on the road up to 10 m behind, facing forward at the same speed. Your damage, clock and completed checkpoints carry over.
 
-After the Palace crossing the hatch drives back across the bridge, crosses the start and reverses into its original space. The results show the finish time, cumulative checkpoint times, top speed and distance. A destructive crash freezes your result at impact and plays out before the report appears. After a crash or a timeout the game returns to the parked car automatically. Escape returns to the menu early.
+After the Palace crossing the hatch drives back across the bridge, crosses the start and reverses into its original space. The full-screen results count up to the final time, cumulative checkpoint times, top speed and distance. Each value settles with a click. With reduced motion enabled the numbers appear immediately. A destructive crash freezes your result at impact and plays out before the report appears. After a crash or a timeout the game returns to the parked car automatically. Escape returns to the menu early.
 
 ## Driving effects
 

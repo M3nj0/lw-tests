@@ -131,6 +131,16 @@ test('results show the outcome, cumulative splits and driving statistics until r
     hud.results({ ...result, outcome })
     assert.equal(view.dataset.state, 'results')
     assert.equal(title.textContent, label)
+    assert.equal(find(view, 'result-time').textContent, '0:00.000')
+    const sounds = []
+    for (let i = 0; i < 80; i++) {
+      const sound = hud.advanceResults(.05)
+      if (sound) sounds.push(sound)
+      if (i === 12) assert.match(find(view, 'result-time').textContent, /^0:[1-5]/)
+    }
+    assert.ok(sounds.filter(sound => sound === 'count').length > 8)
+    assert.equal(sounds.at(-1), 'done')
+    assert.equal(hud.advanceResults(1), undefined)
     assert.match(body.textContent, /1:03\.180/)
     assert.match(body.textContent, /0:19\.250/)
     assert.match(body.textContent, /0:42\.375/)
