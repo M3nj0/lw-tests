@@ -154,7 +154,7 @@
   vector-effect: non-scaling-stroke;
 }
 
-.srb-race-map-outline { display: block; width: 100%; height: auto; overflow: visible; }
+.srb-race-map-outline { display: block; width: 100%; height: auto; overflow: hidden; }
 
 .srb-race-route,
 .srb-race-route-edge {
@@ -166,7 +166,7 @@
 .srb-race-route { stroke: #fff; stroke-width: 3.1; }
 .srb-race-route-edge { stroke: #081524cf; stroke-width: 5.5; }
 .srb-race-map-outline .srb-race-route { stroke-width: 2.55; }
-.srb-race-map-outline .srb-race-route-edge { stroke-width: 3.6; }
+.srb-race-map-outline .srb-race-route-edge { stroke-width: 5; stroke: #041224; filter: drop-shadow(0 0 2px #36ffdeaa); }
 
 .srb-race-start-shape { fill: var(--race-deep); stroke: var(--race-accent); stroke-width: 1.8; }
 .srb-race-finish-shape { fill: var(--race-ink); stroke: var(--race-deep); stroke-width: 1.3; }

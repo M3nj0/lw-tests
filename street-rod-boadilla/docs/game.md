@@ -2,7 +2,7 @@
 
 Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. The camera circles the parked hatch before the menu opens at the top. Click the driving view during the intro to finish the remaining camera movement within one second. The [game serving guide](game-serving.md) covers the separate game build and map cache.
 
-Choose **Competir** to see the circuit. The first card shows the full course, including the roundabout. The padlock reserves the next slot. Select **Track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down. Two short beeps count in, and the third, long one sounds as the jacket comes down and the clock starts. The route crosses the Nacedero bridge, allows either direction around the Mártires roundabout and finishes on the painted pedestrian crossing by the Palace.
+Choose **Competir** to see the circuit. The large first card draws the full course and roundabout over the local streets and buildings. The padlock reserves the next slot. Select **Track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down. Two short beeps count in, and the third, long one sounds as the jacket comes down and the clock starts. The route crosses the Nacedero bridge, allows either direction around the Mártires roundabout and finishes on the painted pedestrian crossing by the Palace.
 
 | Input | Action |
 | --- | --- |

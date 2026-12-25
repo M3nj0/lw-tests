@@ -67,10 +67,13 @@
 .srb-game :is(button, a):focus-visible { outline: 2px solid var(--game-accent); outline-offset: 3px; }
 
 .srb-game-tracks {
+  top: 50%;
+  left: 50%;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(.5rem, 1.4vw, 1rem);
-  width: min(39rem, 92vw, 142vh);
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: clamp(.6rem, 1.5vw, 1.35rem);
+  width: min(92vw, 82rem, 160vh);
+  transform: translate(-50%, -50%);
 }
 
 .srb-game-tracks button {
@@ -78,36 +81,65 @@
   display: grid;
   place-items: center;
   min-width: 0;
-  padding: .8rem;
-  background: linear-gradient(130deg, #182f3bf7, #09121df7);
-  border: 1px solid #83fbe5;
-  border-radius: .55rem;
-  box-shadow: 0 .45rem 1.35rem #04091255, inset 0 0 2rem #83fbe50b;
+  padding: 0;
+  overflow: hidden;
+  background: #0a1c29;
+  border: 1px solid #83fbe5a6;
+  border-radius: .8rem;
+  box-shadow: 0 .6rem 2rem #0409129c;
 }
 
 .srb-game .srb-game-track:is(:hover, :focus-visible) {
-  background: linear-gradient(130deg, #204653fa, #0d1d2bfa);
+  background: #102a39;
+  border-color: #83fbe5;
   outline: 2px solid #83fbe5;
   outline-offset: 3px;
 }
 
 .srb-game-track strong {
-  justify-self: start;
-  border-left: .28rem solid #83fbe5;
-  padding-left: .5rem;
+  position: absolute;
+  right: clamp(.65rem, 1.9vmin, 1.3rem);
+  bottom: clamp(.55rem, 1.7vmin, 1.15rem);
+  isolation: isolate;
+  padding: .32em .7em .34em .62em;
   color: #f3fbff;
-  font: italic 900 clamp(.94rem, 2vw, 1.44rem)/1 Bahnschrift, system-ui, sans-serif;
+  font: italic 900 clamp(1.08rem, 3.8vmin, 2.4rem)/1 Bahnschrift, 'Arial Narrow', system-ui, sans-serif;
+  letter-spacing: .035em;
   text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 1px .16em #000;
 }
 
-.srb-game-track svg { display: block; width: 100%; }
+.srb-game-track strong::before {
+  content: '';
+  position: absolute;
+  inset: 0 .05em;
+  z-index: -1;
+  border: 1px solid #83fbe558;
+  border-left: .18em solid #83fbe5;
+  background: linear-gradient(115deg, #142f3ffb, #09121dfa 83%);
+  box-shadow: 0 .12em .45em #0007;
+  transform: skewX(-15deg);
+}
+
+.srb-game-track svg { display: block; width: 100%; height: auto; }
 .srb-game button.srb-game-locked {
   cursor: default;
   color: #96a9b8;
   border-color: #9ab0c14d;
-  background: repeating-linear-gradient(-50deg, #ffffff04 0 2px, transparent 2px 9px), #09121de0;
+  background: repeating-linear-gradient(-50deg, #ffffff07 0 2px, transparent 2px 11px), #09121df2;
 }
-.srb-game-locked svg { width: 19%; fill: currentColor; }
+.srb-game-locked svg { width: clamp(2.4rem, 16%, 4.5rem); fill: currentColor; }
+
+@media (orientation: portrait) {
+  .srb-game-tracks {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(92vw, 40rem, 112vh);
+  }
+
+  .srb-game button.srb-game-locked { min-height: clamp(4.5rem, 14vh, 7rem); }
+  .srb-game-locked svg { width: clamp(2rem, 7vh, 3.2rem); }
+}
 
 .srb-game-hud {
   position: absolute;

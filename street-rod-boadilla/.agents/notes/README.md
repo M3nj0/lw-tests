@@ -166,3 +166,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Align Time and LAP in a single row](2026-12-25-race-time-row.md)
 - [Animate the clutch and accelerator controls](2026-12-25-pedal-hints.md)
 - [Run the timed race from selection to parking](2026-12-25-race-phases.md)
+- [Centre the course selector over the street map](2026-12-25-track-selection.md)

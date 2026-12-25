@@ -1,4 +1,5 @@
 import type { Track, TrackPoint } from '../track.ts'
+import { trackBackdrop } from './track-backdrop.ts'
 
 export type RaceFrame = {
   point: TrackPoint
@@ -92,16 +93,17 @@ function overviewMap(track: Track, legs: TrackPoint[][], width: number, height: 
   const scale = Math.min((width - padding * 2) / (east - west), (height - padding * 2) / (south - north))
   const centreX = (east + west) / 2, centreZ = (south + north) / 2
   const map = svg('svg', 'map-outline', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' })
-  const { course } = courseMap(track, legs, ([x, z]) => [
+  const project = ([x, z]: TrackPoint): TrackPoint => [
     width / 2 + (x - centreX) * scale,
     height / 2 + (z - centreZ) * scale,
-  ])
-  map.append(course)
+  ]
+  if (track.name === 'track 1') map.append(trackBackdrop(project))
+  map.append(courseMap(track, legs, project).course)
   return map
 }
 
 export function trackPreview(track: Track): SVGSVGElement {
-  return overviewMap(track, coursePoints(track), 240, 155, 9)
+  return overviewMap(track, coursePoints(track), 480, 340, 30)
 }
 
 function liveMap(track: Track) {

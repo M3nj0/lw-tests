@@ -1,5 +1,7 @@
 # Map assets and attribution
 
+The Track 1 selection card uses the same OpenStreetMap geography and Catastro building footprints as the local map. Run `node tools/build-track-backdrop.mjs` from the project root after changing those tiles or the course extent to refresh `src/game/track-backdrop-data.json`.
+
 Vite serves these files from the app's public base. The map includes a municipal boundary, an elevation grid, a painted overview and tiled layers with 400 m cells.
 
 | Layer | Contents |
