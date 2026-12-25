@@ -127,6 +127,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       <button type="button" class="srb-game-options-back">Back</button>
     </section>
     <div class="srb-game-panel srb-game-tracks" hidden>
+      <h1>Select Track</h1>
       <button type="button" class="srb-game-track">
         <strong></strong>
       </button>

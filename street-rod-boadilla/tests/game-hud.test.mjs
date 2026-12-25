@@ -6,10 +6,10 @@ import test from 'node:test'
 // The maintainer looks after the HUD himself. A failure here means that its markup, instruments or style changed.
 // Update a hash only for a change he asked for.
 const approved = {
-  markup: 'd3d5db4075dcd1e4',
+  markup: 'd6b01791c72ff546',
   'instruments.ts': '43856eae90aa8073',
   'shift-indicator.ts': 'bb1f1543e2a0f414',
-  'client.css': 'b5ed2d85f4ea3b54',
+  'client.css': '532baefb76601fd1',
 }
 
 const source = async file => (await readFile(new URL(`../src/game/${file}`, import.meta.url), 'utf8')).replaceAll('\r\n', '\n')
@@ -24,6 +24,7 @@ test('only competition opens a track with a preview and a locked, unlabelled sec
   const client = await source('client.ts')
   assert.doesNotMatch(client, /Calentar|practice/)
   assert.match(client, /data-mode="race"[^>]*>Competir/)
+  assert.match(client, /srb-game-tracks" hidden>\s*<h1>Select Track<\/h1>\s*<button[^>]*srb-game-track"/)
   assert.match(client, /trackButton\.prepend\(trackPreview\(track\)\)/)
   const lock = client.match(/<button [^>]*srb-game-locked[^>]*disabled[^>]*>([\s\S]*?)<\/button>/)
   assert.ok(lock)

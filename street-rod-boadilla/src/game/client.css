@@ -76,6 +76,33 @@
   transform: translate(-50%, -50%);
 }
 
+.srb-game-tracks h1 {
+  position: absolute;
+  inset: auto 0 calc(100% + 3.5vh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .38em;
+  margin: 0;
+  color: #f3fbff;
+  font: italic 900 min(8vh, 8.6vw, 4.5rem)/1 Bahnschrift, 'Arial Narrow', system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .025em;
+  text-shadow: 0 .06em #071320, 0 0 .18em #071320, 0 .1em .45em #071320;
+}
+
+.srb-game-tracks h1::before,
+.srb-game-tracks h1::after {
+  content: '';
+  width: .56em;
+  height: .62em;
+  transform: skewX(-17deg);
+  background: linear-gradient(90deg, #83fbe588 18%, transparent 18% 33%, #83fbe5c9 33% 56%, transparent 56% 71%, #83fbe5 71%);
+  filter: drop-shadow(0 .05em .07em #071320);
+}
+
+.srb-game-tracks h1::after { transform: skewX(-17deg) scaleX(-1); }
+
 .srb-game-tracks button {
   position: relative;
   display: grid;
@@ -137,7 +164,9 @@
     width: min(92vw, 40rem, 112vh);
   }
 
-  .srb-game button.srb-game-locked { min-height: clamp(4.5rem, 14vh, 7rem); }
+  .srb-game-tracks h1 { position: static; margin-bottom: 1vh; }
+
+  .srb-game button.srb-game-locked { min-height: min(14vh, 7rem); }
   .srb-game-locked svg { width: clamp(2rem, 7vh, 3.2rem); }
 }
 

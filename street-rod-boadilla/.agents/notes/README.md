@@ -177,3 +177,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Match the return gear to the speed of the car](2026-12-26-return-transmission.md)
 - [Keep results visible for ten seconds before resetting](2026-12-26-result-duration.md)
 - [Rate manual changes at the gear lever](2026-12-26-shift-grades.md)
+- [Title the track selector](2026-12-26-select-track-heading.md)
