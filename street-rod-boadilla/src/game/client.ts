@@ -1,6 +1,13 @@
 import './client.css'
 import './race-hud.css'
-import { trackPreview } from './race-hud.ts'
+import './pedal-hints.css'
+import { pedalHints } from './pedal-hints.ts'
+import { createRoute } from './ai/route.ts'
+import { stepMotion } from './dynamics.ts'
+import { homeDrive } from './home-drive.ts'
+import { afterRace, prepareRace, raceControl, type RacePlan } from './race-control.ts'
+import { createTrackLimits } from './track-limits.ts'
+import { createRaceHud, trackPreview } from './race-hud.ts'
 import './frame-rate.css'
 import * as THREE from 'three'
 import type { CorridorSurvey } from '../editor/corridor-profile.ts'
@@ -20,7 +27,7 @@ import { createCrashComboShows } from './crash-combo-shows.ts'
 import { createCrashDirector } from './crash-director.ts'
 import { createCrashEffects } from './crash-effects.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
-import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
+import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive,
   type DriveInput, type Gear } from './course.ts'
 import { createDamageEffects } from './damage-effects.ts'
 import { driverBit } from './driver-events.ts'
@@ -40,7 +47,7 @@ import { createFallShadows } from './fall-shadows.ts'
 import { createLimpingWheels } from './limping-wheels.ts'
 import { createLooseParts } from './loose-parts.ts'
 import { createRadiatorSteam } from './radiator-steam.ts'
-import { seatPilot } from './pilot.ts'
+import { nobody, seatPilot } from './pilot.ts'
 import { createProps } from './props.ts'
 import { endingMask } from './failure.ts'
 import { frameRate } from './frame-rate.ts'
@@ -74,11 +81,10 @@ const orbitRadius = 5.5
 const orbitHeight = 1.65
 const chaseRadius = 6.15
 const chaseHeight = 2.6
-const driveCueSeconds = 7
 const raceMusicUrl = new URL('./magical-sound-shower-cover.mp3', import.meta.url).href
 
-type Phase = 'orbit' | 'menu' | 'track' | 'pullout' | 'driving' | 'finish' | 'returning' | 'photo'
-type Catalogue = { active: string; tracks: { id: string; name: string }[] }
+type Phase = 'orbit' | 'menu' | 'track' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
+type Catalogue = { active: string; tracks: { id: string; name: string; race: RacePlan }[] }
 
 function formatTime(seconds: number) {
   const total = Math.floor(seconds * 1000)
@@ -132,10 +138,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     <div class="srb-game-hud" hidden>
       <div class="srb-game-dials"></div>
     </div>
-    <p class="srb-game-cue" hidden>WASD / arrows · Space to drift · Hold left mouse to shift</p>
-    <div class="srb-game-panel srb-game-finish" hidden>
-      <h1>Finish</h1><p class="srb-game-result"></p><button type="button">Menu</button>
-    </div>
     <div class="srb-game-fade" aria-hidden="true"></div>`
   host.append(root)
 
@@ -168,12 +170,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const hud = root.querySelector<HTMLDivElement>('.srb-game-hud')!
     const countFrame = frameRate(root)
     const updateInstruments = drivingInstruments(hud.querySelector('.srb-game-dials')!)
-    const cue = root.querySelector<HTMLParagraphElement>('.srb-game-cue')!
-    const finish = root.querySelector<HTMLDivElement>('.srb-game-finish')!
-    const finishTime = finish.querySelector('.srb-game-result')!
-    const menuButton = finish.querySelector('button')!
     const fade = root.querySelector<HTMLDivElement>('.srb-game-fade')!
     const { signal: active } = lifecycle
+    const pedals = pedalHints(root, window, active)
     const sound = drivingSound(active)
     const music = raceMusic(raceMusicUrl, active)
     const volumes = { master: 1, music: 1, effects: 1 }
@@ -272,7 +271,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     if (!entry || entry.id !== 'track-1-v1-draft') throw new Error('Track 1 is unavailable.')
     const track = createTrack(await map.readJson<unknown>(`tracks/${entry.id}.json`))
     active.throwIfAborted()
-    const course = createCourse(track)
+    const plan = entry.race
+    const competition = prepareRace(track, plan)
+    const course = createCourse(competition)
+    const raceHud = createRaceHud(root, competition)
     trackButton.prepend(trackPreview(track))
     trackButton.querySelector('strong')!.textContent = entry.name
     const road = centreline(track.legs), built = new Set(await map.readJson<string[]>('buildings/index.json'))
@@ -323,6 +325,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       ground: surface, sound, car, camera: chase,
     })
     const terrain = createTerrainMap(map.surfaces, map.kerbs)
+    const route = createRoute(track, terrain)
     // The model of everything that a crash can move, by the id of its obstacle.
     const standing = new Map<number, THREE.Object3D>()
     function addBollard(model: THREE.Group) {
@@ -422,12 +425,18 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let fadeTime = 0
     let travelled = 0
     let settling = 0
+    let race: ReturnType<typeof raceControl>
+    let limits: ReturnType<typeof createTrackLimits>
+    let ending: ReturnType<typeof afterRace>
+    let home: ReturnType<typeof homeDrive>
+    let homeTime = 0, homeDistance = 0, reported = false
     let cameraAngle = initialAngle
     let pulloutAngle = initialAngle
     let pulloutTurn = 0
     const compete = modes.querySelector('button')!
     let departure: ReturnType<typeof pullOut> | undefined
-    // Only the development lab sets these four.
+    // The development lab can stage a scene anywhere, outside a timed run.
+    let stagedScene = false
     let inspect: (() => void) | undefined, clearLab: (() => void) | undefined, labTick: typeof tick | undefined, labCoast: (() => void) | undefined
 
     function menuRadius() {
@@ -471,16 +480,18 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function returnToMenu() {
       phase = 'returning'
+      pedals.hide()
       stopDriving()
       music.stop()
       controls.clear()
-      hud.hidden = cue.hidden = finish.hidden = true
+      hud.hidden = true
+      raceHud.hide()
       fade.classList.add('srb-game-dark')
       fadeTime = 0
     }
 
     function driving() {
-      return !paused && phase === 'driving' && drive.finishedAt === undefined
+      return !paused && phase === 'driving' && !race.result
     }
 
     function acceptsKeys() {
@@ -502,7 +513,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           } else showModes(true)
         }
         else if (phase === 'track') showModes(true)
-        else if (phase === 'pullout' || phase === 'driving' || phase === 'finish') returnToMenu()
+        else if (phase === 'pullout' || phase === 'driving' || phase === 'finish' || phase === 'home') returnToMenu()
       },
     })
     const shifter = shiftIndicator(root, active, {
@@ -535,6 +546,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       controls.clear()
       drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain)
       drive.signalAt = signalSeconds
+      race = raceControl(drive, plan.seconds)
+      limits = createTrackLimits(route, track)
+      settling = homeTime = homeDistance = 0
+      reported = stagedScene = false
       clearLab?.()
       exhaust.reset()
       effects.reset()
@@ -556,13 +571,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       pulloutTurn = angleBetween(cameraAngle, Math.atan2(-staging.forward[1], -staging.forward[0]))
       tracks.hidden = true
       phase = 'pullout'
+      pedals.show()
       playSounds(event.isTrusted)
       car.takeOver(parked)
       parked.visible = false
       car.group.visible = true
       canvas.focus({ preventScroll: true })
     }, { signal: active })
-    menuButton.addEventListener('click', returnToMenu, { signal: active })
     function playSounds(trusted = false) {
       music.play(sound.play(drive, trusted))
     }
@@ -593,16 +608,28 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     active.addEventListener('abort', () => clearTimeout(timer), { once: true })
 
     function tick(input: DriveInput, gear?: Gear) {
-      if (drive.finishedAt !== undefined) return
+      if (race.result) return
       lastPose = capturePose(drive)
       if (gear !== undefined) {
         requestShift(drive, gear)
         if (gear === selectedGear) selectedGear = drive.gear
       }
       const before = drive.activeTime
-      stepDrive(course, drive, input, tickSeconds)
+      if (stagedScene) {
+        stepMotion(drive, input, tickSeconds)
+        drive.activeTime += tickSeconds
+      } else race.observe(stepDrive(course, drive, input, tickSeconds))
+      if (!stagedScene && !race.result && limits.step(drive, tickSeconds)) {
+        selectedGear = drive.gear
+        lastPose = capturePose(drive)
+        chase.start(drive.heading)
+      }
       const beep = startBeep(before, drive.activeTime)
       if (beep) sound.beep(beep)
+      observeCar()
+    }
+
+    function observeCar() {
       exhaust.observe(drive, tickSeconds)
       effects.observe(drive)
       crashes.observe(drive)
@@ -620,11 +647,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       clearTimeout(timer)
       if (!driving()) return
       if (simulation.pump(performance.now(), labTick ?? tick) === 'paused') return pause()
-      if (drive.finishedAt !== undefined) {
-        stopDriving()
-        music.stop()
-      }
-      else timer = window.setTimeout(pump, simulation.behind ? 0 : 10)
+      if (!race.result) timer = window.setTimeout(pump, simulation.behind ? 0 : 10)
     }
 
     function startDriving() {
@@ -637,8 +660,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         gear: drive.gear, damage: drive.damage, time: drive.activeTime,
         limiter: drive.limiterCut || drive.limiterExposure > 0, failed: drive.engineFailed,
       })
+      if (!stagedScene) raceHud.update({ ...race.frame(), turn: limits.turn })
       shifter.refresh()
-      cue.hidden = drive.activeTime >= driveCueSeconds
     }
 
     function emitExhaust(vx: number, vz: number, seconds: number) {
@@ -658,7 +681,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function updateStarter(seconds: number) {
       // She is not there until the player has chosen a track.
       let act: Act = { name: phase === 'orbit' || phase === 'menu' || phase === 'track' ? 'away' : 'wait' }
-      if (phase === 'pullout') act = { name: 'greet', progress: Math.min(1, pulloutTime / pulloutSeconds) }
+      if (phase === 'home') act = { name: 'away' }
+      else if (phase === 'pullout') act = { name: 'greet', progress: Math.min(1, pulloutTime / pulloutSeconds) }
       else if (phase === 'driving') act = { name: 'start', time: drive.activeTime + simulation.fraction * tickSeconds }
       starter.update(act, seconds, car.group.visible ? car.group.position : camera.position, camera.position)
     }
@@ -684,6 +708,82 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       director.film(camera, drive, star, chase.jolt, real, reducedMotion.matches, together.cast ?? driver.cast)
     }
 
+    function renderDrive(seconds: number, shaking: number, real: number, fraction: number) {
+      effects.render(drive, seconds, reducedMotion.matches)
+      crashes.render(drive, seconds, fraction)
+      wounds.render(drive, seconds)
+      finale.render(drive, seconds)
+      together.render(drive, seconds)
+      touches.render(drive, seconds)
+      driver.render(drive, seconds)
+      underfoot.render(drive, seconds)
+      followCar(seconds, shaking, real)
+    }
+
+    function showReport() {
+      if (reported) return
+      reported = true
+      raceHud.results(race.result!)
+    }
+
+    function finishDrive(seconds: number, shaking: number, real: number) {
+      const wrecked = race.result!.outcome === 'wreck'
+      // The race clock is frozen. Keep the impact, pilot, debris and camera on their own clocks.
+      for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) {
+        const pose = capturePose(drive)
+        labCoast?.()
+        if (wrecked) {
+          stepMotion(drive, nobody, tickSeconds)
+          drive.activeTime += tickSeconds
+          lastPose = pose
+          observeCar()
+        } else if (drive.flight.flying && coastOut(drive, tickSeconds)) {
+          lastPose = pose
+          observeCar()
+        } else {
+          stepLoose(drive, tickSeconds)
+          stepWreck(drive, tickSeconds)
+          finale.observe(drive)
+          together.observe(drive)
+          touches.observe(drive)
+          driver.observe(drive)
+        }
+      }
+      const fraction = settling / tickSeconds
+      if (wrecked || drive.flight.flying) showCar(fraction)
+      renderDrive(seconds, shaking, real, fraction)
+      const action = ending.step(drive, real)
+      if (action === 'report') showReport()
+      if (action === 'reset') returnToMenu()
+      if (action === 'home') {
+        // A landing on the roof after the line cannot take the wheel. Rejoin upright at the crossing.
+        const arrival = drive.flight.asleep
+          ? { point: track.finish.point, forward: track.finish.direction, speed: 0 }
+          : { ...sampleCar(drive), speed: drive.speed ? Math.sign(drive.forwardSpeed) * drive.speed : drive.finishSpeed! }
+        home = homeDrive(track, arrival, parked)
+        setPace(1)
+        phase = 'home'
+      }
+    }
+
+    function driveHome(seconds: number) {
+      homeTime += seconds
+      const now = home.sample(homeTime)
+      const { point, forward, speed, steering } = now
+      const vx = forward[0] * speed, vz = forward[1] * speed
+      const throttle = Math.min(.6, Math.abs(speed) / 30)
+      const engine = { ...drive, point, heading: Math.atan2(forward[1], forward[0]), speed: Math.abs(speed),
+        vx, vz, forwardSpeed: speed, steering, throttle, rpm: 900 + 4200 * throttle }
+      car.move(point, forward, now.distance - homeDistance, steering)
+      homeDistance = now.distance
+      sound.update(engine)
+      exhaust.observe(engine, seconds)
+      emitExhaust(vx, vz, seconds)
+      driver.render(engine, seconds)
+      chase.follow(car.group.position, engine.heading, vx, vz, seconds, reducedMotion.matches)
+      if (homeTime >= home.duration + 1.25) returnToMenu()
+    }
+
     function update(seconds: number, visibleSeconds: number) {
       // Whatever happens on the road keeps the time of the game. The camera shakes on in slow motion, less briskly.
       let shaking = seconds
@@ -694,39 +794,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         shaking = seconds * (.4 + .6 * rate)
         seconds *= rate
       }
-      if (phase === 'pullout' || phase === 'driving' || phase === 'finish') particles.advance(seconds)
-      if (phase === 'finish') {
-        effects.render(drive, seconds, reducedMotion.matches)
-        // The run is over, but whatever is in the air still has to come down, a bollard or the car itself.
-        let coasting = false
-        for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) {
-          const pose = capturePose(drive)
-          coasting = coastOut(drive, tickSeconds)
-          labCoast?.()
-          if (coasting) {
-            lastPose = pose
-            crashes.observe(drive)
-            wounds.observe(drive)
-          } else {
-            stepLoose(drive, tickSeconds)
-            stepWreck(drive, tickSeconds)
-          }
-          finale.observe(drive)
-          together.observe(drive)
-          touches.observe(drive)
-          driver.observe(drive)
-        }
-        if (coasting) showCar(settling / tickSeconds)
-        crashes.render(drive, seconds, settling / tickSeconds)
-        wounds.render(drive, seconds)
-        finale.render(drive, seconds)
-        together.render(drive, seconds)
-        touches.render(drive, seconds)
-        driver.render(drive, seconds)
-        underfoot.render(drive, seconds)
-        // The camera stays where it was, but a move or a shake in progress runs out.
-        followCar(coasting ? seconds : 0, shaking, real)
-      }
+      if (phase === 'pullout' || phase === 'driving' || phase === 'finish' || phase === 'home') particles.advance(seconds)
+      if (phase === 'finish') return finishDrive(seconds, shaking, real)
+      if (phase === 'home') return driveHome(seconds)
       if (phase === 'returning') {
         fadeTime += visibleSeconds
         if (fadeTime >= returnSeconds) {
@@ -767,6 +837,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         const progress = Math.min(1, pulloutTime / pulloutSeconds)
         const blend = progress ** 2 * (3 - 2 * progress)
         const now = departure.sample(progress)
+        raceHud.update({
+          ...race.frame(), point: now.point, heading: Math.atan2(now.forward[1], now.forward[0]),
+          countdown: signalSeconds + Math.ceil((1 - progress) * 2),
+        })
         const distance = now.distance - travelled
         const speed = distance / Math.max(.001, visibleSeconds)
         const throttle = progress === 1 ? 0 : Math.min(.55, speed / 12)
@@ -783,6 +857,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           2.9 * blend, now.forward, seconds)
         if (progress === 1) {
           phase = 'driving'
+          pedals.ready()
           chase.start(drive.heading)
           startDriving()
           hud.hidden = false
@@ -793,26 +868,20 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (phase === 'driving') {
         pump()
         if (paused) return
-        showCar(drive.finishedAt === undefined ? simulation.fraction : 1)
+        showCar(race.result ? 1 : simulation.fraction)
         emitExhaust(drive.vx, drive.vz, seconds)
-        effects.render(drive, seconds, reducedMotion.matches)
-        crashes.render(drive, seconds, simulation.fraction)
-        wounds.render(drive, seconds)
-        finale.render(drive, seconds)
-        together.render(drive, seconds)
-        touches.render(drive, seconds)
-        driver.render(drive, seconds)
-        underfoot.render(drive, seconds)
-        followCar(seconds, shaking, real)
-        driveHud()
-        if (drive.finishedAt !== undefined) {
-          controls.clear()
+        renderDrive(seconds, shaking, real, simulation.fraction)
+        if (race.result) {
           phase = 'finish'
-          hud.hidden = cue.hidden = true
-          finishTime.textContent = formatTime(visibleClock(drive)!)
-          finish.hidden = false
-          menuButton.focus({ preventScroll: true })
-        }
+          pedals.hide()
+          ending = afterRace(race.result.outcome)
+          controls.clear()
+          shifter.clear()
+          hud.hidden = true
+          raceHud.hide()
+          if (race.result.outcome !== 'wreck') showReport()
+          if (race.result.outcome === 'timeout') sound.pause()
+        } else driveHud()
       }
     }
 
@@ -831,7 +900,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       if (paused) {
         paused = false
-        if (acceptsKeys()) playSounds()
+        if (acceptsKeys() || phase === 'home' || phase === 'finish' && race.result?.outcome !== 'timeout') playSounds()
         if (driving()) startDriving()
       }
       const now = performance.now()
@@ -860,7 +929,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       ])
       const [ai, rival] = await Promise.all([loadAiDriver(track, terrain), loadAiDriver(track, terrain)])
       active.throwIfAborted()
-      const ghost = createGhost({ course, ground: surface, obstacles, terrain }, rival, map.scene)
+      const ghost = createGhost({ course: createCourse(track), ground: surface, obstacles, terrain }, rival, map.scene)
       active.addEventListener('abort', ghost.dispose, { once: true })
       labCoast = () => ghost.tick(drive)
       labTick = (input, gear) => {
@@ -871,6 +940,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       map.scene.add(colliders.lines)
       active.addEventListener('abort', colliders.dispose, { once: true })
       const settle = (speed: number, sideslip: number, reverse: boolean, gear: Gear) => {
+        stagedScene = true
+        raceHud.hide()
         if (drive.flight.flying) rightCar()
         drive.pinned = 0
         renewWreck(drive)
@@ -959,7 +1030,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const nothing = 1 << 30
       inspect = () => {
         colliders.update(drive)
-        ghost.render(drive, phase === 'finish' ? settling / tickSeconds : simulation.fraction, car.group.visible ? car.group.position : undefined)
+        ghost.render(drive, phase === 'finish' ? settling / tickSeconds : simulation.fraction, phase === 'driving' ? car.group.position : undefined)
         const due = cues.filter(({ at }) => at <= drive.activeTime)
         if (due.length) cues = cues.filter(cue => !due.includes(cue))
         for (const { play } of due) play()

@@ -1,9 +1,9 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createTrack } from '../src/track.ts'
 import { createCourse, createDrive, stepDrive } from '../src/game/course.ts'
-import { prepareRace, raceControl } from '../src/game/race-control.ts'
+import { prepareRace, raceControl, afterRace } from '../src/game/race-control.ts'
 
 const track = createTrack(JSON.parse(readFileSync('public/tracks/track-1-v1-draft.json', 'utf8')))
 const entry = JSON.parse(readFileSync('public/tracks/index.json', 'utf8')).tracks[0]
@@ -26,7 +26,7 @@ test('the first track puts four timed gates on the common road past the roundabo
   const timed = prepareRace(track, entry.race)
   assert.equal(timed.checkpoints.length, 4)
   assert.equal(entry.race.seconds.length, 5)
-  assert.deepEqual(timed.checkpoints, [150, 600, 1050, 1500].map(m => track.legs.at(-1).sample(m)))
+  assert.deepEqual(timed.checkpoints, [150, 600, 1050, 1490].map(m => track.legs.at(-1).sample(m)))
   assert.deepEqual(track.checkpoints, [], 'training sessions keep their own gates')
 })
 
@@ -97,4 +97,34 @@ test('a destructive crash freezes the result while the wreck keeps moving', () =
   race.observe(15)
   assert.deepEqual(race.result, frozen)
   assert.equal(staged().race.result, undefined)
+})
+
+test('let the crash play before showing its stats, then reset even a stuck wreck', () => {
+  const { drive } = staged()
+  const scene = afterRace('wreck')
+  drive.wreck.live = true
+  assert.equal(scene.step(drive, 4), 'watch')
+  drive.wreck.live = false
+  assert.equal(scene.step(drive, .1), 'report')
+  assert.equal(scene.step(drive, 3), 'report')
+  assert.equal(scene.step(drive, 3), 'reset')
+  drive.wreck.live = true
+  const stuck = afterRace('wreck')
+  assert.equal(stuck.step(drive, 15), 'report')
+  assert.equal(stuck.step(drive, 6), 'reset')
+})
+
+test('timeouts show the result immediately and a finish waits for touchdown before heading home', () => {
+  const { drive } = staged()
+  const timeout = afterRace('timeout')
+  assert.equal(timeout.step(drive, 0), 'report')
+  assert.equal(timeout.step(drive, 6), 'reset')
+  const finish = afterRace('finish')
+  drive.flight.flying = true
+  assert.equal(finish.step(drive, .5), 'report')
+  drive.flight.flying = false
+  assert.equal(finish.step(drive, .1), 'home')
+  const rolled = afterRace('finish')
+  drive.flight.flying = drive.flight.asleep = true
+  assert.equal(rolled.step(drive, 2), 'home', 'an overturned landing after the line keeps the finish')
 })

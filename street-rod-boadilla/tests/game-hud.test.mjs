@@ -6,10 +6,10 @@ import test from 'node:test'
 // The maintainer looks after the HUD himself. A failure here means that its markup, instruments or style changed.
 // Update a hash only for a change he asked for.
 const approved = {
-  markup: 'dfdb448cb422cbc8',
+  markup: 'd3d5db4075dcd1e4',
   'instruments.ts': '43856eae90aa8073',
   'shift-indicator.ts': 'bb1f1543e2a0f414',
-  'client.css': 'bb4f8a1b507977fa',
+  'client.css': '2d1588537869df6f',
 }
 
 const source = async file => (await readFile(new URL(`../src/game/${file}`, import.meta.url), 'utf8')).replaceAll('\r\n', '\n')
@@ -28,4 +28,10 @@ test('only competition opens a track with a preview and a locked, unlabelled sec
   const lock = client.match(/<button [^>]*srb-game-locked[^>]*disabled[^>]*>([\s\S]*?)<\/button>/)
   assert.ok(lock)
   assert.equal(lock[1].replace(/<[^>]*>/g, '').trim(), '')
+})
+
+test('the starting view has no written driving instructions', async () => {
+  const client = await source('client.ts')
+  assert.equal(client.includes('WASD / arrows'), false)
+  assert.equal(client.includes('Hold left mouse to shift'), false)
 })

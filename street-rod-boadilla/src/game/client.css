@@ -392,48 +392,8 @@
   }
 }
 
-.srb-game-cue {
-  position: absolute;
-  top: max(1.05rem, env(safe-area-inset-top));
-  left: 50%;
-  width: max-content;
-  max-width: calc(100% - 2.5rem);
-  transform: translateX(-50%);
-  margin: 0;
-  padding: .35rem .65rem;
-  border-radius: .28rem;
-  background: #131b1ad6;
-  text-align: center;
-  font-size: .78rem;
-  pointer-events: none;
-}
-
-.srb-game-finish {
-  min-width: 10.25rem;
-  padding: .8rem 1.1rem 1rem;
-  border: 1px solid #e8c59080;
-  border-radius: .35rem;
-  background: var(--game-surface);
-  text-align: center;
-}
-
-.srb-game-finish h1 {
-  margin: 0;
-  color: var(--game-accent);
-  font-size: .96rem;
-  font-weight: 680;
-}
-
-.srb-game-finish p {
-  margin: .12rem 0 .6rem;
-  font-size: 1.65rem;
-  font-weight: 680;
-  font-variant-numeric: tabular-nums;
-}
-
-.srb-game-finish button { padding: .45rem .75rem; }
-
 .srb-game-fade {
+  z-index: 3;
   position: absolute;
   inset: 0;
   background: #0c1513;

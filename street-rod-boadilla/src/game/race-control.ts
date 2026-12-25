@@ -1,4 +1,4 @@
-﻿import type { Track } from '../track.ts'
+import type { Track } from '../track.ts'
 import type { Drive } from './course.ts'
 import type { RaceFrame, RaceResult } from './race-hud.ts'
 
@@ -66,6 +66,24 @@ export function raceControl(drive: Drive, budgets: readonly number[]) {
         countdown: left > tolerance ? Math.ceil(left - tolerance) : elapsed < .85 ? 0 : undefined,
         falseStart: drive.falseStartAt !== undefined && now < drive.falseStartAt + 1.65,
       }
+    },
+  }
+}
+
+// Simulation time slows during a crash. Give the player real seconds to read the report.
+export function afterRace(outcome: RaceResult['outcome']) {
+  let age = 0, shownAt = outcome === 'wreck' ? undefined : 0
+  return {
+    step(drive: Drive, seconds: number) {
+      age += seconds
+      if (outcome === 'finish') {
+        return drive.flight.flying && !drive.flight.asleep ? 'report' : 'home'
+      }
+      if (shownAt === undefined) {
+        if (age < 3 || age < 12 && (drive.wreck.live || drive.wreck.fuse > 0)) return 'watch'
+        shownAt = age
+      }
+      return age - shownAt < 5.5 ? 'report' : 'reset'
     },
   }
 }

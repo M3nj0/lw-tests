@@ -1,0 +1,5 @@
+﻿# Run the timed race from selection to parking
+
+The [client](../../src/game/client.ts) wired the countdown, pedal prompts, jacket signal, temporary arrows, recoveries and four timed gates to the race. A false start raised a warning. A destructive crash and an expired clock showed frozen statistics and returned to the parked car. A finish started the [drive home](2026-12-25-parking-return.md). The last gate moved 10 m away from the wide junction where a legal pass could miss it.
+
+The full suite passed 651 tests. After the clock layout change, 47 focused tests, TypeScript and the production game build passed. Vite reported the client chunk above 500 kB. Headless Chrome 159 on Windows loaded the production entry from disk through intercepted requests and checked selection, the pullout, an early key, the HUD and Escape. The [clean driver test](../../tests/game-ai-driver.test.mjs) completed the timed run under player limits. The complete drive home and crash sequence still awaited visual review.
