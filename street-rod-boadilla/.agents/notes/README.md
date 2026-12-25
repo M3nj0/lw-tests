@@ -146,3 +146,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Fix what the crash review found](2026-12-25-crash-review-fixes.md)
 - [Train an AI driver without a browser](2026-12-25-ai-trainer.md)
 - [Let the AI driver take the wheel from the lab](2026-12-25-ai-driver-in-the-lab.md)
+- [Test the AI driver off its line](2026-12-25-ai-driver-off-its-line.md)

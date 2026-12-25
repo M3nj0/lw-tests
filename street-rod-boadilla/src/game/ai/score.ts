@@ -20,6 +20,12 @@ export function scoreOf({ progress, centre, time }: Pick<Episode, 'progress' | '
   return time === undefined ? metres : metres + points.finish + points.second * (points.par - time)
 }
 
+// A drive that began on the way, as if the whole route had been like the part that it had left. The score then counts the way and the par time from there.
+export function wholeRoute({ progress, length, centre, time }: Episode, from: number): Pick<Episode, 'progress' | 'centre' | 'time'> {
+  const share = (length - from) / length
+  return { progress: (progress - from) / share, centre, time: time === undefined ? undefined : time / share }
+}
+
 export function watchDrive(drive: Drive, route: Route, { score, out, decisionTicks }: DriverConfig = driverConfig) {
   let place: Place = route.locate(drive.point), best = place.distance, travelled = 0, strayed = 0, offRoadSince: number | undefined
   let ending: Ending | undefined

@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { driverConfig } from '../src/game/ai/config.ts'
+import { runEpisode } from '../src/game/ai/episode.ts'
+import { decodeModel } from '../src/game/ai/model.ts'
+import { createPolicy } from '../src/game/ai/policy.ts'
+import { createRoute, wrap } from '../src/game/ai/route.ts'
+import { scoreOf, wholeRoute } from '../src/game/ai/score.ts'
+import { createSession, idleFrame } from '../src/game/ai/session.ts'
+import { gearAt, placeCar } from '../src/game/ai/trial.ts'
+import { createRandom } from '../tools/ai/evolution.mjs'
+import { loadWorld } from '../tools/ai/node-world.mjs'
+import { createPool } from '../tools/ai/pool.mjs'
+import { drawSuite, drawTrial, each, jobsOf, kinds, summarize } from '../tools/ai/trials.mjs'
+
+const world = await loadWorld(), route = createRoute(world.track, world.terrain), suite = drawSuite(route)
+const { weights, config, layers } = decodeModel(await readFile(new URL('../src/game/ai/models/track-1.json', import.meta.url), 'utf8'))
+const of = kind => suite.filter(trial => trial.kind === kind)
+const placed = ({ seed, trial: { start } }) => {
+  const session = createSession(world, seed)
+  placeCar(session.drive, route, world, start)
+  return session
+}
+
+test('a suite is the same for the same number, with as many drives of each kind', () => {
+  assert.deepEqual(drawSuite(route), suite)
+  assert.notDeepEqual(drawSuite(route, 2), suite)
+  assert.deepEqual(kinds.map(kind => of(kind).length), [each, each, each])
+  assert.equal(new Set(suite.map(({ seed }) => seed)).size, 3 * each, 'every drive has its own crashes')
+})
+
+test('the starts cover the whole route and both ways round the roundabout', () => {
+  for (const kind of ['standing', 'rolling']) {
+    const starts = of(kind).map(({ trial }) => trial.start)
+    for (const [i, { branch, distance, aside, turned }] of starts.entries()) {
+      const share = distance / (route.branches[branch].length - 200)
+      assert.ok(share >= i / each && share <= (i + 1) / each, `${i} at ${distance}`)
+      assert.ok(Math.abs(aside) <= .6 && Math.abs(turned) <= 15 * Math.PI / 180)
+    }
+    assert.deepEqual(new Set(starts.map(({ branch }) => branch)), new Set([0, 1]))
+  }
+})
+
+test('a standing start is a whole car in neutral, clear of everything, and its clock runs', () => {
+  for (const trial of of('standing')) {
+    const { start: { branch, distance, aside, turned } } = trial.trial, session = placed(trial), { drive } = session
+    const place = route.locate(drive.point, { branch, distance }), along = route.headingAt(branch, distance)
+    assert.ok(Math.abs(place.offset - aside * place.halfWidth) < .5, `${place.offset} m off at ${distance}`)
+    assert.ok(Math.abs(wrap(drive.heading - along) - turned) < 1e-9)
+    assert.deepEqual([drive.speed, drive.gear, drive.damage], [0, 0, 0])
+    for (let i = 0; i < 60; i++) session.step(idleFrame)
+    assert.equal(drive.contactCount, 0, `at ${distance}`)
+    assert.equal(drive.startedAt, 0)
+  }
+})
+
+test('a rolling start goes on at its speed, with the revs of its gear', () => {
+  assert.deepEqual([0, 45, 60, 100, 140, 160].map(kmh => gearAt(kmh / 3.6)), [0, 1, 2, 3, 4, 5])
+  for (const trial of of('rolling')) {
+    const session = placed(trial), { drive } = session, { speed, rpm } = drive
+    assert.ok(speed >= 40 / 3.6 && speed <= 160 / 3.6)
+    assert.ok(Math.abs(Math.hypot(drive.vx, drive.vz) - speed) < 1e-9)
+    session.step({ ...idleFrame, throttle: true })
+    assert.ok(Math.abs(drive.speed - speed) < .3 && Math.abs(drive.rpm - rpm) < 200, `${speed} to ${drive.speed} m/s, ${rpm} to ${drive.rpm} rpm`)
+    assert.ok(!drive.flight.flying && drive.damage === 0)
+  }
+})
+
+test('a scare holds the controls for its time and then gives them back', () => {
+  const own = { ...idleFrame, throttle: true }, policy = (_, gear) => gear < 2 ? { ...own, shift: gear + 1 } : own
+  const held = { ...idleFrame, brake: true, steer: 1 }, seen = []
+  runEpisode(world, route, policy, 3, driverConfig, (_, frame, { distance }) => seen.push([distance, frame.brake]), { scares: [{ metre: 30, seconds: .5, held }] })
+  const first = seen.findIndex(([, brake]) => brake), after = seen.findIndex(([, brake], i) => i > first && !brake)
+  assert.ok(seen[first - 1][0] >= 30 && seen[first - 5][0] < 30, `from ${seen[first - 1][0]} m`)
+  assert.equal(after - first, 60)
+  assert.ok(seen.slice(after).every(([, brake]) => !brake))
+  for (const { trial: { scares } } of of('scare')) {
+    assert.equal(scares.length, 3)
+    assert.ok(scares.every(({ metre, seconds }, i) => seconds >= .4 && seconds <= .9 && (!i || metre > scares[i - 1].metre)))
+  }
+})
+
+test('a drive from the way scores like a whole route driven the same way', () => {
+  const whole = { progress: 2000, length: 2000, centre: .1, time: 80 }
+  assert.deepEqual(wholeRoute(whole, 0), { progress: 2000, centre: .1, time: 80 })
+  assert.equal(scoreOf(wholeRoute({ ...whole, time: 40 }, 1000)), scoreOf(whole))
+  assert.equal(wholeRoute({ ...whole, progress: 1500, time: undefined }, 1000).progress, 1000)
+  // Standing still where it was put is worth nothing.
+  assert.equal(runEpisode(world, route, () => idleFrame, 1, driverConfig, undefined, of('standing')[20].trial).score < 5, true)
+})
+
+test('drives of every kind repeat, whatever the number of workers', async () => {
+  const trials = kinds.map((kind, k) => drawTrial(createRandom(8, k), route, kind, .7)), jobs = jobsOf(weights, 1, trials)
+  const runs = []
+  for (const workers of [1, 3]) {
+    const pool = await createPool(workers, { layers, config })
+    try {
+      runs.push((await pool.run(jobs)).results)
+    } finally {
+      await pool.close()
+    }
+  }
+  assert.deepEqual(runs[1], runs[0])
+  const [lap, ...rest] = runs[0], plain = runEpisode(world, route, createPolicy(weights, config, layers), 1, config)
+  assert.deepEqual({ ...lap, offRoad: undefined }, { ...plain, offRoad: undefined })
+  const { kinds: found, lap: { time } } = summarize(trials, runs[0])
+  assert.equal(time, plain.time)
+  assert.deepEqual(Object.values(found).map(({ drives, finished }) => [drives, finished]), rest.map(({ time }) => [1, time === undefined ? 0 : 1]))
+})

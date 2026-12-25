@@ -36,6 +36,7 @@ The code that a browser could run is in `src/game/ai/`. The commands and everyth
 | [policy.ts](../../src/game/ai/policy.ts) | The network, 22-16-12-5 with 637 weights, and how its outputs become a frame. |
 | [config.ts](../../src/game/ai/config.ts) | Every other number: thresholds, score and rules. A copy goes into each model file. |
 | [score.ts](../../src/game/ai/score.ts), [episode.ts](../../src/game/ai/episode.ts) | What a drive is worth, when it ends, and the loop around it. |
+| [trial.ts](../../src/game/ai/trial.ts), [trials.mjs](../../tools/ai/trials.mjs) | Drives that begin somewhere else or lose the controls for a moment, and [the suite](#off-its-line) that draws them. |
 | [lap.ts](../../src/game/ai/lap.ts), [model.ts](../../src/game/ai/model.ts) | The two files that a run leaves. |
 | [trainer.mjs](../../tools/ai/trainer.mjs), [evolution.mjs](../../tools/ai/evolution.mjs), [pool.mjs](../../tools/ai/pool.mjs) | The run, the breeding and the threads. |
 
@@ -98,6 +99,45 @@ The reference lap has two parts. `recording` holds the frames as spans in the [p
 `src/game/ai/models/` keeps the drivers that are worth keeping. [track-1.json](../../src/game/ai/models/track-1.json) is the `best.json` of the run `real-3`, which used `gear-target`. It comes from generation 557 and finished on all 16 seeds, in 59.7 s on average. The seed only decides what crashes and engine failures do, and this driver touches nothing, so those 16 drives are the same drive. They say nothing about how it copes with a different start or a push. [track-1-lap.json](../../src/game/ai/models/track-1-lap.json) is the `best-lap.json` of the same run.
 
 To replace it, copy `best.json` and `best-lap.json` of a better run over these two files, and name the run and its numbers here. Only development code may load them, through a dynamic import behind `import.meta.env.DEV`, so that the production build leaves them out.
+
+## Off its line
+
+```sh
+npm run ai:robust
+npm run ai:robust -- --model .tmp/ai/runs/night-1/best.json
+```
+
+The command drives a model through the plain lap and 96 other drives, 32 of each kind. Without `--model` it takes the tracked champion. The same `--suite` number, 1 by default, always gives the same drives. Another number gives other ones.
+
+| Kind | What is different |
+| --- | --- |
+| `standing` | The car stands in neutral somewhere on the route, up to 60 % of the half width off the centreline and up to 15° off its direction. |
+| `rolling` | The same, already moving at 40 to 160 km/h in the lowest gear below 6,500 rpm. |
+| `scare` | A normal start. Once in each third of the lap the controls are held for 0.4 to 0.9 s: full steer with throttle, full steer with brake, or the handbrake with or without steer. |
+
+The starts lie evenly over the route up to 200 m before its end, on both branches in turn. Every drive has its own crash seed. The draw does not ask whether a bend can still be taken at the speed of a rolling start.
+
+A car is put down like the lab does it: `createDrive`, and then `createSuspension` and `createFlight` at the new place. A rolling one also gets its velocity along its heading and the revs that its gear has at that speed. The start signal of the game, at second 0, starts the clock, because such a car never crosses the start.
+
+The score of a drive from the way counts from its start. Its metres and its seconds are divided by the share of the route that was left, and then go through [the same formula](#the-score). So every drive is on the scale of a whole route.
+
+The tracked champion, on 2026-12-25 with suite 1:
+
+| Kind | Finished | Median time | Endings of the rest | Mean metres off the road in the last 60 m |
+| --- | --- | --- | --- | --- |
+| `standing` | 14 of 32 | 32.0 s | 18 stalled | 0.88 |
+| `rolling` | 14 of 32 | 28.2 s | 15 stalled, 3 wreck | 0.81 |
+| `scare` | 7 of 32 | 65.5 s | 16 offRoad, 4 stalled, 4 wreck, 1 engine | 1.26 |
+
+The mean score is 3,218. The median time of the starts depends on where they lie, so it only compares models on the same suite. The mean metres count the cars that got that far. The plain lap takes 59.677 s and runs up to 4.40 m off the road in the last 60 m.
+
+Of the 61 drives that failed, 23 came to the end of the route and passed beside the finish. [The end of the lap](#the-end-of-the-lap) says why.
+
+### The end of the lap
+
+The route turns 83° to the right about 15 m before the finish. The finish counts up to 5.5 m to each side of its middle. The champion cuts the inside of that bend over the pavement at 110 km/h and crosses the line 4.6 m from the middle. With a slightly different approach it passes beyond the 5.5 m, misses the finish and stalls.
+
+It does not lack any sight of the road. It sees the bend from 150 m on, and past the end of the route `headingAt`, `leftAt` and `rightAt` go on with their last values, which is a straight road. The score makes the cut worth it: at the edge of the road and beyond, a metre costs 0.35 points, so the last 40 m cost 10.5 points, as much as 0.26 s. On the plain lap nothing ever punished the small margin.
 
 ## Watch it in the game
 
