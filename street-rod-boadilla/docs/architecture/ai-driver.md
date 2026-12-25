@@ -93,6 +93,12 @@ All drivers of a generation drive with the same seed, and each generation has an
 
 The reference lap has two parts. `recording` holds the frames as spans in the [portable format](drive-replays.md#portable-recording). It is a subset of that proposal: `initial` holds the seed, `identity` the commit and the runtime, and `checks` the plain place, heading, speed, revs and gear every 600 ticks and at the end. Digests and the complete initial state are still missing. The other part is for comparing a player later. `metres` has a row for each metre with the seconds of the drive, speed in m/s, gear, revs, metres off the centreline, throttle, brake and handbrake. `shifts` lists every change of gear with its metre, the gears, and the revs and the speed just before it.
 
+## The champion
+
+`src/game/ai/models/` keeps the drivers that are worth keeping. [track-1.json](../../src/game/ai/models/track-1.json) is the `best.json` of the run `real-3`, which used `gear-target`. It comes from generation 557 and finished on all 16 seeds, in 59.7 s on average. [track-1-lap.json](../../src/game/ai/models/track-1-lap.json) is the `best-lap.json` of the same run.
+
+To replace it, copy `best.json` and `best-lap.json` of a better run over these two files, and name the run and its numbers here. Only development code may load them, through a dynamic import behind `import.meta.env.DEV`, so that the production build leaves them out.
+
 ## Differences from the browser
 
 The [world suite](../../tests/ai-world.test.mjs) pins the number of obstacles of each kind. On 2026-12-25 all 6,275 obstacles matched those that the running client had built, in number, order, kind, place and size. The ground was identical at 196 points of the route off the bridge, and the surface at every point.
