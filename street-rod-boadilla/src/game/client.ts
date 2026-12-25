@@ -4,7 +4,7 @@ import './pedal-hints.css'
 import { pedalHints } from './pedal-hints.ts'
 import { createRoute } from './ai/route.ts'
 import { stepMotion } from './dynamics.ts'
-import { homeDrive } from './home-drive.ts'
+import { homeDrive, updateHomeDrive } from './home-drive.ts'
 import { afterRace, prepareRace, raceControl, type RacePlan } from './race-control.ts'
 import { recoveryVisible } from './recovery.ts'
 import { createTrackLimits } from './track-limits.ts'
@@ -761,6 +761,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           ? { point: track.finish.point, forward: track.finish.direction, speed: 0 }
           : { ...sampleCar(drive), speed: drive.speed ? Math.sign(drive.forwardSpeed) * drive.speed : drive.finishSpeed! }
         home = homeDrive(track, arrival, parked)
+        updateHomeDrive(drive, home.sample(0))
         setPace(1)
         phase = 'home'
       }
@@ -769,18 +770,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function driveHome(seconds: number) {
       homeTime += seconds
       const now = home.sample(homeTime)
-      const { point, forward, speed, steering } = now
-      const vx = forward[0] * speed, vz = forward[1] * speed
-      const throttle = Math.min(.6, Math.abs(speed) / 30)
-      const engine = { ...drive, point, heading: Math.atan2(forward[1], forward[0]), speed: Math.abs(speed),
-        vx, vz, forwardSpeed: speed, steering, throttle, rpm: 900 + 4200 * throttle }
-      car.move(point, forward, now.distance - homeDistance, steering)
+      updateHomeDrive(drive, now)
+      car.move(now.point, now.forward, now.distance - homeDistance, now.steering)
       homeDistance = now.distance
-      sound.update(engine)
-      exhaust.observe(engine, seconds)
-      emitExhaust(vx, vz, seconds)
-      driver.render(engine, seconds)
-      chase.follow(car.group.position, engine.heading, vx, vz, seconds, reducedMotion.matches)
+      sound.update(drive)
+      exhaust.observe(drive, seconds)
+      emitExhaust(drive.vx, drive.vz, seconds)
+      driver.render(drive, seconds)
+      chase.follow(car.group.position, drive.heading, drive.vx, drive.vz, seconds, reducedMotion.matches)
       if (homeTime >= home.duration + 1.25) returnToMenu()
     }
 

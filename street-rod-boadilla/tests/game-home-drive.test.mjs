@@ -3,7 +3,9 @@ import test from 'node:test'
 import { Vector3 } from 'three'
 import { parkedRallyCar } from '../src/editor/parked-car.ts'
 import { probe } from '../src/game/collision.ts'
-import { homeDrive } from '../src/game/home-drive.ts'
+import { homeDrive, updateHomeDrive } from '../src/game/home-drive.ts'
+import { createDrive, lockedRpm } from '../src/game/course.ts'
+import { audioLevels } from '../src/game/sound.ts'
 import { surfaceNumber } from '../src/game/surfaces.ts'
 import { loadWorld } from '../tools/ai/node-world.mjs'
 
@@ -32,6 +34,48 @@ test('the return takes over the actual crossing pose and speed', () => {
     assert.equal(first.distance, 0)
     assert.ok(separation(first.point, drive.sample(.001).point) < .06)
   }
+})
+
+test('a slow finish in fifth downshifts immediately, cruises, reverses and idles in neutral', () => {
+  const trip = homeDrive(track, { ...arrival, speed: 4 }, parked)
+  const car = createDrive(world.course)
+  Object.assign(car, { gear: 5, shudder: .9, limiterCut: true, skid: .7, shiftTime: .15 })
+  updateHomeDrive(car, trip.sample(0))
+  assert.equal(car.gear, 1)
+  assert.equal(car.shudder, 0)
+  assert.equal(car.shiftTime, 0)
+  assert.ok(audioLevels(car).engine > 0)
+  assert.equal(audioLevels(car).skid, 0)
+  const gears = new Set()
+  for (let t = 0; t <= trip.duration + .1; t += 1 / 60) {
+    const sample = trip.sample(t)
+    updateHomeDrive(car, sample)
+    gears.add(car.gear)
+    assert.equal(car.forwardSpeed, sample.speed)
+    assert.equal(Math.sign(car.gear), Math.sign(sample.speed))
+    if (car.gear > 2) assert.ok(car.rpm >= 2200)
+    if (Math.abs(sample.speed) > 5) assert.equal(car.rpm, lockedRpm(sample.speed, car.gear))
+    assert.ok(car.rpm >= 900 && car.rpm < 7700)
+  }
+  assert.ok([1, 2, 3, 4, -1, 0].every(gear => gears.has(gear)))
+  assert.equal(car.gear, 0)
+  assert.equal(car.rpm, 900)
+})
+
+test('the automatic box avoids repeated shifts around its threshold', () => {
+  const car = createDrive(world.course)
+  const frame = homeDrive(track, arrival, parked).sample(0)
+  const change = speed => updateHomeDrive(car, { ...frame, speed })
+  change(60)
+  assert.equal(car.gear, 5)
+  change(4)
+  assert.equal(car.gear, 1)
+  change(10.5)
+  assert.equal(car.gear, 2)
+  change(10)
+  assert.equal(car.gear, 2)
+  change(6)
+  assert.equal(car.gear, 1)
 })
 
 test('the return passes the bridge and start on the road and clears the solid map', () => {

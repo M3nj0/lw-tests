@@ -174,3 +174,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Keep Pamela present through the return and parking](2026-12-25-starter-return.md)
 - [Give the roundabout one left turn cue](2026-12-25-roundabout-cue.md)
 - [End the race on false starts and blown engines](2026-12-26-race-ending-causes.md)
+- [Match the return gear to the speed of the car](2026-12-26-return-transmission.md)

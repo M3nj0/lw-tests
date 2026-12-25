@@ -1,8 +1,31 @@
 import { CubicBezierCurve, MathUtils, Vector2, Vector3, type Object3D } from 'three'
 import type { Track, TrackPoint } from '../track.ts'
+import { lockedRpm, type Drive, type Gear } from './course.ts'
 
 type Arrival = { point: TrackPoint; forward: TrackPoint; speed: number }
 type Sample = { point: TrackPoint; forward: TrackPoint; speed: number; distance: number; steering: number }
+
+// Use the real ratios with separate upshift and downshift points so a slight
+// speed change in a bend cannot make the automatic driver hunt between gears.
+function returnGear(speed: number, previous: Gear): Gear {
+  if (speed < 0) return -1
+  if (speed === 0) return 0
+  let gear = Math.max(1, previous) as Gear
+  while (gear > 1 && lockedRpm(speed, gear) < 2400) gear = (gear - 1) as Gear
+  while (gear < 5 && lockedRpm(speed, gear) > 4400) gear = (gear + 1) as Gear
+  return gear
+}
+
+export function updateHomeDrive(drive: Drive, { point, forward, speed, steering }: Sample) {
+  const gear = returnGear(speed, drive.gear)
+  const throttle = Math.abs(speed) < drive.speed ? 0 : Math.min(.6, Math.abs(speed) / 30)
+  const rpm = Math.max(900 + 1500 * throttle, lockedRpm(speed, gear))
+  Object.assign(drive, {
+    point, heading: Math.atan2(forward[1], forward[0]), steering, speed: Math.abs(speed), forwardSpeed: speed,
+    vx: forward[0] * speed, vz: forward[1] * speed, gear, throttle, rpm,
+    shudder: 0, skid: 0, shiftTime: 0, engagementPending: false, limiterCut: false, limiterExposure: 0,
+  })
+}
 
 // From the palace crossing through the northeast side of the roundabout and back up the
 // first leg. The point at (818, -12) keeps the hatch clear of the tip of the traffic island.
