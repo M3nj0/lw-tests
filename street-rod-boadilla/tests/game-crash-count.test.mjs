@@ -39,6 +39,6 @@ test('the page says what the count finds', () => {
     const one = countOutcome('sign', outcome, zones)
     for (const name of Object.keys(sum)) sum[name] += one[name]
   }
-  const line = page.split('\n').find(text => text.startsWith('| `sign` | 5 |'))
+  const line = page.split(/\r?\n/).find(text => text.startsWith('| `sign` | 5 |'))
   assert.equal(line, `| \`sign\` | 5 | ${Object.values(sum).map(value => value.toLocaleString('en-US')).join(' | ')} |`)
 })
