@@ -1,7 +1,7 @@
 // Evolves a driver and writes everything it learns to a folder. A run repeats exactly for the same seed, also when it is interrupted and resumed.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { driverConfig } from '../../src/game/ai/config.ts'
+import { driverConfig, stayOnRoad as roadRule } from '../../src/game/ai/config.ts'
 import { recordLap } from '../../src/game/ai/lap.ts'
 import { decodeModel, encodeModel, withVersions } from '../../src/game/ai/model.ts'
 import { createPolicy, genomeSize, isPolicyName, layersOf } from '../../src/game/ai/policy.ts'
@@ -62,8 +62,9 @@ function resumeRun(folder) {
 
 // With `robust` episodes every driver has more to do than the plain lap: as many drives of each kind as `mix` says.
 // `from` is a model that the first drivers descend from. The run takes its settings, but not the version of its score.
+// `stayOnRoad` puts out every car that leaves the road. A model that learned with that rule hands it on.
 // `generations` counts from the start of the run, also after a resume. `seedOf` gives every generation its seed for the drives.
-export async function train({ folder, population = 256, generations = 500, workers = 1, seed = 1, from, policy = from?.config.policy ?? driverConfig.policy, score = driverConfig.score.version, episodes = 'lap', mix, resume = false, simulation = 'unknown', seedOf = driveSeed, report = () => {}, stopped = () => false }) {
+export async function train({ folder, population = 256, generations = 500, workers = 1, seed = 1, from, policy = from?.config.policy ?? driverConfig.policy, score = driverConfig.score.version, episodes = 'lap', mix, stayOnRoad = false, resume = false, simulation = 'unknown', seedOf = driveSeed, report = () => {}, stopped = () => false }) {
   let run
   if (resume) run = resumeRun(folder)
   else {
@@ -75,7 +76,7 @@ export async function train({ folder, population = 256, generations = 500, worke
     if (mix && (episodes !== 'robust' || !isMix(mix))) throw new Error('A mix belongs to robust episodes and needs one drive or more')
     if (from && from.config.policy !== policy) throw new Error(`The model to start from has the policy ${from.config.policy}`)
     mkdirSync(folder, { recursive: true })
-    const base = from?.config ?? driverConfig, config = { ...base, policy, score: { ...base.score, version: score } }, layers = from?.layers ?? layersOf(config)
+    const base = from?.config ?? driverConfig, config = { ...base, policy, score: { ...base.score, version: score }, out: { ...base.out, ...stayOnRoad ? { stayOnRoad: roadRule } : {} } }, layers = from?.layers ?? layersOf(config)
     const first = from ? generationFrom(from.weights, population, seed) : firstGeneration(population, genomeSize(layers), seed)
     run = { schema: 1, seed, simulation, episodes, ...episodes === 'robust' ? { mix: mix ?? oneOfEach } : {}, layers, config, population: { generation: 0, ...first }, record: -Infinity }
     writeFileSync(join(folder, 'progress.jsonl'), '')

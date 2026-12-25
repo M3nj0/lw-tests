@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after } from 'node:test'
-import { driverConfig } from '../src/game/ai/config.ts'
+import { driverConfig, stayOnRoad } from '../src/game/ai/config.ts'
 import { lapColumns, recordLap } from '../src/game/ai/lap.ts'
 import { decodeModel, encodeModel } from '../src/game/ai/model.ts'
 import { runEpisode } from '../src/game/ai/episode.ts'
@@ -168,6 +168,20 @@ test('a run from before there was a choice goes on with the first score and one 
   assert.ok(file('old', 'population.bin').equals(file('old-whole', 'population.bin')))
 })
 
+test('a run with the road rule records it, goes on with it and hands it on', async () => {
+  const strict = { ...small, population: 8, episodes: 'robust', from: champion, stayOnRoad: true }
+  await train({ ...strict, folder: join(root, 'strict'), generations: 2 })
+  await train({ ...strict, folder: join(root, 'strict-parts'), generations: 1 })
+  await train({ folder: join(root, 'strict-parts'), resume: true, workers: 1, generations: 2, simulation: 'test' })
+  assert.deepEqual(lines('strict-parts'), lines('strict'))
+  const rule = run => JSON.parse(file(run, 'state.json')).config.out.stayOnRoad, model = decodeModel(file('strict', 'best.json').toString())
+  assert.deepEqual([rule('strict'), rule('strict-parts'), model.config.out.stayOnRoad], [stayOnRoad, stayOnRoad, stayOnRoad])
+  assert.equal(rule('mixed'), undefined, 'only when asked')
+  assert.ok(lines('strict')[0].endings.leftRoad >= evolution.elite, 'the champion itself is out')
+  await train({ ...small, population: 8, folder: join(root, 'heir'), generations: 1, from: model })
+  assert.deepEqual(rule('heir'), stayOnRoad)
+})
+
 test('a run refuses episodes that it does not know and a model with another policy', async () => {
   await assert.rejects(train({ ...small, folder: join(root, 'other'), episodes: 'other' }), /episodes/)
   await assert.rejects(train({ ...small, folder: join(root, 'other'), from: champion, policy: 'shift-events' }), /policy/)
@@ -183,7 +197,7 @@ test('a run cannot leave its folder', () => {
 
 test('the reference lap can be driven again from its frames, and tells what the car did at every metre', async () => {
   const route = createRoute(world.track, world.terrain)
-  // A driver made by hand who keeps to the middle at a moderate speed, all the way.
+  // A driver made by hand who keeps to the middle at a moderate speed, all the way. The road rule has nothing against him.
   let session
   const policy = (_, gear) => {
     const { drive } = session, { branch, distance } = place, [x, z] = route.pointAt(branch, distance + 7)
@@ -203,7 +217,7 @@ test('the reference lap can be driven again from its frames, and tells what the 
     for (let i = 0; i < driverConfig.decisionTicks; i++) session.step(i ? held : frame)
     return frame
   }
-  const lap = recordLap(world, route, twin, 3, driverConfig, { simulation: 'test', runtime: 'test' }), { recording: { frames, end, checks, initial }, metres: { columns, rows }, shifts, result } = lap
+  const lap = recordLap(world, route, twin, 3, { ...driverConfig, out: { ...driverConfig.out, stayOnRoad } }, { simulation: 'test', runtime: 'test' }), { recording: { frames, end, checks, initial }, metres: { columns, rows }, shifts, result } = lap
   assert.equal(result.ending, 'finished')
   assert.equal(end.status, 'finished')
   assert.equal(frames.reduce((sum, { ticks }) => sum + ticks, 0), end.tick)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { driverConfig } from '../src/game/ai/config.ts'
+import { driverConfig, stayOnRoad } from '../src/game/ai/config.ts'
 import { runEpisode } from '../src/game/ai/episode.ts'
 import { decodeModel } from '../src/game/ai/model.ts'
 import { createPolicy } from '../src/game/ai/policy.ts'
@@ -92,6 +92,30 @@ test('a scare holds the controls for its time and then gives them back', () => {
   }
 })
 
+test('the champion is out where it leaves the road, but not after a scare or right after a start', () => {
+  const strict = { ...config, out: { ...config.out, stayOnRoad } }, drive = (config, trial) => {
+    const ticks = [], ran = runEpisode(world, route, createPolicy(weights, config, layers), 1, config, ({ point }, _, place) => ticks.push(route.beyondRoad(point, place)), trial)
+    return { ...ran, beyond: ticks }
+  }
+  const free = drive(config), out = drive(strict)
+  assert.deepEqual([free.ending, out.ending], ['finished', 'leftRoad'])
+  assert.ok(out.progress > 2260 && out.progress < 2300, `out at ${out.progress} m, in the last bend`)
+  assert.equal(out.score, scoreOf(out, config.score))
+  assert.deepEqual(out.beyond, free.beyond.slice(0, out.ticks), 'the rule changes nothing until then')
+
+  // The same bend within 2.5 s after a scare that changes nothing.
+  const scares = [{ metre: 2200, seconds: 4 / 120, held: { ...idleFrame, throttle: true } }]
+  const scared = drive(strict, { scares })
+  assert.ok(scared.beyond.some(metres => metres > stayOnRoad.metres), 'it left the road')
+  assert.equal(scared.ending, drive(config, { scares }).ending)
+
+  // Put down on the pavement, the car has a second before the rule counts.
+  const start = { branch: 0, distance: 303, aside: 1.3, turned: 0, speed: 0 }
+  const still = runEpisode(world, route, () => idleFrame, 1, strict, undefined, { start })
+  assert.equal(still.ending, 'leftRoad')
+  assert.ok(still.ticks > 156 && still.ticks <= 160, `after ${still.ticks} ticks`)
+})
+
 test('a drive from the way scores like a whole route driven the same way', () => {
   const whole = { progress: 2000, length: 2000, centre: .1, time: 80 }
   assert.deepEqual(wholeRoute(whole, 0), { progress: 2000, centre: .1, time: 80 })
@@ -114,7 +138,10 @@ test('drives of every kind repeat, whatever the number of workers', async () => 
   }
   assert.deepEqual(runs[1], runs[0])
   const [lap, ...rest] = runs[0], plain = runEpisode(world, route, createPolicy(weights, config, layers), 1, config)
-  assert.deepEqual({ ...lap, offRoad: undefined }, { ...plain, offRoad: undefined })
+  assert.deepEqual({ ...lap, offRoad: undefined, beside: undefined }, { ...plain, offRoad: undefined, beside: undefined })
+  let metres = 0
+  runEpisode(world, route, createPolicy(weights, config, layers), 1, config, ({ point, speed }, _, place) => { if (route.beyondRoad(point, place) > .6) metres += speed / 120 })
+  assert.ok(lap.beside > 10 && Math.abs(lap.beside - metres) < 1e-6, `${lap.beside} m beside the road`)
   const { kinds: found, lap: { time } } = summarize(trials, runs[0])
   assert.equal(time, plain.time)
   assert.deepEqual(Object.values(found).map(({ drives, finished }) => [drives, finished]), rest.map(({ time }) => [1, time === undefined ? 0 : 1]))

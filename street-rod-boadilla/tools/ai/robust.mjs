@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { stayOnRoad } from '../../src/game/ai/config.ts'
 import { decodeModel } from '../../src/game/ai/model.ts'
 import { createRoute } from '../../src/game/ai/route.ts'
 import { loadWorld } from './node-world.mjs'
@@ -21,7 +22,7 @@ try {
   await pool.close()
   const { lap, kinds, score } = summarize(trials, results)
   console.log(path)
-  console.log(`lap       ${lap.ending} in ${show(lap.time, 's', 3)}, at most ${show(lap.offRoad, 'm')} off the road in the last 60 m`)
+  console.log(`lap       ${lap.ending} in ${show(lap.time, 's', 3)}, at most ${show(lap.offRoad, 'm')} off the road in the last 60 m, ${show(lap.beside, 'm', 1)} driven more than ${stayOnRoad.metres} m beyond the edge`)
   for (const [kind, { drives, finished, time, endings, offRoad }] of Object.entries(kinds)) {
     const out = Object.entries(endings).sort((a, b) => b[1] - a[1]).map(([ending, count]) => `${ending} ${count}`).join(', ')
     console.log(`${kind.padEnd(9)} finished ${finished} of ${drives}, median ${show(time, 's')}, on average ${show(offRoad, 'm')} off the road in the last 60 m  (${out})`)

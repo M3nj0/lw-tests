@@ -25,4 +25,11 @@ export const driverConfig = {
     seconds: 180,
   },
 }
-export type DriverConfig = typeof driverConfig
+
+// The optional rule that puts a car out for leaving the road. A run that uses it carries it as `out.stayOnRoad`.
+export const stayOnRoad = {
+  metres: .6, seconds: .3,                // its centre is further beyond the edge than this, for longer than this
+  afterStart: 1, afterScare: 2.5,         // seconds without the rule after a start on the way, and after a scare
+}
+type Out = typeof driverConfig.out & { stayOnRoad?: typeof stayOnRoad }
+export type DriverConfig = Omit<typeof driverConfig, 'out'> & { out: Out }

@@ -109,6 +109,11 @@ export function createRoute(track: Pick<Track, 'legs'>, terrain?: TerrainMap) {
     // Metres of road on the left and on the right of the centreline.
     leftAt: (branch: number, distance: number) => between(branches[branch].left, distance),
     rightAt: (branch: number, distance: number) => between(branches[branch].right, distance),
+    // Metres beyond the edge of the road on the side of the car. Asphalt and stone are road however far away they are, such as those of a junction.
+    beyondRoad([x, z]: TrackPoint, { branch, distance, offset }: Pick<Place, 'branch' | 'distance' | 'offset'>) {
+      const beyond = Math.max(0, offset - between(branches[branch].right, distance), -offset - between(branches[branch].left, distance))
+      return beyond && terrain && roadway.has(terrain.surfaceAt(x, z)) ? 0 : beyond
+    },
     pointAt(branch: number, distance: number): TrackPoint {
       const { points, length } = branches[branch], at = Math.max(0, Math.min(length, distance)), i = Math.min(points.length - 2, Math.floor(at))
       const t = (at - i) / Math.min(1, length - i), [ax, az] = points[i], [bx, bz] = points[i + 1]

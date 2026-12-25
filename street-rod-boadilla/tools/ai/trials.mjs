@@ -1,5 +1,7 @@
 // Drives that begin or go differently from the plain lap, and what a driver makes of them. Pure: every random number comes from the seed.
+import { stayOnRoad } from '../../src/game/ai/config.ts'
 import { idleFrame } from '../../src/game/ai/session.ts'
+import { tickSeconds } from '../../src/game/clock.ts'
 import { createRandom } from './evolution.mjs'
 
 export const kinds = ['standing', 'rolling', 'scare']
@@ -75,13 +77,22 @@ export function countEndings(results) {
   return endings
 }
 
+// The metres that the car drives with its centre as far beside the road as `--stay-on-road` forbids, wherever that rule counts or not.
+export function watchRoad(route) {
+  let metres = 0
+  return {
+    witness({ point, speed }, _, place) { if (route.beyondRoad(point, place) > stayOnRoad.metres) metres += speed * tickSeconds },
+    metres: () => metres,
+  }
+}
+
 // The plain lap, and then every drive of a suite, as jobs of the pool.
 export const jobsOf = (genome, seed, trials) => [{ genome, seed }, ...trials.map(({ seed, trial }) => ({ genome, seed, trial }))]
 
 // `results` holds the plain lap and then one result for each drive.
 export function summarize(trials, [lap, ...results]) {
   return {
-    lap: { ending: lap.ending, time: lap.time ?? null, score: lap.score, offRoad: lap.offRoad?.most ?? null },
+    lap: { ending: lap.ending, time: lap.time ?? null, score: lap.score, offRoad: lap.offRoad?.most ?? null, beside: lap.beside },
     kinds: Object.fromEntries(kinds.map(kind => {
       const own = results.filter((_, i) => trials[i].kind === kind), finished = own.filter(({ time }) => time !== undefined)
       return [kind, {

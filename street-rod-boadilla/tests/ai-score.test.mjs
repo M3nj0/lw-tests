@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { driverConfig } from '../src/game/ai/config.ts'
+import { driverConfig, stayOnRoad } from '../src/game/ai/config.ts'
 import { runEpisode } from '../src/game/ai/episode.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { endings, scoreOf, watchDrive } from '../src/game/ai/score.ts'
@@ -45,19 +45,19 @@ test('a finish within the par time beats every car that does not finish', () => 
 })
 
 // A stand-in for a drive: only what the rules look at.
-function stage(change = () => {}, { at = 0, along = 0, aside = 0, speed = 0, seconds = 200 } = {}) {
+function stage(change = () => {}, { at = 0, along = 0, aside = 0, speed = 0, seconds = 200, config, pardoned = () => false } = {}) {
   const drive = { point: [0, 0], activeTime: 0, engineFailed: false, harm: { dead: false }, wreck: {}, pilot: { aboard: true } }
   const move = distance => {
     const [x, z] = route.pointAt(0, distance), heading = route.headingAt(0, distance)
     drive.point = [x - aside * Math.sin(heading), z + aside * Math.cos(heading)]
   }
   move(along)
-  const watch = watchDrive(drive, route)
+  const watch = watchDrive(drive, route, config)
   for (let tick = 1; tick <= seconds * 120 && !watch.ending; tick++) {
     drive.activeTime = tick / 120
     move(along += (typeof speed === 'function' ? speed(drive.activeTime) : speed) / 120)
     if (drive.activeTime >= at) change(drive)
-    watch.observe(0, tick % driverConfig.decisionTicks === 0)
+    watch.observe(0, tick % driverConfig.decisionTicks === 0, pardoned(drive.activeTime))
   }
   return { ending: watch.ending, seconds: drive.activeTime, ...watch.result() }
 }
@@ -84,6 +84,37 @@ test('a car that stands still, turns back or leaves the road is out', () => {
   assert.ok(Math.abs(off.seconds - 2) < .1, `after ${off.seconds} s`)
 })
 
+const strict = { ...driverConfig, out: { ...driverConfig.out, stayOnRoad } }
+
+test('with the rule a car beside the road is out after 0.3 s, and only with it', () => {
+  // The right edge there is 4.25 m away, and pavement lies beyond it.
+  const beside = { along: 303, speed: 10, seconds: 1.5 }
+  const out = stage(undefined, { ...beside, aside: 5.4, config: strict })
+  assert.equal(out.ending, 'leftRoad')
+  assert.ok(out.seconds > .3 && out.seconds < .36, `after ${out.seconds} s`)
+  assert.ok(out.progress > 305, 'it keeps its metres')
+  assert.equal(stage(undefined, { ...beside, aside: 5.4 }).ending, undefined)
+  assert.equal(stage(undefined, { ...beside, aside: 4.6, config: strict }).ending, undefined, 'less than 0.6 m')
+  const pardoned = stage(undefined, { ...beside, aside: 5.4, config: strict, pardoned: time => time <= 1 })
+  assert.ok(pardoned.ending === 'leftRoad' && pardoned.seconds > 1.3 && pardoned.seconds < 1.36, `after ${pardoned.seconds} s`)
+})
+
+test('asphalt and stone are road on either side, however lopsided the road is', () => {
+  const beyond = (distance, aside) => {
+    const [x, z] = route.pointAt(0, distance), heading = route.headingAt(0, distance), point = [x - aside * Math.sin(heading), z + aside * Math.cos(heading)]
+    return route.beyondRoad(point, { branch: 0, distance, offset: aside })
+  }
+  // The square before the finish: 2.75 m on the left and more than 8 m on the right.
+  assert.ok(route.leftAt(0, 2202) < 3 && route.rightAt(0, 2202) === 8)
+  assert.equal(beyond(2202, 7), 0)
+  assert.equal(beyond(2202, 9), 0, 'the estimate ends at 8 m and the stone does not')
+  // Half of both sides together would let a car drive 2 m deep on this pavement.
+  assert.ok(beyond(2265, -3) > 1)
+  for (const [branch, { length }] of route.branches.entries()) for (let distance = 0; distance <= length; distance++) {
+    assert.equal(route.beyondRoad(route.pointAt(branch, distance), { branch, distance, offset: 0 }), 0, `the centreline at ${distance}`)
+  }
+})
+
 test('a drive that never ends is cut off', () => {
   const slow = stage(undefined, { speed: 5 })
   assert.equal(slow.ending, 'timeout')
@@ -97,7 +128,7 @@ test('the finish only counts after the whole route', () => {
   assert.deepEqual([whole.ending, whole.time], ['finished', 90])
   const cut = stage(cross, { at: 1, along: 440, speed: 10 })
   assert.deepEqual([cut.ending, cut.time], ['shortcut', undefined])
-  assert.deepEqual([...endings].sort(), ['backwards', 'engine', 'finished', 'offRoad', 'shortcut', 'stalled', 'timeout', 'wreck'])
+  assert.deepEqual([...endings].sort(), ['backwards', 'engine', 'finished', 'leftRoad', 'offRoad', 'shortcut', 'stalled', 'timeout', 'wreck'])
 })
 
 test('watching a drive changes nothing, and every tick reaches the witness', () => {

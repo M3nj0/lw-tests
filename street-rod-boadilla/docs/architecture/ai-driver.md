@@ -20,8 +20,9 @@ npm run ai:watch -- --run night-1
 | `--score` | `score-v2` | How dear it is to leave the road, or `score-v1`. See [the score](#the-score). |
 | `--episodes` | `lap` | `robust` adds [other drives](#robust-episodes) to the plain lap. |
 | `--mix` | `1,1,1` | With robust episodes, how many standing starts, rolling starts and scares each driver has. |
+| `--stay-on-road` | off | Puts out every car that [leaves the road](#the-road-rule). |
 | `--from` | none | A model file. The first drivers are four copies of it and mutations of it, instead of random ones. The run takes its policy and settings, but not the version of its score. |
-| `--resume` | off | Go on with an existing run, with its population, seed, policy, score, episodes and settings. |
+| `--resume` | off | Go on with an existing run, with its population, seed, policy, score, episodes, rules and settings. |
 
 Ctrl+C stops after the current generation. A run that was interrupted at any moment and then resumed gives the same result as a whole one. `ai:watch` prints the last 20 generations, or as many as `--lines` says. An asterisk marks a new best driver.
 
@@ -86,9 +87,31 @@ Crashes cost what they cost in the game and nothing else. With `score-v1` a fini
 | `stalled` | Less than 3 m in the last 4 s, after the first 5 s. |
 | `backwards` | 15 m back from its furthest point. |
 | `offRoad` | More than 8 m beyond the edge of the road for 2 s. |
+| `leftRoad` | Only with `--stay-on-road`: more than 0.6 m beyond the edge of the road for more than 0.3 s. |
 | `timeout` | 180 s. |
 
 `shortcut` is needed because track 1 has no checkpoints and its finish lies 28 m from the exit of the roundabout, about 400 m after the start.
+
+### The road rule
+
+Charging more for the metres beside the road did not stop the driver from cutting the last bend. With `--stay-on-road` a car that does it is out and keeps the score that it has. The rule is `out.stayOnRoad` in the config of the state and of the model. A run that starts `--from` such a model has it too.
+
+The centre of the car counts. It must be more than 0.6 m beyond the edge for more than 0.3 s in a row. The rule does not count in the first second after a standing or rolling start, nor from the start of a scare until 2.5 s after its end, so that the car can come back.
+
+The edge is the one on the side of the car, and a centre on asphalt or stone is never beside the road. The half width of the score is the mean of both sides, which is too coarse for this. On 2026-12-25 a scratch script looked for places more than 0.6 m beyond that mean, up to 5 m from it, and found asphalt or stone at 1,076 of the 2,301 m of the first branch. On a lopsided road the mean also reaches over the pavement of the narrow side.
+
+On the plain lap the rule would fire here, checked against a drawing of the surfaces. All of it is pavement or ground without data beside it:
+
+| Model | Metres of the route | Time beside the road | Furthest beyond the edge |
+| --- | --- | --- | --- |
+| `track-1-robust.json` | 302 to 323, the bend before the roundabout | 0.70 s | 2.70 m |
+| | 368 to 381, the way into the roundabout | 0.42 s | 1.33 m |
+| | 2,275 to 2,297, the last bend | 0.44 s | 4.44 m |
+| `track-1.json` | 2,273 to 2,295, the last bend | 0.45 s | 4.40 m |
+
+So with the rule the robust model is out at 311 m and the other one at 2,290 m. The last street is only 2.5 m wide. A slow driver made by hand still finishes under the rule, in the [trainer suite](../../tests/ai-trainer.test.mjs).
+
+`ai:robust` prints how many metres of the plain lap a model drives that far beside the road, by the same measure: 39.3 m for `track-1-robust.json`. It judges a model with the rules that it learned with, so a model with this rule finishes fewer drives than the same one without it.
 
 ## A generation
 
