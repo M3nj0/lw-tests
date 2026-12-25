@@ -80,7 +80,7 @@ test('the lab picks which model drives, and a finish belongs to the one that dro
   assert.equal(ai.finish, trainedTime)
 })
 
-test('every model finishes its lap in time, and all but the fast one recover from most starts', () => {
+test('every model finishes its lap in time, and the robust and clean drivers recover more starts', () => {
   const route = createRoute(world.track, world.terrain), finished = file => {
     const { weights, config, layers } = decodeModel(file)
     return drawSuite(route, 2).filter(({ kind }) => kind === 'standing').filter(({ seed, trial }) => runEpisode(world, route, createPolicy(weights, config, layers), seed, config, undefined, trial).time !== undefined).length
@@ -88,7 +88,7 @@ test('every model finishes its lap in time, and all but the fast one recover fro
   for (const file of Object.values(files)) assert.ok(train(file).time < 67)
   assert.ok(finished(files.robust) >= 28)
   assert.ok(finished(files.clean) >= 28)
-  assert.ok(finished(files.fast) <= 20)
+  assert.equal(finished(files.fast), 22)
 })
 
 test('the robust model drives by default, and the clean one stays on the road', () => {
@@ -99,7 +99,7 @@ test('the robust model drives by default, and the clean one stays on the road', 
     return road.metres()
   }
   assert.equal(beside(files.clean), 0)
-  assert.ok(beside(files.robust) > 30)
+  assert.equal(Math.round(beside(files.robust)), 27)
 })
 
 test('a finish of the player is not one of the AI driver', () => {

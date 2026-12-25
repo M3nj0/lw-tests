@@ -119,7 +119,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     </section>
     <div class="srb-game-panel srb-game-tracks" hidden>
       <button type="button" class="srb-game-track">
-        <strong></strong><span>Nacedero to the Palace · 2.301–2.331 km · Two routes at Mártires</span>
+        <strong></strong><span>Nacedero to the Palace</span>
       </button>
     </div>
     <div class="srb-game-hud" hidden>

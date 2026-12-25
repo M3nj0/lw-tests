@@ -14,7 +14,7 @@ const shiftEvents = { ...driverConfig, policy: 'shift-events' }
 const weightsFor = config => Float32Array.from({ length: genomeSize(layersOf(config)) }, (_, i) => Math.sin(i * 12.9898) / 2)
 
 test('the route has one length for each side of the roundabout', () => {
-  assert.deepEqual(route.branches.map(({ length }) => Math.round(length)), [2301, 2331])
+  assert.deepEqual(route.branches.map(({ length }) => Math.round(length)), [2287, 2317])
 })
 
 test('the distance grows all the way along both branches, and never jumps to the other one', () => {

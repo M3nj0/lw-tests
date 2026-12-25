@@ -6,7 +6,7 @@ import test from 'node:test'
 // The maintainer looks after the HUD himself. A failure here means that its markup, instruments or style changed.
 // Update a hash only for a change he asked for.
 const approved = {
-  markup: 'd88916c3bb725332',
+  markup: '858628a7cfd8be1b',
   'instruments.ts': '43856eae90aa8073',
   'shift-indicator.ts': 'bb1f1543e2a0f414',
   'client.css': 'ab5ad48feece11b8',

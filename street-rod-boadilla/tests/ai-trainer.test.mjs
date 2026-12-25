@@ -169,7 +169,9 @@ test('a run from before there was a choice goes on with the first score and one 
 })
 
 test('a run with the road rule records it, goes on with it and hands it on', async () => {
-  const strict = { ...small, population: 8, episodes: 'robust', from: champion, stayOnRoad: true }
+  // This driver still leaves the road before the Palace crossing.
+  const robust = decodeModel(readFileSync(new URL('../src/game/ai/models/track-1-robust.json', import.meta.url), 'utf8'))
+  const strict = { ...small, population: 8, episodes: 'robust', from: robust, stayOnRoad: true }
   await train({ ...strict, folder: join(root, 'strict'), generations: 2 })
   await train({ ...strict, folder: join(root, 'strict-parts'), generations: 1 })
   await train({ folder: join(root, 'strict-parts'), resume: true, workers: 1, generations: 2, simulation: 'test' })
@@ -269,7 +271,7 @@ test('the reference lap can be driven again from its frames, and tells what the 
 
   assert.deepEqual(columns, lapColumns)
   assert.deepEqual(rows.map(([metre]) => metre), rows.map((_, i) => i))
-  assert.ok(rows.length > 2290, `${rows.length} metres`)
+  assert.ok(rows.length >= Math.floor(lap.route.length) - 1, `${rows.length} metres`)
   assert.ok(rows.every(row => row.length === columns.length && row.every(Number.isFinite)))
   assert.deepEqual(shifts.map(({ from, to }) => [from, to]), [[0, 1], [1, 2]])
   assert.ok(shifts[1].rpm > 4900 && shifts[1].metre > 0)

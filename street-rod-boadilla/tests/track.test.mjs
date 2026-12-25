@@ -79,7 +79,7 @@ test('every branch must connect a directed route from start to finish', () => {
   assert.throws(() => createTrack({ ...branched, legs, nodes: { ...branched.nodes, 'dead-end': [20, 10] } }), /start to finish/)
 })
 
-test('track 1 keeps the two marked roundabout routes and reaches the palace footway', () => {
+test('track 1 keeps the two marked roundabout routes and ends on the painted Palace crossing', () => {
   const data = JSON.parse(readFileSync('public/tracks/track-1-v1-draft.json', 'utf8'))
   const draft = JSON.parse(readFileSync('editor/selections/street-track-1-v1-draft.json', 'utf8'))
   const track = createTrack(data)
@@ -88,11 +88,20 @@ test('track 1 keeps the two marked roundabout routes and reaches the palace foot
     const points = [data.nodes[leg.from], ...leg.points, data.nodes[leg.to]]
     return points.slice(1).map((point, i) => edgeKey(points[i], point))
   }))
-  assert.equal(edges.size, draft.sections.length + 2)
-  for (const section of draft.sections) assert.ok(edges.has(edgeKey(...section.points)))
+  const streets = draft.sections.filter(section => section.highway !== 'footway')
+  assert.equal(edges.size, streets.length)
+  for (const section of streets) assert.ok(edges.has(edgeKey(...section.points)))
   assert.equal(track.legs.filter(leg => leg.from === 'roundabout-entry' && leg.to === 'roundabout-exit').length, 2)
   assert.deepEqual(track.start.point, [884.05, 60.95])
-  assert.deepEqual(track.finish.point.map(value => Math.round(value * 100)), [73107, -25972])
+  assert.deepEqual(track.finish.point.map(value => Math.round(value * 100)), [74120, -24998])
+  const { paint } = JSON.parse(readFileSync('public/map-details/corridors/nacedero-surfaces.json', 'utf8'))
+  const [x, z] = track.finish.point
+  const stripes = paint.filter(poly => poly.every(([px, pz]) => Math.hypot(px - x, pz - z) < 6))
+  assert.ok(stripes.length >= 10)
+  for (const [dx, dz] of [track.finish.direction, [-track.finish.direction[1], track.finish.direction[0]]]) {
+    const offsets = stripes.flat().map(([px, pz]) => (px - x) * dx + (pz - z) * dz)
+    assert.ok(Math.min(...offsets) < -1 && Math.max(...offsets) > 1)
+  }
 })
 
 test('arrows point in the track direction and follow the road grade at half a metre', () => {
