@@ -33,6 +33,8 @@ The outer tachometer follows engine RPM and the inner speedometer shows kilometr
 
 Throttle can rev the engine without driving the wheels while in neutral or while you hold the shifter open. Sustained rev limiter use in either state can damage the engine, as can downshifts that force it above its safe speed. See [when the engine blows](#when-the-engine-blows).
 
+The top right corner always shows the frames per second.
+
 The two exhaust pipes show what the engine is doing. They give off a light haze at idle, a dark puff when you open the throttle at low revs and black smoke while the engine lugs. They spit flames on the rev limiter, on a hard upshift and when you lift off at high revs. A downshift that over-revs the engine makes them fire almost continuously. A damaged engine trails blue-grey oil smoke that thickens as the damage grows.
 
 ### When the engine blows

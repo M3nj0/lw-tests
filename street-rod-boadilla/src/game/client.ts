@@ -1,4 +1,5 @@
 import './client.css'
+import './frame-rate.css'
 import * as THREE from 'three'
 import type { CorridorSurvey } from '../editor/corridor-profile.ts'
 import { bollardSize } from '../editor/corridor-furniture.ts'
@@ -40,6 +41,7 @@ import { createRadiatorSteam } from './radiator-steam.ts'
 import { seatPilot } from './pilot.ts'
 import { createProps } from './props.ts'
 import { endingMask } from './failure.ts'
+import { frameRate } from './frame-rate.ts'
 import { createDrivingGround } from './ground.ts'
 import { drivingInstruments } from './instruments.ts'
 import type { MapAssets } from './map-assets.ts'
@@ -157,6 +159,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const tracks = root.querySelector<HTMLDivElement>('.srb-game-tracks')!
     const trackButton = tracks.querySelector('button')!
     const hud = root.querySelector<HTMLDivElement>('.srb-game-hud')!
+    const countFrame = frameRate(root)
     const updateInstruments = drivingInstruments(hud.querySelector('.srb-game-dials')!)
     const cue = root.querySelector<HTMLParagraphElement>('.srb-game-cue')!
     const finish = root.querySelector<HTMLDivElement>('.srb-game-finish')!
@@ -833,6 +836,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       previous = now
       if (visibleSeconds > 0) {
         trackCadence(visibleSeconds)
+        countFrame(visibleSeconds)
         update(Math.min(.5, visibleSeconds), visibleSeconds)
         if (phase !== 'photo' && !paused) updateStarter(Math.min(.1, visibleSeconds))
       }

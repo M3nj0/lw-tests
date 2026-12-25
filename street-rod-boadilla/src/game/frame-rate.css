@@ -1,0 +1,13 @@
+.srb-game-frame-rate {
+  position: absolute;
+  top: max(.6rem, env(safe-area-inset-top));
+  right: max(.75rem, env(safe-area-inset-right));
+  z-index: 4;
+  color: #fff;
+  opacity: .75;
+  font: 500 .75rem/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 2px #000a, 0 1px 2px #000a;
+  pointer-events: none;
+  user-select: none;
+}
