@@ -15,6 +15,8 @@ Choose **Calentar** to practice or **Competir** to race. Select **track 1** to s
 
 The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
 
+When you lift off the throttle, added rolling resistance below 29 km/h helps the car slow down smoothly at low speed.
+
 In the development build, open **Lab** and choose **Options** in the Car section to adjust sound levels or gearbox sensitivity. Higher sensitivity takes less mouse movement to change gears. Closing Options returns focus to the driving view so keyboard controls remain available.
 
 For **2 → 3**, sweep up and slightly right. The middle column catches the lever as you cross neutral, even on a diagonal. A straight upward pull goes from second to first. For **4 → 5**, sweep up and right into the outer column. Mouse travel stays the same at every window size.

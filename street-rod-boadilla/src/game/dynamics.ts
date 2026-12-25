@@ -445,10 +445,11 @@ function move(car: Motion, input: DriveInput, dt: number) {
   if ((car.failures & bit.broadside || car.contactCount && !car.stun) && car.yawRate * sideslip < 0) car.yawRate *= 1 - clamp((Math.abs(sideslip) - 1.1) / .3) * (1 - grip)
   const lateral = sign * speed * bendRate
   const drag = .47 * speed * speed / mass
+  const coastDrag = !input.throttle && !input.brake ? .18 * clamp((8 - speed) / 8) : 0
   const [fl, fr, rl, rr] = car.wheels
   const grade = (fl.height + fr.height - rl.height - rr.height) / (4 * halfBase)
   const slope = gravity * grade / Math.hypot(1, grade)
-  let acceleration = longitudinal - drag - support * (.015 * gravity * resistance + sign * slope) - .55 * Math.abs(lateral * sideslip)
+  let acceleration = longitudinal - drag - coastDrag - support * (.015 * gravity * resistance + sign * slope) - .55 * Math.abs(lateral * sideslip)
   if (load && speed > 216 / 3.6) {
     acceleration = Math.min(acceleration, Math.max(-3, (topSpeed - speed) * 2.8))
   }
