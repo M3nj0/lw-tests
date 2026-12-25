@@ -13,6 +13,13 @@ const course = createCourse(createTrack({ version: 1, name: 'Sprint', points: [[
 const dt = 1 / 120
 const idle = { throttle: false, brake: false, steer: 0 }
 
+function expectTenSecondsOfResults(scene, drive) {
+  for (let frame = 1; frame < 600; frame++) {
+    assert.equal(scene.step(drive, 1 / 60), 'report', `frame ${frame} after the report appeared`)
+  }
+  assert.equal(scene.step(drive, 1 / 60), 'reset')
+}
+
 function staged() {
   const drive = createDrive(course)
   drive.signalAt = 3
@@ -48,7 +55,7 @@ test('only crossing before the jacket drops ends the race with a false start', (
   assert.equal(race.result.elapsed, 0)
   const scene = afterRace(race.result.outcome)
   assert.equal(scene.step(drive, 0), 'report')
-  assert.equal(scene.step(drive, 5.5), 'reset')
+  expectTenSecondsOfResults(scene, drive)
   const late = staged()
   late.cross(0, 2.999)
   assert.equal(late.race.result, undefined)
@@ -68,7 +75,7 @@ test('a blown engine freezes the last split, plays the explosion and returns to 
     assert.equal(scene.step(drive, 2.5), 'watch')
     drive.failureAge = 3.1
     assert.equal(scene.step(drive, .6), 'report')
-    assert.equal(scene.step(drive, 5.5), 'reset')
+    expectTenSecondsOfResults(scene, drive)
   }
 })
 
@@ -85,6 +92,7 @@ test('the engine report waits for a delayed blast, and drivable failures do not 
   drive.held = 0
   drive.failureAge = 3
   assert.equal(scene.step(drive, 2.3), 'report')
+  expectTenSecondsOfResults(scene, drive)
 })
 
 test('a gate before the deadline in the same tick replaces the budget and can only count once', () => {
@@ -144,19 +152,18 @@ test('let the crash play before showing its stats, then reset even a stuck wreck
   assert.equal(scene.step(drive, 4), 'watch')
   drive.wreck.live = false
   assert.equal(scene.step(drive, .1), 'report')
-  assert.equal(scene.step(drive, 3), 'report')
-  assert.equal(scene.step(drive, 3), 'reset')
+  expectTenSecondsOfResults(scene, drive)
   drive.wreck.live = true
   const stuck = afterRace('wreck')
   assert.equal(stuck.step(drive, 15), 'report')
-  assert.equal(stuck.step(drive, 6), 'reset')
+  expectTenSecondsOfResults(stuck, drive)
 })
 
 test('timeouts show the result immediately and a finish waits for touchdown before heading home', () => {
   const { drive } = staged()
   const timeout = afterRace('timeout')
   assert.equal(timeout.step(drive, 0), 'report')
-  assert.equal(timeout.step(drive, 6), 'reset')
+  expectTenSecondsOfResults(timeout, drive)
   const finish = afterRace('finish')
   drive.flight.flying = true
   assert.equal(finish.step(drive, .5), 'report')

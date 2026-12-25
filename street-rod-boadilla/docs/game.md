@@ -49,7 +49,7 @@ Follow the white course outline at the top right. It turns around your car. A br
 
 Exceeding a limit places the car up to 10 m back on the road, facing forward at the same speed. You have control immediately. The car blinks four times while protected from collisions for 1.5 seconds. With reduced motion the car stays visible. The clock keeps running, checkpoints still count and the car keeps its damage.
 
-After the Palace crossing the hatch drives back across the bridge, crosses the start and reverses into its original space. The automatic driver selects a gear for the current speed, shifts into reverse for parking and idles in neutral in the bay. Pamela stays at the start and watches the car return. The full-screen results count up to the final time, cumulative checkpoint times, top speed and distance. Each value settles with a click. With reduced motion enabled the numbers appear immediately. A destructive crash freezes your result at impact and plays out before the report appears. After a crash or a timeout the game returns to the parked car automatically. Escape returns to the menu early.
+After the Palace crossing the hatch drives back across the bridge, crosses the start and reverses into its original space. The automatic driver selects a gear for the current speed, shifts into reverse for parking and idles in neutral in the bay. Pamela stays at the start and watches the car return. The full-screen results count up to the final time, cumulative checkpoint times, top speed and distance. Each value settles with a click. With reduced motion enabled the numbers appear immediately. A destructive crash freezes your result at impact and plays out before the report appears. After a wreck, a blown engine, a false start or a timeout, the game returns to the menu ten seconds after the results appear. Press Escape to return sooner.
 
 ## Driving effects
 
@@ -132,7 +132,7 @@ A wreck has a last word. A wheel in the air spins until it stops. A hubcap rolls
 
 Some wrecks burn. A small fire under the bonnet grows, or fuel runs out behind the car until a spark sends the flames back to the tank. Then it goes up: a ball of fire, a boom, the car in the air, and its doors, its bonnet, its seats and a wheel all over the road. Once in a while the crash does that at once, or the car explodes again just when the fire seems to be over. What is left is a black shell that smokes for the rest of the run, and it does not drive again.
 
-And now and then a wreck puts on a show. The car stays wrapped round a tree, which cracks and comes down across it. The wall over the hole buries its nose. It turns on its roof like a top, or stands on its nose, rocks and falls over. Or it sits there as if nothing had happened, until all four wheels fold out and the bumpers drop off. The result stays visible for a few seconds before the game resets.
+And now and then a wreck puts on a show. The car stays wrapped round a tree, which cracks and comes down across it. The wall over the hole buries its nose. It turns on its roof like a top, or stands on its nose, rocks and falls over. Or it sits there as if nothing had happened, until all four wheels fold out and the bumpers drop off.
 
 A hard frontal crash can burst the radiator. Steam pours out, the engine dies a few seconds later and the car rolls to a stop. Press Escape to leave.
 

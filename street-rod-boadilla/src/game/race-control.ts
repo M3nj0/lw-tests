@@ -72,6 +72,8 @@ export function raceControl(drive: Drive, budgets: readonly number[]) {
 }
 
 // Simulation time slows during a crash. Give the player real seconds to read the report.
+const reportSeconds = 10
+
 export function afterRace(outcome: RaceResult['outcome']) {
   const playOut = outcome === 'wreck' || outcome === 'engine'
   let age = 0, shownAt = playOut ? undefined : 0
@@ -88,7 +90,7 @@ export function afterRace(outcome: RaceResult['outcome']) {
         if (age < 3 || age < 12 && (pendingFailure || drive.wreck.live || drive.wreck.fuse > 0)) return 'watch'
         shownAt = age
       }
-      return age - shownAt < 5.5 ? 'report' : 'reset'
+      return age - shownAt + tolerance < reportSeconds ? 'report' : 'reset'
     },
   }
 }
