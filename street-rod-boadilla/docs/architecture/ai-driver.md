@@ -114,9 +114,9 @@ On the plain lap the rule would fire here, checked against a drawing of the surf
 
 So with the rule the robust model is out at 311 m and the other one at 2,290 m. The last street is only 2.5 m wide. A slow driver made by hand still finishes under the rule, in the [trainer suite](../../tests/ai-trainer.test.mjs).
 
-`ai:robust` prints how many metres of the plain lap a model drives that far beside the road, by the same measure: 39.3 m for `track-1-robust.json` and 3.6 m for `track-1-clean.json`, which learned with the rule. It judges a model with the rules that it learned with, so a model with this rule finishes fewer drives than the same one without it. For `track-1-clean.json` on suite 2 it prints 31, 28 and 8 finishes, and without the rule there are 31, 31 and 15.
+`ai:robust` prints how many metres of the plain lap a model drives that far beside the road, by the same measure: 39.3 m for `track-1-robust.json` and none for `track-1-clean.json`, which learned with the rule. It judges a model with the rules that it learned with, so a model with this rule finishes fewer drives than the same one without it. For `track-1-clean.json` on suite 2 it prints 30, 26 and 10 finishes, and without the rule there are 31, 30 and 13.
 
-Without the strict last 80 m the rule did not cure the end of the lap. `track-1-clean.json`, which learned that way, is still up to 2.58 m beyond the edge there, but it crosses the finish before the 0.3 s are over. With them it is out at 2,296 m.
+Without the strict last 80 m the rule did not cure the end of the lap. The first clean driver, from the run `road-1`, learned that way. It was still up to 2.58 m beyond the edge there, but it crossed the finish before the 0.3 s were over. The present `track-1-clean.json` learned with them and stays on the road up to the line.
 
 ## A generation
 
@@ -147,7 +147,9 @@ The reference lap has two parts. `recording` holds the frames as spans in the [p
 
 [track-1-robust.json](../../src/game/ai/models/track-1-robust.json) is the `best.json` of the run `robust-1`: 256 drivers and 400 generations of [robust episodes](#robust-episodes), started from `track-1.json`. It comes from generation 399. Its plain lap takes 59.82 s, 0.14 s more, and it finishes far more often when something [goes differently](#off-its-line). It has no tracked reference lap.
 
-[track-1-clean.json](../../src/game/ai/models/track-1-clean.json) is the `best.json` of the run `road-1`: 256 drivers and 400 generations of robust episodes with [the road rule](#the-road-rule) and `score-v2`, started from `track-1-robust.json`. It comes from generation 247. It leaves the road far less, but not never, and takes 62.64 s. It has no tracked reference lap either. [The three drivers](#the-three-drivers) compares them.
+[track-1-clean.json](../../src/game/ai/models/track-1-clean.json) is the `best.json` of the run `road-3`: 256 drivers and 350 generations of robust episodes with [the road rule](#the-road-rule), its strict last 80 m, `score-v2` and a lap weight of 2, started from `track-1-robust.json` with seed 8. It comes from generation 338. Its centre never leaves the road on the plain lap, which takes 66.09 s. It has no tracked reference lap either. [The three drivers](#the-three-drivers) compares them.
+
+It replaced the driver of the run `road-1`, which is in the git history. [The runs for the clean driver](#the-runs-for-the-clean-driver) says what that cost.
 
 To replace a model, copy the `best.json` of a better run over it, and for `track-1.json` its `best-lap.json` too. Then name the run and its numbers here. Only development code may load them, through a dynamic import behind `import.meta.env.DEV`, so that the production build leaves them out.
 
@@ -179,28 +181,44 @@ All tracked models, on 2026-12-25 with suite 2, which chose none of them, and wi
 | | `track-1-robust.json` | `track-1-clean.json` | `track-1.json` |
 | --- | --- | --- | --- |
 | Name in the lab | *robust*, the default | *clean* | *fast* |
-| Plain lap | 59.82 s | 62.64 s | 59.68 s |
+| Plain lap | 59.82 s | 66.09 s | 59.68 s |
 | `standing` finished | 31 of 32 | 31 of 32 | 15 of 32 |
-| `rolling` finished | 27 of 32 | 31 of 32 | 14 of 32 |
-| `scare` finished | 7 of 32 | 15 of 32 | 4 of 32 |
-| Together | 65 of 96 | 77 of 96 | 33 of 96 |
-| Metres beyond the edge on the plain lap | 58.0 | 5.0 | 28.2 |
-| Of those, more than 0.6 m beyond it | 39.3 | 3.6 | 21.7 |
-| Furthest beyond the edge in the last 60 m | 4.44 m | 2.58 m | 4.40 m |
-| From the middle of the finish line | 2.0 m | 4.0 m | 4.6 m |
-| Beyond the edge at the finish | 0.72 m | 2.58 m | 3.11 m |
+| `rolling` finished | 27 of 32 | 30 of 32 | 14 of 32 |
+| `scare` finished | 7 of 32 | 13 of 32 | 4 of 32 |
+| Together | 65 of 96 | 74 of 96 | 33 of 96 |
+| Metres beyond the edge on the plain lap | 58.0 | 0.0 | 28.2 |
+| Of those, more than 0.6 m beyond it | 39.3 | 0.0 | 21.7 |
+| Furthest beyond the edge in the last 80 m | 4.44 m | never | 4.40 m |
+| From the middle of the finish line | 2.0 m | 1.2 m | 4.6 m |
+| At the finish | 0.72 m beyond the edge | 0.10 m inside it | 3.11 m beyond the edge |
 
-The drives that `track-1-robust.json` did not finish ended with 1 stalled of `standing`, 2 stalled, 2 offRoad and 1 engine of `rolling`, and 12 stalled, 10 offRoad and 3 wreck of `scare`. Those of `track-1-clean.json` ended with 1 stalled, 1 offRoad, and 10 offRoad, 4 stalled and 3 wreck.
+The drives that `track-1-robust.json` did not finish ended with 1 stalled of `standing`, 2 stalled, 2 offRoad and 1 engine of `rolling`, and 12 stalled, 10 offRoad and 3 wreck of `scare`. Those of `track-1-clean.json` ended with 1 stalled, 1 offRoad and 1 engine, and 10 offRoad, 6 stalled and 3 wreck.
 
 The stretches beyond the edge on the plain lap, in metres of the route, with the furthest distance in each. The edge is that of [the road rule](#the-road-rule):
 
 | Model | Stretches |
 | --- | --- |
 | `track-1-robust.json` | 301 to 325 (2.70 m), 363 to 382 (1.33 m), 1,954 to 1,963 (0.48 m), 2,273 to 2,297 (4.44 m), 2,299 to the finish (0.72 m) |
-| `track-1-clean.json` | 376 (0.08 m), 2,293 (0.10 m), 2,296 to the finish (2.58 m) |
+| `track-1-clean.json` | none |
 | `track-1.json` | 305 to 318 (0.81 m), 2,270 to 2,295 (4.40 m), 2,297 to the finish (3.11 m) |
 
-The clean driver was to become the default if it stayed within 1.0 m of the edge in the last 60 m, crossed the finish on the road and took 61.5 s or less. It misses all three, so the robust one stayed the default.
+The clean driver was to become the default if it crossed the finish on the road and took 61.5 s or less. It does the first but is 4.6 s too slow, so the robust one stayed the default.
+
+#### The runs for the clean driver
+
+Three runs looked for a driver that keeps to the road. Their best drivers, judged in the same way:
+
+| | `road-1` | `road-2` | `road-3` |
+| --- | --- | --- | --- |
+| Started from | `track-1-robust.json` | the driver of `road-1` | `track-1-robust.json` |
+| Strict last 80 m, lap weight | no, 1 | yes, 2 | yes, 2 |
+| Plain lap | 62.64 s | 67.49 s | 66.09 s |
+| `standing`, `rolling`, `scare` finished | 31, 31, 15 | 31, 29, 12 | 31, 30, 13 |
+| Together | 77 of 96 | 72 of 96 | 74 of 96 |
+| Metres beyond the edge on the plain lap | 5.0 | 0.4 | 0.0 |
+| At the finish | 2.58 m beyond the edge | 0.36 m inside it | 0.10 m inside it |
+
+The driver of `road-3` was kept, because it beats that of `road-2` in finishes and time and both cross the finish on the road. Against `road-1` it buys the clean finish with 3.45 s and three finishes of 96. Counting the lap twice did not make up for the strict end.
 
 The robust one copes with other starts, but still loses most laps in which the controls are taken away three times. With suite 1, which chose it, it finishes 17 of those 32. That number flatters it.
 
@@ -238,7 +256,7 @@ It does not lack any sight of the road. It sees the bend from 150 m on, and past
 
 They moved the place where the car crosses the line, not the cut itself. The robust model crosses 2.0 m from the middle, which leaves it 3.5 m to spare instead of 0.9 m. It still runs up to 4.44 m off the road in the last 60 m.
 
-The clean model takes the bend on the road and more slowly, at about 80 km/h, but then runs wide to the left. It crosses 4.0 m from the middle, which leaves it 1.5 m to spare.
+The clean model takes the bend on the road and much more slowly, at about 50 km/h. It crosses 1.2 m from the middle, which leaves it 4.3 m to spare. The driver of `road-1` took it at about 80 km/h, ran wide to the left and crossed 4.0 m from the middle.
 
 ## Watch it in the game
 
@@ -258,7 +276,9 @@ On 2026-12-25 the fast driver finished four of four whole laps in Chrome, each i
 
 Later that day each driver drove one lap in the browser pane of the desktop app. The pane was hidden, so a timer called the frames instead of the screen. The robust one took 58.060 s and the fast one 58.515 s again. Neither damaged the car. Both cut the last bend over the pavement and crossed the finish with wheels off the road, and afterwards the readout of the lab showed a scrape of a young tree at 0 km/h. On the fast lap it appeared only after the finish. On the robust one its moment was not recorded. The headless laps end at the finish and have no contact.
 
-The clean driver then drove one lap there in the same way, in 61.070 s, where the headless lap takes 60.932 s with the clock of the game. It had no contact up to the finish. It took the last bend on the road apart from up to 0.6 m on its inside, then ran wide over the grass and the pavement on the left. It crossed the finish 3.3 m beyond the edge and 4.8 m from the middle, so only 0.7 m from missing it.
+The clean driver of that time, from `road-1`, then drove one lap there in the same way, in 61.070 s, where its headless lap takes 60.932 s with the clock of the game. It had no contact up to the finish. It took the last bend on the road apart from up to 0.6 m on its inside, then ran wide over the grass and the pavement on the left. It crossed the finish 3.3 m beyond the edge and 4.8 m from the middle, so only 0.7 m from missing it.
+
+The present clean driver, from `road-3`, drove one lap there too, in 64.967 s and without a contact. Its centre was never beyond the edge of the road, and it crossed the finish on the road, 0.7 m from the middle. The headless lap takes 64.179 s with the same clock. The browser lap falls behind bit by bit, by 0.15 s at 400 m and 0.7 s at 1,900 m. It also ended with an engine damage of 0.06, where the headless one has none. The cause was not isolated.
 
 ## Differences from the browser
 

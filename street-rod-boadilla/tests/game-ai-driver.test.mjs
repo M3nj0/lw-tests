@@ -85,20 +85,20 @@ test('every model finishes its lap in time, and all but the fast one recover fro
     const { weights, config, layers } = decodeModel(file)
     return drawSuite(route, 2).filter(({ kind }) => kind === 'standing').filter(({ seed, trial }) => runEpisode(world, route, createPolicy(weights, config, layers), seed, config, undefined, trial).time !== undefined).length
   }
-  for (const file of Object.values(files)) assert.ok(train(file).time < 63)
+  for (const file of Object.values(files)) assert.ok(train(file).time < 67)
   assert.ok(finished(files.robust) >= 28)
   assert.ok(finished(files.clean) >= 28)
   assert.ok(finished(files.fast) <= 20)
 })
 
-test('the robust model drives by default, and the clean one leaves the road far less', () => {
+test('the robust model drives by default, and the clean one stays on the road', () => {
   assert.equal(aiModels[0], 'robust')
   const beside = file => {
     const { weights, config, layers } = decodeModel(file), route = createRoute(world.track, world.terrain), road = watchRoad(route)
     runEpisode(world, route, createPolicy(weights, config, layers), seed, config, road.witness)
     return road.metres()
   }
-  assert.ok(beside(files.clean) < 6)
+  assert.equal(beside(files.clean), 0)
   assert.ok(beside(files.robust) > 30)
 })
 
