@@ -417,8 +417,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let pulloutTurn = 0
     let selectedMode: HTMLButtonElement | undefined
     let departure: ReturnType<typeof pullOut> | undefined
-    // Only the development lab sets these three.
-    let inspect: (() => void) | undefined, clearLab: (() => void) | undefined, labTick: typeof tick | undefined
+    // Only the development lab sets these four.
+    let inspect: (() => void) | undefined, clearLab: (() => void) | undefined, labTick: typeof tick | undefined, labCoast: (() => void) | undefined
 
     function menuRadius() {
       return orbitRadius * Math.max(1, .7 / camera.aspect)
@@ -696,6 +696,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) {
           const pose = capturePose(drive)
           coasting = coastOut(drive, tickSeconds)
+          labCoast?.()
           if (coasting) {
             lastPose = pose
             crashes.observe(drive)
@@ -847,12 +848,18 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         car.restore()
         effects.reset()
       }
-      const [{ mountFailureLab }, { approach, facingPost, openWall, placeOf, stageImpact, stageRow, stageTrees, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }, { loadAiDriver }] = await Promise.all([
-        import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'), import('./dev/ai-driver.ts'),
+      const [{ mountFailureLab }, { approach, facingPost, openWall, placeOf, stageImpact, stageRow, stageTrees, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }, { loadAiDriver }, { createGhost }] = await Promise.all([
+        import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'), import('./dev/ai-driver.ts'), import('./dev/ghost.ts'),
       ])
-      const ai = await loadAiDriver(track, terrain)
+      const [ai, rival] = await Promise.all([loadAiDriver(track, terrain), loadAiDriver(track, terrain)])
       active.throwIfAborted()
-      labTick = (input, gear) => tick(...ai.frame(drive, input, gear))
+      const ghost = createGhost({ course, ground: surface, obstacles, terrain }, rival, map.scene)
+      active.addEventListener('abort', ghost.dispose, { once: true })
+      labCoast = () => ghost.tick(drive)
+      labTick = (input, gear) => {
+        tick(...ai.frame(drive, input, gear))
+        ghost.tick(drive)
+      }
       const colliders = createColliderView(surface)
       map.scene.add(colliders.lines)
       active.addEventListener('abort', colliders.dispose, { once: true })
@@ -945,6 +952,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const nothing = 1 << 30
       inspect = () => {
         colliders.update(drive)
+        ghost.render(drive, phase === 'finish' ? settling / tickSeconds : simulation.fraction, car.group.visible ? car.group.position : undefined)
         const due = cues.filter(({ at }) => at <= drive.activeTime)
         if (due.length) cues = cues.filter(cue => !due.includes(cue))
         for (const { play } of due) play()
@@ -1235,7 +1243,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           // The lever of the player goes on from the gear that the car is in.
           selectedGear = drive.gear
         },
-        aiModel: ai.pick,
+        aiModel(name) {
+          ai.pick(name)
+          ghost.pick(name)
+        },
+        ghost: ghost.enable,
         aiFinish: () => ai.finish === undefined ? undefined : formatTime(ai.finish),
         stats: () => ({ particles: particles.stats().live, debris: debris.stats().live, calls: view.info.render.calls }),
       })

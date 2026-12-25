@@ -280,6 +280,16 @@ The clean driver of that time, from `road-1`, then drove one lap there in the sa
 
 The present clean driver, from `road-3`, drove one lap there too, in 64.967 s and without a contact. Its centre was never beyond the edge of the road, and it crossed the finish on the road, 0.7 m from the middle. The headless lap takes 64.179 s with the same clock. The browser lap falls behind bit by bit, by 0.15 s at 400 m and 0.7 s at 1,900 m. It also ended with an engine damage of 0.06, where the headless one has none. The cause was not isolated.
 
+### Race against its ghost
+
+Tick **Ghost car** in the same section to race against the driver instead of watching it. It does not need **Let the AI drive**, and it is off again after a reload, like the rest of the lab. From the next start on, a second car stands on the spot of the player's. It sets off with the third beep, whatever the player does. **Driver** picks who drives it, from the next tick on.
+
+The ghost is pale blue and seen through, without a driver or a shadow. It fades out where it is within 3 m of the player's car, because both start on the same spot. It has no collision with the player, and leaves no marks, debris, smoke or sound.
+
+[ghost.ts](../../src/game/dev/ghost.ts) gives it a drive of its own, on the ticks of the player, so that it pauses and slows down with the game. It drives on when the player has finished, and stays where it crosses the line. It reads the obstacles of the game but cannot change them. What a drive knocks over is noted in that drive, so everything still stands for the player.
+
+Its clock starts with the signal. The headless laps take 61.154 s for the robust driver, 67.179 s for the clean one and 61.181 s for the fast one. These are longer than the plain laps, which count from the start crossing. On 2026-12-25 the robust ghost took 61.061 s in Chrome. The [ghost suite](../../tests/game-ghost.test.mjs) checks the wait, the lap and that the player's drive is the same with and without it.
+
 ## Differences from the browser
 
 The [world suite](../../tests/ai-world.test.mjs) pins the number of obstacles of each kind. On 2026-12-25 all 6,275 obstacles matched those that the running client had built, in number, order, kind, place and size. The ground was identical at 196 points of the route off the bridge, and the surface at every point.

@@ -53,7 +53,8 @@ export type LabHost = {
   seatDriver(): void // put him back at the wheel
   openOptions(): void
   aiDrive(on: boolean): void // the trained driver takes the wheel, or gives it back
-  aiModel(name: AiModel): void // which trained driver that is
+  aiModel(name: AiModel): void // which trained driver that is, also in the ghost
+  ghost(on: boolean): void // a second car with the trained driver, from the next start on
   aiFinish(): string | undefined // the time of its last finish
   stats(): { particles: number; debris: number; calls: number }
 }
@@ -210,6 +211,7 @@ ${[70, 100].map(kmh => `
         <label><input type="checkbox" data-hide-driver> Hide the driver</label>
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('AI driver', `
         <label><input type="checkbox" data-ai> Let the AI drive</label>
+        <label><input type="checkbox" data-ghost> Ghost car</label>
         <label>Driver <select data-ai-model>${aiModels.map(name => `<option value="${name}">${aiNames[name]}</option>`).join('')}</select></label>
         <span>Last finish: <output data-ai-finish>none yet</output></span>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
@@ -438,6 +440,8 @@ ${[70, 100].map(kmh => `
   unseen.addEventListener('change', () => host.hideDriver(unseen.checked), { signal })
   const ai = lab.querySelector<HTMLInputElement>('input[data-ai]')!
   ai.addEventListener('change', () => host.aiDrive(ai.checked), { signal })
+  const ghost = lab.querySelector<HTMLInputElement>('input[data-ghost]')!
+  ghost.addEventListener('change', () => host.ghost(ghost.checked), { signal })
   aiModel.addEventListener('change', () => host.aiModel(aiModel.value as AiModel), { signal })
   const directed = lab.querySelector<HTMLInputElement>('input[data-director]')!, slow = lab.querySelector<HTMLInputElement>('input[data-slow]')!
   directed.addEventListener('change', () => host.direct(directed.checked), { signal })

@@ -154,3 +154,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Add the AI driver that keeps to the road](2026-12-25-ai-driver-that-keeps-to-the-road.md)
 - [Hold the AI driver to the road up to the line](2026-12-25-ai-driver-road-to-the-line.md)
 - [Keep the AI driver that holds the road to the line](2026-12-25-ai-driver-on-the-road-at-the-finish.md)
+- [Race against the ghost of the AI driver](2026-12-25-ghost-of-the-ai-driver.md)
