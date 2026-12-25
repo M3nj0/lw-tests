@@ -21,6 +21,7 @@ export function folderOf(run) {
 
 export function describe({ generation, best, mean, metres, finishers, bestTime, endings, champion, crowned, ticksPerSecond, wallSeconds }) {
   const out = Object.entries(endings).sort((a, b) => b[1] - a[1]).map(([ending, count]) => `${ending} ${count}`).join(', ')
-  return `${String(generation).padStart(4)}  best ${best.toFixed(0)}  mean ${mean.toFixed(0)}  champion ${champion.score.toFixed(0)}${crowned ? '*' : ' '}  ${metres.toFixed(0)} m  ` +
+  const { finished, time } = champion, tried = finished ? ` (lap ${time ? `${time.toFixed(2)} s` : 'lost'}, ${Object.entries(finished).map(([kind, count]) => `${kind} ${count}`).join(', ')})` : ''
+  return `${String(generation).padStart(4)}  best ${best.toFixed(0)}  mean ${mean.toFixed(0)}  champion ${champion.score.toFixed(0)}${crowned ? '*' : ' '}${tried}  ${metres.toFixed(0)} m  ` +
     `finished ${finishers}${bestTime ? ` in ${bestTime.toFixed(2)} s` : ''}  (${out})  ${(ticksPerSecond / 1000).toFixed(0)}k ticks/s  ${wallSeconds.toFixed(1)} s`
 }

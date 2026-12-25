@@ -6,12 +6,16 @@ import { recordLap } from '../../src/game/ai/lap.ts'
 import { decodeModel, encodeModel, withPolicy } from '../../src/game/ai/model.ts'
 import { createPolicy, genomeSize, isPolicyName, layersOf } from '../../src/game/ai/policy.ts'
 import { createRoute } from '../../src/game/ai/route.ts'
-import { driveSeed, firstGeneration, nextGeneration } from './evolution.mjs'
+import { driveSeed, firstGeneration, generationFrom, nextGeneration } from './evolution.mjs'
 import { loadWorld } from './node-world.mjs'
 import { createPool } from './pool.mjs'
+import { countEndings, drawGeneration, drawSuite, jobsOf, summarize } from './trials.mjs'
 
 export const validations = 16
 const mean = list => list.reduce((sum, value) => sum + value, 0) / list.length
+
+// The plain lap counts as much as all the other drives together.
+const fitnessOf = ([lap, ...others]) => lap.score + (others.length ? mean(others.map(({ score }) => score)) : 0)
 
 // A file is either the old one or the new one, whenever the run is interrupted.
 function replaceFile(path, data) {
@@ -52,50 +56,59 @@ function resumeRun(folder) {
   const lines = readProgress(folder).filter(({ generation }) => generation < saved.generation)
   replaceFile(join(folder, 'progress.jsonl'), lines.map(line => JSON.stringify(line) + '\n').join(''))
   const best = join(folder, 'best.json')
-  return { ...state, config: withPolicy(state.config), population: saved, record: existsSync(best) ? decodeModel(readFileSync(best, 'utf8')).training.score : -Infinity }
+  return { episodes: 'lap', ...state, config: withPolicy(state.config), population: saved, record: existsSync(best) ? decodeModel(readFileSync(best, 'utf8')).training.score : -Infinity }
 }
 
+// With `robust` episodes every driver has more to do than the plain lap. `from` is a model that the first drivers descend from.
 // `generations` counts from the start of the run, also after a resume. `seedOf` gives every generation its seed for the drives.
-export async function train({ folder, population = 256, generations = 500, workers = 1, seed = 1, policy = driverConfig.policy, resume = false, simulation = 'unknown', seedOf = driveSeed, report = () => {}, stopped = () => false }) {
+export async function train({ folder, population = 256, generations = 500, workers = 1, seed = 1, from, policy = from?.config.policy ?? driverConfig.policy, episodes = 'lap', resume = false, simulation = 'unknown', seedOf = driveSeed, report = () => {}, stopped = () => false }) {
   let run
   if (resume) run = resumeRun(folder)
   else {
     if (existsSync(join(folder, 'state.json'))) throw new Error(`${folder} already holds a run. Resume it or pick another name.`)
     if (!(population >= 8)) throw new Error('A population needs 8 drivers or more')
     if (!isPolicyName(policy)) throw new Error(`There is no policy ${policy}`)
+    if (!['lap', 'robust'].includes(episodes)) throw new Error(`There are no episodes ${episodes}`)
+    if (from && from.config.policy !== policy) throw new Error(`The model to start from has the policy ${from.config.policy}`)
     mkdirSync(folder, { recursive: true })
-    const config = { ...driverConfig, policy }, layers = layersOf(config)
-    run = { schema: 1, seed, simulation, layers, config, population: { generation: 0, ...firstGeneration(population, genomeSize(layers), seed) }, record: -Infinity }
+    const { config, layers } = from ?? { config: { ...driverConfig, policy }, layers: layersOf({ ...driverConfig, policy }) }
+    const first = from ? generationFrom(from.weights, population, seed) : firstGeneration(population, genomeSize(layers), seed)
+    run = { schema: 1, seed, simulation, episodes, layers, config, population: { generation: 0, ...first }, record: -Infinity }
     writeFileSync(join(folder, 'progress.jsonl'), '')
   }
-  const { layers, config } = run, world = await loadWorld(), route = createRoute(world.track, world.terrain)
+  const { layers, config } = run, world = await loadWorld(), route = createRoute(world.track, world.terrain), robust = run.episodes === 'robust', suite = robust ? drawSuite(route) : []
   const pool = await createPool(workers, { layers, config })
   let { population: drivers, record } = run, { generation } = drivers, ticks = 0, busy = 0, wall = 0
   try {
     for (; generation < generations && !stopped(); generation++) {
-      const from = performance.now(), { genomes, steps } = drivers, common = seedOf(run.seed, generation)
-      const drives = await pool.run(genomes.map(genome => ({ genome, seed: common })))
-      const { results } = drives, scores = results.map(({ score }) => score)
+      const began = performance.now(), { genomes, steps } = drivers, common = seedOf(run.seed, generation)
+      const trials = robust ? drawGeneration(route, run.seed, generation) : [], each = trials.length + 1
+      const drives = await pool.run(genomes.flatMap(genome => jobsOf(genome, common, trials)))
+      const { results: all } = drives, results = genomes.map((_, i) => all[i * each]), scores = genomes.map((_, i) => fitnessOf(all.slice(i * each, (i + 1) * each)))
       const champion = scores.indexOf(Math.max(...scores)), genome = genomes[champion]
-      // Luck with one seed crowns nobody.
-      const seeds = Array.from({ length: validations }, (_, i) => driveSeed(run.seed, generation, i + 1))
-      const again = await pool.run(seeds.map(seed => ({ genome, seed }))), times = again.results.map(({ time }) => time)
-      const proven = mean(again.results.map(({ score }) => score)), crowned = proven > record
+      // Luck with one seed crowns nobody. The suite is the same for every champion of the run.
+      const tests = robust ? jobsOf(genome, common, suite) : Array.from({ length: validations }, (_, i) => ({ genome, seed: driveSeed(run.seed, generation, i + 1) }))
+      const seeds = tests.map(({ seed }) => seed), again = await pool.run(tests), judged = robust ? summarize(suite, again.results) : undefined
+      const times = robust ? [judged.lap.time ?? undefined] : again.results.map(({ time }) => time)
+      const proven = robust ? fitnessOf(again.results) : mean(again.results.map(({ score }) => score)), crowned = proven > record
       if (crowned) {
         record = proven
         const time = times.every(Number.isFinite) ? mean(times) : null
         replaceFile(join(folder, 'best-lap.json'), JSON.stringify(recordLap(world, route, createPolicy(genome, config, layers), common, config, { simulation, runtime: `node ${process.version}` })))
-        replaceFile(join(folder, 'best.json'), encodeModel({ layers, config, weights: genome, training: { generation, score: proven, time, seeds, simulation } }))
+        replaceFile(join(folder, 'best.json'), encodeModel({ layers, config, weights: genome, training: { generation, score: proven, time, seeds, simulation, ...robust ? { episodes: 'robust' } : {} } }))
       }
-      const driven = [...results, ...again.results].reduce((sum, { ticks }) => sum + ticks, 0), spent = drives.busy + again.busy
-      const endings = {}
-      for (const { ending } of results) endings[ending] = (endings[ending] ?? 0) + 1
-      const finishers = results.filter(({ time }) => time !== undefined), wallMs = performance.now() - from
+      const driven = [...all, ...again.results].reduce((sum, { ticks }) => sum + ticks, 0), spent = drives.busy + again.busy
+      // The endings and the finishers are those of the plain lap.
+      const finishers = results.filter(({ time }) => time !== undefined), wallMs = performance.now() - began
       const line = {
         generation, seed: common, best: scores[champion], mean: mean(scores), median: [...scores].sort((a, b) => a - b)[scores.length >> 1],
         metres: Math.max(...results.map(({ progress }) => progress)), finishers: finishers.length,
-        bestTime: finishers.length ? Math.min(...finishers.map(({ time }) => time)) : null, endings,
-        champion: { score: proven, metres: again.results.map(({ progress }) => progress), times: times.map(time => time ?? null) }, crowned, record,
+        bestTime: finishers.length ? Math.min(...finishers.map(({ time }) => time)) : null, endings: countEndings(results),
+        ...robust ? { others: Object.fromEntries(trials.map(({ kind }, k) => [kind, genomes.filter((_, i) => all[i * each + 1 + k].time !== undefined).length])) } : {},
+        champion: robust ? {
+          score: proven, time: judged.lap.time, offRoad: judged.lap.offRoad, others: judged.score,
+          finished: Object.fromEntries(Object.entries(judged.kinds).map(([kind, { finished }]) => [kind, finished])),
+        } : { score: proven, metres: again.results.map(({ progress }) => progress), times: times.map(time => time ?? null) }, crowned, record,
         step: mean([...steps]), ticksPerSecond: Math.round(driven / spent * 1000), wallSeconds: wallMs / 1000,
       }
       ticks += driven
@@ -103,8 +116,8 @@ export async function train({ folder, population = 256, generations = 500, worke
       wall += wallMs
       appendFileSync(join(folder, 'progress.jsonl'), JSON.stringify(line) + '\n')
       drivers = nextGeneration(drivers, scores, run.seed, generation)
-      const { schema, seed: own, simulation: began } = run
-      replaceFile(join(folder, 'state.json'), JSON.stringify({ schema, seed: own, simulation: began, generation: generation + 1, record, layers, config }))
+      const { schema, seed: own, simulation: learned, episodes } = run
+      replaceFile(join(folder, 'state.json'), JSON.stringify({ schema, seed: own, simulation: learned, episodes, generation: generation + 1, record, layers, config }))
       // Last, because it says where a resumed run goes on.
       replaceFile(join(folder, 'population.bin'), packPopulation(generation + 1, drivers))
       report(line)

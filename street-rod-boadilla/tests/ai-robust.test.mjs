@@ -67,6 +67,17 @@ test('a rolling start goes on at its speed, with the revs of its gear', () => {
   }
 })
 
+test('the driver sees the last bend from far away, and a straight road past the end', () => {
+  for (const [branch, { length }] of route.branches.entries()) {
+    const last = route.headingAt(branch, length)
+    assert.ok(Math.abs(wrap(route.headingAt(branch, length - 30) - last)) > 1.3, 'a sharp bend just before the finish')
+    for (const beyond of [10, 80, 150]) {
+      assert.ok(Math.abs(wrap(route.headingAt(branch, length + beyond) - last)) < .1)
+      assert.ok(route.leftAt(branch, length + beyond) > 1 && route.rightAt(branch, length + beyond) > 1)
+    }
+  }
+})
+
 test('a scare holds the controls for its time and then gives them back', () => {
   const own = { ...idleFrame, throttle: true }, policy = (_, gear) => gear < 2 ? { ...own, shift: gear + 1 } : own
   const held = { ...idleFrame, brake: true, steer: 1 }, seen = []

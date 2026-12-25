@@ -17,7 +17,9 @@ npm run ai:watch -- --run night-1
 | `--workers` | one for each core | Threads. Their number does not change the result. |
 | `--seed` | 1 | Every random number of the run comes from it. |
 | `--policy` | `gear-target` | How the network asks for a gear, or `shift-events`. See [the gears](#the-gears). |
-| `--resume` | off | Go on with an existing run, with its population, seed, policy and settings. |
+| `--episodes` | `lap` | `robust` adds [other drives](#robust-episodes) to the plain lap. |
+| `--from` | none | A model file. The first drivers are four copies of it and mutations of it, instead of random ones. The run takes its policy and settings. |
+| `--resume` | off | Go on with an existing run, with its population, seed, policy, episodes and settings. |
 
 Ctrl+C stops after the current generation. A run that was interrupted at any moment and then resumed gives the same result as a whole one. `ai:watch` prints the last 20 generations, or as many as `--lines` says. An asterisk marks a new best driver.
 
@@ -83,12 +85,20 @@ Crashes cost what they cost in the game and nothing else. A finish within 150 s 
 
 All drivers of a generation drive with the same seed, and each generation has another one. The best four go on unchanged. The best fifth are the parents of the rest. Half of the children mix the weights of two parents, and all of them mutate. The size of the mutation belongs to the driver and mutates too. The best driver then drives with 16 other seeds, and it becomes the best of the run only if the mean of those beats the earlier ones.
 
+### Robust episodes
+
+With `--episodes robust` every driver of a generation drives the plain lap and three more drives, one of [each kind](#off-its-line). They are drawn anew for each generation and are the same for all its drivers. A driver is worth the score of its lap plus the mean score of the other three. Those are on the scale of a whole route, so a second on the lap counts as much as before.
+
+The best driver of the generation then drives the plain lap and all 96 drives of suite 1, and is worth the same sum. It becomes the best of the run only if that beats the earlier ones. Its scores are about twice those of a run on laps, so the two do not compare. Because suite 1 chooses the best of the run, judge that driver with another suite, such as `npm run ai:robust -- --model <file> --suite 2`.
+
+The mutations of a `--from` model start at sizes between 0.01 and 0.15, spread evenly by their ratio. The observation is still `obs-v1`, so any model of that version can be a start.
+
 ## What a run leaves
 
 | File | Content |
 | --- | --- |
-| `progress.jsonl` | A line for each generation: scores, furthest metre, finishers, best time, endings, the champion on the other seeds, ticks per second and core, seconds. |
-| `best.json` | The model: `schema`, `observation`, `layers`, `config`, `weights` and `training`. In `training` the score and the time are the means of the 16 other seeds, and the time is null if one of them did not finish. |
+| `progress.jsonl` | A line for each generation: scores, furthest metre, finishers, best time, endings, the champion on the other seeds, ticks per second and core, seconds. After robust episodes the finishers and the endings are those of the plain lap, `others` counts the finishers of the three other drives, and the champion has its lap time and its finishes of each kind in the suite. |
+| `best.json` | The model: `schema`, `observation`, `layers`, `config`, `weights` and `training`. In `training` the score and the time are the means of the 16 other seeds, and the time is null if one of them did not finish. After robust episodes it says so, and holds the score of the lap and the suite, the time of the lap and the seeds of all 97 drives. |
 | `best-lap.json` | The reference lap of the same driver on the seed of its generation. |
 | `population.bin`, `state.json` | What `--resume` needs. |
 
@@ -137,7 +147,7 @@ Of the 61 drives that failed, 23 came to the end of the route and passed beside 
 
 The route turns 83° to the right about 15 m before the finish. The finish counts up to 5.5 m to each side of its middle. The champion cuts the inside of that bend over the pavement at 110 km/h and crosses the line 4.6 m from the middle. With a slightly different approach it passes beyond the 5.5 m, misses the finish and stalls.
 
-It does not lack any sight of the road. It sees the bend from 150 m on, and past the end of the route `headingAt`, `leftAt` and `rightAt` go on with their last values, which is a straight road. The score makes the cut worth it: at the edge of the road and beyond, a metre costs 0.35 points, so the last 40 m cost 10.5 points, as much as 0.26 s. On the plain lap nothing ever punished the small margin.
+It does not lack any sight of the road. It sees the bend from 150 m on, and past the end of the route `headingAt`, `leftAt` and `rightAt` go on with their last values, which is a straight road. The score makes the cut worth it: at the edge of the road and beyond, a metre costs 0.35 points, so the last 40 m cost 10.5 points, as much as 0.26 s. On the plain lap nothing ever punished the small margin. [Robust episodes](#robust-episodes) do, because a missed finish costs thousands of points.
 
 ## Watch it in the game
 

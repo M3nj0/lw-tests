@@ -8,6 +8,7 @@ export type Training = {
   score: number
   time: number | null                     // seconds of the lap, or null for a car that did not finish
   seeds: number[]
+  episodes?: 'robust'                     // it also learned and was judged on drives that begin or go differently
   simulation: string                      // the git commit whose physics it learned
 }
 export type Model = { schema: 1; observation: typeof observationVersion; layers: number[]; config: DriverConfig; weights: Float32Array; training: Training }

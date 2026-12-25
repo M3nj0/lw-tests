@@ -1,6 +1,8 @@
-// npm run ai:train -- --run <name> [--population 256] [--generations 500] [--workers N] [--seed 1] [--policy gear-target|shift-events] [--resume]
+// npm run ai:train -- --run <name> [--population 256] [--generations 500] [--workers N] [--seed 1] [--policy gear-target|shift-events] [--episodes lap|robust] [--from model.json] [--resume]
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
+import { decodeModel } from '../../src/game/ai/model.ts'
 import { train } from './trainer.mjs'
 import { describe, folderOf, numberFrom, readOptions } from './runs.mjs'
 
@@ -13,8 +15,8 @@ function commit() {
 }
 
 try {
-  const options = readOptions(['run', 'population', 'generations', 'workers', 'seed', 'policy'], ['resume']), folder = folderOf(options.run)
-  if (options.resume && (options.population || options.seed || options.policy)) throw new Error('A resumed run keeps its population, its seed and its policy')
+  const options = readOptions(['run', 'population', 'generations', 'workers', 'seed', 'policy', 'episodes', 'from'], ['resume']), folder = folderOf(options.run)
+  if (options.resume && ['population', 'seed', 'policy', 'episodes', 'from'].some(name => options[name])) throw new Error('A resumed run keeps its population, its seed, its policy and its episodes')
   let stopping = false
   process.on('SIGINT', () => {
     if (stopping) process.exit(130)
@@ -22,7 +24,7 @@ try {
     console.log('Stopping after this generation. Press Ctrl+C again to stop now.')
   })
   const { ticks, busySeconds, wallSeconds, generation, record } = await train({
-    folder, resume: options.resume, policy: options.policy, simulation: commit(), stopped: () => stopping, report: line => console.log(describe(line)),
+    folder, resume: options.resume, policy: options.policy, episodes: options.episodes, from: options.from && decodeModel(readFileSync(options.from, 'utf8')), simulation: commit(), stopped: () => stopping, report: line => console.log(describe(line)),
     population: numberFrom(options.population, 'population', 256), generations: numberFrom(options.generations, 'generations', 500),
     workers: numberFrom(options.workers, 'workers', availableParallelism()), seed: numberFrom(options.seed, 'seed', 1),
   })

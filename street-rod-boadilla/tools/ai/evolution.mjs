@@ -7,6 +7,7 @@ export const evolution = {
   crossover: .5,                          // chance that a child has two parents
   weights: .5,                            // the first ones lie between minus and plus this
   step: { start: .15, least: .01, most: .5, change: .2 }, // size of a mutation, and how fast the size itself changes
+  near: { least: .01, most: .15 },        // sizes of the first mutations of a trained driver
 }
 
 export function createRandom(...parts) {
@@ -29,6 +30,13 @@ export function firstGeneration(count, size, seed) {
     genomes: Array.from({ length: count }, () => Float32Array.from({ length: size }, () => (2 * random.next() - 1) * evolution.weights)),
     steps: new Float64Array(count).fill(evolution.step.start),
   }
+}
+
+// A trained driver, a few times as it is and otherwise mutated by steps of very different size, because nobody knows how much it bears.
+export function generationFrom(weights, count, seed) {
+  const random = createRandom(seed, 0, 1), { least, most } = evolution.near
+  const steps = Float64Array.from({ length: count }, () => least * (most / least) ** random.next())
+  return { genomes: Array.from(steps, (step, i) => Float32Array.from(weights, weight => i < evolution.elite ? weight : weight + step * random.normal())), steps }
 }
 
 export function nextGeneration({ genomes, steps }, scores, seed, generation) {

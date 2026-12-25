@@ -5,13 +5,16 @@ import { join } from 'node:path'
 import test, { after } from 'node:test'
 import { driverConfig } from '../src/game/ai/config.ts'
 import { lapColumns, recordLap } from '../src/game/ai/lap.ts'
-import { decodeModel } from '../src/game/ai/model.ts'
+import { decodeModel, encodeModel } from '../src/game/ai/model.ts'
+import { runEpisode } from '../src/game/ai/episode.ts'
+import { createPolicy } from '../src/game/ai/policy.ts'
 import { createRoute, wrap } from '../src/game/ai/route.ts'
 import { createSession } from '../src/game/ai/session.ts'
-import { createRandom, driveSeed, evolution, firstGeneration, nextGeneration } from '../tools/ai/evolution.mjs'
+import { createRandom, driveSeed, evolution, firstGeneration, generationFrom, nextGeneration } from '../tools/ai/evolution.mjs'
 import { loadWorld } from '../tools/ai/node-world.mjs'
 import { folderOf } from '../tools/ai/runs.mjs'
 import { readProgress, train } from '../tools/ai/trainer.mjs'
+import { drawGeneration, drawSuite, kinds } from '../tools/ai/trials.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'srb-ai-')), file = (run, name) => readFileSync(join(root, run, name))
 after(() => rmSync(root, { recursive: true, force: true }))
@@ -82,6 +85,52 @@ test('a run names its gear unless told otherwise, and a resumed one keeps its po
   await train({ folder, resume: true, workers: 2, generations: 2 })
   assert.deepEqual(kind('votes'), ['shift-events', 7, 'shift-events'])
   await assert.rejects(train({ ...small, folder: join(root, 'other'), policy: 'other' }), /policy/)
+})
+
+const champion = decodeModel(readFileSync(new URL('../src/game/ai/models/track-1.json', import.meta.url), 'utf8'))
+
+test('a generation from a model holds it four times, and mutations of every size', () => {
+  const { weights } = champion, { genomes, steps } = generationFrom(weights, 40, 2)
+  assert.deepEqual(generationFrom(weights, 40, 2), { genomes, steps })
+  for (const [i, genome] of genomes.entries()) {
+    if (i < evolution.elite) assert.deepEqual(genome, weights)
+    else {
+      const spread = Math.sqrt(genome.reduce((sum, weight, k) => sum + (weight - weights[k]) ** 2, 0) / weights.length)
+      assert.ok(spread > .8 * steps[i] && spread < 1.2 * steps[i], `${spread} for a step of ${steps[i]}`)
+    }
+  }
+  assert.ok(Math.min(...steps) < .02 && Math.max(...steps) > .1 && Math.max(...steps) <= .15)
+})
+
+test('robust episodes add one drive of each kind, new for each generation', async () => {
+  const world = await loadWorld(), route = createRoute(world.track, world.terrain), drawn = drawGeneration(route, 4, 0)
+  assert.deepEqual(drawn.map(({ kind }) => kind), kinds)
+  assert.deepEqual(drawGeneration(route, 4, 0), drawn)
+  assert.notDeepEqual(drawGeneration(route, 4, 1), drawn)
+
+  const robust = { ...small, population: 8, episodes: 'robust', from: champion }
+  await train({ ...robust, folder: join(root, 'robust'), generations: 2 })
+  await train({ ...robust, folder: join(root, 'robust-parts'), generations: 1 })
+  await train({ folder: join(root, 'robust-parts'), resume: true, workers: 3, generations: 2, simulation: 'test' })
+  assert.deepEqual(lines('robust-parts'), lines('robust'))
+  for (const name of ['population.bin', 'state.json', 'best.json', 'best-lap.json']) assert.ok(file('robust-parts', name).equals(file('robust', name)), name)
+
+  // The first drivers are the model itself, so it scores what it is worth: its lap, and the mean of the others.
+  const drive = (seed, trial) => runEpisode(world, route, createPolicy(champion.weights, champion.config, champion.layers), seed, champion.config, undefined, trial).score
+  const worth = drives => drive(1) + drives.reduce((sum, { seed, trial }) => sum + drive(seed, trial), 0) / drives.length
+  const [first] = lines('robust'), model = decodeModel(file('robust', 'best.json').toString())
+  assert.ok(first.best >= worth(drawn) - 1e-6, `${first.best} for ${worth(drawn)}`)
+  assert.deepEqual(Object.keys(first.others), kinds)
+  assert.deepEqual(Object.keys(first.champion.finished), kinds)
+  assert.equal(model.training.episodes, 'robust')
+  assert.equal(model.training.seeds.length, 97)
+  if (first.best === worth(drawn)) assert.ok(Math.abs(first.champion.score - worth(drawSuite(route))) < 1e-6)
+  assert.deepEqual(decodeModel(encodeModel(model)), model)
+})
+
+test('a run refuses episodes that it does not know and a model with another policy', async () => {
+  await assert.rejects(train({ ...small, folder: join(root, 'other'), episodes: 'other' }), /episodes/)
+  await assert.rejects(train({ ...small, folder: join(root, 'other'), from: champion, policy: 'shift-events' }), /policy/)
 })
 
 test('a run cannot leave its folder', () => {

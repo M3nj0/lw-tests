@@ -43,6 +43,9 @@ export function drawSuite(route, number = 1) {
   })
 }
 
+// What every driver of a generation has to cope with besides the plain lap: one drive of each kind, new ones for each generation.
+export const drawGeneration = (route, seed, generation) => kinds.map((kind, k) => drawTrial(createRandom(seed, generation, 2000 + k), route, kind))
+
 // How far beyond the edge of the road the car is over the last metres. Undefined for a car that never got there.
 export function watchFinish(route) {
   let sum = 0, weight = 0, most = 0
