@@ -8,4 +8,6 @@ Track 1 has no checkpoints. A car made by hand could turn off after the roundabo
 
 The [world](../../tests/ai-world.test.mjs), [driver](../../tests/ai-driver.test.mjs), [score](../../tests/ai-score.test.mjs) and [trainer](../../tests/ai-trainer.test.mjs) suites cover it. The obstacles and the ground were compared with those of the running client in headless Chromium. All 6,275 obstacles matched, and the ground differed on the bridge only, by up to 5.6 cm. Three runs of 128 drivers and 40 generations went from less than 320 m to the finish, the best in 90.9 s.
 
-The real training, more validation seeds for the champion, one surface for the bridge in both worlds, the playback of a lap in the game and the comparison with the player remained open. So did the maintainer's review.
+Once the collision work was finished, its changes to the client were compared with the headless world. They had added no obstacle at load time, so the world and its 6,275 obstacles stayed the same. The champion now drives 16 other seeds instead of three, and the trainer suite also accepts the folder separators of Windows.
+
+The result of the real training, one surface for the bridge in both worlds, the playback of a lap in the game and the comparison with the player remained open. So did the maintainer's review.

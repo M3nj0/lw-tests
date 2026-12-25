@@ -68,14 +68,14 @@ Crashes cost what they cost in the game and nothing else. A finish within 150 s 
 
 ## A generation
 
-All drivers of a generation drive with the same seed, and each generation has another one. The best four go on unchanged. The best fifth are the parents of the rest. Half of the children mix the weights of two parents, and all of them mutate. The size of the mutation belongs to the driver and mutates too. The best driver then drives with three other seeds, and it becomes the best of the run only if the mean of those beats the earlier ones.
+All drivers of a generation drive with the same seed, and each generation has another one. The best four go on unchanged. The best fifth are the parents of the rest. Half of the children mix the weights of two parents, and all of them mutate. The size of the mutation belongs to the driver and mutates too. The best driver then drives with 16 other seeds, and it becomes the best of the run only if the mean of those beats the earlier ones.
 
 ## What a run leaves
 
 | File | Content |
 | --- | --- |
 | `progress.jsonl` | A line for each generation: scores, furthest metre, finishers, best time, endings, the champion on the other seeds, ticks per second and core, seconds. |
-| `best.json` | The model: `schema`, `observation`, `layers`, `config`, `weights` and `training`. In `training` the score and the time are the means of the three other seeds, and the time is null if one of them did not finish. |
+| `best.json` | The model: `schema`, `observation`, `layers`, `config`, `weights` and `training`. In `training` the score and the time are the means of the 16 other seeds, and the time is null if one of them did not finish. |
 | `best-lap.json` | The reference lap of the same driver on the seed of its generation. |
 | `population.bin`, `state.json` | What `--resume` needs. |
 
@@ -87,7 +87,7 @@ The [world suite](../../tests/ai-world.test.mjs) pins the number of obstacles of
 
 On the bridge the client measures the drawn asphalt, while the headless world adds a constant 7.5 cm. Over a grid of the deck and its approaches the two differ by 4 mm at the median, 3.3 cm at the 95th percentile and 5.6 cm at most. A recorded lap can therefore part from the browser from the bridge on, until both use [the same surface](drive-replays.md#make-the-same-ground-available).
 
-`world.ts` repeats the calls of `loadMap` and of the client, because neither can run without a page. When one of them gets a new kind of obstacle, add it there too.
+`world.ts` repeats the calls of `loadMap` and of the client, because neither can run without a page. When one of them gets a new kind of obstacle, add it there too. The finished collision work changed what crashes do, but not the obstacles that the client adds when the game loads, so `world.ts` and its counts stayed as they were. That was checked in the source and by the counts, without comparing with a browser again.
 
 ## The first runs
 
@@ -99,4 +99,4 @@ Three short runs of 128 drivers and 40 generations proved the trainer on 2026-12
 | 2 | 316, 415, 1087, 2301 | generation 21 | 90.9 s | finishes 20 |
 | 3 | 62, 403, 882, 2301 | generation 22 | 106.8 s | finishes 16 |
 
-These drivers are no final result. They hold fifth gear for nine tenths of the way, never pull the handbrake and strike a wall or a young tree on every lap. Three validation seeds are few: the best driver of the first run finished on all three and on less than half of 24 others.
+These drivers are no final result. They hold fifth gear for nine tenths of the way, never pull the handbrake and strike a wall or a young tree on every lap. These runs tested each champion on three other seeds only. That was too few: the best driver of the first run finished on all three and on less than half of 24 others. The trainer now uses 16.

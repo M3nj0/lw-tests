@@ -10,7 +10,7 @@ import { driveSeed, firstGeneration, nextGeneration } from './evolution.mjs'
 import { loadWorld } from './node-world.mjs'
 import { createPool } from './pool.mjs'
 
-export const validations = 3
+export const validations = 16
 const mean = list => list.reduce((sum, value) => sum + value, 0) / list.length
 
 // A file is either the old one or the new one, whenever the run is interrupted.

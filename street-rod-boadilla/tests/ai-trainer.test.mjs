@@ -62,7 +62,7 @@ test('three generations learn without losing the best, and an interrupted run en
 
   const [line] = lines('whole')
   assert.equal(Object.values(line.endings).reduce((a, b) => a + b), 16)
-  assert.equal(line.champion.metres.length, 3)
+  assert.equal(line.champion.metres.length, 16)
   const model = decodeModel(file('whole', 'best.json').toString())
   assert.equal(model.training.simulation, 'test')
   assert.ok(Math.abs(model.training.score - Math.max(...lines('whole').map(({ champion }) => champion.score))) < 1e-9)
@@ -71,7 +71,7 @@ test('three generations learn without losing the best, and an interrupted run en
 })
 
 test('a run cannot leave its folder', () => {
-  assert.match(folderOf('night-1'), /\.tmp\/ai\/runs\/night-1\/$/)
+  assert.match(folderOf('night-1'), /\.tmp([\\/])ai\1runs\1night-1\1$/)
   for (const name of [undefined, '', '..', '../x', 'a/b']) assert.throws(() => folderOf(name), /Name the run/)
 })
 
