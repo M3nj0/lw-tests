@@ -12,6 +12,6 @@ Once the collision work was finished, its changes to the client were compared wi
 
 The first real training had 256 drivers and 600 generations. Its champion finished on 16 of 16 seeds in 72.2 s, but it shifted up to fifth in the first 5 m and stayed there. The maintainer wanted a driver that uses the gears. The three votes for shifting down, holding and shifting up made the network time every single shift, so a second policy, `gear-target`, let one output name the wanted gear instead. It became the default for new runs. The first policy stayed available as `shift-events`, and its model files still load. The score did not change. The driver and trainer suites cover the choice of gear, its margin, the single steps, both kinds of model file and the resume of an older run.
 
-The run `real-3` used `gear-target`. Its champion finished on 16 of 16 seeds in 59.7 s on average. Its model and its reference lap went into [src/game/ai/models](../../docs/architecture/ai-driver.md#the-champion), because the runs themselves are not tracked.
+The run `real-3` used `gear-target`. Its champion finished on 16 of 16 seeds in 59.7 s on average. Its model and its reference lap went into [src/game/ai/models](../../docs/architecture/ai-driver.md#the-champions), because the runs themselves are not tracked.
 
 One surface for the bridge in both worlds, the playback of a lap in the game and the comparison with the player remained open. So did the maintainer's review.

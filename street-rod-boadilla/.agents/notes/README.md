@@ -148,3 +148,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Let the AI driver take the wheel from the lab](2026-12-25-ai-driver-in-the-lab.md)
 - [Test the AI driver off its line](2026-12-25-ai-driver-off-its-line.md)
 - [Train the AI driver for the unexpected](2026-12-25-ai-driver-robust-episodes.md)
+- [Add the AI driver that recovers](2026-12-25-ai-driver-that-recovers.md)

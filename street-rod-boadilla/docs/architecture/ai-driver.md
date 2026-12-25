@@ -104,11 +104,13 @@ The mutations of a `--from` model start at sizes between 0.01 and 0.15, spread e
 
 The reference lap has two parts. `recording` holds the frames as spans in the [portable format](drive-replays.md#portable-recording). It is a subset of that proposal: `initial` holds the seed, `identity` the commit and the runtime, and `checks` the plain place, heading, speed, revs and gear every 600 ticks and at the end. Digests and the complete initial state are still missing. The other part is for comparing a player later. `metres` has a row for each metre with the seconds of the drive, speed in m/s, gear, revs, metres off the centreline, throttle, brake and handbrake. `shifts` lists every change of gear with its metre, the gears, and the revs and the speed just before it.
 
-## The champion
+## The champions
 
 `src/game/ai/models/` keeps the drivers that are worth keeping. [track-1.json](../../src/game/ai/models/track-1.json) is the `best.json` of the run `real-3`, which used `gear-target`. It comes from generation 557 and finished on all 16 seeds, in 59.7 s on average. The seed only decides what crashes and engine failures do, and this driver touches nothing, so those 16 drives are the same drive. They say nothing about how it copes with a different start or a push. [track-1-lap.json](../../src/game/ai/models/track-1-lap.json) is the `best-lap.json` of the same run.
 
-To replace it, copy `best.json` and `best-lap.json` of a better run over these two files, and name the run and its numbers here. Only development code may load them, through a dynamic import behind `import.meta.env.DEV`, so that the production build leaves them out.
+[track-1-robust.json](../../src/game/ai/models/track-1-robust.json) is the `best.json` of the run `robust-1`: 256 drivers and 400 generations of [robust episodes](#robust-episodes), started from `track-1.json`. It comes from generation 399. Its plain lap takes 59.82 s, 0.14 s more, and it finishes far more often when something [goes differently](#off-its-line). It has no tracked reference lap.
+
+To replace a model, copy the `best.json` of a better run over it, and for `track-1.json` its `best-lap.json` too. Then name the run and its numbers here. Only development code may load them, through a dynamic import behind `import.meta.env.DEV`, so that the production build leaves them out.
 
 ## Off its line
 
@@ -117,7 +119,7 @@ npm run ai:robust
 npm run ai:robust -- --model .tmp/ai/runs/night-1/best.json
 ```
 
-The command drives a model through the plain lap and 96 other drives, 32 of each kind. Without `--model` it takes the tracked champion. The same `--suite` number, 1 by default, always gives the same drives. Another number gives other ones.
+The command drives a model through the plain lap and 96 other drives, 32 of each kind. Without `--model` it takes `track-1.json`. The same `--suite` number, 1 by default, always gives the same drives. Another number gives other ones.
 
 | Kind | What is different |
 | --- | --- |
@@ -131,7 +133,18 @@ A car is put down like the lab does it: `createDrive`, and then `createSuspensio
 
 The score of a drive from the way counts from its start. Its metres and its seconds are divided by the share of the route that was left, and then go through [the same formula](#the-score). So every drive is on the scale of a whole route.
 
-The tracked champion, on 2026-12-25 with suite 1:
+Both tracked models, on 2026-12-25 with suite 2, which chose neither of them:
+
+| Kind | `track-1.json` finished | `track-1-robust.json` finished | Endings of the rest of `track-1-robust.json` |
+| --- | --- | --- | --- |
+| `standing` | 15 of 32 | 31 of 32 | 1 stalled |
+| `rolling` | 14 of 32 | 27 of 32 | 2 stalled, 2 offRoad, 1 engine |
+| `scare` | 4 of 32 | 7 of 32 | 12 stalled, 10 offRoad, 3 wreck |
+| Together | 33 of 96 | 65 of 96 | |
+
+The robust one copes with other starts, but still loses most laps in which the controls are taken away three times. With suite 1, which chose it, it finishes 17 of those 32. That number flatters it.
+
+The model `track-1.json`, on 2026-12-25 with suite 1:
 
 | Kind | Finished | Median time | Endings of the rest | Mean metres off the road in the last 60 m |
 | --- | --- | --- | --- | --- |
@@ -145,9 +158,11 @@ Of the 61 drives that failed, 23 came to the end of the route and passed beside 
 
 ### The end of the lap
 
-The route turns 83° to the right about 15 m before the finish. The finish counts up to 5.5 m to each side of its middle. The champion cuts the inside of that bend over the pavement at 110 km/h and crosses the line 4.6 m from the middle. With a slightly different approach it passes beyond the 5.5 m, misses the finish and stalls.
+The route turns 83° to the right about 15 m before the finish. The finish counts up to 5.5 m to each side of its middle. The model `track-1.json` cuts the inside of that bend over the pavement at 110 km/h and crosses the line 4.6 m from the middle. With a slightly different approach it passes beyond the 5.5 m, misses the finish and stalls.
 
 It does not lack any sight of the road. It sees the bend from 150 m on, and past the end of the route `headingAt`, `leftAt` and `rightAt` go on with their last values, which is a straight road. The score makes the cut worth it: at the edge of the road and beyond, a metre costs 0.35 points, so the last 40 m cost 10.5 points, as much as 0.26 s. On the plain lap nothing ever punished the small margin. [Robust episodes](#robust-episodes) do, because a missed finish costs thousands of points.
+
+They moved the place where the car crosses the line, not the cut itself. The robust model crosses 2.0 m from the middle, which leaves it 3.5 m to spare instead of 0.9 m. It still runs up to 4.44 m off the road in the last 60 m.
 
 ## Watch it in the game
 
@@ -155,13 +170,17 @@ It does not lack any sight of the road. It sees the bend from 150 m on, and past
 2. Press **F2**, open the **AI driver** section and tick **Let the AI drive**. This works in the menu and during a drive.
 3. Start a drive as usual.
 
-The section also shows the time of its last finish. While the box is ticked, the keyboard and the shifter do nothing to the car. Without the tick the player has the controls again from the next tick on. A new drive starts with a fresh policy, and a car that the lab has moved finds its place on the route again.
+**Driver** picks the model: *robust, recovers*, which is the default, or *fast, one line*. The other one takes over from the next tick, also during a drive.
+
+The section also shows the time of the last finish of the picked driver. While the box is ticked, the keyboard and the shifter do nothing to the car. Without the tick the player has the controls again from the next tick on. A new drive starts with a fresh policy, and a car that the lab has moved finds its place on the route again.
 
 [ai-driver.ts](../../src/game/dev/ai-driver.ts) stands between the clock and the `tick` of the client. It replaces the input and the shift of the player with those of the model, through the code that the trainer uses, and changes nothing else. The client passes it every tick only in development. The [adapter suite](../../tests/game-ai-driver.test.mjs) checks that it gives the same frames as `runEpisode` for a whole lap.
 
 The lever of the shift indicator belongs to the player and does not follow the gears of the AI driver. It goes to the gear of the car when the box changes.
 
-On 2026-12-25 the champion finished four of four whole laps in Chrome, each in 58.515 s and without a contact. The game starts its clock with the signal at 3 s, about 1.5 s after this driver has crossed the start. With that clock the headless lap takes 58.181 s. The remaining 0.33 s fit the [bridge](#differences-from-the-browser), where the two grounds differ, but that was not isolated.
+On 2026-12-25 the fast driver finished four of four whole laps in Chrome, each in 58.515 s and without a contact. The game starts its clock with the signal at 3 s, about 1.5 s after this driver has crossed the start. With that clock the headless lap takes 58.181 s. The remaining 0.33 s fit the [bridge](#differences-from-the-browser), where the two grounds differ, but that was not isolated.
+
+Later that day each driver drove one lap in the browser pane of the desktop app. The pane was hidden, so a timer called the frames instead of the screen. The robust one took 58.060 s and the fast one 58.515 s again. Neither damaged the car. Both cut the last bend over the pavement and crossed the finish with wheels off the road, and afterwards the readout of the lab showed a scrape of a young tree at 0 km/h. On the fast lap it appeared only after the finish. On the robust one its moment was not recorded. The headless laps end at the finish and have no contact.
 
 ## Differences from the browser
 

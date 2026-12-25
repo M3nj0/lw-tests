@@ -8,21 +8,23 @@ import { createRoute } from '../src/game/ai/route.ts'
 import { createSession, idleFrame } from '../src/game/ai/session.ts'
 import { createAiDriver } from '../src/game/dev/ai-driver.ts'
 import { loadWorld } from '../tools/ai/node-world.mjs'
+import { drawSuite } from '../tools/ai/trials.mjs'
 
-const world = await loadWorld(), file = await readFile(new URL('../src/game/ai/models/track-1.json', import.meta.url), 'utf8')
-const { weights, config, layers } = decodeModel(file), seed = 11, count = 2000
+const read = name => readFile(new URL(`../src/game/ai/models/${name}.json`, import.meta.url), 'utf8')
+const world = await loadWorld(), files = { robust: await read('track-1-robust'), fast: await read('track-1') }
+const { weights, config, layers } = decodeModel(files.robust), seed = 11, count = 2000
 const player = { ...idleFrame, steer: -1, brake: true }
 
 // The frames of the trainer itself.
-const trained = []
-let trainedTime
-{
-  const { time } = runEpisode(world, createRoute(world.track, world.terrain), createPolicy(weights, config, layers), seed, config, (_, frame) => trained.push(frame))
-  trainedTime = time
+function train(file) {
+  const { weights, config, layers } = decodeModel(file), frames = []
+  const { time } = runEpisode(world, createRoute(world.track, world.terrain), createPolicy(weights, config, layers), seed, config, (_, frame) => frames.push(frame))
+  return { frames, time }
 }
+const { frames: trained, time: trainedTime } = train(files.robust)
 
 const adapter = () => {
-  const ai = createAiDriver(world.track, world.terrain, file)
+  const ai = createAiDriver(world.track, world.terrain, files)
   ai.enable(true)
   return ai
 }
@@ -38,7 +40,7 @@ function drives(ai, session, ticks) {
 }
 
 test('while it is off, the tick takes what the player does', () => {
-  const ai = createAiDriver(world.track, world.terrain, file), { drive } = createSession(world, seed)
+  const ai = createAiDriver(world.track, world.terrain, files), { drive } = createSession(world, seed)
   assert.equal(ai.frame(drive, player, 3)[0], player)
   assert.deepEqual(ai.frame(drive, player, 3), [player, 3])
   ai.enable(true)
@@ -61,6 +63,29 @@ test('a new drive starts without anything of the one before', () => {
   drives(ai, createSession(world, 3), 1501)
   assert.deepEqual(drives(ai, createSession(world, seed), count), trained.slice(0, count))
   assert.equal(ai.finish, undefined, 'a drive that was left has no time')
+})
+
+test('the lab picks which model drives, and a finish belongs to the one that drove', () => {
+  const ai = adapter(), fast = train(files.fast), session = createSession(world, seed)
+  assert.notDeepEqual(fast.frames.slice(0, count), trained.slice(0, count))
+  ai.pick('fast')
+  assert.deepEqual(drives(ai, session, Infinity), fast.frames)
+  assert.equal(ai.finish, fast.time)
+  ai.pick('robust')
+  ai.frame(session.drive, player)
+  assert.equal(ai.finish, undefined, 'the drive that is over was not its own')
+  assert.deepEqual(drives(ai, createSession(world, seed), Infinity), trained)
+  assert.equal(ai.finish, trainedTime)
+})
+
+test('both models finish their lap in time, and only the robust one recovers from most starts', () => {
+  const route = createRoute(world.track, world.terrain), finished = file => {
+    const { weights, config, layers } = decodeModel(file)
+    return drawSuite(route, 2).filter(({ kind }) => kind === 'standing').filter(({ seed, trial }) => runEpisode(world, route, createPolicy(weights, config, layers), seed, config, undefined, trial).time !== undefined).length
+  }
+  for (const file of Object.values(files)) assert.ok(train(file).time < 63)
+  assert.ok(finished(files.robust) >= 28)
+  assert.ok(finished(files.fast) <= 20)
 })
 
 test('a finish of the player is not one of the AI driver', () => {

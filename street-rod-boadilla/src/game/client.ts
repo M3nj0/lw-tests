@@ -1235,6 +1235,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           // The lever of the player goes on from the gear that the car is in.
           selectedGear = drive.gear
         },
+        aiModel: ai.pick,
         aiFinish: () => ai.finish === undefined ? undefined : formatTime(ai.finish),
         stats: () => ({ particles: particles.stats().live, debris: debris.stats().live, calls: view.info.render.calls }),
       })
