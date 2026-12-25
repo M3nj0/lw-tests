@@ -59,6 +59,7 @@ export function createSuspension(point: TrackPoint, heading: number, ground: Ele
     frontDrop: 0,
     // The wheels that have started to climb a kerb, how fast the last one met it in m/s, and the push of the edges on the car in N and Nm.
     kerbCount: 0, kerbSpeed: 0, kerbX: 0, kerbZ: 0, kerbTurn: 0,
+    collisionGrace: 0, // seconds of impact protection remaining after a track recovery
     // What an impact still has to give to the body, in rad/s and m/s, and how loose it has left the dampers, 0 to 1.
     shovePitch: 0, shoveRoll: 0, shoveUp: 0, sway: 0,
   }
@@ -156,7 +157,8 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
       const x = point[0] + ahead * dx - right * dz, z = point[1] + ahead * dz + right * dx
       // A wheel that was put somewhere else has not rolled there.
       const rolled = Math.abs(x - wheel.x) + Math.abs(z - wheel.z) < 2, fromX = rolled ? wheel.x : x, fromZ = rolled ? wheel.z : z
-      car.terrain.liftAt(fromX, fromZ, x, z, lift)
+      if (car.collisionGrace > 0) wheel.kerb = lift.height = 0
+      else car.terrain.liftAt(fromX, fromZ, x, z, lift)
       climbing = lift.height > wheel.kerb
       if (climbing && !wheel.kerb) {
         const pace = Math.abs((x - fromX) * lift.x + (z - fromZ) * lift.z) / dt

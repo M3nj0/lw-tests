@@ -586,7 +586,7 @@ function shed(car: Body, { id, ax, az, base, top }: Obstacle, { seed, faceX, fac
 const lid = { bonnet: .95, roof: 1.45, off: 1.9 }
 
 // Let the piece go so that it comes down where the car is now, and strike the car with it.
-function comeDown(car: Body, body: Loose, dt: number) {
+function comeDown(car: Body, body: Loose, dt: number, canStrike: boolean) {
   const cos = Math.cos(car.heading), sin = Math.sin(car.heading)
   if (body.age <= dt) {
     const fall = Math.sqrt(2 * Math.max(.1, body.y - body.radius - (car.bodyY + 1.2)) / gravity)
@@ -595,6 +595,7 @@ function comeDown(car: Body, body: Loose, dt: number) {
     body.vx = wx * slower
     body.vz = wz * slower
   }
+  if (!canStrike) return
   if (car.flight.flying) {
     // It meets a car whose tail is still up.
     const { x, y, z } = toCar(car, body.x, body.y, body.z, spot)
@@ -854,7 +855,8 @@ function ride(car: Body, body: Loose, { ahead, right }: { ahead: number; right: 
 }
 
 // Move everything that is loose through one tick. At rest it costs nothing.
-export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 'vz' | 'obstacles' | 'gone'>, dt: number) {
+export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 'vz' | 'obstacles' | 'gone'> & { collisionGrace?: number }, dt: number) {
+  const canStrike = (car.collisionGrace ?? 0) <= 0
   for (const body of car.loose) {
     if (body.ghost > 0) body.ghost -= dt
     body.px = body.x
@@ -869,10 +871,10 @@ export function stepLoose(car: Pick<Body, 'loose' | 'ground' | 'point' | 'vx' | 
     if (body.age < 0) continue
     if (isRod(body)) {
       stepRod(car as Body, body, dt, () => block(car, body))
-      if (!body.rolling && !body.rod.ride) comeAcross(car as Body, body)
+      if (canStrike && !body.rolling && !body.rod.ride) comeAcross(car as Body, body)
       continue
     }
-    if (body.drop) comeDown(car as Body, body, dt)
+    if (body.drop) comeDown(car as Body, body, dt, canStrike)
     const rest = body.flight - body.age
     if (rest > .3) {
       const cos = Math.cos(body.aimHeading), sin = Math.sin(body.aimHeading)

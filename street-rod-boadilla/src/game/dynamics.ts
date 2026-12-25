@@ -2,7 +2,7 @@ import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
 import { collide, createCrashState, fly, gyration, setVelocity, stepLoose, type Obstacles } from './collision.ts'
-import { createFlight, landed, stumble, takeOff } from './chassis.ts'
+import { createFlight, landed, stepFlight, stumble, takeOff } from './chassis.ts'
 import { coughing, createHarm, suffer } from './damage.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
@@ -272,7 +272,8 @@ function soar(car: Motion, input: DriveInput, dt: number) {
   const turned = car.wreck.rest && !input.throttle ? 0 : idle(car, input, car.forwardSpeed) * dt / radius
   for (const wheel of car.wheels) if (!(input.handbrake && wheel.ahead < 0)) wheel.spin -= turned
   car.skid = 0
-  fly(car, dt)
+  if (car.collisionGrace > 0) stepFlight(car, dt)
+  else fly(car, dt)
   if (car.loose.length) stepLoose(car, dt)
   return Math.hypot(car.point[0] - fromX, car.point[1] - fromZ)
 }
@@ -304,6 +305,10 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
   const travel = move(car, car.pilot.aboard ? input : nobody, dt)
   suffer(car, dt)
   stepWreck(car, dt)
+  if (car.collisionGrace > 0) {
+    const remaining = car.collisionGrace - dt
+    car.collisionGrace = remaining > 1e-9 ? remaining : 0
+  }
   return travel
 }
 
@@ -473,7 +478,7 @@ function move(car: Motion, input: DriveInput, dt: number) {
   const z = (Math.sin(direction) * sign * speed + car.vz) * dt / 2
   const [fromX, fromZ] = car.point, gained = car.speed - speed
   car.point = [fromX + x, fromZ + z]
-  collide(car, fromX, fromZ, heading, dt)
+  if (car.collisionGrace <= 0) collide(car, fromX, fromZ, heading, dt)
   if (car.loose.length) stepLoose(car, dt)
   const travel = Math.hypot(car.point[0] - fromX, car.point[1] - fromZ)
   // A blow has thrown it off its wheels.
