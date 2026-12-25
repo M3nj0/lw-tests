@@ -20,6 +20,8 @@ The [rally car suite](rally-car.test.mjs) checks signed travel, front steering, 
 
 The [race HUD suite](game-race-hud.test.mjs) checks the preview, rotating map, animated notices and result data. The [race control suite](game-race-control.test.mjs) covers early starts, sector deadlines, interpolated splits and crash results.
 
+The [shift grade suite](game-shift-grade.test.mjs) checks clutch sampling, accepted shifts, all seven ratings and the fastest shift points in a full-throttle sweep of each gear.
+
 The [pedal hints suite](game-pedal-hints.test.mjs) checks the first key and the end of pullout in both orders. The [return drive suite](game-home-drive.test.mjs) checks the route, tyres, clearances, gear changes and final pose.
 
 The [track limits suite](game-track-limits.test.mjs) checks the two sides of a bend, exact time and distance thresholds, recovery state, turn warnings and free passage around the roundabout.

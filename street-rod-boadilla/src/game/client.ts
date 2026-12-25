@@ -59,6 +59,7 @@ import { createFireTrail, createOilTrail } from './ground-ribbon.ts'
 import { createParticles } from './particles.ts'
 import { raceMusic } from './race-music.ts'
 import { shiftIndicator } from './shift-indicator.ts'
+import { createShiftJudge } from './shift-grade.ts'
 import { createSkidMarks } from './skid-marks.ts'
 import { drivingSound } from './sound.ts'
 import type { Piece, Skin } from './wall-effects.ts'
@@ -409,6 +410,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let lastPose = capturePose(drive)
     let selectedGear = drive.gear
     let clutchHeld = false
+    const shiftJudge = createShiftJudge()
+    let manual = true
     let previous: number | undefined
     const simulation = drivingClock()
     // Slow motion and other angles on a crash that ends the race. The game takes fewer ticks for each real second.
@@ -525,6 +528,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       gear: () => selectedGear,
       clutch: held => {
         clutchHeld = held
+        if (held) raceHud.clearShift()
         queueInput(controls.read())
       },
       shift: next => {
@@ -591,6 +595,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function stopDriving() {
       clearTimeout(timer)
       shifter.clear()
+      shiftJudge.reset()
       sound.pause()
     }
 
@@ -611,16 +616,18 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function tick(input: DriveInput, gear?: Gear) {
       if (race.result) return
       lastPose = capturePose(drive)
-      if (gear !== undefined) {
-        requestShift(drive, gear)
-        if (gear === selectedGear) selectedGear = drive.gear
-      }
+      if (manual && !stagedScene) {
+        const grade = shiftJudge.tick(drive, !!input.clutch, gear)
+        if (grade && !clutchHeld) raceHud.shift(grade)
+      } else if (gear !== undefined) requestShift(drive, gear)
+      if (gear === selectedGear) selectedGear = drive.gear
       const before = drive.activeTime
       if (stagedScene) {
         stepMotion(drive, input, tickSeconds)
         drive.activeTime += tickSeconds
       } else race.observe(stepDrive(course, drive, input, tickSeconds))
       if (!stagedScene && !race.result && limits.step(drive, tickSeconds)) {
+        shiftJudge.reset()
         selectedGear = drive.gear
         lastPose = capturePose(drive)
         chase.start(drive.heading)
@@ -1323,6 +1330,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         openOptions: () => showOptions('sound', true),
         aiDrive(on) {
           ai.enable(on)
+          manual = !on
+          shiftJudge.reset()
           // The lever of the player goes on from the gear that the car is in.
           selectedGear = drive.gear
         },

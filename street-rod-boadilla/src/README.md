@@ -6,6 +6,8 @@ The [game entry](../game/index.html) loads the [game bootstrap](game/main.ts), w
 
 The [track preview and race HUD](game/race-hud.ts) draw the course and timing displays with [responsive styles](game/race-hud.css). The [race controller](game/race-control.ts) times sectors from the jacket signal and the [gate crossings](game/course.ts).
 
+The [shift judge](game/shift-grade.ts) records the first clutch tick and grades accepted manual shifts. The popup shares the gate position in [client styles](game/client.css). See the [acceleration measurements](../.agents/investigations/shift-01.md).
+
 The [pedal hints](game/pedal-hints.ts) pair the controls with [animated pedals](game/pedal-hints.css). After the finish the [return drive](game/home-drive.ts) follows the road back to the original bay.
 
 The [track limits](game/track-limits.ts) measure excursions from each road edge and prepare turn warnings from the route geometry.

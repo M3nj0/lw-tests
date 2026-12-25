@@ -300,7 +300,8 @@
   background: radial-gradient(circle at 35% 20%, #829097, #202c33 35%, #070c10);
 }
 
-.srb-game-shifter {
+.srb-game-shifter,
+.srb-race-shift-feedback {
   --shifter-width: min(46vw, 90vh);
   --shifter-height: min(44vh, 30vw);
   --shifter-bottom: max(1.8rem, env(safe-area-inset-bottom) + 1.25rem);
@@ -410,14 +411,16 @@
 }
 
 @media (max-width: 759px) {
-  .srb-game-shifter {
+  .srb-game-shifter,
+  .srb-race-shift-feedback {
     --shifter-width: min(56vw, 74vh);
     --shifter-height: min(38vh, 36vw);
   }
 }
 
 @media (max-width: 540px) {
-  .srb-game-shifter {
+  .srb-game-shifter,
+  .srb-race-shift-feedback {
     --shifter-width: 65vw;
     --shifter-height: min(40vh, 42vw);
     --shifter-bottom: calc(var(--cluster-size) + max(2.2rem, env(safe-area-inset-bottom) + 1rem));

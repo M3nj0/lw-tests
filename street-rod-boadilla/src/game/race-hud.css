@@ -269,6 +269,105 @@
   filter: drop-shadow(0 2px 0 #000c);
 }
 
+.srb-race-shift-feedback {
+  display: grid;
+  place-content: center;
+  font-size: clamp(.95rem, min(2.85vw, 4.8vh), 2.25rem);
+}
+
+.srb-race-shift-stamp {
+  --shift-accent: #dce8f3;
+  --shift-glow: 24%;
+  --shift-overshoot: 1.14;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  padding: .3em .6em .38em;
+  color: var(--shift-accent);
+  font: italic 950 1em/1 var(--race-type);
+  letter-spacing: -.025em;
+  white-space: nowrap;
+  text-shadow: .04em .065em #031420, 0 0 .45em color-mix(in srgb, currentColor var(--shift-glow), transparent);
+  animation: srb-shift-pop ease both;
+}
+
+.srb-race-shift-stamp[data-grade='horrible'] { --shift-accent: #ff8291; }
+.srb-race-shift-stamp[data-grade='poor'] { --shift-accent: #ffb585; }
+.srb-race-shift-stamp[data-grade='good'] { --shift-accent: #90e7ff; }
+.srb-race-shift-stamp[data-grade='great'] { --shift-accent: #83fbe5; --shift-glow: 38%; }
+.srb-race-shift-stamp[data-grade='excellent'] { --shift-accent: #d6bdff; --shift-glow: 50%; }
+.srb-race-shift-stamp[data-grade='perfect'] { --shift-accent: #fff092; --shift-glow: 72%; --shift-overshoot: 1.22; }
+
+.srb-race-shift-stamp::before {
+  content: '';
+  position: absolute;
+  inset: 0 .09em;
+  z-index: -1;
+  border-block: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  border-left: .14em solid currentColor;
+  transform: skewX(-17deg);
+  background: linear-gradient(112deg, color-mix(in srgb, currentColor 18%, #0c1930), #07101eee 72%);
+  box-shadow: .08em .14em .35em #040b16a3;
+}
+
+.srb-race-shift-stamp::after {
+  content: '';
+  position: absolute;
+  inset: -.19em .1em -.19em .34em;
+  z-index: -1;
+  transform: skewX(-17deg);
+  background:
+    linear-gradient(90deg, transparent, currentColor) 83% 0 / 39% .055em,
+    linear-gradient(90deg, transparent, currentColor) 14% 100% / 38% .045em,
+    linear-gradient(90deg, transparent, currentColor) 91% 87% / 18% .045em;
+  background-repeat: no-repeat;
+  animation: srb-shift-streak .52s ease-out both;
+}
+
+.srb-race-shift-sparks {
+  display: none;
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 0 .15em currentColor);
+}
+
+.srb-race-shift-stamp:is([data-grade='great'], [data-grade='excellent'], [data-grade='perfect']) .srb-race-shift-sparks { display: block; }
+
+.srb-race-shift-sparks::before,
+.srb-race-shift-stamp[data-grade='perfect'] .srb-race-shift-sparks::after {
+  content: '';
+  position: absolute;
+  inset: -.35em -.16em auto auto;
+  width: .58em;
+  aspect-ratio: 1;
+  background: currentColor;
+  clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%);
+  animation: srb-shift-spark .52s ease-out both;
+}
+
+.srb-race-shift-stamp[data-grade='perfect'] .srb-race-shift-sparks::before { width: .88em; }
+.srb-race-shift-stamp[data-grade='perfect'] .srb-race-shift-sparks::after { inset: auto .24em -.3em auto; animation-delay: .075s; }
+
+@keyframes srb-shift-pop {
+  0% { opacity: 0; transform: translateX(-.75em) scale(.72); }
+  13% { opacity: 1; transform: scale(var(--shift-overshoot)); }
+  24% { transform: scale(.97); }
+  32%, 76% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-.3em) scale(.98); }
+}
+
+@keyframes srb-shift-streak {
+  0% { opacity: 0; transform: translateX(-.85em) skewX(-17deg); }
+  28% { opacity: .8; }
+  100% { opacity: .25; transform: translateX(.15em) skewX(-17deg); }
+}
+
+@keyframes srb-shift-spark {
+  0% { opacity: 0; transform: scale(.3) rotate(-30deg); }
+  34% { opacity: 1; transform: scale(1.35) rotate(0); }
+  100% { opacity: 0; transform: translate(.3em, -.32em) scale(.45) rotate(35deg); }
+}
+
 .srb-race-results {
   --result-accent: var(--race-accent);
   position: absolute;
@@ -401,6 +500,9 @@
   .srb-race-live-map { top: calc(var(--race-top) + 2.85rem); width: min(42vw, 12.5rem); }
   .srb-race-notice { top: 39%; }
   .srb-race-turn { top: 53%; }
+  .srb-race-shift-feedback {
+    font-size: clamp(.73rem, 4vw, 1.1rem);
+  }
 }
 
 @media (max-height: 420px) {
@@ -415,4 +517,6 @@
 @media (prefers-reduced-motion: reduce) {
   .srb-race-hud *,
   .srb-race-hud *::before { animation: none !important; transition: none !important; }
+  .srb-race-shift-stamp::after,
+  .srb-race-shift-sparks { visibility: hidden; }
 }

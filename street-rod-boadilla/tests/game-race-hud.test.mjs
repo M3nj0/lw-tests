@@ -147,6 +147,48 @@ test('a brief off-track warning cannot restart the same turn animation', t => {
   assert.equal(turn.dataset.visible, 'false')
 })
 
+test('each shift grade shows a fresh stamp and the last shift sets its expiry', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { hud, view, update } = mount(t)
+  const feedback = find(view, 'shift-feedback')
+  update({ elapsed: 3 })
+  for (const grade of ['excellent', 'great', 'good', 'okay', 'poor', 'horrible', 'perfect']) {
+    hud.shift(grade)
+    assert.equal(feedback.textContent, `${grade.toUpperCase()} SHIFT!`)
+    assert.equal(feedback.children[0].dataset.grade, grade)
+  }
+  const firstStamp = feedback.children[0]
+  t.mock.timers.tick(850)
+  hud.shift('perfect')
+  assert.notEqual(feedback.children[0], firstStamp)
+  t.mock.timers.tick(300)
+  assert.equal(feedback.textContent, 'PERFECT SHIFT!')
+  t.mock.timers.tick(850)
+  assert.equal(feedback.textContent, '')
+})
+
+test('shift feedback clears on reset or results and appears only while driving', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { hud, view, update } = mount(t)
+  const feedback = find(view, 'shift-feedback')
+  hud.shift('good')
+  assert.equal(feedback.textContent, '')
+  update({ elapsed: 3 })
+  hud.shift('good')
+  assert.equal(feedback.textContent, 'GOOD SHIFT!')
+  hud.clearShift()
+  assert.equal(feedback.textContent, '')
+  hud.shift('excellent')
+  hud.hide()
+  assert.equal(feedback.textContent, '')
+  update({ elapsed: 6 })
+  hud.shift('poor')
+  hud.results({ outcome: 'finish', elapsed: 7, splits: [], topSpeed: 30, distance: 2160 })
+  assert.equal(feedback.textContent, '')
+  hud.shift('perfect')
+  assert.equal(feedback.textContent, '')
+})
+
 test('results show the outcome, cumulative splits and driving statistics until reset', t => {
   const { hud, view, update } = mount(t)
   const result = { elapsed: 63.18, splits: [19.25, 42.375], topSpeed: 30, distance: 2160 }

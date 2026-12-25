@@ -1,4 +1,5 @@
 import type { Track, TrackPoint } from '../track.ts'
+import type { ShiftGrade } from './shift-grade.ts'
 import { trackBackdrop } from './track-backdrop.ts'
 
 export type RaceFrame = {
@@ -24,6 +25,7 @@ export type RaceResult = {
 const svgNamespace = 'http://www.w3.org/2000/svg'
 const checkpointNoticeSeconds = 1.05
 const turnNoticeSeconds = 1.5
+const shiftNoticeMilliseconds = 1120
 
 function html<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, name: string, text?: string) {
   const element = document.createElement(tag)
@@ -214,7 +216,9 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   const arrow = svg('svg', 'turn-arrow', { viewBox: '0 0 80 64', 'aria-hidden': 'true' })
   arrow.append(svg('path', 'arrow-shape', { d: 'M13,56V38Q13,19 33,19H47V7L70,27 47,47V35H33Q29,35 29,39V56Z' }))
   turn.append(arrow)
-  live.append(timers, outline.map, notice, turn)
+  const shiftFeedback = html('div', 'shift-feedback')
+  shiftFeedback.setAttribute('role', 'status')
+  live.append(timers, outline.map, notice, turn, shiftFeedback)
 
   const report = html('section', 'results')
   const resultTitle = html('h2', 'result-title')
@@ -231,6 +235,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   root.append(hud)
 
   let tally: ReturnType<typeof tallyResults> | undefined
+  let shiftTimer: ReturnType<typeof setTimeout> | undefined
   let checkpoint = 0, checkpointUntil = 0, turnUntil = 0
   let lastTurn: RaceFrame['turn']
   let noticeText = ''
@@ -240,9 +245,16 @@ export function createRaceHud(root: HTMLElement, track: Track) {
 
   function setState(state: 'hidden' | 'driving' | 'results') {
     if (hud.dataset.state === state) return
+    if (state !== 'driving') clearShiftFeedback()
     hud.dataset.state = state
     live.setAttribute('aria-hidden', String(state !== 'driving'))
     report.setAttribute('aria-hidden', String(state !== 'results'))
+  }
+
+  function clearShiftFeedback() {
+    clearTimeout(shiftTimer)
+    shiftTimer = undefined
+    shiftFeedback.replaceChildren()
   }
 
   function showNotice(text: string, kind?: 'count' | 'go' | 'checkpoint' | 'outside') {
@@ -305,6 +317,20 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       if (direction && turn.dataset.direction !== direction) turn.dataset.direction = direction
       const visible = String(!!direction)
       if (turn.dataset.visible !== visible) turn.dataset.visible = visible
+    },
+
+    clearShift: clearShiftFeedback,
+    shift(grade: ShiftGrade) {
+      if (hud.dataset.state !== 'driving') return
+      clearTimeout(shiftTimer)
+      const stamp = html('span', 'shift-stamp', `${grade.toUpperCase()} SHIFT!`)
+      stamp.dataset.grade = grade
+      stamp.style.animationDuration = `${shiftNoticeMilliseconds}ms`
+      const sparks = html('span', 'shift-sparks')
+      sparks.setAttribute('aria-hidden', 'true')
+      stamp.append(sparks)
+      shiftFeedback.replaceChildren(stamp)
+      shiftTimer = setTimeout(clearShiftFeedback, shiftNoticeMilliseconds)
     },
 
     results(result: RaceResult, reduced = false) {
