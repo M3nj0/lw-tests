@@ -130,20 +130,26 @@ These stand for crashes too.
 
 ## For crashes
 
-**Transfers unchanged:** the ten steps, every building block, the lab, the process and the rulings.
+The crashes were built after this page, in nine tickets, with the method that it describes. [Collisions](architecture/collisions.md) is the way in to what exists. The maintainer ruled that they share nothing else with the engine failures: no outcome, no combo and no random number crosses over.
 
-**New and undecided:**
+**What transferred unchanged:** the simulation that decides and the presentation that only watches, the catalogue with one row per outcome, the fixed bits, details as a hash of a seed, a camera beat and a sound for every outcome, named parts, pooled effects, a lab button for each thing, combos and touches last, and the process with its rulings.
 
-- Collision detection. Done since: see [collisions](architecture/collisions.md).
-- Damage on both sides. The vision asks for a mark on what is hit, so each kind of object needs its own catalogue next to the car's.
-- The severity inputs: the ranges of impact speed and the points of impact.
-- The [open decisions](vision.md#open-decisions) of the vision.
-- Recorded drives. The [replay proposal](architecture/drive-replays.md) still awaits review, so no generator has needed a new ID yet.
+**What crashes needed on top:**
 
-**Order to start in:**
+- *One table per kind of thing.* `kinds` in [collision.ts](../src/game/collision.ts) gives each its mass, its hold and its outcomes by closing speed. The car's own damage is a second catalogue, drawn from the same blow, so both sides always show it.
+- *A closing speed instead of a severity.* The speed into the thing sets the tier. A brush at 200 km/h is a scrape.
+- *Two random states.* Obstacles draw from a generator of their own. Everything that came later hashes the seed of the contact, so damage, endings, the driver, combos and touches were added without moving a single draw that a test already pinned.
+- *Chains.* An engine failure is one set of outcomes. A crash goes on: the wreck comes to rest, one ending leads to the next, and the driver reacts to it. A table that says what may follow what was enough.
+- *Combos that look at the state.* They do not redraw anything. They wait until what they need has happened, and then add the one thing that ties it together.
+- *A director.* A crash that ends the race may leave the chase camera. Everything else still has to work from it.
+- *Stages in the lab.* A button plants a real thing and drives the car into it, so what the maintainer judges is what the player gets.
 
-1. Read the vision and this page. Ask the maintainer the open decisions that block the first object, with a decision card each.
-2. Open a new record in the [investigation journal](../.agents/investigations/README.md) for the research.
-3. Write the overview and the first ticket: collisions, and a lab that can force an impact at a chosen speed and point.
-4. Build one object from start to finish, the lamppost of the vision, one outcome per commit.
-5. Review in batches, then add the combos and the variations last.
+**Lessons of the crashes:**
+
+- *Pure physics is dull on screen.* A rolling car lost its spin after half a turn, and a bollard at 220 km/h left the picture. Turns are completed and flights aim at a spot in view.
+- *Give each kind one job.* A wall turns the car, a trunk holds it, a sign gives way.
+- *Hidden by the car.* The nose is out of sight from behind. Dust goes out to both sides, parts go over the roof, and what circles or flutters is seen better than what flies off.
+- *Look at sequences of frames.* A single good frame hid a lantern that missed the car and birds that were gone in half a second.
+- *Count against real drives.* The [count of the crashes](architecture/crash-combos.md#how-many-different-crashes) compares the catalogues with crashes that the simulation plays. It found a fire that never burnt out, which no test had asked about.
+
+**Still undecided:** the [open decisions](vision.md#open-decisions) of the vision and the [replay proposal](architecture/drive-replays.md). Recorded drives do not exist yet, so no generator has needed a new ID.

@@ -16,7 +16,7 @@ She gives the start with her own jacket as the flag, and the clock starts when s
 
 ## Milestone: crashes and explosions
 
-**Status:** in progress. The first part of the milestone is done: [engine failures](#first-part-engine-failures), the one kind of damage the car already had. The second part, [collisions](#second-part-collisions), has begun with the granite bollards.
+**Status:** in progress. The first part of the milestone is done: [engine failures](#first-part-engine-failures), the one kind of damage the car already had. The second part, [collisions](#second-part-collisions), is built from end to end and waits for the maintainer's review.
 
 Read the [effects playbook](effects-playbook.md) before designing crash effects. The maintainer closed the first part by asking for a record of how it was developed, as the example for the impacts against lampposts, walls and the rest that he will ask for later.
 
@@ -103,7 +103,28 @@ These decisions are the designer's defaults. The maintainer may overrule any of 
 - A crash never ends, penalises or scores the run. A car that still moves drives on with its damage. A wrecked one stays in the scene until Escape.
 - The damage covers scrapes, dents, broken lights and detached parts, never the cabin. Marks last the whole run and reset on a new drive. The [car damage](architecture/car-damage.md) page describes them.
 - Four tiers by closing speed: scrape below 20 km/h, hit below 60, crash below 120 and wreck above.
-- The order is bollards, ground surfaces, car damage, then lampposts, signs and trees, then walls and buildings, and combos last.
+- The order was bollards, ground surfaces, flight and rollovers, walls and buildings, then signs, lamps and trees, car damage, endings, the driver, and combos last.
+
+**What is real now.** Each has its page, and the [lab tour](architecture/collisions.md#lab-tour) names the button that shows it.
+
+- Everything along the track up to 80 m is solid: bollards, walls, parapets, hedges, signs, lamps and trees. Each has its own outcomes and keeps its marks.
+- Grass, gravel, stone and pavement grip, sound and look different.
+- The car flies, rolls over, stands on its nose and stays where it falls.
+- The car dents, and its lamps, glass, parts, wheels and radiator break, with consequences for how it drives.
+- A crash that ends the race is shown by a director in slow motion, from several angles, and has 19 endings that follow one another, fire and explosions among them.
+- The driver leaves the wreck in his own way, in 18 events, and sometimes through the windscreen.
+- Twelve [combos](architecture/crash-combos.md) and six small touches. The count gives 12.9 million million different results as a product of the catalogues, and 3.4 million stories without the damage and the small details. [How it was counted](architecture/crash-combos.md#how-many-different-crashes) says what those numbers are worth.
+
+**What the maintainer has not confirmed.** The first two rules above, and the following defaults:
+
+- The four tiers and their speeds, and that a touch below 6 km/h leaves no mark.
+- Rare things come 1 time in 10, as he set for the lamppost, and the rarest stunts, endings and events of the driver at rates of their own.
+- Wheels on grass or gravel pull the car, and sliding sideways into a kerb above about 29 km/h trips it. Both change ordinary driving a little.
+- Gravity is a little low in flight, and the named stunts are steered until their turns are complete.
+- A jammed wing frees itself or cuts the tyre within 9 s, and a burst radiator stops the engine after 3 to 6 s. This belongs to the crash and is not an engine failure.
+- Damage from a hit upwards changes how the car drives.
+- Signs give way from 6 km/h. Lamps come out from 80 km/h and young trees from 50. Grown trees and the flagpole never do.
+- What is further than 80 m from the track is not solid, and neither are planters, the fountain, flower beds, awnings and Pamela.
 
 The [collisions](architecture/collisions.md) page describes what is built.
 
@@ -126,5 +147,5 @@ The designing agent derived these points from the request. The maintainer can ov
 
 These are for the maintainer to settle. The [second part](#second-part-collisions) records the defaults for the impact speeds, the order of the objects and the effect of a crash on the run.
 
-- What explodes, and when.
+- What explodes, and when. The default: an explosion follows 7% of the square crashes above 120 km/h at once, and some of the fires. Buildings and street furniture never explode.
 - Whether purely cosmetic variation must also replay identically. The combos and the small variations of an engine failure are chosen from its seed, so they already would. The direction of each spark and puff would not.

@@ -4,6 +4,8 @@ The car collides with the obstacles that the map declares. [collision.ts](../../
 
 Granite bollards, the walls of the buildings, low walls and everything thin and upright are obstacles. The map has 23 bollards on the palace approach and 13 on San Babilés, away from the track. [Walls](#walls) stop the car, turn it or throw it off. [Posts](#signs-lamps-and-trees) are the signs, the lamps and the trees.
 
+What a blow does to the car is on the page about [car damage](car-damage.md), what follows a hard one on [crash finales](crash-finales.md) and [what the driver does](driver-events.md), and what several of these things do together on [combos and touches](crash-combos.md). [Surfaces](surfaces.md) covers the ground.
+
 A crash never ends, scores or penalises the run. Crashes and [engine failures](engine-failures.md) are separate systems. Neither sets off, feeds or changes the other.
 
 ## Obstacles
@@ -384,3 +386,32 @@ The driven car has its lower outside, between 0.14 and 0.78 m, cut into triangle
 ## Crash lab
 
 The **Crashes** section of the [lab](engine-failures.md#failure-lab) places the car about 60 m before the first bollard, and has one button for each zone and tier and one for each rare outcome. A button plants a real bollard next to the car and sets the car in motion towards it, so the hit goes through the same code as any other. **Go to a sign** and four more bring the car to the nearest of each kind of post, and **Hit a** chooses what the buttons plant. **Go to a wall**, **Go to the bridge parapet** and **Go to a hedge** put the car in front of one, and a table drives it into the wall at 5 to 90° and 30 to 160 km/h. Three buttons drive through a row of six bollards at 90, 150 and 220 km/h, two slide it sideways into a kerb at 70 and 100, seven force a named stunt, and **Put the car back on its wheels** does that where it lies. **Free the car** pulls it out of a wall. The readout says whether the car stands on its wheels, how high it is and how it leans. A checkbox draws the colliders and the last contact, and the readout describes that contact. The lab exists only in the development server.
+
+### Lab tour
+
+Every thing that was built and the button that shows it, all in **Crashes**. **Hit a** applies to the grid of zones and speeds, and **Last crash** with an angle plays any of them again.
+
+| What to see | Button |
+| --- | --- |
+| Marks, dents, sound and camera by speed and place | A cell of the zone and speed grid, with **Hit a** set to a bollard |
+| A bollard that flies high, or over the roof | **Rare: launch**, **Rare: overhead** |
+| Grass, gravel and stone | **Go to grass** and the others, and then drive |
+| Kerbs | **Face a kerb**, **Kerb at 15°** |
+| The vault and the flight | **Six bollards at 90**, **150**, **220** |
+| Rollovers and stunts | **Side trip on a kerb**, and the seven stunts next to it |
+| Scraping along a wall | The wall table, 5 to 30° |
+| Plaster, cracks and holes, and the tail that goes up | The wall table, 90° at 30 to 160 |
+| A cornice that falls, a car stuck in a wall | **Wall: cornice**, **Wall: embed**, and **Free the car** |
+| Low walls and hedges | **Parapet at 30°**, **Parapet: chunk**, **Parapet: vault**, **Through a hedge**, **Along a hedge** |
+| Signs, lamps and trees by speed | **Hit a** with the kind, then the front cells at 32, 90 and 150 |
+| Their rare outcomes | **sign: shear**, **sign: hook**, **lamppost: drop**, **big tree: limb**, **young tree: carry** |
+| Each kind of damage to the car | **Damage at the** with a zone, then the name of the damage, and **Repair body** |
+| How the car drives with it | The same with **flatTyre**, **bentWheel**, **bentSteering**, **wingJam**, **lostWheel** or **radiator**, and then drive |
+| The endings of a wreck | **Wreck the car here** with a way of lying, then **Draw an ending** or its name |
+| The set pieces | **wrapAround**, **buried**, **roofSpin**, **teeterOver**, **splay** |
+| Fire and explosions | **bonnetFire**, **fuelFire**, **lateBlast**, **rollingFire**, and **blowUp** with **at the next crash** and a wall at 90° and 160 |
+| The director | **Crash director** and **Slow motion**, then the front cell at 150 with a big tree, and **Last crash** with each angle |
+| What the driver does | **driver thrown ahead** and the other 17, and **Put the driver back** |
+| Combos | **Combo: bowling** and the other eleven |
+| Small touches | **Touch: birds** and the other five |
+| What the simulation thinks | **Show colliders and the last contact**, and the readout |
