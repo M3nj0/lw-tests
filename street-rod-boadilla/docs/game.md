@@ -2,7 +2,7 @@
 
 Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. The camera circles the parked hatch before the menu opens at the top. Click the driving view during the intro to finish the remaining camera movement within one second. The [game serving guide](game-serving.md) covers the separate game build and map cache.
 
-Choose **Calentar** to practice or **Competir** to race. Select **track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down. Two short beeps count in, and the third, long one sounds as the jacket comes down and the clock starts. The route crosses the Nacedero bridge, allows either direction around the Mártires roundabout and finishes on the painted pedestrian crossing by the Palace.
+Choose **Competir** to see the circuit. The first card shows the full course, including the roundabout. The padlock reserves the next slot. Select **Track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down. Two short beeps count in, and the third, long one sounds as the jacket comes down and the clock starts. The route crosses the Nacedero bridge, allows either direction around the Mártires roundabout and finishes on the painted pedestrian crossing by the Palace.
 
 | Input | Action |
 | --- | --- |
@@ -11,7 +11,7 @@ Choose **Calentar** to practice or **Competir** to race. Select **track 1** to s
 | **Space** | Pull the handbrake. Steer while holding it to bring the rear around, then release to regain grip. |
 | **A** / **D** or **←** / **→** | Steer left or right. Follow either branch at Mártires and steer through each turn. |
 | Hold left mouse, move and release | Grab the shifter and disengage the clutch, then select the indicated gear on release. |
-| **Escape** | Return to the mode menu from selection or driving |
+| **Escape** | Return to the main menu from selection or driving |
 
 The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
 
@@ -122,4 +122,4 @@ A hard frontal crash can burst the radiator. Steam pours out, the engine dies a 
 
 The camera pulls back and rises as the car builds speed, and sinks back to its place behind the hatch as you slow down. When the engine fails, the camera reacts too: it leans in, jumps back or tilts, and it moves further for a more violent failure. Every explosion goes off with a deep, rolling boom and a hard shake. It stays calm when your system asks for reduced motion. The suspension follows the terrain and the car can leave the ground over a crest. With a gear engaged, transmission and wheel inertia slow the rise in RPM in the air. The engine note follows throttle and RPM. The tyres scrub and leave fading rubber traces when they slip against the ground. The car follows your steering, including beyond the road edge.
 
-Both modes measure the time from the moment the jacket comes down to the forward pass across the finish crossing. Nothing holds the car before that. Pass any marked checkpoints in order. After the run, choose **Menu** to return to the parked hatch.
+The clock measures the time from the moment the jacket comes down to the forward pass across the finish crossing. Nothing holds the car before that. Pass any marked checkpoints in order. After the run, choose **Menu** to return to the parked hatch.

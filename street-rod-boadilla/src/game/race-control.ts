@@ -1,0 +1,71 @@
+﻿import type { Track } from '../track.ts'
+import type { Drive } from './course.ts'
+import type { RaceFrame, RaceResult } from './race-hud.ts'
+
+export type RacePlan = {
+  after?: string
+  metres?: number[]
+  seconds: number[]
+}
+
+// The timed gates belong to the competition. A training drive can start anywhere on the same road.
+export function prepareRace(track: Track, plan: RacePlan): Track {
+  let checkpoints = track.checkpoints
+  if (plan.metres) {
+    const leg = plan.after === undefined ? track.legs[0] : track.legs.find(leg => 'from' in leg && leg.from === plan.after)
+    if (!leg) throw new Error('Missing race checkpoint road.')
+    checkpoints = plan.metres.map((distance, index, list) => {
+      if (!(distance > (list[index - 1] ?? 0) && distance < leg.lengthMeters)) throw new Error('Invalid race checkpoint distance.')
+      return leg.sample(distance)
+    })
+  }
+  if (plan.seconds.length !== checkpoints.length + 1 || plan.seconds.some(s => !Number.isFinite(s) || s <= 0)) {
+    throw new Error('Every sector needs a time limit.')
+  }
+  return { ...track, checkpoints }
+}
+
+const tolerance = 1e-6
+
+export function raceControl(drive: Drive, budgets: readonly number[]) {
+  if (drive.signalAt === undefined) throw new Error('A race needs a start signal.')
+  const signal = drive.signalAt
+  const splits: number[] = []
+  let deadline = signal + budgets[0]
+  let topSpeed = 0, distance = 0
+  let result: RaceResult | undefined
+
+  function end(outcome: RaceResult['outcome'], time: number) {
+    result = { outcome, elapsed: Math.max(0, time - signal), splits, topSpeed, distance }
+  }
+
+  return {
+    get result() { return result },
+    // Read exactly once after a physics tick, before any track-limit correction.
+    observe(metres: number) {
+      if (result) return
+      distance += Math.abs(metres)
+      topSpeed = Math.max(topSpeed, Math.abs(drive.finishSpeed ?? drive.speed))
+      if (drive.wreck.crashes) return end('wreck', drive.activeTime)
+      while (splits.length < drive.checkpointTimes.length) {
+        const crossing = drive.checkpointTimes[splits.length]
+        if (crossing > deadline + tolerance) return end('timeout', deadline)
+        splits.push(Math.max(0, crossing - signal))
+        deadline = Math.max(signal, crossing) + budgets[splits.length]
+      }
+      if (drive.finishedAt !== undefined && drive.finishedAt <= deadline + tolerance) return end('finish', drive.finishedAt)
+      if (drive.activeTime >= deadline - tolerance) end('timeout', deadline)
+    },
+    frame(): RaceFrame {
+      const now = drive.activeTime
+      const left = signal - now
+      const elapsed = result?.elapsed ?? Math.max(0, -left)
+      return {
+        point: drive.point, heading: drive.heading, elapsed,
+        remaining: Math.max(0, deadline - signal - elapsed), budget: budgets[splits.length], checkpoint: splits.length,
+        countdown: left > tolerance ? Math.ceil(left - tolerance) : elapsed < .85 ? 0 : undefined,
+        falseStart: drive.falseStartAt !== undefined && now < drive.falseStartAt + 1.65,
+      }
+    },
+  }
+}

@@ -9,7 +9,6 @@ export type { Wheel } from './suspension.ts'
 
 type Steer = -1 | 0 | 1
 export type Gear = -1 | 0 | 1 | 2 | 3 | 4 | 5
-export type Mode = 'practice' | 'race'
 export type DriveInput = { throttle: boolean; brake: boolean; steer: Steer; clutch?: boolean; handbrake?: boolean }
 type Gate = Track['start']
 
@@ -25,6 +24,9 @@ export type Drive = Motion & {
   activeTime: number
   checkpoint: number
   signalAt?: number // when someone gives the start. Without it, the clock starts at the start crossing
+  falseStartAt?: number
+  checkpointTimes: number[]
+  finishSpeed?: number
   startedAt?: number
   finishedAt?: number
 }
@@ -37,7 +39,7 @@ export function createDrive(course: Course, ground: Elevation = () => 0, seed = 
   const { point: [x, z], direction: [dx, dz] } = course.start
   return {
     ...createMotion([x - 4 * dx, z - 4 * dz], Math.atan2(dz, dx), ground, seed, obstacles, terrain),
-    activeTime: 0, checkpoint: 0,
+    activeTime: 0, checkpoint: 0, checkpointTimes: [],
   }
 }
 
@@ -68,6 +70,10 @@ export function stepDrive(course: Course, drive: Drive, input: DriveInput, secon
 
   let latestCrossing = 0
   if (drive.startedAt === undefined && drive.signalAt !== undefined) {
+    if (drive.falseStartAt === undefined) {
+      const start = crossing(course.start, from, to)
+      if (start !== undefined && time + start * seconds < drive.signalAt - 1e-6) drive.falseStartAt = time + start * seconds
+    }
     // The margin absorbs the rounding of hundreds of added ticks.
     if (time >= drive.signalAt - 1e-6) drive.startedAt = drive.signalAt
   } else if (drive.startedAt === undefined) {
@@ -81,6 +87,7 @@ export function stepDrive(course: Course, drive: Drive, input: DriveInput, secon
     const checkpoint = crossing(course.checkpoints[drive.checkpoint], from, to)
     if (checkpoint === undefined || checkpoint < latestCrossing) return travel
     latestCrossing = checkpoint
+    drive.checkpointTimes.push(time + checkpoint * seconds)
     drive.checkpoint++
   }
   if (drive.startedAt === undefined) return travel
@@ -88,6 +95,7 @@ export function stepDrive(course: Course, drive: Drive, input: DriveInput, secon
   if (finish === undefined || finish < latestCrossing) return travel
 
   drive.finishedAt = time + finish * seconds
+  drive.finishSpeed = drive.forwardSpeed < 0 ? -drive.speed : drive.speed
   // A car in the air cannot stop at the line. `coastOut` brings it down.
   if (drive.flight.flying) return travel * finish
   drive.speed = drive.forwardSpeed = drive.vx = drive.vz = drive.yawRate = 0
@@ -109,8 +117,8 @@ export function sampleCar(drive: Drive): { point: TrackPoint; forward: TrackPoin
   return { point: drive.point, forward: [Math.cos(drive.heading), Math.sin(drive.heading)] }
 }
 
-export function visibleClock(mode: Mode, drive: Drive) {
+export function visibleClock(drive: Drive) {
   if (drive.startedAt === undefined) return undefined
   if (drive.finishedAt !== undefined) return drive.finishedAt - drive.startedAt
-  if (mode === 'race') return drive.activeTime - drive.startedAt
+  return drive.activeTime - drive.startedAt
 }

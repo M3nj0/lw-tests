@@ -158,3 +158,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Show the frame rate](2026-12-25-frame-rate.md)
 - [Let a rolling car stop sooner](2026-12-25-low-speed-coasting.md)
 - [Finish on the Palace pedestrian crossing](2026-12-25-palace-finish.md)
+- [Set up competition and the circuit selector](2026-12-25-competition.md)

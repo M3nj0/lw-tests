@@ -32,12 +32,6 @@
   animation: srb-game-enter .24s ease-out both;
 }
 
-.srb-game-modes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .55rem;
-}
-
 .srb-game-options {
   width: min(27rem, calc(100% - 1.5rem));
   padding: .8rem;
@@ -72,16 +66,48 @@
 .srb-game button:hover { border-color: var(--game-accent); background: #25322df5; }
 .srb-game :is(button, a):focus-visible { outline: 2px solid var(--game-accent); outline-offset: 3px; }
 
-.srb-game .srb-game-track {
-  display: flex;
-  flex-direction: column;
-  gap: .25rem;
-  width: 100%;
-  text-align: left;
+.srb-game-tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(.5rem, 1.4vw, 1rem);
+  width: min(39rem, 92vw, 142vh);
 }
 
-.srb-game-track strong { color: var(--game-accent); font-size: 1.05rem; }
-.srb-game-track span { font-size: .79rem; font-weight: 500; }
+.srb-game-tracks button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: .8rem;
+  background: linear-gradient(130deg, #182f3bf7, #09121df7);
+  border: 1px solid #83fbe5;
+  border-radius: .55rem;
+  box-shadow: 0 .45rem 1.35rem #04091255, inset 0 0 2rem #83fbe50b;
+}
+
+.srb-game .srb-game-track:is(:hover, :focus-visible) {
+  background: linear-gradient(130deg, #204653fa, #0d1d2bfa);
+  outline: 2px solid #83fbe5;
+  outline-offset: 3px;
+}
+
+.srb-game-track strong {
+  justify-self: start;
+  border-left: .28rem solid #83fbe5;
+  padding-left: .5rem;
+  color: #f3fbff;
+  font: italic 900 clamp(.94rem, 2vw, 1.44rem)/1 Bahnschrift, system-ui, sans-serif;
+  text-transform: uppercase;
+}
+
+.srb-game-track svg { display: block; width: 100%; }
+.srb-game button.srb-game-locked {
+  cursor: default;
+  color: #96a9b8;
+  border-color: #9ab0c14d;
+  background: repeating-linear-gradient(-50deg, #ffffff04 0 2px, transparent 2px 9px), #09121de0;
+}
+.srb-game-locked svg { width: 19%; fill: currentColor; }
 
 .srb-game-hud {
   position: absolute;

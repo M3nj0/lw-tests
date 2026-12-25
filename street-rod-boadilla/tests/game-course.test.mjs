@@ -39,8 +39,7 @@ test('the Palace crossing finishes Track 1 at the actual crossing time', () => {
     assert.ok(drive.finishedAt > time && drive.finishedAt < time + dt)
     assert.equal(drive.speed, 0)
     assert.ok(Math.hypot(drive.point[0] - x + dz * lateral, drive.point[1] - z - dx * lateral) < 1e-8)
-    assert.equal(visibleClock('practice', drive), drive.finishedAt - drive.startedAt)
-    assert.equal(visibleClock('race', drive), drive.finishedAt - drive.startedAt)
+    assert.equal(visibleClock(drive), drive.finishedAt - drive.startedAt)
     const finished = { ...drive }
     stepDrive(course, drive, throttle, dt)
     assert.deepEqual(drive, finished)
@@ -80,17 +79,16 @@ test('a course requires all checkpoints in order before the finish', () => {
   assert.ok(drive.finishedAt > drive.startedAt)
 })
 
-test('clock waits for the crossing, hides live practice time, and resets per run', () => {
+test('clock waits for the crossing and resets per run', () => {
   const drive = createDrive(course)
   for (let i = 0; i < 360; i++) stepDrive(course, drive, { ...throttle, brake: true }, dt)
   assert.deepEqual(drive.point, createDrive(course).point)
   assert.equal(drive.startedAt, undefined)
-  assert.equal(visibleClock('race', drive), undefined)
+  assert.equal(visibleClock(drive), undefined)
   requestShift(drive, 1)
   while (drive.startedAt === undefined) stepDrive(course, drive, throttle, dt)
   assert.ok(drive.startedAt > 3)
-  assert.ok(visibleClock('race', drive) >= 0)
-  assert.equal(visibleClock('practice', drive), undefined)
+  assert.ok(visibleClock(drive) >= 0)
   const reset = createDrive(course)
   const { point: [x, z], direction: [dx, dz] } = track.start
   assert.deepEqual(sampleCar(reset).point, [x - 4 * dx, z - 4 * dz])
@@ -188,11 +186,11 @@ test('a start signal starts the clock on time, whether the car waits or goes ear
     requestShift(drive, 1)
     for (let i = 0; i < 360; ++i) stepDrive(course, drive, input, dt)
     assert.equal(drive.startedAt, undefined)
-    assert.equal(visibleClock('race', drive), undefined)
+    assert.equal(visibleClock(drive), undefined)
     assert.equal(drive.speed > 1, input.throttle, 'the signal never holds the car')
     stepDrive(course, drive, input, dt)
     assert.equal(drive.startedAt, 3)
-    assert.equal(visibleClock('race', drive), drive.activeTime - 3)
+    assert.equal(visibleClock(drive), drive.activeTime - 3)
   }
 })
 

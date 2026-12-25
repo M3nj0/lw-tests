@@ -1,4 +1,6 @@
 import './client.css'
+import './race-hud.css'
+import { trackPreview } from './race-hud.ts'
 import './frame-rate.css'
 import * as THREE from 'three'
 import type { CorridorSurvey } from '../editor/corridor-profile.ts'
@@ -19,7 +21,7 @@ import { createCrashDirector } from './crash-director.ts'
 import { createCrashEffects } from './crash-effects.ts'
 import { drivingClock, tickSeconds } from './clock.ts'
 import { blowEngine, canShift, coastOut, createCourse, createDrive, lockedRpm, requestShift, sampleCar, stepDrive, visibleClock,
-  type DriveInput, type Gear, type Mode } from './course.ts'
+  type DriveInput, type Gear } from './course.ts'
 import { createDamageEffects } from './damage-effects.ts'
 import { driverBit } from './driver-events.ts'
 import { burstWindow, createHarm, drop as dropPart, inflict } from './damage.ts'
@@ -94,7 +96,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
   root.innerHTML = `
     <canvas class="srb-game-canvas" tabindex="0" aria-label="Driving view"></canvas>
     <div class="srb-game-panel srb-game-modes" role="group" aria-label="Game mode" hidden>
-      <button type="button" data-mode="practice" lang="es">Calentar</button>
       <button type="button" data-mode="race" lang="es">Competir</button>
     </div>
     <section class="srb-game-panel srb-game-options" aria-label="Options" hidden>
@@ -119,7 +120,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     </section>
     <div class="srb-game-panel srb-game-tracks" hidden>
       <button type="button" class="srb-game-track">
-        <strong></strong><span>Nacedero to the Palace</span>
+        <strong></strong>
+      </button>
+      <button type="button" class="srb-game-locked" aria-label="Locked track" disabled>
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M14 21v-6a10 10 0 0 1 20 0v6" stroke="currentColor" stroke-width="4" fill="none"/>
+          <path fill-rule="evenodd" d="M10 19h28q3 0 3 3v18q0 3-3 3H10q-3 0-3-3V22q0-3 3-3Zm14 7a3.5 3.5 0 0 0-2 6.4V36h4v-3.6a3.5 3.5 0 0 0-2-6.4Z"/>
+        </svg>
       </button>
     </div>
     <div class="srb-game-hud" hidden>
@@ -266,6 +273,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const track = createTrack(await map.readJson<unknown>(`tracks/${entry.id}.json`))
     active.throwIfAborted()
     const course = createCourse(track)
+    trackButton.prepend(trackPreview(track))
     trackButton.querySelector('strong')!.textContent = entry.name
     const road = centreline(track.legs), built = new Set(await map.readJson<string[]>('buildings/index.json'))
     const houses = (await Promise.all(tilesAlong(road).filter(id => built.has(id)).map(id => map.readJson<SourceBuilding[]>(`buildings/${id}.json`)))).flat()
@@ -393,7 +401,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     let phase: Phase = 'orbit'
     let lastHeading = 0, lastFacing = 0
-    let mode: Mode = 'practice'
     let drive = createDrive(course, surface, 1, obstacles, terrain)
     let lastPose = capturePose(drive)
     let selectedGear = drive.gear
@@ -418,7 +425,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let cameraAngle = initialAngle
     let pulloutAngle = initialAngle
     let pulloutTurn = 0
-    let selectedMode: HTMLButtonElement | undefined
+    const compete = modes.querySelector('button')!
     let departure: ReturnType<typeof pullOut> | undefined
     // Only the development lab sets these four.
     let inspect: (() => void) | undefined, clearLab: (() => void) | undefined, labTick: typeof tick | undefined, labCoast: (() => void) | undefined
@@ -459,7 +466,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       tracks.hidden = true
       options.hidden = true
       modes.hidden = false
-      if (focus) (selectedMode ?? modes.querySelector('button'))?.focus({ preventScroll: true })
+      if (focus) compete.focus({ preventScroll: true })
     }
 
     function returnToMenu() {
@@ -515,18 +522,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       },
       forecastRpm: gear => lockedRpm(drive.forwardSpeed, gear),
     })
-    for (const button of modes.querySelectorAll<HTMLButtonElement>('button[data-mode]')) {
-      button.addEventListener('click', () => {
-        if (phase !== 'menu') return
-        mode = button.dataset.mode === 'race' ? 'race' : 'practice'
-        selectedMode = button
-        phase = 'track'
-        modes.hidden = true
-        tracks.hidden = false
-        music.prepare()
-        trackButton.focus({ preventScroll: true })
-      }, { signal: active })
-    }
+    compete.addEventListener('click', () => {
+      if (phase !== 'menu') return
+      phase = 'track'
+      modes.hidden = true
+      tracks.hidden = false
+      music.prepare()
+      trackButton.focus({ preventScroll: true })
+    }, { signal: active })
     trackButton.addEventListener('click', event => {
       if (phase !== 'track') return
       controls.clear()
@@ -806,7 +809,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           controls.clear()
           phase = 'finish'
           hud.hidden = cue.hidden = true
-          finishTime.textContent = formatTime(visibleClock(mode, drive)!)
+          finishTime.textContent = formatTime(visibleClock(drive)!)
           finish.hidden = false
           menuButton.focus({ preventScroll: true })
         }

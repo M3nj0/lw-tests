@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createTrack } from '../src/track.ts'
+import { createRaceHud, trackPreview } from '../src/game/race-hud.ts'
+
+const track = createTrack({
+  version: 2, name: 'Test track', start: 'start', finish: 'finish',
+  nodes: { start: [0, 0], entry: [60, 0], exit: [100, 0], finish: [180, 0] },
+  legs: [
+    { from: 'start', to: 'entry', points: [] },
+    { from: 'entry', to: 'exit', points: [[80, -15]] },
+    { from: 'entry', to: 'exit', points: [[80, 15]] },
+    { from: 'exit', to: 'finish', points: [] },
+  ],
+  checkpoints: ['exit'],
+})
+
+class Element {
+  attributes = new Map()
+  children = []
+  dataset = {}
+  style = {}
+  text = ''
+
+  constructor(name) { this.name = name }
+  setAttribute(name, value) { this.attributes.set(name, value) }
+  getAttribute(name) { return this.attributes.get(name) }
+  append(...children) { this.children.push(...children) }
+  replaceChildren(...children) { this.children = children }
+  get textContent() { return this.text + this.children.map(child => child.textContent).join('') }
+  set textContent(value) { this.text = value; this.children = [] }
+}
+
+function mount(t) {
+  const previous = globalThis.document
+  globalThis.document = {
+    createElement: name => new Element(name),
+    createElementNS: (_, name) => new Element(name),
+  }
+  t.after(() => { globalThis.document = previous })
+  const root = new Element('section')
+  const hud = createRaceHud(root, track)
+  const update = (changes = {}) => hud.update({
+    point: [0, 0], heading: 0, elapsed: 0, remaining: 20, budget: 20, falseStart: false, checkpoint: 0,
+    ...changes,
+  })
+  return { hud, view: root.children[0], update }
+}
+
+function find(node, name) {
+  if ((node.className ?? node.getAttribute('class') ?? '').split(' ').includes(`srb-race-${name}`)) return node
+  return node.children.map(child => find(child, name)).find(Boolean)
+}
+
+test('the preview fits the whole course and paints both sides of the roundabout with the same trace', t => {
+  mount(t)
+  const preview = trackPreview(track)
+  assert.equal(preview.name, 'svg')
+  assert.equal(preview.getAttribute('viewBox'), '0 0 240 155')
+  const route = find(preview, 'route').getAttribute('d')
+  assert.equal(route.match(/M/g).length, 4)
+  const heights = [...route.matchAll(/,(\d+(?:\.\d+)?)/g)].map(([, y]) => Number(y))
+  assert.ok(Math.max(...heights) > 85 && Math.min(...heights) < 70)
+  for (const mark of ['start', 'finish', 'checkpoint']) assert.ok(find(preview, mark))
+  assert.equal(preview.textContent, '')
+})
+
+test('the live map keeps the car up while translating and rotating the course', t => {
+  const { view, update } = mount(t)
+  assert.equal(view.dataset.state, 'hidden')
+  update()
+  assert.equal(view.dataset.state, 'driving')
+  const course = find(view, 'map-course'), marker = find(view, 'car')
+  const initial = course.getAttribute('transform')
+  assert.match(initial, /rotate\(-90\)/)
+  update({ point: [24, 16], heading: Math.PI / 2 })
+  assert.notEqual(course.getAttribute('transform'), initial)
+  assert.match(course.getAttribute('transform'), /rotate\(-180\)/)
+  assert.equal(find(course, 'car'), undefined)
+  assert.equal(find(view, 'car'), marker)
+})
+
+test('false start takes priority over the count, then the race displays the clocks, checkpoint and turn', t => {
+  const { view, update } = mount(t)
+  const notice = find(view, 'notice'), turn = find(view, 'turn')
+  update({ countdown: 3 })
+  assert.equal(notice.textContent, '3')
+  update({ countdown: 2, falseStart: true })
+  assert.equal(notice.textContent, 'FALSE START')
+  update({ countdown: 1, falseStart: true })
+  assert.equal(notice.textContent, 'FALSE START')
+  update({ countdown: 1 })
+  assert.equal(notice.textContent, '1')
+  update({ countdown: 0 })
+  assert.equal(notice.textContent, 'GO')
+  update({ elapsed: 15.1, remaining: 4.99 })
+  assert.equal(notice.textContent, '')
+  assert.equal(find(view, 'total-time').textContent, '0:15.100')
+  assert.equal(find(view, 'remaining-time').textContent, '5.0')
+  assert.equal(find(view, 'remaining').dataset.critical, 'true')
+  update({ elapsed: 17, checkpoint: 1, turn: 'left' })
+  assert.equal(notice.textContent, 'CHECKPOINT')
+  assert.equal(find(view, 'remaining').dataset.critical, 'false')
+  assert.equal(turn.dataset.direction, 'left')
+  assert.equal(turn.textContent, '')
+  update({ elapsed: 18.51, checkpoint: 1, turn: 'left' })
+  assert.equal(turn.dataset.direction, '')
+  assert.equal(notice.textContent, '')
+  update({ elapsed: 19, checkpoint: 1, turn: 'right' })
+  assert.equal(turn.dataset.direction, 'right')
+  update({ elapsed: 19.1, checkpoint: 1 })
+  assert.equal(turn.dataset.direction, '')
+})
+
+test('results show the outcome, cumulative splits and driving statistics until reset', t => {
+  const { hud, view, update } = mount(t)
+  const result = { elapsed: 63.18, splits: [19.25, 42.375], topSpeed: 30, distance: 2160 }
+  const title = find(view, 'result-title'), body = find(view, 'results')
+  for (const [outcome, label] of [['finish', 'FINISH'], ['wreck', 'WRECKED'], ['timeout', 'TIME UP']]) {
+    hud.results({ ...result, outcome })
+    assert.equal(view.dataset.state, 'results')
+    assert.equal(title.textContent, label)
+    assert.match(body.textContent, /1:03\.180/)
+    assert.match(body.textContent, /0:19\.250/)
+    assert.match(body.textContent, /0:42\.375/)
+    assert.match(body.textContent, /108 km\/h/)
+    assert.match(body.textContent, /2\.16 km/)
+    update({ elapsed: 70 })
+    assert.equal(view.dataset.state, 'results')
+    hud.hide()
+    assert.equal(view.dataset.state, 'hidden')
+    update()
+    assert.equal(view.dataset.state, 'driving')
+  }
+})

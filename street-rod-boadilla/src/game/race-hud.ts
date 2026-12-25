@@ -1,0 +1,262 @@
+import type { Track, TrackPoint } from '../track.ts'
+
+export type RaceFrame = {
+  point: TrackPoint
+  heading: number
+  elapsed: number
+  remaining: number
+  budget: number
+  countdown?: number
+  falseStart: boolean
+  checkpoint: number
+  turn?: 'left' | 'right'
+}
+
+export type RaceResult = {
+  outcome: 'finish' | 'wreck' | 'timeout'
+  elapsed: number
+  splits: readonly number[]
+  topSpeed: number
+  distance: number
+}
+
+const svgNamespace = 'http://www.w3.org/2000/svg'
+const radarSize = 192
+const radarCentre: TrackPoint = [96, 106]
+const radarScale = .28
+const checkpointNoticeSeconds = 1.05
+const turnNoticeSeconds = 1.5
+
+function html<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, name: string, text?: string) {
+  const element = document.createElement(tag)
+  element.className = `srb-race-${name}`
+  if (text !== undefined) element.textContent = text
+  return element
+}
+
+function svg<Tag extends keyof SVGElementTagNameMap>(tag: Tag, name: string, attributes: Record<string, string> = {}) {
+  const element = document.createElementNS(svgNamespace, tag)
+  element.setAttribute('class', `srb-race-${name}`)
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value)
+  return element
+}
+
+function clockText(seconds: number) {
+  const milliseconds = Math.max(0, Math.round(seconds * 1000))
+  const minutes = Math.floor(milliseconds / 60000)
+  const wholeSeconds = String(Math.floor(milliseconds / 1000) % 60).padStart(2, '0')
+  const fraction = String(milliseconds % 1000).padStart(3, '0')
+  return `${minutes}:${wholeSeconds}.${fraction}`
+}
+
+function coursePoints(track: Track) {
+  return track.legs.map(leg => {
+    const steps = Math.min(600, Math.ceil(leg.lengthMeters / 4))
+    return Array.from({ length: steps + 1 }, (_, step) => leg.sample(leg.lengthMeters * step / steps).point)
+  })
+}
+
+function courseMap(track: Track, legs: TrackPoint[][], project: (point: TrackPoint) => TrackPoint) {
+  const course = svg('g', 'map-course')
+  const route = legs.map(points => points.map((point, index) => {
+    const [x, y] = project(point)
+    return `${index ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`
+  }).join('')).join('')
+  course.append(svg('path', 'route-edge', { d: route }), svg('path', 'route', { d: route }))
+
+  const marker = (name: string, point: TrackPoint) => {
+    const [x, y] = project(point)
+    const mark = svg('g', name, { transform: `translate(${x} ${y})` })
+    course.append(mark)
+    return mark
+  }
+  const checkpoints = track.checkpoints.map(({ point }) => {
+    const mark = marker('checkpoint', point)
+    mark.append(svg('path', 'checkpoint-shape', { d: 'M0,-4.4 4.4,0 0,4.4 -4.4,0Z' }))
+    return mark
+  })
+  marker('start', track.start.point).append(svg('circle', 'start-shape', { r: '3.2' }))
+  marker('finish', track.finish.point).append(
+    svg('rect', 'finish-shape', { x: '-4.2', y: '-3.3', width: '8.4', height: '6.6', rx: '.6' }),
+    svg('path', 'finish-checks', { d: 'M-3.3,-2.4h2.2V0h-2.2ZM1.1,-2.4h2.2V0H1.1ZM-1.1,0h2.2v2.4h-2.2Z' }),
+  )
+  return { course, checkpoints }
+}
+
+function overviewMap(track: Track, legs: TrackPoint[][], width: number, height: number, padding: number) {
+  let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
+  for (const leg of legs) for (const [x, z] of leg) {
+    west = Math.min(west, x)
+    east = Math.max(east, x)
+    north = Math.min(north, z)
+    south = Math.max(south, z)
+  }
+  const scale = Math.min((width - padding * 2) / (east - west), (height - padding * 2) / (south - north))
+  const centreX = (east + west) / 2, centreZ = (south + north) / 2
+  const map = svg('svg', 'map-outline', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' })
+  const { course } = courseMap(track, legs, ([x, z]) => [
+    width / 2 + (x - centreX) * scale,
+    height / 2 + (z - centreZ) * scale,
+  ])
+  map.append(course)
+  return map
+}
+
+export function trackPreview(track: Track): SVGSVGElement {
+  return overviewMap(track, coursePoints(track), 240, 155, 9)
+}
+
+function raceRadar(track: Track) {
+  const maps = html('div', 'maps')
+  const radar = svg('svg', 'radar', { viewBox: `0 0 ${radarSize} ${radarSize}`, 'aria-hidden': 'true' })
+  const legs = coursePoints(track)
+  const project = ([x, z]: TrackPoint): TrackPoint => [x * radarScale, z * radarScale]
+  const { course, checkpoints } = courseMap(track, legs, project)
+  const [centreX, centreY] = radarCentre
+  const car = svg('g', 'car', { transform: `translate(${centreX} ${centreY})` })
+  car.append(svg('path', 'car-pointer', { d: 'M0,-11 7,7 0,3.8 -7,7Z' }))
+  radar.append(course, car)
+  maps.append(radar)
+  return {
+    maps,
+    move(point: TrackPoint, heading: number) {
+      const [x, y] = project(point)
+      const degrees = -90 - heading * 180 / Math.PI
+      course.setAttribute('transform', `translate(${centreX} ${centreY}) rotate(${degrees}) translate(${-x} ${-y})`)
+    },
+    mark(completed: number) {
+      checkpoints.forEach((mark, index) => mark.setAttribute('data-state', index < completed ? 'passed' : index === completed ? 'next' : 'pending'))
+    },
+  }
+}
+
+function summaryRow(label: string, value: string) {
+  const row = html('div', 'result-row')
+  row.append(html('dt', 'label', label), html('dd', 'result-value', value))
+  return row
+}
+
+const resultTitles = { finish: 'FINISH', wreck: 'WRECKED', timeout: 'TIME UP' }
+
+export function createRaceHud(root: HTMLElement, track: Track) {
+  const hud = html('div', 'hud')
+  const live = html('div', 'live')
+  const timers = html('div', 'timers')
+  const total = html('div', 'total')
+  const totalTime = html('span', 'total-time')
+  const remaining = html('div', 'remaining')
+  const runningTime = html('div', 'running-time')
+  const remainingTime = html('span', 'remaining-time')
+  const drain = html('div', 'drain')
+  const fill = html('div', 'drain-fill')
+  const radar = raceRadar(track)
+
+  total.append(html('span', 'label', 'Total time'), totalTime)
+  runningTime.append(remainingTime, html('span', 'seconds', 's'))
+  drain.setAttribute('aria-hidden', 'true')
+  drain.append(fill)
+  remaining.append(html('span', 'label', 'Time left'), runningTime, drain)
+  timers.append(total, remaining)
+
+  const notice = html('div', 'notice')
+  notice.setAttribute('role', 'status')
+  const turn = html('div', 'turn')
+  const arrow = svg('svg', 'turn-arrow', { viewBox: '0 0 80 64', 'aria-hidden': 'true' })
+  arrow.append(svg('path', 'arrow-shape', { d: 'M13,56V38Q13,19 33,19H47V7L70,27 47,47V35H33Q29,35 29,39V56Z' }))
+  turn.append(arrow)
+  live.append(timers, radar.maps, notice, turn)
+
+  const report = html('section', 'results')
+  const resultTitle = html('h2', 'result-title')
+  const resultTime = html('p', 'result-time')
+  const splits = html('dl', 'splits')
+  const statistics = html('dl', 'statistics')
+  const resultDetails = html('div', 'result-detail')
+  const resultHeader = html('div', 'result-header')
+  report.setAttribute('aria-label', 'Race results')
+  resultHeader.append(resultTitle, resultTime)
+  resultDetails.append(splits, statistics)
+  report.append(resultHeader, resultDetails)
+  hud.append(live, report)
+  root.append(hud)
+
+  let checkpoint = 0, checkpointUntil = 0, turnUntil = 0
+  let lastTurn: RaceFrame['turn']
+  let noticeText = ''
+  let previousX: number | undefined, previousZ: number | undefined, previousHeading: number | undefined
+  radar.mark(0)
+  setState('hidden')
+
+  function setState(state: 'hidden' | 'driving' | 'results') {
+    if (hud.dataset.state === state) return
+    hud.dataset.state = state
+    live.setAttribute('aria-hidden', String(state !== 'driving'))
+    report.setAttribute('aria-hidden', String(state !== 'results'))
+  }
+
+  function showNotice(text: string, kind?: 'fault' | 'count' | 'go' | 'checkpoint') {
+    if (text === noticeText) return
+    noticeText = text
+    if (kind) {
+      const stamp = html('span', 'stamp', text)
+      stamp.dataset.kind = kind
+      notice.replaceChildren(stamp)
+    } else notice.replaceChildren()
+  }
+
+  return {
+    hide() {
+      setState('hidden')
+      checkpoint = checkpointUntil = turnUntil = 0
+      lastTurn = undefined
+      turn.dataset.direction = ''
+      showNotice('')
+      radar.mark(0)
+    },
+
+    update(frame: RaceFrame) {
+      if (hud.dataset.state === 'results') return
+      setState('driving')
+      const elapsedText = clockText(frame.elapsed)
+      const remainingText = (Math.ceil(Math.max(0, frame.remaining) * 10) / 10).toFixed(1)
+      if (totalTime.textContent !== elapsedText) totalTime.textContent = elapsedText
+      if (remainingTime.textContent !== remainingText) remainingTime.textContent = remainingText
+      const critical = String(frame.elapsed > 0 && frame.remaining <= 5)
+      if (remaining.dataset.critical !== critical) remaining.dataset.critical = critical
+      const fraction = frame.budget > 0 ? Math.max(0, Math.min(1, frame.remaining / frame.budget)) : 0
+      fill.style.transform = `scaleX(${fraction})`
+      const [x, z] = frame.point
+      if (previousX !== x || previousZ !== z || previousHeading !== frame.heading) {
+        radar.move(frame.point, frame.heading)
+        previousX = x
+        previousZ = z
+        previousHeading = frame.heading
+      }
+      if (frame.checkpoint !== checkpoint) {
+        if (frame.checkpoint > checkpoint) checkpointUntil = frame.elapsed + checkpointNoticeSeconds
+        checkpoint = frame.checkpoint
+        radar.mark(checkpoint)
+      }
+      if (frame.falseStart) showNotice('FALSE START', 'fault')
+      else if (frame.countdown === 0) showNotice('GO', 'go')
+      else if (frame.countdown !== undefined) showNotice(String(frame.countdown), 'count')
+      else if (frame.elapsed < checkpointUntil) showNotice('CHECKPOINT', 'checkpoint')
+      else showNotice('')
+
+      if (frame.turn && frame.turn !== lastTurn) turnUntil = frame.elapsed + turnNoticeSeconds
+      lastTurn = frame.turn
+      const direction = frame.elapsed < turnUntil ? frame.turn ?? '' : ''
+      if (turn.dataset.direction !== direction) turn.dataset.direction = direction
+    },
+
+    results(result: RaceResult) {
+      report.dataset.outcome = result.outcome
+      resultTitle.textContent = resultTitles[result.outcome]
+      resultTime.textContent = clockText(result.elapsed)
+      splits.replaceChildren(...result.splits.map((split, index) => summaryRow(`Checkpoint ${index + 1}`, clockText(split))))
+      const distance = result.distance < 1000 ? `${Math.round(result.distance)} m` : `${(result.distance / 1000).toFixed(2)} km`
+      statistics.replaceChildren(summaryRow('Top speed', `${Math.round(result.topSpeed * 3.6)} km/h`), summaryRow('Distance', distance))
+      setState('results')
+    },
+  }
+}

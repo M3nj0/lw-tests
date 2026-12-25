@@ -1,4 +1,25 @@
 {
   "active": "track-1-v1-draft",
-  "tracks": [{ "id": "track-1-v1-draft", "name": "track 1" }]
+  "tracks": [
+    {
+      "id": "track-1-v1-draft",
+      "name": "Track 1",
+      "race": {
+        "after": "roundabout-exit",
+        "metres": [
+          150,
+          600,
+          1050,
+          1500
+        ],
+        "seconds": [
+          32,
+          21,
+          24,
+          19,
+          21
+        ]
+      }
+    }
+  ]
 }
