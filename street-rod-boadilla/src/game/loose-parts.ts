@@ -257,7 +257,7 @@ export function createLooseParts({ car, scene, ground, particles, sound, random 
           // A failed engine blows its own parts about.
           if (panel && drive.failures) continue
           const { side } = drive.harm.parts[id]
-          wind.open = drive.wreck?.opened === id ? 1 : 0
+          wind.open = drive.wreck?.opened === id || drive.pilot?.door === id ? 1 : 0
           if (shown[id] === 'loose') swing(id, side, seconds)
           pose(id, side)
           place(id)

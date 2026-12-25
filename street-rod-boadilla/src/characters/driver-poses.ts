@@ -6,7 +6,7 @@ const both = (left: Turns, right: Turns = Object.fromEntries(Object.entries(left
 
 export const driverPoses = bakePoses(driver, {
   // At the wheel. The hands follow it.
-  seat: { hips: [-14, 0, 0], spine: [4, 0, 0], chest: [6, 0, 0], neck: [6, 0, 0], head: [2, 0, 0], ...both({ thighL: [-76, 6, 6], shinL: [58, 0, 0], footL: [6, 0, 0], upperArmL: [-46, 0, 12], foreArmL: [-44, 0, 0] }) },
+  seat: { hips: [-14, 0, 0], spine: [4, 0, 0], chest: [6, 0, 0], neck: [6, 0, 0], head: [2, 0, 0], ...both({ thighL: [-112, 6, 6], shinL: [80, 0, 0], footL: [46, 0, 0], upperArmL: [-46, 0, 12], foreArmL: [-44, 0, 0] }) },
   // In the air. The two are swung between.
   dive: { spine: [-6, 0, 0], chest: [-10, 0, 0], neck: [-14, 0, 0], head: [-18, 0, 0], ...both({ upperArmL: [-160, 0, 14], foreArmL: [-14, 0, 0], thighL: [12, 0, 8], shinL: [26, 0, 0], footL: [40, 0, 0] }) },
   flail: { spine: [-10, 0, 0], chest: [-8, 0, 0], head: [-14, 0, 0], ...both({ shoulderL: [0, 0, 10], upperArmL: [-50, 0, 95], foreArmL: [-35, 0, 0], thighL: [-20, 0, 24], shinL: [48, 0, 0], footL: [20, 0, 0] }) },
@@ -17,6 +17,12 @@ export const driverPoses = bakePoses(driver, {
   // With his arms on his knees.
   rest: { hips: [-8, 0, 0], spine: [16, 0, 0], chest: [18, 0, 0], neck: [2, 0, 0], head: [-4, 0, 0], ...both({ upperArmL: [-58, 0, 10], foreArmL: [-42, 0, 0], handL: [20, 0, 0], thighL: [-116, 0, 16], shinL: [84, 0, 0], footL: [6, 0, 0] }) },
   squat: { hips: [14, 0, 0], spine: [18, 0, 0], chest: [12, 0, 0], head: [-24, 0, 0], ...both({ upperArmL: [-34, 0, 22], foreArmL: [-38, 0, 0], thighL: [-126, 0, 14], shinL: [132, 0, 0], footL: [-20, 0, 0] }) },
+  // Face down on his hands and knees, for a body that is turned over ahead by a quarter.
+  crawl: { spine: [-8, 0, 0], chest: [-10, 0, 0], neck: [-22, 0, 0], head: [-34, 0, 0], ...both({ upperArmL: [-96, 0, 12], foreArmL: [-40, 0, 0], handL: [-50, 0, 0], thighL: [-58, 0, 12], shinL: [70, 0, 0], footL: [44, 0, 0] }) },
+  // On an edge, with his hands on it and his legs over it.
+  perch: { hips: [4, 0, 0], spine: [10, 0, 0], chest: [8, 0, 0], head: [6, 0, 0], ...both({ upperArmL: [14, 0, 26], foreArmL: [-10, 0, 0], thighL: [-78, 0, 10], shinL: [66, 0, 0] }) },
+  // His palms up and his shoulders at his ears.
+  shrug: { spine: [-2, 0, 0], chest: [-3, 0, 0], neck: [6, 0, 0], head: [2, 0, 10], ...both({ shoulderL: [0, 0, 16], upperArmL: [-14, 0, 30], foreArmL: [-78, 34, 0], handL: [-30, 0, 20] }) },
   stand: { spine: [2, 0, 0], chest: [1, 0, 0], ...both({ upperArmL: [2, 0, 12], foreArmL: [-16, 0, 0] }) },
 })
 

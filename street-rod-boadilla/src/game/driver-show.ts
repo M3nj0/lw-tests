@@ -3,16 +3,16 @@ import * as THREE from 'three'
 import { cockpit } from '../rally-car.ts'
 import { pieceIndex, type Piece } from '../car-parts.ts'
 import { driver } from '../characters/driver.ts'
+import type { Kerb } from '../editor/corridor-profile.ts'
 import { buildFigure } from '../characters/figure.ts'
 import type { Drive } from './course.ts'
 import { createActs } from './driver-acts.ts'
 import { createBody, poses } from './driver-body.ts'
-import { driverEvents } from './driver-events.ts'
 import type { FallShadows } from './fall-shadows.ts'
 import type { Particles } from './particles.ts'
 import type { drivingSound } from './sound.ts'
 
-export type DriverSound = Pick<ReturnType<typeof drivingSound>, 'thud' | 'knock' | 'brush'>
+export type DriverSound = Pick<ReturnType<typeof drivingSound>, 'thud' | 'knock' | 'brush' | 'clang'>
 export type DrivenCar = { group: THREE.Object3D; skin: { poses: THREE.Matrix4[] } }
 
 const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, value))
@@ -23,21 +23,21 @@ const rack = 2.7, grips = 1.25
 // How his body answers a push: a spring per s², its damping per s, and the furthest that he goes, in radians.
 const belt = { stiff: 95, damp: 8.5, ahead: .62, back: .2, side: .5 }
 
-// Where he is while he is on the screen by himself. `way` is where he is thrown or goes, as a unit vector.
+// Where he is while he is on the screen by himself. `way` is where he is thrown or goes, as a unit vector, and the camera cuts to him when `scenes` changes.
 export type Cast = { x: number; y: number; z: number; wayX: number; wayZ: number; scenes: number; busy: boolean }
-// Seconds of something without an end that are worth looking at.
-const worth = 3.4
 
-export function createDriver({ car, scene, ground, particles, shadows, sound }: {
+export function createDriver({ car, scene, ground, view, kerbs, particles, shadows, sound }: {
   car: DrivenCar
   scene: THREE.Object3D
   ground(x: number, z: number): number
+  view: THREE.Vector3                     // where the camera is
+  kerbs: readonly Kerb[]
   particles: Pick<Particles, 'emit'>
   shadows: Pick<FallShadows, 'cast'>
   sound: DriverSound
 }) {
   const figure = buildFigure(driver), body = createBody(figure, ground), { rig } = body, { group } = figure
-  const acts = createActs({ body, car: car.group, scene, particles, sound })
+  const acts = createActs({ body, car: car.group, scene, view, kerbs, particles, sound })
   const cast: Cast = { x: 0, y: 0, z: 0, wayX: 1, wayZ: 0, scenes: 0, busy: false }
   car.group.add(group)
   const { at: [wheelX, wheelY, wheelZ], radius, tilt } = cockpit.wheel
@@ -45,7 +45,7 @@ export function createDriver({ car, scene, ground, particles, shadows, sound }: 
   const hand = new THREE.Vector3(), pole = new THREE.Vector3(), down = new THREE.Vector3(), turn = new THREE.Quaternion()
   // How far he leans ahead and to the right, in radians, and how fast that changes.
   const lean = { ahead: 0, side: 0, aheadRate: 0, sideRate: 0 }
-  let before = 0, contacts = 0, slams = 0, push = 0, steer = 0, hidden = false, shown = 0
+  let before = 0, contacts = 0, slams = 0, push = 0, steer = 0, hidden = false
 
   function sit() {
     if (group.parent !== car.group) car.group.add(group)
@@ -56,7 +56,6 @@ export function createDriver({ car, scene, ground, particles, shadows, sound }: 
 
   // Back at the wheel, as if nothing had happened.
   function comeBack() {
-    shown = cast.scenes = 0
     cast.busy = false
     acts.reset()
     figure.setFace('helmet')
@@ -154,11 +153,7 @@ export function createDriver({ car, scene, ground, particles, shadows, sound }: 
       }
       acts.play(drive, seconds)
       const { x, y, z } = body.at
-      if (pilot.count !== shown) {
-        shown = pilot.count
-        if (driverEvents[pilot.event].scene) cast.scenes++
-      }
-      Object.assign(cast, { x, y, z, wayX: acts.way.x, wayZ: acts.way.z, busy: pilot.lasts < Infinity || pilot.age < worth })
+      Object.assign(cast, { x, y, z, wayX: acts.way.x, wayZ: acts.way.z, scenes: acts.scenes, busy: !acts.over })
       if (!hidden) shadows.cast(x, y - .75 * body.planted, z, Math.PI / 2 - body.yaw, .42 + .2 * (1 - body.planted), .34)
     },
     dispose() {

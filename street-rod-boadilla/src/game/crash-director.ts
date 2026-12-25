@@ -259,7 +259,7 @@ export function createCrashDirector(ground: (x: number, z: number) => number = (
     camera.lookAt(focus.x, focus.y + .12, focus.z)
     camera.updateMatrixWorld()
     // Wide enough for the car behind him, as long as it is near.
-    const near = clamp(2.2 - Math.hypot(subject.x - x, subject.z - z) / 5)
+    const near = clamp(1.9 - Math.hypot(subject.x - x, subject.z - z) / 5)
     const need = Math.max(reach(camera, x, y + 1.15, z), reach(camera, x, y - 1.05, z), near * reach(camera, subject.x, subject.y + .5, subject.z))
     const open = clamp(2 * MathUtils.RAD2DEG * Math.atan(1.12 * need), solo.lens, 58)
     lens = star.age ? MathUtils.damp(lens, open, open > lens ? 9 : 2.5, seconds) : open

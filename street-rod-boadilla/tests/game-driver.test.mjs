@@ -12,6 +12,8 @@ import { driverBit, driverEvents, drawDriverEvent } from '../src/game/driver-eve
 import { createCrashDirector } from '../src/game/crash-director.ts'
 import { requestShift } from '../src/game/dynamics.ts'
 import { seatPilot } from '../src/game/pilot.ts'
+import { endingBit } from '../src/game/endings.ts'
+import { wreckHere } from '../src/game/wreck.ts'
 import { capturePose, createDrivingCar } from '../src/game/vehicle.ts'
 import { cockpit } from '../src/rally-car.ts'
 
@@ -56,8 +58,8 @@ test('the rig bends an arm and a leg to a place, knees ahead and elbows behind',
 const silent = new Proxy({}, { get: () => () => {} })
 
 // Drive on with the car and its driver on the screen, a frame every other tick.
-function shown(drive, seconds, { input = coast, each } = {}) {
-  const car = createDrivingCar(() => 0, () => 0), scene = new Group(), show = createDriver({ car, scene, ground: () => 0, particles: { emit() {} }, shadows: { cast() {} }, sound: silent })
+function shown(drive, seconds, { input = coast, each, kerbs = [] } = {}) {
+  const car = createDrivingCar(() => 0, () => 0), scene = new Group(), show = createDriver({ car, scene, ground: () => 0, view: new Vector3(-9, 3, 4), kerbs, particles: { emit() {} }, shadows: { cast() {} }, sound: silent })
   scene.add(car.group)
   car.takeOver({ position: new Vector3(), quaternion: new Quaternion(), up: new Vector3(0, 1, 0), children: car.group.children })
   const spot = new Vector3()
@@ -222,8 +224,94 @@ test('the camera cuts to him, and he comes back when somebody puts him at the wh
       if (Math.abs(spot.x) < .8 && Math.abs(spot.y) < .8) seen++
     }
     if (i === 290) seatPilot(drive)
-    if (i === 295) assert.equal(show.group.parent, car.group)
+    if (i === 295) assert.ok(show.group.parent === car.group)
   } })
   assert.ok(filmed > 200 && seen === filmed, `${seen} of ${filmed}`)
   assert.ok(drive.pilot.aboard)
+})
+
+// A wreck that lies there, with its driver still in it.
+function lying(rest, ...ids) {
+  const drive = planned(moving(0), ...ids)
+  wreckHere(drive, rest, endingBit.ticking)
+  planned(drive, ...ids)
+  return drive
+}
+const did = (drive, id) => (drive.pilot.begun & driverBit[id]) !== 0
+
+test('he gets out of a wreck as it lies, opens what he needs, and never sinks into the ground', () => {
+  for (const [rest, exit, opened] of [
+    ['wheels', 'stepOut', ({ parts }) => parts.doorLeft.state !== 'fixed'], ['side', 'climbOut', ({ panes }) => panes[2].burst || panes[4].burst],
+    ['roof', 'crawlOut', ({ panes }) => panes[2].burst], ['embedded', 'tailgateOut', ({ parts }) => parts.tailgate.state !== 'fixed'],
+  ]) {
+    const drive = lying(rest, 'wave'), plain = lying(rest, 'wave')
+    let least = Infinity, last, inside = 0
+    shown(drive, 14, { each({ show }) {
+      const { pilot, point, heading } = drive
+      if (pilot.aboard) return
+      const { body } = show, dx = body.at.x - point[0], dz = body.at.z - point[1]
+      last = { up: body.at.y, ahead: dx * Math.cos(heading) + dz * Math.sin(heading), right: dz * Math.cos(heading) - dx * Math.sin(heading) }
+      if (body.planted === 1) {
+        least = Math.min(least, body.rig.clearance(() => 0, 0))
+        if (Math.abs(last.ahead) < 2 && Math.abs(last.right) < .9) inside++
+      }
+    } })
+    run(plain, 14)
+    assert.equal(picture(drive), picture(plain), rest)
+    assert.ok(did(drive, exit) && did(drive, 'wave'), `${rest}: ${drive.pilot.begun}`)
+    assert.ok(opened(drive.harm), rest)
+    assert.ok(least > -.05, `${rest}: ${least}`)
+    assert.equal(inside, 0, rest)
+    assert.ok(last.up > .95 && Math.hypot(last.ahead, last.right) > 2, `${rest}: ${JSON.stringify(last)}`)
+  }
+})
+
+test('a blocked door sends him out at the other side, and two of them through the tailgate', () => {
+  const left = z => ({ kind: 'wall', at: [-6, z], to: [6, z], radius: .15, base: 0, bottom: 0, top: 3 })
+  for (const [walls, door] of [[[], 'doorLeft'], [[left(-1.7)], 'doorRight'], [[left(-1.7), left(1.7)], 'tailgate']]) {
+    const drive = moving(0, walls)
+    wreckHere(drive, 'wheels', endingBit.ticking)
+    run(drive, 7)
+    assert.equal(drive.pilot.door, door)
+  }
+})
+
+test('his reactions follow each other and come to an end, and his kick costs the car a part', () => {
+  const last = new Set()
+  for (let seed = 1; seed <= 40; seed++) {
+    const drive = moving(0, [], seed)
+    wreckHere(drive, 'wheels', endingBit.ticking)
+    const before = Object.values(drive.harm.parts).filter(({ state }) => state === 'gone').length
+    run(drive, 34)
+    assert.equal(drive.pilot.lasts, Infinity)
+    last.add(driverEvents[drive.pilot.event].id)
+    if (did(drive, 'kick')) assert.ok(Object.values(drive.harm.parts).filter(({ state }) => state === 'gone').length > before)
+  }
+  assert.deepEqual([...last].sort(), ['sitOnKerb', 'wave'])
+})
+
+test('he sits down on the nearest kerb, and gets his helmet back at the wheel', () => {
+  const drive = lying('wheels', 'throwHelmet'), helmet = show => show.figure.bones.helmet.parent
+  let seat, thrown = false
+  shown(drive, 27, { kerbs: [[[-20, -6], [20, -6]]], each({ show, i }) {
+    if (did(drive, 'throwHelmet') && i < 26 * 60) {
+      thrown ||= helmet(show) !== show.figure.bones.head
+      planned(drive, 'sitOnKerb')
+    }
+    seat = show.body.at.clone()
+    if (i === 26 * 60) seatPilot(drive)
+    if (i === 26 * 60 - 1) assert.ok(Math.abs(seat.z + 6) < .5 && seat.y < .5, JSON.stringify(seat))
+    if (i > 26 * 60 + 1) assert.ok(helmet(show) === show.figure.bones.head)
+  } })
+  assert.ok(thrown)
+})
+
+test('in a car that struck nothing he stays as long as somebody tries the throttle', () => {
+  const drive = moving(0)
+  wreckHere(drive, 'roof', endingBit.ticking)
+  drive.harm.dead = false
+  run(drive, 14, { ...coast, throttle: true })
+  assert.ok(drive.pilot.aboard)
+  run(drive, 9)
+  assert.ok(did(drive, 'crawlOut'))
 })

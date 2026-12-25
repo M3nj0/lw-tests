@@ -136,3 +136,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Give the wreck its big moments](2026-12-24-wreck-set-pieces.md)
 - [Put a driver at the wheel](2026-12-24-driver-at-the-wheel.md)
 - [Throw the driver out](2026-12-24-driver-thrown-out.md)
+- [Let the driver get out](2026-12-25-driver-gets-out.md)

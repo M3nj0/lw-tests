@@ -333,7 +333,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const shadows = createFallShadows(surface)
     map.scene.add(scars.group, shadows.mesh)
     for (const { dispose } of [scars, shadows]) active.addEventListener('abort', dispose, { once: true })
-    const driver = createDriver({ car, scene: map.scene, ground: surface, particles, shadows, sound })
+    const driver = createDriver({ car, scene: map.scene, ground: surface, view: camera.position, kerbs: map.kerbs, particles, shadows, sound })
     active.addEventListener('abort', driver.dispose, { once: true })
     const wallMarks = createWallMarks(), skins = new Map<number, Skin>(faces), breakage = createBreakage()
     // Take the drawn blocks of a low wall or a hedge out of the map, `reach` more on each side of a point.

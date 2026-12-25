@@ -46,6 +46,8 @@ export function createBody(figure: BuiltFigure, ground: (x: number, z: number) =
     size: 1,
     planted: 0,                           // the share by which his feet carry him, 0 when he lies, sits or flies
     distance: 0,                          // metres walked, which move the legs
+    hop: 0,                               // metres that he stands in the air
+    hipHeight,
     grounded: false,                      // something of him touches the ground
     floorAt,
 
@@ -62,7 +64,7 @@ export function createBody(figure: BuiltFigure, ground: (x: number, z: number) =
       up.set(0, 1, 0)
       across.set(1, 0, 0)
       body.size = group.scale.x
-      body.planted = body.distance = 0
+      body.planted = body.distance = body.hop = 0
       body.grounded = walking = false
       floor = at.y - 1
       base.set(rig.turns)
@@ -126,6 +128,24 @@ export function createBody(figure: BuiltFigure, ground: (x: number, z: number) =
       return hit
     },
 
+    // Lie or crawl on the ground, on whatever is lowest.
+    lie(seconds: number) {
+      body.pin(seconds)
+      at.y -= rig.clearance(ground, floorAt(at.x, at.z))
+      velocity.set(0, 0, 0)
+      group.position.copy(at)
+      group.updateMatrixWorld(true)
+    },
+    // From his feet down on his seat.
+    lower(seconds: number) {
+      body.planted = Math.max(0, body.planted - seconds / .8)
+      body.pin(seconds)
+      const share = smooth(body.planted), sat = at.y - rig.clearance(ground, floorAt(at.x, at.z))
+      at.y = Math.max(sat, at.y + (sat - at.y) * (1 - Math.exp(-(share ? 5 : 14) * seconds)))
+      body.pin(seconds)
+      if (share > 0) body.plant(share)
+    },
+
     // His feet stay where they are and the body stands over them. `lower` sinks it. A foot that is too far away takes a step.
     stand(seconds: number, lower = 0, wide = 1) {
       const sin = Math.sin(body.yaw), cos = Math.cos(body.yaw)
@@ -149,7 +169,7 @@ export function createBody(figure: BuiltFigure, ground: (x: number, z: number) =
         const far = Math.min(.9 * leg, Math.hypot(x - at.x - side * cos, z - at.z + side * sin))
         hips = Math.min(hips, floorAt(x, z) + ankle + (lift > .05 && walking ? lift : 0) + Math.sqrt((.995 * leg) ** 2 - far * far) + thigh)
       }
-      hips = Math.min(hips, floorAt(at.x, at.z) + hipHeight - .01) - lower
+      hips = Math.min(hips, floorAt(at.x, at.z) + hipHeight - .01) - lower + body.hop
       body.planted = Math.min(1, body.planted + seconds / .5)
       const share = smooth(body.planted)
       if (share < 1) {
@@ -167,7 +187,7 @@ export function createBody(figure: BuiltFigure, ground: (x: number, z: number) =
         const { x, z, lift, pitch, yaw } = feet[name], side = name === 'footL' ? .18 : -.18
         // A foot that rolls over its toes takes the heel up.
         const heel = Math.max(0, pitch)
-        target.set(x + .1 * heel * sin, floorAt(x, z) + ankle + lift + .17 * scale * Math.sin(heel), z + .1 * heel * cos)
+        target.set(x + .1 * heel * sin, floorAt(x, z) + ankle + lift + body.hop + .17 * scale * Math.sin(heel), z + .1 * heel * cos)
         pole.set(sin + side * cos, .15, cos - side * sin).normalize()
         rig.reach(name === 'footL' ? 'legL' : 'legR', target, pole, share)
         turn.setFromAxisAngle(up, yaw).multiply(tilt.setFromAxisAngle(across, pitch))
