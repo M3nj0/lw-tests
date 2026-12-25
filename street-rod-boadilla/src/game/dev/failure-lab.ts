@@ -60,7 +60,7 @@ export type LabHost = {
 
 const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', .77], ['180 into 1st', .92], ['220 into 1st', 1]] as const
 
-const aiNames: Record<AiModel, string> = { robust: 'robust, recovers', fast: 'fast, one line' }
+const aiNames: Record<AiModel, string> = { robust: 'robust, recovers', clean: 'clean, mostly on the road', fast: 'fast, one line' }
 
 const stuntNames: Record<Stunt, string> = { barrel: 'Barrel roll', flip: 'End over end', corkscrew: 'Corkscrew', side: 'Rest on its side', roof: 'Rest on its roof', hero: 'Hero landing', teeter: 'Balance on its side' }
 

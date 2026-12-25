@@ -151,3 +151,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Add the AI driver that recovers](2026-12-25-ai-driver-that-recovers.md)
 - [Charge the AI driver for leaving the road](2026-12-25-ai-driver-leaving-the-road.md)
 - [Put out the AI driver that leaves the road](2026-12-25-ai-driver-road-rule.md)
+- [Add the AI driver that keeps to the road](2026-12-25-ai-driver-that-keeps-to-the-road.md)

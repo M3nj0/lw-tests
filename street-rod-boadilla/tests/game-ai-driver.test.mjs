@@ -6,12 +6,12 @@ import { decodeModel } from '../src/game/ai/model.ts'
 import { createPolicy } from '../src/game/ai/policy.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { createSession, idleFrame } from '../src/game/ai/session.ts'
-import { createAiDriver } from '../src/game/dev/ai-driver.ts'
+import { aiModels, createAiDriver } from '../src/game/dev/ai-driver.ts'
 import { loadWorld } from '../tools/ai/node-world.mjs'
-import { drawSuite } from '../tools/ai/trials.mjs'
+import { drawSuite, watchRoad } from '../tools/ai/trials.mjs'
 
 const read = name => readFile(new URL(`../src/game/ai/models/${name}.json`, import.meta.url), 'utf8')
-const world = await loadWorld(), files = { robust: await read('track-1-robust'), fast: await read('track-1') }
+const world = await loadWorld(), files = { robust: await read('track-1-robust'), clean: await read('track-1-clean'), fast: await read('track-1') }
 const { weights, config, layers } = decodeModel(files.robust), seed = 11, count = 2000
 const player = { ...idleFrame, steer: -1, brake: true }
 
@@ -71,6 +71,8 @@ test('the lab picks which model drives, and a finish belongs to the one that dro
   ai.pick('fast')
   assert.deepEqual(drives(ai, session, Infinity), fast.frames)
   assert.equal(ai.finish, fast.time)
+  ai.pick('clean')
+  assert.deepEqual(drives(ai, createSession(world, seed), Infinity), train(files.clean).frames)
   ai.pick('robust')
   ai.frame(session.drive, player)
   assert.equal(ai.finish, undefined, 'the drive that is over was not its own')
@@ -78,14 +80,26 @@ test('the lab picks which model drives, and a finish belongs to the one that dro
   assert.equal(ai.finish, trainedTime)
 })
 
-test('both models finish their lap in time, and only the robust one recovers from most starts', () => {
+test('every model finishes its lap in time, and all but the fast one recover from most starts', () => {
   const route = createRoute(world.track, world.terrain), finished = file => {
     const { weights, config, layers } = decodeModel(file)
     return drawSuite(route, 2).filter(({ kind }) => kind === 'standing').filter(({ seed, trial }) => runEpisode(world, route, createPolicy(weights, config, layers), seed, config, undefined, trial).time !== undefined).length
   }
   for (const file of Object.values(files)) assert.ok(train(file).time < 63)
   assert.ok(finished(files.robust) >= 28)
+  assert.ok(finished(files.clean) >= 28)
   assert.ok(finished(files.fast) <= 20)
+})
+
+test('the robust model drives by default, and the clean one leaves the road far less', () => {
+  assert.equal(aiModels[0], 'robust')
+  const beside = file => {
+    const { weights, config, layers } = decodeModel(file), route = createRoute(world.track, world.terrain), road = watchRoad(route)
+    runEpisode(world, route, createPolicy(weights, config, layers), seed, config, road.witness)
+    return road.metres()
+  }
+  assert.ok(beside(files.clean) < 6)
+  assert.ok(beside(files.robust) > 30)
 })
 
 test('a finish of the player is not one of the AI driver', () => {

@@ -9,13 +9,13 @@ import type { Frame } from '../ai/session.ts'
 import type { Drive, DriveInput, Gear } from '../course.ts'
 import type { TerrainMap } from '../surfaces.ts'
 
-export const aiModels = ['robust', 'fast'] as const // the first one drives until the lab picks another
+export const aiModels = ['robust', 'clean', 'fast'] as const // the first one drives until the lab picks another
 export type AiModel = typeof aiModels[number]
 
 const jump = 5                            // metres that no car covers in a tick, so the lab has moved it
 
 export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, files: Record<AiModel, string>) {
-  const models = { robust: decodeModel(files.robust), fast: decodeModel(files.fast) }, route = createRoute(track, terrain), seen = new Float32Array(observationSize)
+  const models = { robust: decodeModel(files.robust), clean: decodeModel(files.clean), fast: decodeModel(files.fast) }, route = createRoute(track, terrain), seen = new Float32Array(observationSize)
   let on = false, model = models[aiModels[0]], last: number | undefined
   // What it knows of the drive that it is in. A new drive starts without any of it.
   let driven: Drive | undefined, policy: Policy, place: Place, held: Omit<Frame, 'shift'>, ticks = 0, x = 0, z = 0, own = false
@@ -66,6 +66,8 @@ export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, 
 }
 
 export async function loadAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap) {
-  const [{ default: robust }, { default: fast }] = await Promise.all([import('../ai/models/track-1-robust.json?raw'), import('../ai/models/track-1.json?raw')])
-  return createAiDriver(track, terrain, { robust, fast })
+  const [{ default: robust }, { default: clean }, { default: fast }] = await Promise.all([
+    import('../ai/models/track-1-robust.json?raw'), import('../ai/models/track-1-clean.json?raw'), import('../ai/models/track-1.json?raw'),
+  ])
+  return createAiDriver(track, terrain, { robust, clean, fast })
 }
