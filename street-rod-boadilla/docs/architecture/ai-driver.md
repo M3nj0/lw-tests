@@ -1,0 +1,102 @@
+# The AI driver
+
+A small neural network learns to drive the rally hatch along track 1. It uses the simulation of the game itself: the same car, ground, surfaces and obstacles at 120 ticks a second. Nothing of it runs in the game yet.
+
+## Train one
+
+```sh
+npm run ai:train -- --run night-1
+npm run ai:watch -- --run night-1
+```
+
+| Option of `ai:train` | Default | Meaning |
+| --- | --- | --- |
+| `--run` | required | Name of the folder below `.tmp/ai/runs/`. |
+| `--population` | 256 | Drivers in a generation, 8 or more. |
+| `--generations` | 500 | Where to stop, counted from the start of the run. |
+| `--workers` | one for each core | Threads. Their number does not change the result. |
+| `--seed` | 1 | Every random number of the run comes from it. |
+| `--resume` | off | Go on with an existing run, with its population, seed and settings. |
+
+Ctrl+C stops after the current generation. A run that was interrupted at any moment and then resumed gives the same result as a whole one. `ai:watch` prints the last 20 generations, or as many as `--lines` says. An asterisk marks a new best driver.
+
+Train again after a change of the driving model, the collisions or the map. The model file names the commit that it learned on.
+
+## How it works
+
+The code that a browser could run is in `src/game/ai/`. The commands and everything that needs node are in `tools/ai/`.
+
+| File | What it does |
+| --- | --- |
+| [world.ts](../../src/game/ai/world.ts) | Builds what the client builds for the simulation, with the same builders in the same order. [node-world.mjs](../../tools/ai/node-world.mjs) reads the files from `public/`. |
+| [session.ts](../../src/game/ai/session.ts) | One drive. Its `step` takes a frame of the [replay format](drive-replays.md#one-simulation-boundary) and does to the simulation what a tick of the client does. |
+| [route.ts](../../src/game/ai/route.ts) | The centreline in metres for both branches of the roundabout, 2,301 and 2,331 m, with the width of the road. |
+| [observation.ts](../../src/game/ai/observation.ts) | The 22 numbers that the driver sees, version `obs-v1`. |
+| [policy.ts](../../src/game/ai/policy.ts) | The network, 22-16-12-7 with 663 weights, and how its outputs become a frame. |
+| [config.ts](../../src/game/ai/config.ts) | Every other number: thresholds, score and rules. A copy goes into each model file. |
+| [score.ts](../../src/game/ai/score.ts), [episode.ts](../../src/game/ai/episode.ts) | What a drive is worth, when it ends, and the loop around it. |
+| [lap.ts](../../src/game/ai/lap.ts), [model.ts](../../src/game/ai/model.ts) | The two files that a run leaves. |
+| [trainer.mjs](../../tools/ai/trainer.mjs), [evolution.mjs](../../tools/ai/evolution.mjs), [pool.mjs](../../tools/ai/pool.mjs) | The run, the breeding and the threads. |
+
+The driver sees its speed ahead and sideways, its turn rate, the revs, the gear, the engine damage, whether it touches the ground, its distance from the centreline, the angle to the road, the bends up to 150 m ahead and the room on both sides up to 30 m ahead. It does not see obstacles. It decides 30 times a second and holds the frame in between. It shifts one gear at a time, at most every 0.35 s, and never selects reverse or presses the clutch.
+
+The clock is the one of a drive without a start signal: it starts at the start crossing. The game starts it with the signal at 3 s.
+
+## The score
+
+```
+progress = metres along the route at the furthest point
+centre   = mean over the travelled metres of min(1, |offset| / half width)²
+score    = progress × (1 − 0.35 × centre)
+finished:  score += 1000 + 40 × (150 − seconds)
+```
+
+Crashes cost what they cost in the game and nothing else. A finish within 150 s beats every car that does not finish. On the same line that holds up to 175 s. A finish later than that is worth less than stopping just before it.
+
+| Ending | When |
+| --- | --- |
+| `finished` | It crosses the finish within the last 10 m of the route. |
+| `shortcut` | It crosses the finish without the whole route. It gets no bonus. |
+| `engine` | The engine has failed. |
+| `wreck` | The crash has stopped the engine, the wreck lies still, or the driver has left the car. |
+| `stalled` | Less than 3 m in the last 4 s, after the first 5 s. |
+| `backwards` | 15 m back from its furthest point. |
+| `offRoad` | More than 8 m beyond the edge of the road for 2 s. |
+| `timeout` | 180 s. |
+
+`shortcut` is needed because track 1 has no checkpoints and its finish lies 28 m from the exit of the roundabout, about 400 m after the start.
+
+## A generation
+
+All drivers of a generation drive with the same seed, and each generation has another one. The best four go on unchanged. The best fifth are the parents of the rest. Half of the children mix the weights of two parents, and all of them mutate. The size of the mutation belongs to the driver and mutates too. The best driver then drives with three other seeds, and it becomes the best of the run only if the mean of those beats the earlier ones.
+
+## What a run leaves
+
+| File | Content |
+| --- | --- |
+| `progress.jsonl` | A line for each generation: scores, furthest metre, finishers, best time, endings, the champion on the other seeds, ticks per second and core, seconds. |
+| `best.json` | The model: `schema`, `observation`, `layers`, `config`, `weights` and `training`. In `training` the score and the time are the means of the three other seeds, and the time is null if one of them did not finish. |
+| `best-lap.json` | The reference lap of the same driver on the seed of its generation. |
+| `population.bin`, `state.json` | What `--resume` needs. |
+
+The reference lap has two parts. `recording` holds the frames as spans in the [portable format](drive-replays.md#portable-recording). It is a subset of that proposal: `initial` holds the seed, `identity` the commit and the runtime, and `checks` the plain place, heading, speed, revs and gear every 600 ticks and at the end. Digests and the complete initial state are still missing. The other part is for comparing a player later. `metres` has a row for each metre with the seconds of the drive, speed in m/s, gear, revs, metres off the centreline, throttle, brake and handbrake. `shifts` lists every change of gear with its metre, the gears, and the revs and the speed just before it.
+
+## Differences from the browser
+
+The [world suite](../../tests/ai-world.test.mjs) pins the number of obstacles of each kind. On 2026-12-25 all 6,275 obstacles matched those that the running client had built, in number, order, kind, place and size. The ground was identical at 196 points of the route off the bridge, and the surface at every point.
+
+On the bridge the client measures the drawn asphalt, while the headless world adds a constant 7.5 cm. Over a grid of the deck and its approaches the two differ by 4 mm at the median, 3.3 cm at the 95th percentile and 5.6 cm at most. A recorded lap can therefore part from the browser from the bridge on, until both use [the same surface](drive-replays.md#make-the-same-ground-available).
+
+`world.ts` repeats the calls of `loadMap` and of the client, because neither can run without a page. When one of them gets a new kind of obstacle, add it there too.
+
+## The first runs
+
+Three short runs of 128 drivers and 40 generations proved the trainer on 2026-12-25, with node 22.24 on 4 cores. Each took about a minute and a half, at 107,000 to 133,000 ticks a second and core, about 1,000 times real time.
+
+| Seed | Furthest metre at generation 0, 5, 10, 20 | First finish | Best time | Best driver on 24 fresh seeds |
+| --- | --- | --- | --- | --- |
+| 1 | 65, 414, 2301, 2301 | generation 10 | 101.4 s | finishes 11 |
+| 2 | 316, 415, 1087, 2301 | generation 21 | 90.9 s | finishes 20 |
+| 3 | 62, 403, 882, 2301 | generation 22 | 106.8 s | finishes 16 |
+
+These drivers are no final result. They hold fifth gear for nine tenths of the way, never pull the handbrake and strike a wall or a young tree on every lap. Three validation seeds are few: the best driver of the first run finished on all three and on less than half of 24 others.

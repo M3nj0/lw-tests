@@ -25,3 +25,5 @@ The [ground surfaces](surfaces.md) page describes how the car finds what lies un
 The [characters](characters.md) page explains how the people in the game are built and how Pamela gives the start.
 
 The [saved drives, replay and AI driving proposal](drive-replays.md) describes how human and programmatic drivers could share the same simulation and recording format.
+
+The [AI driver](ai-driver.md) page describes how a small network learns to drive track 1 without a browser, how to start the training and what it leaves.
