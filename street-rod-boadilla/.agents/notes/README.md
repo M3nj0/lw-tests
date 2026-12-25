@@ -178,3 +178,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Keep results visible for ten seconds before resetting](2026-12-26-result-duration.md)
 - [Rate manual changes at the gear lever](2026-12-26-shift-grades.md)
 - [Title the track selector](2026-12-26-select-track-heading.md)
+- [Print the driver plate on the rally hatch](2026-12-26-car-registration.md)

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bodywork, restOf } from './car-bodywork.ts'
 import { carve, pieceIndex, pieceMaterial, sortPieces, type Cut, type Piece } from './car-parts.ts'
 import { paintwork, refine } from './car-paintwork.ts'
+import { registerCarBody } from './car-registration.ts'
 
 export type { Graze, Scratch, SootArea } from './car-paintwork.ts'
 
@@ -372,6 +373,7 @@ export function createRallyCar(fine = false) {
   if (fine) for (const mesh of [shell, bonnet, rearBumper]) mesh.geometry = refine(mesh.geometry, mesh.position)
   if (fine) carve(shell.geometry, cuts)
   const ranges = sortPieces(shell.geometry), skin = fine ? pieceMaterial(shell.material) : undefined
+  registerCarBody(group, shell, ranges[pieceIndex.plate], fine)
   group.add(shell, pipes, bonnet, engine, rearBumper)
   const tyre = wheel()
   const wheels = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => {

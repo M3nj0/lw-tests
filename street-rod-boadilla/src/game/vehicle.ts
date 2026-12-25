@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Crush } from '../car-bodywork.ts'
 import { createRallyCar, tailpipes, type Graze, type Scratch, type SootArea } from '../rally-car.ts'
 import { pieceIndex, type Piece } from '../car-parts.ts'
+import { looseRegistrationMaterial } from '../car-registration.ts'
 import type { TrackPoint } from '../track.ts'
 import { angleBetween } from './chase.ts'
 import type { Drive } from './course.ts'
@@ -202,10 +203,12 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground) {
       return copy
     }
     const { start, count } = car.ranges[pieceIndex[name as Piece]], geometry = new THREE.BufferGeometry()
-    for (const attribute of ['position', 'normal', 'color']) {
+    const attributes = name === 'plate' ? ['position', 'normal', 'color', 'tag'] : ['position', 'normal', 'color']
+    for (const attribute of attributes) {
       geometry.setAttribute(attribute, new THREE.BufferAttribute((shell.geometry.attributes[attribute].array as Float32Array).slice(3 * start, 3 * (start + count)), 3))
     }
-    const copy = new THREE.Mesh(geometry, car.parts.bonnet.material)
+    const paint = car.parts.bonnet.material
+    const copy = new THREE.Mesh(geometry, name === 'plate' ? looseRegistrationMaterial(car.group, paint) : paint)
     copy.userData.own = true
     return copy
   }

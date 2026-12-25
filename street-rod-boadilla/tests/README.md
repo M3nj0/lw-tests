@@ -22,6 +22,8 @@ The [race HUD suite](game-race-hud.test.mjs) checks the preview, rotating map, a
 
 The [shift grade suite](game-shift-grade.test.mjs) checks clutch sampling, accepted shifts, all seven ratings and the fastest shift points in a full-throttle sweep of each gear.
 
+The [registration suite](game-car-registration.test.mjs) checks text, texture reuse, body and loose plate shaders, detachment and disposal.
+
 The [pedal hints suite](game-pedal-hints.test.mjs) checks the first key and the end of pullout in both orders. The [return drive suite](game-home-drive.test.mjs) checks the route, tyres, clearances, gear changes and final pose.
 
 The [track limits suite](game-track-limits.test.mjs) checks the two sides of a bend, exact time and distance thresholds, recovery state, turn warnings and free passage around the roundabout.
