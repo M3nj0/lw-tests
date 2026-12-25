@@ -6,6 +6,7 @@ import { bridgeCoordinates, correctedRoadElevation } from '../src/editor/corrido
 import { createTerrain } from '../src/editor/terrain.ts'
 import { blowEngine, createCourse, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createDrivingGround } from '../src/game/ground.ts'
+import { surfaceNumber } from '../src/game/surfaces.ts'
 import { createTrack } from '../src/track.ts'
 
 const dt = 1 / 120
@@ -189,6 +190,43 @@ test('selecting neutral disconnects the engine while coasting, steering and brak
   assert.ok(car.heading > 0 && car.speed > 0 && car.speed < 160 / 3.6)
   driveTicks(car, 600, brake)
   assert.equal(car.speed, 0)
+})
+
+test('a car left to roll in neutral stops soon, and revving the engine does not carry it further', () => {
+  const rollOut = pedals => {
+    const car = rolling(30, 0)
+    let ticks = 0
+    // Short blips keep the engine clear of the damage that sustained revs do.
+    while (car.speed && ticks < 60 / dt) driveTicks(car, 1, pedals(ticks++))
+    assert.ok(!car.engineFailed)
+    return { time: ticks * dt, distance: car.point[0] }
+  }
+  const quiet = rollOut(() => coast), revved = rollOut(tick => tick % 120 < 30 ? throttle : coast)
+  assert.ok(quiet.time > 30 && quiet.time < 40, `${quiet.time} s from 30 km/h`)
+  assert.deepEqual(revved, quiet)
+})
+
+test('a rolling car gains resistance only below 29 km/h and off the brake, in proportion to its surface', () => {
+  const lost = (kmh, gear, input, surface = 'asphalt') => {
+    const car = rolling(kmh, gear)
+    car.shiftTime = .16
+    for (const wheel of car.wheels) wheel.surface = surfaceNumber[surface]
+    const { speed } = car
+    driveTicks(car, 1, input)
+    return (speed - car.speed) / dt
+  }
+  const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} is not ${expected}`)
+  const before = kmh => .015 * 9.81 + .47 * (kmh / 3.6) ** 2 / 1100
+  for (const kmh of [29, 40, 90, 200]) for (const input of [coast, throttle]) near(lost(kmh, 0, input), before(kmh))
+  for (const input of [coast, throttle]) {
+    near(lost(14.4, 0, input), before(14.4) + .09)
+    near(lost(3.6, 0, input), before(3.6) + .1575)
+  }
+  near(lost(14.4, 0, coast, 'grass') - lost(14.4, 0, coast), 6 * (.015 * 9.81 + .09))
+  // In gear the throttle ends it, here before the clutch bites and the engine pulls.
+  near(lost(14.4, 1, throttle), before(14.4))
+  // Under the brake only the air tells two speeds on either side of the limit apart.
+  near(lost(40, 0, brake) - lost(14.4, 0, brake), before(40) - before(14.4))
 })
 
 test('holding the lever frees the engine until release, even without changing gear', () => {

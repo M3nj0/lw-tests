@@ -22,6 +22,9 @@ const torque = [[900, 145], [1800, 250], [3000, 380], [4200, 445], [5600, 440],
 const steering = [[0, 32], [30, 25], [60, 14]]
 const radians = Math.PI / 180
 const topSpeed = 220 / 3.6
+// Rolling resistance on asphalt, in times the weight on the wheels. A car left to roll gains the coasting share as it slows down
+// from `below`, in m/s. At a standstill that is .18 m/s² more.
+const rolling = { base: .015, coasting: .18 / gravity, below: 8 }
 // m/s² that a hard turn asks of the tyres. A surface with less hold gives its share of it and no more.
 const cornering = 22
 // How much of the push that a wheel loses to its surface, and of the extra drag, turns the car towards that side.
@@ -402,7 +405,7 @@ function move(car: Motion, input: DriveInput, dt: number) {
       tailOut += share * under.slip
       resistance += share * (under.drag - 1)
       // The side with less hold holds the car back.
-      const lost = pull.push * Math.abs(clamp(demand, -full, full) - push) + pull.drag * (under.drag - 1) * .015 * gravity * share * support
+      const lost = pull.push * Math.abs(clamp(demand, -full, full) - push) + pull.drag * (under.drag - 1) * rolling.base * gravity * share * support
       tug += Math.sign(wheel.right) * lost
     }
     if (limb.hold < 1) {
@@ -445,10 +448,13 @@ function move(car: Motion, input: DriveInput, dt: number) {
   if ((car.failures & bit.broadside || car.contactCount && !car.stun) && car.yawRate * sideslip < 0) car.yawRate *= 1 - clamp((Math.abs(sideslip) - 1.1) / .3) * (1 - grip)
   const lateral = sign * speed * bendRate
   const drag = .47 * speed * speed / mass
+  // The throttle drives nothing in neutral, so revving the engine there still lets the car roll out.
+  const coasting = !input.brake && (!input.throttle || car.gear === 0)
+  const roll = rolling.base + (coasting ? rolling.coasting * clamp(1 - speed / rolling.below) : 0)
   const [fl, fr, rl, rr] = car.wheels
   const grade = (fl.height + fr.height - rl.height - rr.height) / (4 * halfBase)
   const slope = gravity * grade / Math.hypot(1, grade)
-  let acceleration = longitudinal - drag - support * (.015 * gravity * resistance + sign * slope) - .55 * Math.abs(lateral * sideslip)
+  let acceleration = longitudinal - drag - support * (roll * gravity * resistance + sign * slope) - .55 * Math.abs(lateral * sideslip)
   if (load && speed > 216 / 3.6) {
     acceleration = Math.min(acceleration, Math.max(-3, (topSpeed - speed) * 2.8))
   }

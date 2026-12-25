@@ -27,6 +27,7 @@ Each wheel stores the row of its surface, and [dynamics.ts](../../src/game/dynam
 
 - **Hold.** The push of a wheel, forwards or in braking, is limited to its share of the load times the grip of its surface.
 - **Turns.** A hard turn asks for 22 m/s² on asphalt. The mean grip of the loaded wheels sets how much of that the car gets. The rest makes it run wide, with the nose turned further in than its path. A slow turn asks for little and stays the same.
+- **Rolling.** The drag of the surface multiplies the rolling resistance of its wheel. Below 29 km/h that resistance grows as the car slows down, while the brake is free and the throttle is up or the gearbox is in neutral. At a standstill it adds 0.18 m/s² on asphalt.
 - **Pull.** With two wheels on a softer surface the car drifts to that side. The drift grows with the push that those wheels lose under braking and power, and with their drag.
 - **Give.** A wheel sinks up to 1.4 cm into gravel and 3.5 cm into grass, unevenly, so the suspension works all the time. The depth changes over half a metre of travel, without a step.
 
