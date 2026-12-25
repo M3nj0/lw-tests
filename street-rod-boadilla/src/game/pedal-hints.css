@@ -1,0 +1,74 @@
+.srb-pedals {
+  position: absolute;
+  bottom: max(1.05rem, env(safe-area-inset-bottom));
+  left: 50%;
+  width: min(24rem, 42vw, 52vh);
+  translate: -50% 0;
+  filter: drop-shadow(0 .24rem .4rem #030a13a3);
+  animation: srb-pedals-in .3s ease-out both;
+  user-select: none;
+  pointer-events: none;
+}
+
+.srb-pedals svg { display: block; width: 100%; }
+.srb-clutch { color: #83fbe5; --delay: 0s; }
+.srb-accelerator { color: #ffd178; --delay: -1.35s; }
+.srb-pedal-arm {
+  transform-origin: 48px 17px;
+  animation-name: srb-press-pedal;
+}
+.srb-pulse { animation-name: srb-pulse; }
+.srb-contact { animation-name: srb-contact; }
+.srb-key { animation-name: srb-key-down; }
+.srb-key-face { animation-name: srb-key-face; }
+.srb-mouse-left {
+  transform-origin: 9px 22px;
+  animation-name: srb-mouse-down;
+}
+.srb-pedals :is(.srb-pedal-arm, .srb-pulse, .srb-contact, .srb-key, .srb-key-face, .srb-mouse-left) {
+  animation-duration: 2.7s;
+  animation-iteration-count: infinite;
+  animation-delay: var(--delay, 0s);
+  animation-timing-function: cubic-bezier(.22,.74,.34,1);
+}
+
+@keyframes srb-pedals-in {
+  from { opacity: 0; transform: translateY(12%); }
+}
+@keyframes srb-press-pedal {
+  0%, 9%, 46%, 100% { transform: none; }
+  20%, 35% { transform: perspective(125px) rotateX(-31deg) translateY(4px); }
+}
+@keyframes srb-pulse {
+  0%, 8%, 44%, 100% { opacity: 0; }
+  17%, 34% { opacity: 1; }
+}
+@keyframes srb-contact {
+  0%, 9%, 36%, 100% { opacity: 0; }
+  18%, 29% { opacity: 1; }
+}
+@keyframes srb-key-down {
+  0%, 7%, 44%, 100% { transform: none; }
+  14%, 34% { transform: translateY(6px); }
+}
+@keyframes srb-key-face {
+  0%, 7%, 44%, 100% { fill: #eef4fa; }
+  14%, 34% { fill: currentColor; }
+}
+@keyframes srb-mouse-down {
+  0%, 7%, 44%, 100% { opacity: .6; transform: none; }
+  14%, 34% { opacity: 1; transform: scaleY(.83); }
+}
+
+@media (max-aspect-ratio: 4/3), (max-width: 650px) {
+  .srb-pedals {
+    width: min(45vw, 48vh);
+    left: auto;
+    right: max(.85rem, env(safe-area-inset-right));
+    translate: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .srb-pedals, .srb-pedals * { animation: none !important; }
+}
