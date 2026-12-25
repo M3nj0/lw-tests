@@ -1,5 +1,7 @@
 # The AI driver
 
+The competition starts at the jacket signal, including when a lab driver is at the wheel. The clean driver can complete the four timed sectors and final approach under the player's track limits. The robust driver can trigger a recovery approaching the roundabout. Offline training still uses its own road rule and the full street geometry without competition gates. Results recorded before the [Palace crossing change](../../.agents/notes/2026-12-25-palace-finish.md) include a final turn onto the footway.
+
 A small neural network learns to drive the rally hatch along track 1. It uses the simulation of the game itself: the same car, ground, surfaces and obstacles at 120 ticks a second. In development builds it can also [drive in the game](#watch-it-in-the-game). The production build contains none of it.
 
 ## Train one

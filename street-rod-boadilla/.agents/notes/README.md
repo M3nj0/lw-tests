@@ -159,3 +159,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Let a rolling car stop sooner](2026-12-25-low-speed-coasting.md)
 - [Finish on the Palace pedestrian crossing](2026-12-25-palace-finish.md)
 - [Set up competition and the circuit selector](2026-12-25-competition.md)
+- [Start the automatic driver on the signal](2026-12-25-driver-at-crossing.md)
+- [Measure both edges of the racing line](2026-12-25-carriageway-limits.md)

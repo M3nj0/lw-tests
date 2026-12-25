@@ -5,7 +5,7 @@ import { decodeModel } from '../ai/model.ts'
 import { observationSize, observe } from '../ai/observation.ts'
 import { createPolicy, type Policy } from '../ai/policy.ts'
 import { createRoute, type Place } from '../ai/route.ts'
-import type { Frame } from '../ai/session.ts'
+import { idleFrame, type Frame } from '../ai/session.ts'
 import type { Drive, DriveInput, Gear } from '../course.ts'
 import type { TerrainMap } from '../surfaces.ts'
 
@@ -45,6 +45,7 @@ export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, 
     // What the next tick takes. Call it before every tick, with what the player does.
     frame(drive: Drive, input: DriveInput, gear?: Gear): [DriveInput, Gear?] {
       if (!on) return [input, gear]
+      if (drive.signalAt !== undefined && drive.activeTime < drive.signalAt - 1e-6) return [idleFrame]
       const { weights, config, layers } = model, [nowX, nowZ] = drive.point
       if (drive !== driven) {
         noteFinish()

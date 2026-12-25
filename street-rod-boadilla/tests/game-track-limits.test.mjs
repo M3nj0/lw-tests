@@ -1,0 +1,242 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { streetBands } from '../src/editor/corridor-catalog.ts'
+import { createRoute, wrap } from '../src/game/ai/route.ts'
+import { tickSeconds } from '../src/game/clock.ts'
+import { createCourse, createDrive, lockedRpm, stepDrive } from '../src/game/course.ts'
+import { createTerrainMap, surfaceNumber } from '../src/game/surfaces.ts'
+import { createTrackLimits } from '../src/game/track-limits.ts'
+import { createTrack } from '../src/track.ts'
+
+const trackFrom = points => createTrack({ version: 1, name: 'Test track', points, checkpoints: [] })
+const straight = trackFrom([[0, 0], [120, 0]])
+const corner = side => trackFrom([
+  [0, 0],
+  ...Array.from({ length: 49 }, (_, i) => {
+    const angle = i * Math.PI / 96
+    return [45 + 24 * Math.sin(angle), side * 24 * (1 - Math.cos(angle))]
+  }),
+  [69, side * 70],
+])
+
+function prepare(track, terrain, ground) {
+  const course = createCourse(track)
+  const route = createRoute(track, terrain)
+  return { course, route, drive: createDrive(course, ground, 1, undefined, terrain), limits: createTrackLimits(route, track) }
+}
+
+function pointBeside(route, branch, distance, offset) {
+  const [x, z] = route.pointAt(branch, distance), heading = route.headingAt(branch, distance)
+  return [x - offset * Math.sin(heading), z + offset * Math.cos(heading)]
+}
+
+function follow({ route, drive, limits }, branch, to, offset = 0, from = 0) {
+  for (let distance = from; distance <= to; distance += .5) {
+    drive.point = pointBeside(route, branch, distance, offset)
+    drive.heading = route.headingAt(branch, distance)
+    assert.equal(limits.step(drive, tickSeconds), false, `route ${branch} at ${distance} m`)
+  }
+}
+
+test('the straight allows five metres beyond either edge for any duration', () => {
+  for (const side of [-1, 1]) {
+    const setup = prepare(straight)
+    const { drive, limits } = setup
+    follow(setup, 0, 48)
+    drive.point = [48, side * 9.5]
+    for (let i = 0; i < 720; i++) assert.equal(limits.step(drive, tickSeconds), false)
+    drive.point = [48, side * 9.51]
+    assert.equal(limits.step(drive, tickSeconds), true)
+    assert.deepEqual(drive.point, [38, 0])
+  }
+})
+
+test('either curve has a two-metre inside limit and a five-metre outside limit', () => {
+  for (const side of [-1, 1]) {
+    for (const [offset, limit] of [[side, 2], [-side, 5]]) {
+      const setup = prepare(corner(side)), { route, drive, limits } = setup
+      follow(setup, 0, 62)
+      drive.point = pointBeside(route, 0, 62, offset * (4.5 + limit - .01))
+      assert.equal(limits.step(drive, tickSeconds), false)
+      drive.point = pointBeside(route, 0, 62, offset * (4.5 + limit + .01))
+      assert.equal(limits.step(drive, tickSeconds), true)
+    }
+  }
+})
+
+test('exactly two metres beyond the inside edge is allowed', () => {
+  for (const side of [-1, 1]) {
+    const setup = prepare(trackFrom([[0, 0], [40, 0], [40, side * 40]])), { drive, limits } = setup
+    follow(setup, 0, 32)
+    drive.point = [32, side * 6.5]
+    assert.equal(limits.step(drive, tickSeconds), false)
+    drive.point = [32, side * 6.51]
+    assert.equal(limits.step(drive, tickSeconds), true)
+  }
+})
+
+test('five consecutive seconds are allowed on the inside, and returning resets the count', () => {
+  const setup = prepare(corner(-1)), { route, drive, limits } = setup
+  follow(setup, 0, 62)
+  const justOver = pointBeside(route, 0, 62, -4.52)
+  drive.point = justOver
+  for (let i = 0; i < 480; i++) assert.equal(limits.step(drive, tickSeconds), false)
+  drive.point = pointBeside(route, 0, 62, -4.48)
+  assert.equal(limits.step(drive, tickSeconds), false)
+  drive.point = justOver
+  for (let i = 0; i < 600; i++) assert.equal(limits.step(drive, tickSeconds), false, `tick ${i + 1}`)
+  assert.equal(limits.step(drive, tickSeconds), true)
+})
+
+test('the two edges follow the actual carriageway and a separate strip of asphalt does not extend it', () => {
+  const terrain = {
+    surfaceAt: (x, z) => z >= -2 && z <= 6 || z > 9 && z < 22 ? surfaceNumber.asphalt : surfaceNumber.grass,
+    liftAt: (_fromX, _fromZ, _x, _z, out) => { out.height = 0 },
+  }
+  for (const [at, beyond] of [[-7, -7.01], [11, 11.01]]) {
+    const setup = prepare(straight, terrain), { drive, limits } = setup
+    follow(setup, 0, 45)
+    drive.point = [45, at]
+    assert.equal(limits.step(drive, tickSeconds), false)
+    drive.point = [45, beyond]
+    assert.equal(limits.step(drive, tickSeconds), true)
+  }
+})
+
+test('a visit to nearby asphalt does not skip to a later part of the track', () => {
+  const hairpin = trackFrom([[0, 0], [90, 0], [90, 12], [0, 12]])
+  const setup = prepare(hairpin), { drive, limits } = setup
+  follow(setup, 0, 35)
+  drive.point = [36, 12]
+  assert.equal(limits.step(drive, tickSeconds), true)
+  assert.deepEqual(drive.point, [26, 0])
+  assert.equal(drive.heading, 0)
+})
+
+test('rejoining preserves speed and damage and resamples the road at the new pose', () => {
+  const ground = (x, z) => 112 + x / 100 + z / 5
+  const setup = prepare(straight, undefined, ground), { drive, course, limits } = setup
+  follow(setup, 0, 48)
+  const { harm, wreck, pilot } = drive
+  harm.lamps[0] = 'dark'
+  harm.limbs[0].drop = drive.wheels[0].drop = .08
+  drive.flight.flying = true
+  drive.flight.launches = 4
+  drive.landingCount = 3
+  Object.assign(drive, {
+    point: [48, 10], speed: 28, forwardSpeed: -8, vx: -8, vz: 25, yawRate: 4, steering: 1,
+    activeTime: 9, startedAt: 2, checkpoint: 3, damage: .6, cylinders: 3,
+    pinned: 1, stun: .2, touching: 2, touchAge: .02, over: 2,
+  })
+  assert.equal(limits.step(drive, tickSeconds), true)
+  assert.deepEqual(drive.point, [38, 0])
+  assert.equal(drive.heading, 0)
+  assert.equal(drive.speed, 28)
+  assert.equal(drive.forwardSpeed, 28)
+  assert.deepEqual([drive.vx, drive.vz, drive.yawRate, drive.sideslip], [28, 0, 0, 0])
+  assert.ok(drive.gear > 0 && drive.rpm === lockedRpm(28, drive.gear) && drive.rpm < 7700)
+  assert.deepEqual([drive.activeTime, drive.startedAt, drive.checkpoint, drive.damage, drive.cylinders], [9, 2, 3, .6, 3])
+  assert.equal(drive.harm, harm)
+  assert.equal(drive.wreck, wreck)
+  assert.equal(drive.pilot, pilot)
+  assert.equal(drive.harm.lamps[0], 'dark')
+  assert.equal(drive.wheels[0].drop, .08)
+  assert.equal(drive.flight.flying, false)
+  assert.equal(drive.flight.launches, 4)
+  assert.equal(drive.landingCount, 3)
+  assert.deepEqual([drive.pinned, drive.stun, drive.touching, drive.touchAge, drive.over], [0, 0, 0, Infinity, 0])
+  assert.ok(Math.abs(drive.bodyY - ground(...drive.point)) < .001)
+  stepDrive(course, drive, { steer: 0, throttle: false, brake: false }, tickSeconds)
+  assert.ok(drive.point[0] > 38)
+})
+
+test('the start queue is legal and running beyond a missed finish brings the car back', () => {
+  const setup = prepare(straight), { drive, limits } = setup
+  assert.equal(limits.step(drive, tickSeconds), false)
+  follow(setup, 0, 120)
+  drive.point = [125, 0]
+  assert.equal(limits.step(drive, tickSeconds), false)
+  drive.point = [125.01, 0]
+  assert.equal(limits.step(drive, tickSeconds), true)
+  assert.deepEqual(drive.point, [110, 0])
+})
+
+test('the warning comes earlier at faster speeds, mirrors turns, and clears at the turn', () => {
+  for (const side of [-1, 1]) {
+    const setup = prepare(trackFrom([[0, 0], [85, 0], [85, side * 80]])), { drive, limits } = setup
+    follow(setup, 0, 30)
+    drive.speed = drive.forwardSpeed = 8
+    limits.step(drive, tickSeconds)
+    assert.equal(limits.turn, undefined)
+    drive.speed = drive.forwardSpeed = 35
+    limits.step(drive, tickSeconds)
+    assert.equal(limits.turn, side < 0 ? 'left' : 'right')
+    follow(setup, 0, 96, 0, 30)
+    assert.equal(limits.turn, undefined)
+  }
+})
+
+test('straight roads and gentle bends do not show turn advice', () => {
+  for (const track of [straight, trackFrom([[0, 0], [60, 0], [120, 8]])]) {
+    const setup = prepare(track), { drive, limits } = setup
+    drive.speed = drive.forwardSpeed = 35
+    for (let distance = 0; distance < 118; distance++) {
+      follow(setup, 0, distance, 0, distance)
+      assert.equal(limits.turn, undefined)
+    }
+  }
+})
+
+const read = path => JSON.parse(readFileSync(path, 'utf8'))
+const track1 = createTrack(read('public/tracks/track-1-v1-draft.json'))
+const terrain1 = createTerrainMap(['nacedero', ...streetBands.map(([id]) => id)]
+  .map(id => read(`public/map-details/corridors/${id}-surfaces.json`)))
+const roundaboutEntry = track1.legs.find(leg => leg.to === 'roundabout-entry').lengthMeters
+
+test('Track 1 allows the pavement of the roundabout and gives one left warning', () => {
+  for (const side of [-2.5, 0, 2.5]) for (const line of [0, 1]) {
+    const setup = prepare(track1, terrain1), { route, drive, limits } = setup
+    follow(setup, line, Math.floor(roundaboutEntry - 32))
+    drive.speed = drive.forwardSpeed = 20
+    const to = Math.ceil(roundaboutEntry + 84)
+    const warnings = []
+    for (let distance = Math.floor(roundaboutEntry - 32); distance <= to; distance += .5) {
+      follow(setup, line, distance, side, distance)
+      if (limits.turn !== warnings.at(-1)) warnings.push(limits.turn)
+    }
+    assert.deepEqual(warnings, ['left', undefined])
+    assert.ok(Math.abs(wrap(drive.heading - route.headingAt(line, to))) < .01)
+  }
+})
+
+test('the open asphalt by the roundabout permits crossing, and the island still prevents cutting across', () => {
+  for (const crossing of [{ from: 20.5, to: 26.5, legal: true }, { from: 33.5, to: 38.5, legal: false }]) {
+    const setup = prepare(track1, terrain1), { route, drive, limits } = setup
+    const from = roundaboutEntry + crossing.from, to = roundaboutEntry + crossing.to
+    follow(setup, 0, from)
+    const a = route.pointAt(0, from), b = route.pointAt(1, to)
+    const steps = Math.ceil(4 * Math.hypot(b[0] - a[0], b[1] - a[1]))
+    let replaced = false
+    for (let step = 1; step <= steps; step++) {
+      drive.point = a.map((value, i) => value + (b[i] - value) * step / steps)
+      if (crossing.legal) assert.equal(terrain1.surfaceAt(...drive.point), surfaceNumber.asphalt)
+      if (limits.step(drive, tickSeconds)) {
+        replaced = true
+        const place = route.locate(drive.point)
+        assert.equal(place.branch, 0)
+        assert.ok(place.distance < from - 5)
+        break
+      }
+    }
+    assert.equal(replaced, !crossing.legal)
+    if (crossing.legal) follow(setup, 1, to + 50, 0, to)
+  }
+})
+
+test('the stone carriageway on Track 1 extends across its narrow paving seam', () => {
+  const setup = prepare(track1, terrain1), { route } = setup
+  const distance = route.locate([924, -405]).distance
+  follow(setup, 0, distance - 1)
+  follow(setup, 0, distance + 36, 2.5, distance - 1)
+})

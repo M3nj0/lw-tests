@@ -4,6 +4,10 @@ import test from 'node:test'
 import { runEpisode } from '../src/game/ai/episode.ts'
 import { decodeModel } from '../src/game/ai/model.ts'
 import { createPolicy } from '../src/game/ai/policy.ts'
+import { createCourse } from '../src/game/course.ts'
+import { tickSeconds } from '../src/game/clock.ts'
+import { prepareRace, raceControl } from '../src/game/race-control.ts'
+import { createTrackLimits } from '../src/game/track-limits.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { createSession, idleFrame } from '../src/game/ai/session.ts'
 import { aiModels, createAiDriver } from '../src/game/dev/ai-driver.ts'
@@ -118,4 +122,37 @@ test('it finds its place again when the lab moves the car', () => {
   const moved = Array.from({ length: config.decisionTicks }, () => ai.frame(drive, player)).at(-1)[0]
   const fresh = adapter().frame(drive, player)[0]
   assert.deepEqual(moved, fresh)
+})
+
+test('only the automatic driver waits for the jacket signal', () => {
+  const ai = adapter(), { drive } = createSession(world, seed)
+  drive.signalAt = 3
+  drive.activeTime = 2.95
+  assert.deepEqual(ai.frame(drive, player, 2), [idleFrame])
+  ai.enable(false)
+  assert.deepEqual(ai.frame(drive, player, 2), [player, 2])
+  ai.enable(true)
+  drive.activeTime = 3
+  assert.equal(ai.frame(drive, player)[0].throttle, true)
+})
+
+test('the clean driver can complete every sector under the live race rules', async () => {
+  const { race: plan } = JSON.parse(await readFile('public/tracks/index.json', 'utf8')).tracks[0]
+  const track = prepareRace(world.track, plan), ai = adapter()
+  ai.pick('clean')
+  const session = createSession({ ...world, course: createCourse(track) }, seed)
+  const { drive } = session
+  drive.signalAt = 3
+  const race = raceControl(drive, plan.seconds)
+  const limits = createTrackLimits(createRoute(track, world.terrain), track)
+  while (!race.result && drive.activeTime < 130) {
+    const [frame, shift] = ai.frame(drive, idleFrame)
+    race.observe(session.step({ ...frame, shift }))
+    if (!race.result) assert.equal(limits.step(drive, tickSeconds), false)
+  }
+  assert.equal(drive.falseStartAt, undefined)
+  assert.equal(race.result?.outcome, 'finish')
+  assert.equal(race.result.splits.length, 4)
+  assert.ok(race.result.splits.every((time, i, times) => time > (times[i - 1] ?? 0)))
+  assert.equal(race.result.elapsed, drive.finishedAt - drive.signalAt)
 })

@@ -38,7 +38,7 @@ test('the distance grows all the way along both branches, and never jumps to the
 test('an offset is positive on the right, and the road is as wide as it is drawn', () => {
   const [x, z] = route.pointAt(0, 200), heading = route.headingAt(0, 200)
   assert.ok(Math.abs(route.locate([x - 2 * Math.sin(heading), z + 2 * Math.cos(heading)]).offset - 2) < .05)
-  for (let along = 0; along < 2300; along += 10) {
+  for (let along = 0; along < route.branches[0].length; along += 10) {
     const { halfWidth } = route.locate(route.pointAt(0, along), { branch: 0, distance: along })
     assert.ok(halfWidth > 2 && halfWidth <= 8, `${halfWidth} m at ${along}`)
   }

@@ -15,7 +15,7 @@ import { createPool } from '../tools/ai/pool.mjs'
 import { drawSuite, drawTrial, each, jobsOf, kinds, summarize } from '../tools/ai/trials.mjs'
 
 const world = await loadWorld(), route = createRoute(world.track, world.terrain), suite = drawSuite(route)
-const { weights, config, layers } = decodeModel(await readFile(new URL('../src/game/ai/models/track-1.json', import.meta.url), 'utf8'))
+const { weights, config, layers } = decodeModel(await readFile(new URL('../src/game/ai/models/track-1-robust.json', import.meta.url), 'utf8'))
 const of = kind => suite.filter(trial => trial.kind === kind)
 const placed = ({ seed, trial: { start } }) => {
   const session = createSession(world, seed)
@@ -67,10 +67,10 @@ test('a rolling start goes on at its speed, with the revs of its gear', () => {
   }
 })
 
-test('the driver sees the last bend from far away, and a straight road past the end', () => {
+test('the driver sees the straight approach through and beyond the Palace crossing', () => {
   for (const [branch, { length }] of route.branches.entries()) {
     const last = route.headingAt(branch, length)
-    assert.ok(Math.abs(wrap(route.headingAt(branch, length - 30) - last)) > 1.3, 'a sharp bend just before the finish')
+    assert.ok(Math.abs(wrap(route.headingAt(branch, length - 30) - last)) < .1, 'the road continues straight to the crossing')
     for (const beyond of [10, 80, 150]) {
       assert.ok(Math.abs(wrap(route.headingAt(branch, length + beyond) - last)) < .1)
       assert.ok(route.leftAt(branch, length + beyond) > 1 && route.rightAt(branch, length + beyond) > 1)
@@ -92,19 +92,19 @@ test('a scare holds the controls for its time and then gives them back', () => {
   }
 })
 
-test('the champion is out where it leaves the road, but not after a scare or right after a start', () => {
+test('the robust driver is out where it leaves the road, but not after a scare or right after a start', () => {
   const strict = { ...config, out: { ...config.out, stayOnRoad } }, drive = (config, trial) => {
     const ticks = [], ran = runEpisode(world, route, createPolicy(weights, config, layers), 1, config, ({ point }, _, place) => ticks.push(route.beyondRoad(point, place)), trial)
     return { ...ran, beyond: ticks }
   }
   const free = drive(config), out = drive(strict)
   assert.deepEqual([free.ending, out.ending], ['finished', 'leftRoad'])
-  assert.ok(out.progress > 2260 && out.progress < 2300, `out at ${out.progress} m, in the last bend`)
+  assert.ok(out.progress > 302 && out.progress < 324, `out at ${out.progress} m, approaching the roundabout`)
   assert.equal(out.score, scoreOf(out, config.score))
   assert.deepEqual(out.beyond, free.beyond.slice(0, out.ticks), 'the rule changes nothing until then')
 
-  // The same bend, up to the finish, within 2.5 s after a scare that changes nothing.
-  const scares = [{ metre: 2250, seconds: 4 / 120, held: { ...idleFrame, throttle: true } }]
+  // Pardon each excursion around the roundabout with a short scare.
+  const scares = [298, 362].map(metre => ({ metre, seconds: 4 / 120, held: { ...idleFrame, throttle: true } }))
   const scared = drive(strict, { scares })
   assert.ok(scared.beyond.some(metres => metres > stayOnRoad.metres), 'it left the road')
   assert.equal(scared.ending, drive(config, { scares }).ending)
