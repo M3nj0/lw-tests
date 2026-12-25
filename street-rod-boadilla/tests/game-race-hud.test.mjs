@@ -123,6 +123,18 @@ test('false start takes priority over the count, then the race displays the cloc
   assert.equal(turn.dataset.direction, '')
 })
 
+test('leaving the road shows an immediate warning and clears as soon as the car returns', t => {
+  const { view, update } = mount(t)
+  const notice = find(view, 'notice')
+  update({ elapsed: 9, offTrack: true })
+  assert.equal(notice.textContent, 'OFF TRACK')
+  update({ elapsed: 18, offTrack: true, turn: 'left' })
+  assert.equal(notice.textContent, 'OFF TRACK')
+  assert.equal(find(view, 'turn').dataset.direction, '')
+  update({ elapsed: 19 })
+  assert.equal(notice.textContent, '')
+})
+
 test('results show the outcome, cumulative splits and driving statistics until reset', t => {
   const { hud, view, update } = mount(t)
   const result = { elapsed: 63.18, splits: [19.25, 42.375], topSpeed: 30, distance: 2160 }

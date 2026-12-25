@@ -6,6 +6,7 @@ import { createRoute } from './ai/route.ts'
 import { stepMotion } from './dynamics.ts'
 import { homeDrive } from './home-drive.ts'
 import { afterRace, prepareRace, raceControl, type RacePlan } from './race-control.ts'
+import { recoveryVisible } from './recovery.ts'
 import { createTrackLimits } from './track-limits.ts'
 import { createRaceHud, trackPreview } from './race-hud.ts'
 import './frame-rate.css'
@@ -547,7 +548,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain)
       drive.signalAt = signalSeconds
       race = raceControl(drive, plan.seconds)
-      limits = createTrackLimits(route, track)
+      limits = createTrackLimits(route, track, map.surfaces)
       settling = homeTime = homeDistance = 0
       reported = stagedScene = false
       clearLab?.()
@@ -660,7 +661,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         gear: drive.gear, damage: drive.damage, time: drive.activeTime,
         limiter: drive.limiterCut || drive.limiterExposure > 0, failed: drive.engineFailed,
       })
-      if (!stagedScene) raceHud.update({ ...race.frame(), turn: limits.turn })
+      if (!stagedScene) raceHud.update({ ...race.frame(), turn: limits.turn, offTrack: !!limits.outside })
       shifter.refresh()
     }
 
@@ -873,6 +874,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         pump()
         if (paused) return
         showCar(race.result ? 1 : simulation.fraction)
+        car.group.visible = !!race.result || reducedMotion.matches || recoveryVisible(drive.collisionGrace)
         emitExhaust(drive.vx, drive.vz, seconds)
         renderDrive(seconds, shaking, real, simulation.fraction)
         if (race.result) {
@@ -946,6 +948,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       active.addEventListener('abort', colliders.dispose, { once: true })
       const settle = (speed: number, sideslip: number, reverse: boolean, gear: Gear) => {
         stagedScene = true
+        drive.collisionGrace = 0
+        car.group.visible = true
         raceHud.hide()
         if (drive.flight.flying) rightCar()
         drive.pinned = 0

@@ -170,3 +170,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Animate the race results across the screen](2026-12-25-full-screen-results.md)
 - [Measure track limits from the painted road edges](2026-12-25-painted-road-limits.md)
 - [Keep the driver in control during collision protection](2026-12-25-manual-recovery.md)
+- [Measure the gap after the whole car leaves the road](2026-12-25-carriageway-overlap.md)

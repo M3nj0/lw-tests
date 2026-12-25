@@ -11,6 +11,7 @@ export type RaceFrame = {
   falseStart: boolean
   checkpoint: number
   turn?: 'left' | 'right'
+  offTrack?: boolean
 }
 
 export type RaceResult = {
@@ -243,7 +244,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     report.setAttribute('aria-hidden', String(state !== 'results'))
   }
 
-  function showNotice(text: string, kind?: 'fault' | 'count' | 'go' | 'checkpoint') {
+  function showNotice(text: string, kind?: 'fault' | 'count' | 'go' | 'checkpoint' | 'outside') {
     if (text === noticeText) return
     noticeText = text
     if (kind) {
@@ -287,7 +288,8 @@ export function createRaceHud(root: HTMLElement, track: Track) {
         checkpoint = frame.checkpoint
         outline.mark(checkpoint)
       }
-      if (frame.falseStart) showNotice('FALSE START', 'fault')
+      if (frame.offTrack) showNotice('OFF TRACK', 'outside')
+      else if (frame.falseStart) showNotice('FALSE START', 'fault')
       else if (frame.countdown === 0) showNotice('GO', 'go')
       else if (frame.countdown !== undefined) showNotice(String(frame.countdown), 'count')
       else if (frame.elapsed < checkpointUntil) showNotice('CHECKPOINT', 'checkpoint')
@@ -295,7 +297,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
 
       if (frame.turn && frame.turn !== lastTurn) turnUntil = frame.elapsed + turnNoticeSeconds
       lastTurn = frame.turn
-      const direction = frame.elapsed < turnUntil ? frame.turn ?? '' : ''
+      const direction = !frame.offTrack && frame.elapsed < turnUntil ? frame.turn ?? '' : ''
       if (turn.dataset.direction !== direction) turn.dataset.direction = direction
     },
 

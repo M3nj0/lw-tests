@@ -229,6 +229,11 @@
 .srb-race-stamp[data-kind='go'] { font-size: clamp(3.65rem, 11vw, 8.1rem); }
 .srb-race-stamp[data-kind='go'] { --notice-accent: var(--race-accent); }
 .srb-race-stamp[data-kind='fault'] { --notice-accent: var(--race-warn); }
+.srb-race-notice:has([data-kind='outside']) { top: 26%; }
+.srb-race-stamp[data-kind='outside'] {
+  --notice-accent: var(--race-warn);
+  font-size: min(6vw, 8vh);
+}
 .srb-race-stamp[data-kind='checkpoint'] {
   --notice-accent: var(--race-next);
   animation: srb-race-checkpoint .98s ease both;
