@@ -1,0 +1,20 @@
+// Every number that shapes a trained driver apart from its weights. A model file carries a copy, so that it drives the same way later.
+export const driverConfig = {
+  decisionTicks: 4,                       // ticks for which a decision holds, 30 decisions a second
+  hidden: [16, 12],
+  steer: .33, throttle: 0, brake: 0, handbrake: .5, // outputs beyond which the control is pressed
+  shiftCooldown: .35,                     // seconds
+  gears: { lowest: 1, highest: 5 },       // it never selects reverse
+  score: {
+    centre: .35,                          // share of the progress that is lost at the edge of the road
+    finish: 1000, second: 40, par: 150,   // points for the finish, and for each second below the par time
+    arrival: 10,                          // metres before the end of the route from which the finish line counts
+  },
+  out: {
+    stall: { metres: 3, seconds: 4, grace: 5 },
+    lost: 15,                             // metres back from the furthest point
+    offRoad: { metres: 8, seconds: 2 },   // beyond the edge
+    seconds: 180,
+  },
+}
+export type DriverConfig = typeof driverConfig
