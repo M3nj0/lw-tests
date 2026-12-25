@@ -53,3 +53,5 @@ The [crash combos suite](game-crash-combos.test.mjs) checks what each combo of t
 The [driver suite](game-driver.test.mjs) checks that the driver is one mesh, that his hands stay on the wheel, that he leans the right way against corners and blows, and that he never changes the drive. Outside the car it checks when he is thrown out, that a car without him answers nothing, that he never sinks into the ground, that the camera keeps him in the picture, how he gets out of a wreck as it lies, what he does after that, and that he is out of a burning car before it explodes.
 
 The [HUD suite](game-hud.test.mjs) pins the markup, instruments and style of the HUD, because only the maintainer changes it. Update a hash only for a change he asked for.
+
+The [AI world suite](ai-world.test.mjs) builds the world of the game from the files on disk, pins how many obstacles of each kind it has and drives a car into its bollards.
