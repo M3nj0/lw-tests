@@ -1,0 +1,115 @@
+// Evolves a driver and writes everything it learns to a folder. A run repeats exactly for the same seed, also when it is interrupted and resumed.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { driverConfig } from '../../src/game/ai/config.ts'
+import { recordLap } from '../../src/game/ai/lap.ts'
+import { decodeModel, encodeModel } from '../../src/game/ai/model.ts'
+import { createPolicy, genomeSize, layersOf } from '../../src/game/ai/policy.ts'
+import { createRoute } from '../../src/game/ai/route.ts'
+import { driveSeed, firstGeneration, nextGeneration } from './evolution.mjs'
+import { loadWorld } from './node-world.mjs'
+import { createPool } from './pool.mjs'
+
+export const validations = 3
+const mean = list => list.reduce((sum, value) => sum + value, 0) / list.length
+
+// A file is either the old one or the new one, whenever the run is interrupted.
+function replaceFile(path, data) {
+  writeFileSync(path + '.new', data)
+  renameSync(path + '.new', path)
+}
+
+// The generation, the number of drivers and their size, the step of each one, and then all the weights.
+function packPopulation(generation, { genomes, steps }) {
+  const size = genomes[0].length, bytes = Buffer.alloc(12 + genomes.length * (8 + 4 * size))
+  ;[generation, genomes.length, size].forEach((value, i) => bytes.writeUInt32LE(value, 4 * i))
+  let at = 12
+  for (const step of steps) at = bytes.writeDoubleLE(step, at)
+  for (const genome of genomes) for (const weight of genome) at = bytes.writeFloatLE(weight, at)
+  return bytes
+}
+
+function unpackPopulation(bytes) {
+  const [generation, count, size] = [0, 4, 8].map(at => bytes.readUInt32LE(at))
+  if (bytes.length !== 12 + count * (8 + 4 * size)) throw new Error('population.bin is damaged')
+  const start = 12 + 8 * count
+  return {
+    generation,
+    steps: Float64Array.from({ length: count }, (_, i) => bytes.readDoubleLE(12 + 8 * i)),
+    genomes: Array.from({ length: count }, (_, i) => Float32Array.from({ length: size }, (_, k) => bytes.readFloatLE(start + 4 * (i * size + k)))),
+  }
+}
+
+export function readProgress(folder) {
+  const path = join(folder, 'progress.jsonl')
+  return existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : []
+}
+
+function resumeRun(folder) {
+  if (!existsSync(join(folder, 'population.bin'))) throw new Error(`Nothing to resume in ${folder}`)
+  const state = JSON.parse(readFileSync(join(folder, 'state.json'), 'utf8')), saved = unpackPopulation(readFileSync(join(folder, 'population.bin')))
+  // An interrupted generation is driven again, so its line must not stand there twice.
+  const lines = readProgress(folder).filter(({ generation }) => generation < saved.generation)
+  replaceFile(join(folder, 'progress.jsonl'), lines.map(line => JSON.stringify(line) + '\n').join(''))
+  const best = join(folder, 'best.json')
+  return { ...state, population: saved, record: existsSync(best) ? decodeModel(readFileSync(best, 'utf8')).training.score : -Infinity }
+}
+
+// `generations` counts from the start of the run, also after a resume. `seedOf` gives every generation its seed for the drives.
+export async function train({ folder, population = 256, generations = 500, workers = 1, seed = 1, resume = false, simulation = 'unknown', seedOf = driveSeed, report = () => {}, stopped = () => false }) {
+  let run
+  if (resume) run = resumeRun(folder)
+  else {
+    if (existsSync(join(folder, 'state.json'))) throw new Error(`${folder} already holds a run. Resume it or pick another name.`)
+    if (!(population >= 8)) throw new Error('A population needs 8 drivers or more')
+    mkdirSync(folder, { recursive: true })
+    const layers = layersOf(driverConfig)
+    run = { schema: 1, seed, simulation, layers, config: driverConfig, population: { generation: 0, ...firstGeneration(population, genomeSize(layers), seed) }, record: -Infinity }
+    writeFileSync(join(folder, 'progress.jsonl'), '')
+  }
+  const { layers, config } = run, world = await loadWorld(), route = createRoute(world.track, world.terrain)
+  const pool = await createPool(workers, { layers, config })
+  let { population: drivers, record } = run, { generation } = drivers, ticks = 0, busy = 0, wall = 0
+  try {
+    for (; generation < generations && !stopped(); generation++) {
+      const from = performance.now(), { genomes, steps } = drivers, common = seedOf(run.seed, generation)
+      const drives = await pool.run(genomes.map(genome => ({ genome, seed: common })))
+      const { results } = drives, scores = results.map(({ score }) => score)
+      const champion = scores.indexOf(Math.max(...scores)), genome = genomes[champion]
+      // Luck with one seed crowns nobody.
+      const seeds = Array.from({ length: validations }, (_, i) => driveSeed(run.seed, generation, i + 1))
+      const again = await pool.run(seeds.map(seed => ({ genome, seed }))), times = again.results.map(({ time }) => time)
+      const proven = mean(again.results.map(({ score }) => score)), crowned = proven > record
+      if (crowned) {
+        record = proven
+        const time = times.every(Number.isFinite) ? mean(times) : null
+        replaceFile(join(folder, 'best-lap.json'), JSON.stringify(recordLap(world, route, createPolicy(genome, config, layers), common, config, { simulation, runtime: `node ${process.version}` })))
+        replaceFile(join(folder, 'best.json'), encodeModel({ layers, config, weights: genome, training: { generation, score: proven, time, seeds, simulation } }))
+      }
+      const driven = [...results, ...again.results].reduce((sum, { ticks }) => sum + ticks, 0), spent = drives.busy + again.busy
+      const endings = {}
+      for (const { ending } of results) endings[ending] = (endings[ending] ?? 0) + 1
+      const finishers = results.filter(({ time }) => time !== undefined), wallMs = performance.now() - from
+      const line = {
+        generation, seed: common, best: scores[champion], mean: mean(scores), median: [...scores].sort((a, b) => a - b)[scores.length >> 1],
+        metres: Math.max(...results.map(({ progress }) => progress)), finishers: finishers.length,
+        bestTime: finishers.length ? Math.min(...finishers.map(({ time }) => time)) : null, endings,
+        champion: { score: proven, metres: again.results.map(({ progress }) => progress), times: times.map(time => time ?? null) }, crowned, record,
+        step: mean([...steps]), ticksPerSecond: Math.round(driven / spent * 1000), wallSeconds: wallMs / 1000,
+      }
+      ticks += driven
+      busy += spent
+      wall += wallMs
+      appendFileSync(join(folder, 'progress.jsonl'), JSON.stringify(line) + '\n')
+      drivers = nextGeneration(drivers, scores, run.seed, generation)
+      const { schema, seed: own, simulation: began } = run
+      replaceFile(join(folder, 'state.json'), JSON.stringify({ schema, seed: own, simulation: began, generation: generation + 1, record, layers, config }))
+      // Last, because it says where a resumed run goes on.
+      replaceFile(join(folder, 'population.bin'), packPopulation(generation + 1, drivers))
+      report(line)
+    }
+  } finally {
+    await pool.close()
+  }
+  return { generation, record, ticks, busySeconds: busy / 1000, wallSeconds: wall / 1000 }
+}

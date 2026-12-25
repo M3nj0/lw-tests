@@ -13,7 +13,9 @@
     "preview": "vite preview",
     "game:dev": "vite --config vite.game.config.ts",
     "game:build": "npm run check && vite build --config vite.game.config.ts",
-    "game:preview": "vite preview --config vite.game.config.ts"
+    "game:preview": "vite preview --config vite.game.config.ts",
+    "ai:train": "node tools/ai/train.mjs",
+    "ai:watch": "node tools/ai/watch.mjs"
   },
   "dependencies": {
     "three": "0.184.0"
