@@ -170,3 +170,29 @@ test('moving the hatch far away in the lab resets the policy’s view of the roa
   fresh.enable(true)
   assert.deepEqual(ai.frame(current.drive, player), fresh.frame(current.drive, player))
 })
+
+test('Track 2 Lab driver reproduces the ghost times from the jacket with every car', async () => {
+  const town = await loadWorld('track-2')
+  const plan = (await read('public/tracks/index.json')).tracks[1].race
+  const road = prepareRace(town.track, plan), course = createCourse(road)
+  const route = createRoute(road, town.terrain)
+  const models = await Promise.all(['sectors', 'mini', 'torino'].map(name => read('src/game/ai/models/track-2-' + name + '.json')))
+  const surfaces = await Promise.all(['nacedero', ...streetBands.map(([id]) => id)].map(id =>
+    read('public/map-details/corridors/' + id + '-surfaces.json')))
+  const ai = createAiDriver(road, town.terrain, ...models)
+  ai.enable(true)
+  for (const model of models) {
+    const active = createSession({ ...town, course }, 7, model.car ?? 'hatch')
+    const { drive } = active
+    drive.signalAt = signalSeconds
+    const race = raceControl(drive, plan.seconds)
+    const limits = createTrackLimits(route, road, surfaces, plan.roundabout)
+    while (!race.result && drive.activeTime <= 75) {
+      race.observe(step(ai, active))
+      if (!race.result) assert.equal(limits.step(drive, tickSeconds), false, drive.model)
+    }
+    assert.equal(race.result?.outcome, 'finish', drive.model)
+    assert.equal(drive.contactCount, 0, drive.model)
+    assert.ok(Math.abs(race.result.elapsed - model.elapsed) < 1e-6, drive.model)
+  }
+})

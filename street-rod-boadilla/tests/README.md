@@ -12,7 +12,7 @@ The [minimap suite](editor-minimap.test.mjs) checks the fixed zoom, centering an
 
 The [street selection suite](editor-streets.test.mjs) checks picking and extending selections across tiles, shared junctions and street name changes. It also checks that the shortest connection uses road length and that an unconnected crossing stays separate. The [save suite](editor-selection-store.test.mjs) checks named records and concurrent saves. The [address search suite](editor-address-search.test.mjs) checks street names, abbreviations and typed addresses.
 
-The [ghost suite](game-ghost.test.mjs) changes cars on Track 2 and checks the four splits, finish time, collisions and disposal of the previous model.
+The [Lab driver](game-ai-driver.test.mjs) runs each Track 2 car from the jacket signal with the sampled bridge surface. The [ghost suite](game-ghost.test.mjs) changes cars on Track 2 and checks the four splits, finish time, collisions and disposal of the previous model.
 
 The [score show](game-score-show.test.mjs) checks the first Track 2 finish and the daily tables after an unranked run.
 

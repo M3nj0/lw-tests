@@ -26,12 +26,12 @@ From the project directory, write a candidate to the [scratch directory](../../D
 
 ```sh
 node tools/ai/train-sectors.mjs .tmp/track-1-sectors.json 8 1100
-node tools/ai/train-sectors.mjs .tmp/track-2-sectors.json 5 400 track-2
-node tools/ai/train-sectors.mjs .tmp/track-2-mini.json 5 310 track-2 mini
-node tools/ai/train-sectors.mjs .tmp/track-2-torino.json 3 240 track-2 torino
+node tools/ai/train-sectors.mjs .tmp/track-2-sectors.json 10 150 track-2
+node tools/ai/train-sectors.mjs .tmp/track-2-mini.json 27 250 track-2 mini
+node tools/ai/train-sectors.mjs .tmp/track-2-torino.json 27 250 track-2 torino
 ```
 
-The fourth and fifth arguments select the track and car. The defaults are Track 1 and the Rally Hatch. On Track 2 both the driver and ghost use the selected car and its own sector parameters. The Mini Cooper completed the lap in 50.457 s, the Rally Hatch in 51.184 s and the Torino in 52.495 s.
+The fourth and fifth arguments select the track and car. The defaults are Track 1 and the Rally Hatch. On Track 2 both the driver and ghost use the selected car and its own sector parameters. The Mini Cooper completed the lap in 50.668 s, the Rally Hatch in 52.780 s and the Torino in 52.741 s in the offline verification.
 
 The [trainer](../../tools/ai/train-sectors.mjs) takes an output path, an integer seed (default 1) and a positive number of trials per sector (default 500). It starts from fixed parameters each time. The [track catalogue](../../public/tracks/index.json) supplies checkpoint positions and clock credits. Each sector has the accumulated credits less the time already spent reaching it. Each trial starts from the exact state at the end of the preceding winning sector. The search keeps the ten fastest distinct valid times in the current sector and varies their parameters. It rejects missed deadlines, contacts, wrecks and engine failures. The fastest valid trial supplies the next sector's starting state.
 
@@ -329,7 +329,7 @@ The former ghosts started their clocks with the signal. Their headless laps took
 
 The [world suite](../../tests/ai-world.test.mjs) pins the number of obstacles of each kind. On 2026-12-25 all 6,275 obstacles matched those that the running client had built, in number, order, kind, place and size. The ground was identical at 196 points of the route off the bridge, and the surface at every point.
 
-On the bridge the client measures the drawn asphalt, while the headless world adds a constant 7.5 cm. Over a grid of the deck and its approaches the two differ by 4 mm at the median, 3.3 cm at the 95th percentile and 5.6 cm at most. A recorded lap can therefore part from the browser from the bridge on, until both use [the same surface](drive-replays.md#make-the-same-ground-available).
+On Track 2 the trainer and browser both raycast the bridge roadway and terrain for the tyre contact heights. On Track 1 the client measures the drawn asphalt, while the historical training world adds a constant 7.5 cm. Over a grid of the deck and its approaches the two differ by 4 mm at the median, 3.3 cm at the 95th percentile and 5.6 cm at most. A recorded lap can therefore part from the browser from the bridge on, until both use [the same surface](drive-replays.md#make-the-same-ground-available).
 
 `world.ts` repeats the calls of `loadMap` and of the client, because neither can run without a page. When one of them gets a new kind of obstacle, add it there too. The finished collision work changed what crashes do, but not the obstacles that the client adds when the game loads, so `world.ts` and its counts stayed as they were. That was checked in the source and by the counts, without comparing with a browser again.
 

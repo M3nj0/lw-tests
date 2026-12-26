@@ -10,7 +10,7 @@ import { createCorridorSurfaceLayer, remainingRoadPaint, type CorridorSurfaces }
 import type { PlantedTree } from '../../editor/features.ts'
 import type { Point } from '../../editor/roads.ts'
 import { coversTree, readFurniture, readTrees } from '../../editor/standing.ts'
-import { createTerrain } from '../../editor/terrain.ts'
+import { createTerrain, tileCoordinates } from '../../editor/terrain.ts'
 import * as THREE from 'three'
 import { createTrack } from '../../track.ts'
 import { createObstacles } from '../collision.ts'
@@ -67,9 +67,13 @@ export async function createWorld({ json, bytes }: WorldFiles, trackId = 'track-
   const road = centreline(tracks.flatMap(row => row.track.legs)), tiles = tilesAlong(road)
 
   // The part of `loadMap` that makes something solid.
-  const { ground: bare } = createTerrain(elevations, [], new THREE.Texture())
+  // Track 1's historical policies use a constant deck lift. For Track 2 reproduce the
+  // client's ray samples from the road mesh and the terrain beneath the bridge.
+  const renderedDeck = trackId === 'track-2'
+  const deckTile = tileCoordinates(...survey.bridge.start).join('_')
+  const { ground: bare, group } = createTerrain(elevations, renderedDeck ? [deckTile] : [], new THREE.Texture(), survey.bridge)
   const kerbs: Kerb[] = [], barriers: Barrier[] = [], footprints: Footprint[] = [], fixtures: Fixture[] = [], bollards: Omit<Bollard, 'corridor'>[] = []
-  const mapGround = unseen(() => {
+  const { surface: mapGround, roadway } = unseen(() => {
     const [startX, startZ] = survey.roads[0][0].point, [endX, endZ] = survey.roads.at(-1)!.at(-1)!.point
     const surfaces = { ...nacedero, paint: remainingRoadPaint(nacedero.paint, bands.flatMap(band => band.surfaces.oldPaintClear ?? [])) }
     const layer = createCorridorSurfaceLayer(surfaces, survey.bridge, [endX - startX, endZ - startZ], 1, 1024)
@@ -79,7 +83,7 @@ export async function createWorld({ json, bytes }: WorldFiles, trackId = 'track-
       createStreetDetails(name, surfaces, bare, [], bollards, kerbs, barriers, fixtures)
       createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, bare, footprints)
     }
-    return corridor.surface
+    return corridor
   })
   const corridors = { nacedero, roundabout: survey.roundabout.center, bands: bands.map(band => band.surfaces) }
   const replaced = new Set([blocks, ...bands.map(band => band.frontage.tiles)]
@@ -99,8 +103,12 @@ export async function createWorld({ json, bytes }: WorldFiles, trackId = 'track-
   walls.sort((a, b) => a.from[0] - b.from[0] || a.from[1] - b.from[1])
   trees.push(...bands.flatMap(band => band.frontage.trees).map(({ point: [x, z], height, species }) => ({ x, z, height, species })))
 
-  // What the client does with it. Without a drawn bridge to look at, its asphalt lies at the constant height of `createDrivingGround`.
-  const ground = createDrivingGround(mapGround, catalog.terrain, survey.bridge)
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 1.3)
+  const ground = createDrivingGround(mapGround, catalog.terrain, survey.bridge, renderedDeck ? (x, z) => {
+    const y = mapGround(x, z)
+    ray.ray.origin.set(x, y + .5, z)
+    return ray.intersectObjects([group, roadway])[0]?.point.y ?? y
+  } : undefined)
   const terrain = createTerrainMap([nacedero, ...bands.map(band => band.surfaces)], kerbs)
   const built = new Set(buildingTiles)
   const houses = (await Promise.all(tiles.filter(id => built.has(id)).map(id => json<SourceBuilding[]>(`buildings/${id}.json`)))).flat()

@@ -220,3 +220,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Show Good Enough for an acceptable shift](2026-12-26-good-enough.md)
 - [Train the Track 2 driver and ghost for each car](2026-12-26-three-drivers.md)
 - [Show the daily tables after unranked finishes](2026-12-26-finish-tables.md)
+- [Match Track 2 training to the visible bridge](2026-12-26-bridge-training.md)
