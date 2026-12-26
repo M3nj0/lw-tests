@@ -223,3 +223,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Match Track 2 training to the visible bridge](2026-12-26-bridge-training.md)
 - [Show one distance on each track card](2026-12-26-single-track-distance.md)
 - [Move the minimap player marker back](2026-12-26-minimap-player-marker.md)
+- [Restore the screen after closing Options](2026-12-26-options-screen-return.md)

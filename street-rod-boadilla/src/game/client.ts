@@ -202,8 +202,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       music.setVolume(volumes.master * volumes.music)
     }
     let optionsReturnToLab = false
+    let optionsReturnModesHidden = true
+    let optionsReturnTracksHidden = true
     function showOptions(section = 'sound', fromLab = false) {
-      optionsReturnToLab = fromLab
+      if (options.hidden) {
+        optionsReturnToLab = fromLab
+        optionsReturnModesHidden = Boolean(modes.hidden)
+        optionsReturnTracksHidden = Boolean(tracks.hidden)
+      }
       modes.hidden = true
       options.hidden = false
       for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
@@ -213,11 +219,20 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       options.querySelector<HTMLButtonElement>(`[data-section="${section}"]`)?.focus({ preventScroll: true })
     }
+    function closeOptions() {
+      options.hidden = true
+      if (!optionsReturnToLab) {
+        showModes(true)
+        return
+      }
+      modes.hidden = optionsReturnModesHidden
+      tracks.hidden = optionsReturnTracksHidden
+      if (!modes.hidden) modes.querySelector<HTMLButtonElement>('button[data-mode]')?.focus({ preventScroll: true })
+      else if (!tracks.hidden) template.focus({ preventScroll: true })
+      else canvas.focus({ preventScroll: true })
+    }
     options.querySelector<HTMLButtonElement>('.srb-game-options-back')!.addEventListener('click', () => {
-      if (optionsReturnToLab) {
-        options.hidden = true
-        canvas.focus({ preventScroll: true })
-      } else showModes(true)
+      closeOptions()
     }, { signal: active })
     for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
       tab.addEventListener('click', () => showOptions(tab.dataset.section, optionsReturnToLab), { signal: active })
@@ -573,10 +588,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       inputChanged: queueInput,
       escape: () => {
         if (!options.hidden) {
-          if (optionsReturnToLab) {
-            options.hidden = true
-            canvas.focus({ preventScroll: true })
-          } else showModes(true)
+          closeOptions()
         }
         else if (phase === 'garage') {
           picker.close()
