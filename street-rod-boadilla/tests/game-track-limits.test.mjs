@@ -40,6 +40,23 @@ function follow({ route, drive, limits }, branch, to, offset = 0, from = 0) {
   }
 }
 
+test('the warning waits for two uninterrupted seconds off road and clears on reentry or recovery', () => {
+  const setup = prepare(straight)
+  const { drive, limits } = setup
+  follow(setup, 0, 48)
+  for (const side of [-1, 1]) {
+    drive.point = [48, side * 6]
+    for (let i = 0; i < 239; i++) limits.step(drive, tickSeconds)
+    assert.ok(limits.outside)
+    assert.equal(limits.warning, false)
+    limits.step(drive, tickSeconds)
+    assert.equal(limits.warning, true)
+    drive.point = [48, side === -1 ? 0 : 11]
+    assert.equal(limits.step(drive, tickSeconds), side === 1)
+    assert.equal(limits.warning, false)
+  }
+})
+
 test('the straight allows five metres beyond either edge for any duration', () => {
   for (const side of [-1, 1]) {
     const setup = prepare(straight)

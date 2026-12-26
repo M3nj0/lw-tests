@@ -180,3 +180,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Title the track selector](2026-12-26-select-track-heading.md)
 - [Print the driver plate on the rally hatch](2026-12-26-car-registration.md)
 - [Register a local driver and count driving awards at the finish](2026-12-26-local-race-results.md)
+- [Wait two seconds before the off-track warning](2026-12-26-off-track-warning-delay.md)

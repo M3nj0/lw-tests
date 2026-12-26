@@ -689,7 +689,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         gear: drive.gear, damage: drive.damage, time: drive.activeTime,
         limiter: drive.limiterCut || drive.limiterExposure > 0, failed: drive.engineFailed,
       })
-      if (!stagedScene) raceHud.update({ ...race.frame(), turn: limits.turn, offTrack: !!limits.outside })
+      if (!stagedScene) raceHud.update({ ...race.frame(), turn: limits.turn, offTrack: limits.warning })
       shifter.refresh()
     }
 

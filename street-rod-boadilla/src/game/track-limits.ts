@@ -17,6 +17,7 @@ type Warning = { at: number; end: number; turn: Turn; fork?: string }
 type Leaving = Readonly<{ side: 'inside' | 'outside'; metres: number; seconds: number }>
 
 const insideMetres = 2, outsideMetres = 5, insideSeconds = 10, setback = 10
+const warningSeconds = 2
 const precision = 1e-7
 const isRoad = (surface: number) => surface === surfaceNumber.asphalt || surface === surfaceNumber.stone
 const directionOf = (angle: number): Turn => angle < 0 ? 'left' : 'right'
@@ -141,6 +142,7 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
   let approach: string | undefined
   const painted = surfaces?.length ? createRoadDistance(surfaces, outsideMetres) : undefined
   let hint: Readonly<Hint> = { branch: 0, distance: 0 }, turn: Turn | undefined, outside: Leaving | undefined
+  let timeOffRoad = 0
 
   // An asphalt apron can connect the carriageway on both sides of an island. Check the other line there only.
   function nearbyPassage(point: TrackPoint, passage: Passage, surfaceAt: SurfaceAt) {
@@ -157,6 +159,7 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
   return {
     get turn() { return turn },
     get outside() { return outside },
+    get warning() { return timeOffRoad + precision >= warningSeconds },
     get position() { return hint },
     step(drive: Drive, seconds: number) {
       const surfaceAt = painted?.surface ?? drive.terrain?.surfaceAt
@@ -185,12 +188,15 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
       const inside = Math.abs(bend) >= .05 && offset * bend > 0
       const side = inside ? 'inside' : 'outside'
       outside = beyond > precision ? { side, metres: beyond, seconds: (outside?.side === side ? outside.seconds : 0) + seconds } : undefined
+      // The HUD delay continues across a change of bend. The inside limit has its own timer.
+      timeOffRoad = outside ? timeOffRoad + seconds : 0
       const tooLong = inside && outside && outside.seconds > insideSeconds + precision
       const tooFar = beyond > (inside ? insideMetres : outsideMetres) + precision
       if (tooFar || tooLong || pastEnd(route, track, drive.point, place) > outsideMetres + precision) {
         hint = { branch, distance: Math.max(0, distance - setback) }
         rejoin(drive, route, hint)
         outside = undefined
+        timeOffRoad = 0
         approach = undefined
         turn = undefined
         return true

@@ -28,7 +28,7 @@ The [license](game-driver-license.test.mjs) and [player](game-player.test.mjs) s
 
 The [pedal hints suite](game-pedal-hints.test.mjs) checks the first key and the end of pullout in both orders. The [return drive suite](game-home-drive.test.mjs) checks the route, tyres, clearances, gear changes and final pose.
 
-The [track limits suite](game-track-limits.test.mjs) checks the two sides of a bend, exact time and distance thresholds, recovery state, turn warnings and free passage around the roundabout.
+The [track limits suite](game-track-limits.test.mjs) checks the two sides of a bend, the two-second warning delay, exact time and distance thresholds, recovery state, turn warnings and free passage around the roundabout.
 
 The [game course suite](game-course.test.mjs) checks timing at the crossings, engine response, input cancellation and wheel contact. The [driving suite](game-driving.test.mjs) checks free steering, instrument angles, immediate lever pickup, short diagonal and curved shifts, magnetic centre capture, neutral jitter and every gear transition. The [dynamics suite](game-dynamics.test.mjs) checks reverse, the direction lock, neutral, rolling to a stop, clutch engagement, low-RPM engine load, acceleration, the fifth-gear limit, engine damage, a seized, a dying and an oiled car, braking, handbrake slides and suspension. The [runtime suite](game-runtime.test.mjs) checks intro fast-forward, driving time, the chase camera and its directed moves, interpolated vehicle poses and audio response. The [race music suite](game-race-music.test.mjs) checks preparation, playback on track selection, pause and reset.
 
