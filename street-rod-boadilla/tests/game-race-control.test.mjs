@@ -68,7 +68,7 @@ test('the first track puts four timed gates on the common road past the roundabo
 })
 
 test('Track 1 accepts the calibration lap and times out a millisecond late at any crossing', () => {
-  const marks = [20.85072987813292, 32.55663998611078, 45.90995170927077, 55.077234761916934, 75.59748082699438]
+  const marks = [23.83702613702085, 36.262088049013045, 51.66664110427421, 64.65789555265674, 77.52715801600178]
   const timed = createCourse(prepareRace(track, entry.race))
   for (const late of [-1, ...marks.keys()]) {
     const drive = createDrive(timed)

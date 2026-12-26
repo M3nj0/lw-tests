@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { raceScore } from '../src/game/score.ts'
 import { createHarm } from '../src/game/damage.ts'
 
@@ -24,11 +25,11 @@ test('all seven grades contribute in order, and saved seconds include every sect
 })
 
 test('fractional checkpoint credits award each full banked second once at the finish', () => {
-  const budgets = [20.85072987813292, 11.70591010797786, 13.35331172315999, 9.167283052646162, 20.52024606507745]
+  const budgets = JSON.parse(readFileSync('public/tracks/index.json', 'utf8')).tracks[0].race.seconds
   const spare = elapsed => raceScore().finish(driver, undefined, elapsed, budgets).summary.lines.find(line => line.label === 'Spare time').points
-  assert.equal(spare(75.597), 0)
-  assert.equal(spare(72.597), 3)
-  assert.equal(spare(72.598), 2)
+  assert.equal(spare(77.527), 0)
+  assert.equal(spare(74.527), 3)
+  assert.equal(spare(74.528), 2)
 })
 
 test('one penalty per continuous excursion, even if a recovery erases the warning in the same tick', () => {

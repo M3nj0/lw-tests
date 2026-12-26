@@ -209,3 +209,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Enforce the clock during lap capture](2026-12-26-timeout-calibration.md)
 - [Show the piston for a failed gear change](2026-12-26-broken-shift-piston.md)
 - [Allow one unlimited manual calibration lap](2026-12-26-unlimited-calibration.md)
+- [Calibrate Track 1 to the new 1m17.527s lap](2026-12-26-track-one-recalibration.md)
