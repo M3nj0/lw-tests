@@ -21,6 +21,8 @@ Keep the fastest time independent. Compare runs using the existing shift ratings
 
 - 2026-12-26. Reviewed published rules. The maintainer chose simple point awards from existing driving events. The weights are local tuning choices.
 
+- 2026-12-26. Three brief departures could wipe out a perfect change, four clean sectors and 40 seconds saved. Scoring now observes the same warning as the driver and settles deductions before spare time and a drift finish. The regression earns 1,480 points with three 239-tick departures and 390 after one sustained departure with recovery.
+
 ## Next step
 
 Repeat the comparison if the checkpoint budgets or driving awards change.

@@ -8,6 +8,7 @@ import { tickSeconds } from '../src/game/clock.ts'
 import { createCourse, createDrive, lockedRpm, stepDrive } from '../src/game/course.ts'
 import { createTerrainMap, surfaceNumber } from '../src/game/surfaces.ts'
 import { createTrackLimits } from '../src/game/track-limits.ts'
+import { raceScore } from '../src/game/score.ts'
 import { createTrack } from '../src/track.ts'
 
 const trackFrom = points => createTrack({ version: 1, name: 'Test track', points, checkpoints: [] })
@@ -66,6 +67,29 @@ test('the distance grace requires two continuous seconds past the current limit 
     drive.heading = route.headingAt(0, 32)
     expectDistanceReset(setup)
   }
+})
+
+test('three short departures keep the clean run and a sustained one costs points just once', () => {
+  const setup = prepare(straight), { drive, limits } = setup
+  follow(setup, 0, 48)
+  const score = raceScore()
+  const finish = () => score.finish({ nickname: 'D', plate: 'X' }, undefined, 77, [32, 21, 24, 19, 21]).summary
+  function run(z, ticks) {
+    drive.point = [48, z]
+    for (let i = 0; i < ticks; i++) {
+      const recovered = limits.step(drive, tickSeconds)
+      score.road(limits, recovered, 1, 0)
+    }
+  }
+  score.shift('perfect')
+  for (let i = 0; i < 3; i++) {
+    run(6, 239)
+    run(0, 1)
+  }
+  assert.equal(finish().total, (200 + 500 + 40) * 2)
+  run(6, 480)
+  run(11, 240)
+  assert.equal(finish().total, 200 + 400 - 250 + 40)
 })
 
 test('the warning waits for two uninterrupted seconds off road and clears on reentry or recovery', () => {

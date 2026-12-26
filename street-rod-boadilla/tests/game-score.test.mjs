@@ -10,7 +10,7 @@ test('all seven grades contribute in order, and saved seconds include every sect
   const values = marks.map(grade => {
     const score = raceScore()
     score.shift(grade)
-    return finish(score).lines[0].points
+    return finish(score).lines.find(line => line.label === 'Shifts').points
   })
   assert.deepEqual(values, [200, 140, 100, 65, 25, -40, -100])
   const score = raceScore()
@@ -24,29 +24,44 @@ test('all seven grades contribute in order, and saved seconds include every sect
 
 test('one penalty per continuous excursion, even if a recovery erases the warning in the same tick', () => {
   const score = raceScore()
-  for (let i = 0; i < 240; i++) score.road(true, false)
-  score.road(false, true)
-  score.road(false, false)
-  score.road(false, true)
-  score.road(true, false)
-  score.road(false, false)
+  for (let i = 0; i < 240; i++) score.road({ warning: true }, false)
+  score.road({ warning: false }, true)
+  score.road({ warning: false }, false)
+  score.road({ warning: false }, true)
+  score.road({ warning: true }, false)
+  score.road({ warning: false }, false)
   for (let i = 0; i < 4; i++) score.shift('perfect')
   const result = finish(score)
-  assert.equal(result.lines[3].points, -750)
+  assert.equal(result.lines.find(line => line.label === 'Off track').points, -750)
   assert.deepEqual(result.bonuses, [])
   assert.equal(result.total, 800 + 400 + 47 - 750)
   for (let i = 0; i < 5; i++) score.shift('horrible')
-  assert.equal(finish(score, 116).total, 0)
+  assert.equal(finish(score, 116).total, 1)
+})
+
+test('a penalty cannot erase the finish awards or leave a hidden debt in the tally', () => {
+  const score = raceScore()
+  for (let i = 0; i < 7; i++) score.shift('horrible')
+  score.road({ warning: true }, false)
+  score.driftFinish()
+  const result = finish(score, 85)
+  assert.equal(result.total, 350 + 32)
+  let running = 0
+  for (const line of result.lines) {
+    running += line.points
+    assert.ok(running >= 0)
+  }
+  assert.equal(running, result.total)
 })
 
 test('clean driving and shift quality outweigh a faster time, with a fixed handbrake finish award', () => {
   const slower = raceScore(), fast = raceScore()
   slower.shift('excellent')
   fast.shift('okay')
-  fast.road(false, false, 1, 1)
-  fast.road(false, false, 1, 1)
-  fast.road(true, false, 2, 1)
-  fast.road(true, false, 3, 1)
+  fast.road({ warning: false }, false, 1, 1)
+  fast.road({ warning: false }, false, 1, 1)
+  fast.road({ warning: true }, false, 2, 1)
+  fast.road({ warning: true }, false, 3, 1)
   assert.equal(finish(fast).lines[1].points, 200)
   assert.ok(finish(slower, 89).total > finish(fast, 60).total)
   const plain = finish(slower, 89)

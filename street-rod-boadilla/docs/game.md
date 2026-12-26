@@ -67,11 +67,11 @@ Only a completed race updates your records. Each award appears in turn, then the
 | Poor or Horrible shift | −40 or −100 |
 | Sector without a collision or a trip off the road | +100 |
 | Whole second saved across all sectors | +1 |
-| Each continuous trip off the road | −250 |
+| Each continuous OFF TRACK warning or recovery, counted once | −250 |
 | Slide across the finish with the handbrake on | +350 |
 | Stay on the road throughout | ×2 |
 
-The total cannot fall below zero. A handbrake slide continues briefly beyond the line while the timer stays frozen. The automatic driver takes over from the moving car.
+Brief trips that end before the warning keep your clean run. Deductions can take driving points down to zero. Spare time and a drift finish are added afterwards. A handbrake slide continues briefly beyond the line while the timer stays frozen. The automatic driver takes over from the moving car.
 
 **Best Time Ever** keeps the fastest finish to the millisecond. **Top Players** keeps the highest single-race score. The highlighted entries start at the previous positions. Only an improved mark can move you up. The ten opponents use names from the [Rally Finland 2024 entry list](https://juwra.com/finland_2024_entries.html) with fictional plates, times and points.
 

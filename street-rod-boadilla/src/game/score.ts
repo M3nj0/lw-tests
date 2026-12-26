@@ -48,10 +48,10 @@ export function raceScore() {
   return {
     shift(grade: ShiftGrade) { shifts += points[grade] },
     driftFinish() { drift = true },
-    road(offTrack: boolean, recovered: boolean, sector = 0, contactCount = 0) {
+    road({ warning: offTrack }: { readonly warning: boolean }, recovered: boolean, sector = 0, contactCount = 0) {
       if (offTrack || recovered || contactCount > contacts) dirty.add(sector)
       contacts = contactCount
-      // Rejoining clears the track warning even when the first tick out was already too far.
+      // Short departures are legal. A return to the road can clear the warning on the very tick it was due.
       if (!outside && (offTrack || recovered)) excursions++
       outside = offTrack && !recovered
     },
@@ -61,12 +61,15 @@ export function raceScore() {
       const time = Math.round(elapsed * 1000)
       const spare = Math.max(0, budgets.reduce((sum, seconds) => sum + seconds, 0) * 1000 - time)
       const timePoints = Math.floor(spare / 1000)
-      const lines = [
-        { label: 'Shifts', points: shifts },
-        { label: 'Clean sectors', points: (budgets.length - dirty.size) * 100 },
-        { label: 'Spare time', points: timePoints },
-      ]
-      if (excursions) lines.push({ label: 'Off track', points: -250 * excursions })
+      const sectors = Math.max(0, budgets.length - dirty.size) * 100
+      // Settle driving deductions before the finish awards. Each displayed
+      // deduction is the amount actually removed from the running score.
+      const lines = [{ label: 'Clean sectors', points: sectors }]
+      const shiftLine = { label: 'Shifts', points: Math.max(-sectors, shifts) }
+      if (shifts >= 0) lines.unshift(shiftLine)
+      else lines.push(shiftLine)
+      if (excursions) lines.push({ label: 'Off track', points: -Math.min(250 * excursions, sectors + shiftLine.points) })
+      lines.push({ label: 'Spare time', points: timePoints })
       if (drift) lines.push({ label: 'Drift finish', points: 350 })
       const bonuses: ScoreSummary['bonuses'] = []
       if (!excursions) bonuses.push({ label: 'Clean run', factor: 2 })

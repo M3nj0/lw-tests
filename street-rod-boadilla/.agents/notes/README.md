@@ -187,3 +187,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Keep steering while the blown engine report is visible](2026-12-26-engine-report-controls.md)
 - [Allow two continuous seconds beyond the distance limit](2026-12-26-distance-grace.md)
 - [Show saved standings below Competir](2026-12-26-menu-standings.md)
+- [Keep points for short legal departures](2026-12-26-legal-departures.md)

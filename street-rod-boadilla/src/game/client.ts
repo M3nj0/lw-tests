@@ -658,7 +658,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         drive.activeTime += tickSeconds
       } else race.observe(stepDrive(course, drive, input, tickSeconds))
       const recovered = !stagedScene && !race.result && limits.step(drive, tickSeconds)
-      if (!stagedScene && drive.startedAt !== undefined) score.road(!!limits.outside, recovered, sector, drive.contactCount)
+      if (!stagedScene && drive.startedAt !== undefined) score.road(limits, recovered, sector, drive.contactCount)
       if (recovered) {
         shiftJudge.reset()
         selectedGear = drive.gear
