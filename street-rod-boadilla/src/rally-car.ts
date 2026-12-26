@@ -78,20 +78,27 @@ export function assembly(tagged = false) {
   }
   // Everything that `draw` adds belongs to a piece that can move on its own.
   function as(name: Piece, draw: () => void) {
+    const previous = piece
     piece = name
     draw()
-    piece = 'body'
+    piece = previous
   }
   return { box, disc, ring, panel, finish, as }
 }
 
-function wheel() {
-  const { box, disc, finish } = assembly()
+// Both cars share the tyre and its damage boundary. Each builds its own rim after the tread.
+export function tyreAssembly() {
+  const parts = assembly(), { box, disc } = parts
   disc(rubber, [0, 0, 0], radius - .012, .235, 'x')
   for (let i = 0; i < 32; i++) {
     const a = i * Math.PI / 16
     box(0x292931, [0, .33 * Math.cos(a), .33 * Math.sin(a)], [.217, .02, .052], 0, a)
   }
+  return parts
+}
+
+function wheel() {
+  const { box, disc, finish } = tyreAssembly()
   for (const side of [-1, 1]) {
     disc(cream, [.12 * side, 0, 0], .213, .013, 'x')
     disc(trim, [.13 * side, 0, 0], .181, .011, 'x')
@@ -365,17 +372,26 @@ function engineBlock() {
 // Local forward is -Z. Steering is yaw in radians, positive to the driver's left.
 // `fine` cuts the lower bodywork and the tops finely, so that it can show scratches, and opens the cabin for a driver behind glass that one sees through.
 export function createRallyCar(fine = false) {
+  return mountCar(fine, {
+    name: 'Rally hatch', shell: body(fine), bonnet: bonnetPanel(), rearBumper: rearBumperBar(), tyre: wheel(), cuts,
+  })
+}
+
+type Panel = ReturnType<ReturnType<typeof assembly>['finish']>
+
+// Keep moving parts, plate registration and damage handling identical across body styles.
+export function mountCar(fine: boolean, { name, shell, bonnet, rearBumper, tyre, cuts, engine = engineBlock(), glazed = fine }: {
+  name: string; shell: Panel; bonnet: Panel; rearBumper: Panel; tyre: Panel; cuts?: readonly Cut[]; engine?: Panel; glazed?: boolean
+}) {
   const group = new THREE.Group()
-  group.name = 'Rally hatch'
-  const shell = body(fine), pipes = exhausts(), muffler = silencer()
+  group.name = name
+  const pipes = exhausts(), muffler = silencer()
   pipes.add(muffler)
-  const bonnet = bonnetPanel(), engine = engineBlock(), rearBumper = rearBumperBar()
   if (fine) for (const mesh of [shell, bonnet, rearBumper]) mesh.geometry = refine(mesh.geometry, mesh.position)
-  if (fine) carve(shell.geometry, cuts)
-  const ranges = sortPieces(shell.geometry), skin = fine ? pieceMaterial(shell.material) : undefined
-  registerCarBody(group, shell, ranges[pieceIndex.plate], fine)
+  if (fine && cuts) carve(shell.geometry, cuts)
+  const ranges = sortPieces(shell.geometry), skin = glazed ? pieceMaterial(shell.material) : undefined
+  registerCarBody(group, shell, ranges[pieceIndex.plate], glazed)
   group.add(shell, pipes, bonnet, engine, rearBumper)
-  const tyre = wheel()
   const wheels = [-1.22, 1.22].flatMap(z => [-.754, .754].map(x => {
     const pivot = new THREE.Group()
     pivot.position.set(x, radius, z)
