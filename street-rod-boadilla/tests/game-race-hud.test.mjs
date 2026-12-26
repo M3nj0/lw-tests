@@ -4,7 +4,7 @@ import test from 'node:test'
 import { createTrack } from '../src/track.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { createCourse, createDrive } from '../src/game/course.ts'
-import { createRaceHud, trackPreview } from '../src/game/race-hud.ts'
+import { createRaceHud, trackPreview, trackDistance } from '../src/game/race-hud.ts'
 import { createTrackLimits } from '../src/game/track-limits.ts'
 
 const track = createTrack({
@@ -366,4 +366,10 @@ test('results show the outcome, cumulative splits and driving statistics until r
     update()
     assert.equal(view.dataset.state, 'driving')
   }
+})
+
+test('track cards show a single distance even with two ways around the roundabout', () => {
+  const first = createTrack(JSON.parse(readFileSync(new URL('../public/tracks/track-1-v1-draft.json', import.meta.url), 'utf8')))
+  assert.equal(trackDistance(createRoute(first)), '2.29 km')
+  assert.equal(trackDistance(createRoute(linear)), '1.48 km')
 })

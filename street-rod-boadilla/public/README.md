@@ -1,6 +1,6 @@
 # Map assets and attribution
 
-The [track catalogue](tracks/index.json) stores the initial countdown followed by the seconds added at each checkpoint. Each course uses the rounded-up differences between successive crossings in its own manual calibration lap, starting from the signal. The difficulty comes from the catalogue. The distance comes from each playable route.
+The [track catalogue](tracks/index.json) stores the initial countdown followed by the seconds added at each checkpoint. Each course uses the rounded-up differences between successive crossings in its own manual calibration lap, starting from the signal. The difficulty comes from the catalogue. Each card shows the distance of the shortest playable route.
 
 Each entry also defines its garage. The forward vector points from the bays toward the road. Each bay gives the vehicle model, its display name and its centre in map coordinates. Both tracks space the Torino, Rally Hatch and Mini Cooper across the diagonal markings beside the start to leave room for the wide Torino.
 

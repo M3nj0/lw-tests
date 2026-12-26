@@ -24,7 +24,7 @@ import { recoveryVisible } from './recovery.ts'
 import { createTrackLimits } from './track-limits.ts'
 import { createRoadSurface } from './track-road-edge.ts'
 import { createCheckpointLight } from './checkpoint-light.ts'
-import { createRaceHud, trackPreview } from './race-hud.ts'
+import { createRaceHud, trackPreview, trackDistance } from './race-hud.ts'
 import './frame-rate.css'
 import * as THREE from 'three'
 import type { CorridorSurvey } from '../editor/corridor-profile.ts'
@@ -381,14 +381,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const roadSurface = createRoadSurface(map.surfaces)
     const circuits = races.map(row => {
       const route = createRoute(row.track, terrain)
-      const distances = route.branches.map(branch => branch.length / 1000)
       const info = document.createElement('span')
       info.className = 'srb-track-info'
       const difficulty = document.createElement('b')
       difficulty.textContent = row.entry.difficulty
       const distance = document.createElement('span')
-      const lengths = [...new Set(distances.map(km => km.toFixed(2)))].sort((a, b) => Number(a) - Number(b))
-      distance.textContent = lengths.join('\u2013') + ' km'
+      distance.textContent = trackDistance(route)
       info.append(difficulty, distance)
       row.trackButton.append(info)
       const checkpointLight = createCheckpointLight(row.competition.checkpoints, surface, roadSurface)

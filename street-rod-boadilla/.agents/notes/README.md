@@ -221,3 +221,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Train the Track 2 driver and ghost for each car](2026-12-26-three-drivers.md)
 - [Show the daily tables after unranked finishes](2026-12-26-finish-tables.md)
 - [Match Track 2 training to the visible bridge](2026-12-26-bridge-training.md)
+- [Show one distance on each track card](2026-12-26-single-track-distance.md)

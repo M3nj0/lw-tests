@@ -26,7 +26,7 @@ The [garage tests](game-garage.test.mjs) check pointer targets at four aspect ra
 
 The [rally car suite](rally-car.test.mjs) checks signed travel, front steering, the twin tailpipes, the opening bonnet, parking orientation and tyre contact on the map.
 
-The [race HUD suite](game-race-hud.test.mjs) checks the preview, rotating map, animated notices, shared space for checkpoints and turns, the static piston at the gear lever and result data. The [race control suite](game-race-control.test.mjs) covers early starts, sector deadlines, interpolated splits, driving after a rollover and crashes that leave the car on its roof or side.
+The [race HUD suite](game-race-hud.test.mjs) checks the single distance on each card, preview, rotating map, animated notices, shared space for checkpoints and turns, the static piston at the gear lever and result data. The [race control suite](game-race-control.test.mjs) covers early starts, sector deadlines, interpolated splits, driving after a rollover and crashes that leave the car on its roof or side.
 
 The [shift grade suite](game-shift-grade.test.mjs) checks clutch sampling, accepted shifts, all seven ratings and the fastest shift points in a full-throttle sweep of each gear. The [dynamics suite](game-dynamics.test.mjs) distinguishes a forced over-rev from sustained limiter damage. Race control checks that the piston follows the actual failure even after a false alarm.
 

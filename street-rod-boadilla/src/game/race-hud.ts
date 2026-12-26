@@ -1,3 +1,4 @@
+import type { Route } from './ai/route.ts'
 import type { Track, TrackPoint } from '../track.ts'
 import type { ShiftGrade } from './shift-grade.ts'
 import type { ScoreSummary } from './score.ts'
@@ -114,6 +115,11 @@ function overviewMap(track: Track, legs: TrackPoint[][], width: number, height: 
   if (name === 'track 1' || name === 'track 2') map.append(trackBackdrop(project, name))
   map.append(courseMap(track, legs, project).course)
   return map
+}
+
+export function trackDistance(route: Route) {
+  const metres = Math.min(...route.branches.map(branch => branch.length))
+  return (metres / 1000).toFixed(2) + ' km'
 }
 
 export function trackPreview(track: Track): SVGSVGElement {
