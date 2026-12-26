@@ -1,12 +1,11 @@
+import type { MenuPage } from './track-records.ts'
 import type { ScoreSummary, Standings } from './score.ts'
 
 type Board = ScoreSummary['times']
 type Cue = 'count' | 'lock' | 'done'
 
-const timing = {
-  tally: 1, title: .28, lineGap: .9, lineDuration: .46, bonusDuration: .56,
-  fade: 5.85, boards: 6.15, newMarks: 6.74, rank: 7.55, done: 8.44,
-}
+const firstAward = 2.5, awardSeconds = 1.2, countFrom = .32, countUntil = .88
+const pageSeconds = 3.65, rankTime = 1.4, newMarks = .59
 const numberFormat = new Intl.NumberFormat('en-US')
 
 function html<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, name: string, text?: string) {
@@ -20,12 +19,12 @@ function put(element: HTMLElement, value: string) {
   if (element.textContent !== value) element.textContent = value
 }
 
-function points(value: number, signed = false) {
+export function points(value: number, signed = false) {
   const sign = value < 0 ? '−' : signed && value > 0 ? '+' : ''
   return `${sign}${numberFormat.format(Math.abs(value))}`
 }
 
-function duration(milliseconds: number) {
+export function duration(milliseconds: number) {
   const minutes = Math.floor(milliseconds / 60000)
   const seconds = String(Math.floor(milliseconds / 1000) % 60).padStart(2, '0')
   return `${minutes}:${seconds}.${String(milliseconds % 1000).padStart(3, '0')}`
@@ -36,113 +35,72 @@ function progress(age: number, start: number, end: number) {
   return 1 - (1 - linear) ** 2
 }
 
-function status(row: HTMLElement, age: number, start: number, end: number) {
-  const next = age < start - timing.title ? 'waiting' : age < start ? 'title' : age < end ? 'rolling' : 'locked'
-  if (row.dataset.stage !== next) row.dataset.stage = next
-  return next
-}
-
-function trophy() {
-  const namespace = 'http://www.w3.org/2000/svg'
-  const icon = document.createElementNS(namespace, 'svg')
-  icon.setAttribute('class', 'srb-score-trophy')
-  icon.setAttribute('viewBox', '0 0 116 100')
-  icon.setAttribute('aria-hidden', 'true')
-  const drawing = [
-    ['trophy-sweep', 'M10 72h22M4 81h38M84 23h21m-16-9h22M2 32h20m73 39h15'],
-    ['trophy-handles', 'M35 21H17l3 15c2 11 8 15 21 17m40-32h18l-3 15c-2 11-8 15-21 17'],
-    ['trophy-body', 'M33 13h50l-5 29c-2 11-8 18-16 20v12h11l6 10v5H37v-5l6-10h11V62c-8-2-14-9-16-20z'],
-    ['trophy-star', 'm58 22 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'],
-    ['trophy-glint', 'M30 7v12m-6-6h12m53 39v14m-7-7h14M49 85h18'],
-  ]
-  for (const [name, path] of drawing) {
-    const shape = document.createElementNS(namespace, 'path')
-    shape.setAttribute('class', `srb-score-${name}`)
-    shape.setAttribute('d', path)
-    icon.append(shape)
-  }
-  return icon
-}
-
 function calculation(summary: ScoreSummary) {
   const panel = html('section', 'tally')
   panel.setAttribute('aria-label', 'Score calculation')
-  const badge = html('div', 'trophy-frame')
-  badge.append(trophy())
-  const list = html('ol', 'lines')
-  const bonusList = html('ul', 'bonuses')
+  const row = html('div', 'point-row')
+  const label = html('span', 'row-label')
+  const amount = html('span', 'row-value')
+  row.append(label, amount)
   const total = html('div', 'total')
-  const totalValue = html('span', 'total-value', '0')
-  total.append(html('span', 'total-label', 'Total'), totalValue)
+  const value = html('span', 'total-value', '0')
+  const sparks = html('span', 'stars')
+  sparks.setAttribute('aria-hidden', 'true')
+  total.append(value, sparks)
+  panel.append(row, total)
 
-  const lines = summary.lines.map(({ label, points: score }, index) => {
-    const row = html('li', 'point-row')
-    const star = html('span', 'star', score > 0 ? '★' : '')
-    star.setAttribute('aria-hidden', 'true')
-    row.dataset.loss = String(score < 0)
-    row.dataset.stage = 'waiting'
-    const value = html('span', 'row-value')
-    row.append(star, html('span', 'row-label', label), value)
-    list.append(row)
-    const start = timing.tally + index * timing.lineGap + timing.title
-    return { row, value, score, start, end: start + timing.lineDuration }
+  let sum = 0, current = -1
+  const awards = summary.lines.filter(line => line.points !== 0).map(line => {
+    const from = sum
+    sum += line.points
+    return { label: line.label, amount: points(line.points, true), from, to: sum }
   })
-
-  const cleanRun = summary.bonuses[0]
-  const bonus = cleanRun ? html('li', 'bonus-row') : undefined
-  if (cleanRun && bonus) {
-    bonus.dataset.stage = 'waiting'
-    bonus.append(html('span', 'bonus-label', cleanRun.label), html('span', 'bonus-value', `×${cleanRun.factor}`))
-    bonusList.append(bonus)
+  for (const bonus of summary.bonuses) {
+    if (!sum) break
+    const from = sum
+    sum *= bonus.factor
+    awards.push({ label: bonus.label, amount: '\u00d7' + bonus.factor, from, to: sum })
   }
-
-  const lineEnd = lines.at(-1)?.end ?? timing.tally
-  const bonusStart = timing.tally + lines.length * timing.lineGap + timing.title
-  const bonusEnd = bonusStart + timing.bonusDuration
-  const lockTimes = lines.map(({ end }) => end)
-  if (bonus) lockTimes.push(bonusEnd)
-  const body = html('div', 'tally-body')
-  body.append(list, bonusList, total)
-  panel.append(badge, body)
-
+  const ends = awards.map((_, i) => firstAward + i * awardSeconds + countUntil)
+  const finalAt = firstAward + awards.length * awardSeconds
   return {
-    panel, lockTimes,
+    panel, finalAt, ends,
     advance(age: number) {
-      let sum = 0, rolling = false
-      for (const { row, value, score, start, end } of lines) {
-        const stage = status(row, age, start, end)
-        if (stage === 'waiting' || stage === 'title') continue
-        const earned = Math.round(score * progress(age, start, end))
-        put(value, points(earned, true))
-        sum += earned
-        rolling ||= stage === 'rolling'
+      const index = Math.floor((age - firstAward) / awardSeconds)
+      if (index >= awards.length) {
+        put(label, 'Final score')
+        put(amount, '')
+        put(value, points(summary.total))
+        panel.dataset.stage = 'final'
+        panel.dataset.loss = 'false'
+        return false
       }
-      const base = Math.max(0, sum)
-      sum = age >= lineEnd && !bonus ? summary.total : base
-      let totalStage = age < lineEnd ? 'base' : 'locked-base'
-      if (bonus) {
-        const stage = status(bonus, age, bonusStart, bonusEnd)
-        if (stage === 'rolling' || stage === 'locked') {
-          const share = progress(age, bonusStart, bonusEnd)
-          sum = Math.round(base + (summary.total - base) * share)
-          totalStage = stage === 'rolling' ? 'multiplying' : 'locked-bonus'
-          rolling ||= stage === 'rolling'
-        }
+      const award = awards[index]
+      const time = age - firstAward - index * awardSeconds
+      const state = time < countFrom ? 'title' : time < countUntil ? 'rolling' : 'locked'
+      if (current !== index) {
+        current = index
+        put(label, award.label)
+        put(amount, award.amount)
+        panel.dataset.loss = String(award.to < award.from)
       }
-      put(totalValue, points(sum))
-      if (total.dataset.stage !== totalStage) total.dataset.stage = totalStage
-      return rolling
+      if (panel.dataset.stage !== state) panel.dataset.stage = state
+      const earned = Math.round(award.from + (award.to - award.from) * progress(time, countFrom, countUntil))
+      put(value, points(earned))
+      return state === 'rolling'
     },
   }
 }
 
-const boardDetails = {
-  times: { title: 'Best Time Ever', column: 'Time', format: duration },
-  scores: { title: 'Top Players', column: 'Points', format: points },
+export function mainPage({ times, scores }: Pick<ScoreSummary, 'times' | 'scores'>): MenuPage {
+  return { title: 'All Time', tables: [
+    { title: 'Best Time Ever', board: times, format: duration },
+    { title: 'Top Players', board: scores, format: points },
+  ] }
 }
 
-function leaderboardTable(kind: keyof Standings, entries: Standings['times']) {
-  const { title, column, format } = boardDetails[kind]
+function leaderboardTable(title: string, entries: Standings['times'], format: (value: number) => string) {
+  const column = format === duration ? 'Time' : format === points ? 'Points' : 'Mark'
   const table = html('table', 'board')
   const caption = html('caption', 'board-title', title)
   const columns = document.createElement('colgroup')
@@ -168,12 +126,12 @@ function leaderboardTable(kind: keyof Standings, entries: Standings['times']) {
     body.append(row)
     return { row, rank, mark, index }
   })
-  return { table, body, rows, format }
+  return { table, body, rows }
 }
 
-function leaderboard(kind: keyof Standings, board: Board, reduced: boolean) {
+export function leaderboard(title: string, board: Board, format: (value: number) => string, reduced: boolean) {
   const entries = reduced ? board.after : board.before
-  const { table, body, rows, format } = leaderboardTable(kind, entries)
+  const { table, body, rows } = leaderboardTable(title, entries, format)
   const before = entries.findIndex(entry => entry.player)
   const after = board.after.findIndex(entry => entry.player)
   const player = rows[before]
@@ -197,8 +155,8 @@ function leaderboard(kind: keyof Standings, board: Board, reduced: boolean) {
   return {
     table,
     advance(age: number, animate: boolean) {
-      if (settled || !player || age < timing.newMarks) return false
-      if (age >= timing.rank) {
+      if (settled || !player || age < newMarks) return false
+      if (age >= rankTime) {
         settled = true
         put(player.mark, next == null ? '—' : format(next))
         if (animate) player.row.dataset.markLocked = 'true'
@@ -207,71 +165,80 @@ function leaderboard(kind: keyof Standings, board: Board, reduced: boolean) {
       }
       if (next == null || next === previous) return false
       const start = previous ?? 0
-      put(player.mark, format(Math.round(start + (next - start) * progress(age, timing.newMarks, timing.rank))))
+      put(player.mark, format(Math.round(start + (next - start) * progress(age, newMarks, rankTime))))
       return true
     },
-  }
-}
-
-export function scoreMenu(menu: HTMLElement) {
-  const section = html('div', 'menu')
-  const boards = html('div', 'boards')
-  section.append(boards)
-  menu.append(section)
-  return (standings: Standings) => {
-    boards.replaceChildren(leaderboardTable('times', standings.times).table, leaderboardTable('scores', standings.scores).table)
   }
 }
 
 export function scoreShow(report: HTMLElement, summary: ScoreSummary, reduced: boolean) {
   const stage = html('div', 'show')
   const boards = html('div', 'boards')
-  const times = leaderboard('times', summary.times, reduced)
-  const scores = leaderboard('scores', summary.scores, reduced)
-  const tally = reduced ? undefined : calculation(summary)
-  boards.append(times.table, scores.table)
-  boards.hidden = !reduced
-  if (tally) stage.append(tally.panel)
-  stage.append(boards)
-  stage.dataset.phase = reduced ? 'boards' : 'waiting'
-  if (reduced) stage.dataset.reduced = 'true'
+  const tally = calculation(summary)
+  const changed = (summary.pages ?? [mainPage(summary)]).flatMap(page => page.tables).filter(({ board }) =>
+    board.before.findIndex(row => row.player) !== board.after.findIndex(row => row.player))
+  const count = Math.ceil(changed.length / 2)
+  const start = reduced ? 0 : tally.finalAt + 1.45
+  const end = start + count * pageSeconds
   report.classList.add('srb-score-report')
   report.append(stage)
+  stage.append(tally.panel, boards)
+  boards.hidden = true
+  stage.dataset.phase = 'waiting'
+  let age = 0, lastSound = 0, done = false, page = -1
+  let tables: ReturnType<typeof leaderboard>[] = []
 
-  let age = 0, lastSound = 0, done = reduced
+  function display(index: number) {
+    page = index
+    stage.dataset.phase = 'boards'
+    tally.panel.hidden = true
+    boards.hidden = false
+    tables = changed.slice(index * 2, index * 2 + 2).map(({ title, board, format }) =>
+      leaderboard(title, board, format, reduced))
+    boards.dataset.single = String(tables.length === 1)
+    boards.replaceChildren(...tables.map(({ table }) => table))
+  }
+
+  if (reduced) {
+    stage.dataset.reduced = 'true'
+    if (count) display(0)
+    else {
+      stage.dataset.phase = 'tally'
+      tally.advance(Infinity)
+      done = true
+    }
+  }
+
   return {
+    get complete() { return done },
     advance(seconds: number): Cue | undefined {
-      if (!tally || done) return
+      if (done) return
       const previous = age
       age += seconds
-      let rolling = false
-      if (age >= timing.boards) {
-        if (stage.dataset.phase !== 'boards') {
-          stage.dataset.phase = 'boards'
-          tally.panel.hidden = true
-          boards.hidden = false
-        }
-        const animate = age < timing.done
-        const timeRolling = times.advance(age, animate)
-        const scoreRolling = scores.advance(age, animate)
-        rolling = timeRolling || scoreRolling
-      } else if (age >= timing.tally) {
-        const phase = age >= timing.fade ? 'fading' : 'tally'
-        if (stage.dataset.phase !== phase) stage.dataset.phase = phase
-        rolling = tally.advance(age)
-      }
-      if (age >= timing.done) {
-        done = true
-        return 'done'
-      }
       const crossed = (time: number) => previous < time && age >= time
-      if (crossed(timing.boards) || crossed(timing.rank) || tally.lockTimes.some(crossed)) {
-        lastSound = age
-        return 'lock'
+      let rolling = false, lock = false
+      if (count && age >= start) {
+        const index = Math.min(count - 1, Math.floor((age - start) / pageSeconds))
+        const opened = start + index * pageSeconds
+        if (index !== page) display(index)
+        const elapsed = age - opened
+        for (const table of tables) {
+          if (table.advance(elapsed, elapsed < 2.29)) rolling = true
+        }
+        lock = crossed(opened) || crossed(opened + rankTime)
+      } else if (age >= firstAward) {
+        stage.dataset.phase = count && age >= start - .3 ? 'fading' : 'tally'
+        rolling = tally.advance(age)
+        lock = tally.ends.some(crossed) || crossed(tally.finalAt)
       }
-      if (rolling && age - lastSound >= .058) {
+      if (age >= end) {
+        done = true
+        return reduced ? undefined : 'done'
+      }
+      if (reduced) return
+      if (lock || rolling && age - lastSound >= .058) {
         lastSound = age
-        return 'count'
+        return lock ? 'lock' : 'count'
       }
     },
     dispose() {

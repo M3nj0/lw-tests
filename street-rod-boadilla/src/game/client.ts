@@ -5,7 +5,8 @@ import { localPlayer } from './player.ts'
 import { setCarRegistration } from '../car-registration.ts'
 import './race-hud.css'
 import './score-show.css'
-import { scoreMenu } from './score-show.ts'
+import './score-menu.css'
+import { scoreMenu } from './score-menu.ts'
 import { raceScore } from './score.ts'
 import './pedal-hints.css'
 import { pedalHints } from './pedal-hints.ts'
@@ -303,7 +304,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     })
     const car = createDrivingCar(surface, surface)
     const player = localPlayer()
-    const showStandings = scoreMenu(modes)
+    const showStandings = scoreMenu(modes, active)
     function personalizeCar(plate: string) {
       setCarRegistration(parked, plate)
       setCarRegistration(car.group, plate)
@@ -495,7 +496,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       phase = 'menu'
       tracks.hidden = true
       options.hidden = true
-      showStandings(player.standings(catalogue.active))
+      showStandings(player.menu(catalogue.active, plan.seconds))
       modes.hidden = false
       if (focus) compete.focus({ preventScroll: true })
     }
@@ -769,7 +770,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       score.bodywork(drive.harm)
       if (drive.finishDrift) score.driftFinish()
       const summary = eligible && result.outcome === 'finish'
-        ? player.finish(catalogue.active, score, result.elapsed, plan.seconds) : undefined
+        ? player.finish(catalogue.active, score, result.elapsed, plan.seconds, result.splits, drive.finishSpeed) : undefined
       raceHud.results(result, reducedMotion.matches, summary)
     }
 
@@ -828,7 +829,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       emitExhaust(drive.vx, drive.vz, seconds)
       driver.render(drive, seconds)
       chase.follow(car.group.position, drive.heading, drive.vx, drive.vz, seconds, reducedMotion.matches)
-      if (homeTime >= home.duration + 1.25) returnToMenu()
+      if (homeTime >= home.duration + 1.25 && raceHud.resultsComplete) returnToMenu()
     }
 
     function update(seconds: number, visibleSeconds: number) {

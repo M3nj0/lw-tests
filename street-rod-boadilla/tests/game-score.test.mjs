@@ -107,6 +107,16 @@ test('bodywork retains a shrinking pool for actual damage and never charges the 
   assert.equal(finish(run).total, (500 + 47) * 2)
 })
 
+test('record attempts report the longest perfect streak and separate penalties from collisions', () => {
+  const run = raceScore()
+  for (const grade of ['perfect', 'perfect', 'poor', 'perfect']) run.shift(grade)
+  run.road({ warning: true }, false)
+  run.driftFinish()
+  assert.deepEqual(run.stats(), { clean: false, untouched: true, streak: 2, drift: true })
+  run.road({ warning: false }, false, 1, 1)
+  assert.equal(run.stats().untouched, false)
+})
+
 test('both boards have stable opponents and independently rank the new arrival', () => {
   const score = raceScore()
   score.shift('perfect')

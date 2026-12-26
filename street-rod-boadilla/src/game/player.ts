@@ -1,4 +1,11 @@
 import { raceStandings, type raceScore, type Records } from './score.ts'
+import { mainPage } from './score-show.ts'
+import { extraPages, readHistory, updateHistory, type MenuPage, type TrackHistory } from './track-records.ts'
+
+function localDay() {
+  const now = new Date()
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')
+}
 
 const profileKey = 'street-rod-boadilla:driver:v1'
 const characters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -41,35 +48,61 @@ export function localPlayer(store: Store | undefined = browserStore()) {
   }
   function readRecords(key: string) {
     const stored = read(key)
-    return isRecords(stored) ? stored : undefined
+    return isRecords(stored) ? { ...stored, history: readHistory('history' in stored ? stored.history : undefined) } : undefined
   }
-  function write(key: string, data: Profile | Records) {
+  function write(key: string, data: Profile | (Records & { history: TrackHistory })) {
     const json = JSON.stringify(data)
     try {
-      if (store) return store.setItem(key, json)
+      if (store) {
+        store.setItem(key, json)
+        memory.delete(key)
+        return
+      }
     } catch { /* Fall back to the current session. */ }
     memory.set(key, json)
   }
   const saved = read(profileKey)
+  let replay: { track: string; day: string; pages: MenuPage[] } | undefined
   let profile = isProfile(saved) ? saved : undefined
   return {
     get profile() { return profile },
-    standings(track: string) {
-      return raceStandings(profile, profile && readRecords(recordsKey(profile.id, track)))
+    menu(track: string, budgets: readonly number[]) {
+      if (!profile) return []
+      const day = localDay()
+      if (replay?.track === track) {
+        const previous = replay
+        replay = undefined
+        if (previous.day === day) return previous.pages
+      }
+      const saved = readRecords(recordsKey(profile.id, track))
+      const { times, scores } = raceStandings(track, profile, saved)
+      return [
+        mainPage({ times: { before: times, after: times }, scores: { before: scores, after: scores } }),
+        ...extraPages(track, profile, saved?.history ?? readHistory(undefined), undefined, budgets, day),
+      ]
     },
     register(nickname: string, plate: string) {
       if (!validField(nickname, 16) || !validField(plate, 10)) throw new Error('Invalid driver details.')
       const id = crypto.getRandomValues(new Uint32Array(4)).join('-')
+      replay = undefined
       profile = { id, nickname, plate }
       write(profileKey, profile)
       return profile
     },
-    finish(track: string, run: ReturnType<typeof raceScore>, elapsed: number, budgets: readonly number[]) {
+    finish(track: string, run: ReturnType<typeof raceScore>, elapsed: number, budgets: readonly number[], splits: readonly number[] = [], finishSpeed?: number) {
       if (!profile) throw new Error('Missing local driver.')
       const key = recordsKey(profile.id, track)
-      const { records, summary } = run.finish(profile, readRecords(key), elapsed, budgets)
-      write(key, records)
-      return summary
+      const old = readRecords(key), day = localDay()
+      const { records, summary } = run.finish(profile, old, elapsed, budgets, track)
+      const previous = old?.history ?? readHistory(undefined)
+      const history = updateHistory(previous, old?.time, {
+        ...run.stats(), time: Math.round(elapsed * 1000), score: summary.total,
+        splits: splits.map(split => Math.round(split * 1000)), finishKmh: Math.abs(finishSpeed ?? NaN) * 3.6,
+      }, budgets, day)
+      const pages = [mainPage(summary), ...extraPages(track, profile, history, previous, budgets, day)]
+      replay = { track, day, pages }
+      write(key, { ...records, history })
+      return { ...summary, pages }
     },
   }
 }

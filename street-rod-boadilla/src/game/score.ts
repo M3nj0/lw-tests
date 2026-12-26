@@ -1,13 +1,15 @@
 import type { ShiftGrade } from './shift-grade.ts'
 import type { Drive } from './course.ts'
 import type { Harm } from './damage.ts'
+import type { MenuPage } from './track-records.ts'
 
-type Driver = { nickname: string; plate: string }
+export type Driver = { nickname: string; plate: string }
 type Entry = Driver & { value: number | null; player: boolean }
-type Board = { before: Entry[]; after: Entry[] }
+export type Board = { before: Entry[]; after: Entry[] }
 export type Records = { time: number; score: number }
 export type Standings = { times: Entry[]; scores: Entry[] }
 export type ScoreSummary = {
+  pages?: MenuPage[]
   lines: { label: string; points: number }[]
   bonuses: { label: string; factor: number }[]
   total: number
@@ -29,9 +31,13 @@ const opponents = [
   { nickname: 'Tatu Nukki', plate: 'TATU-5', time: 96273, score: 246 },
 ]
 
-export function raceStandings(driver?: Driver, records?: Records): Standings {
+export function trackOpponents(track: string) {
+  return track === 'track-1-v1-draft' ? opponents : []
+}
+
+export function raceStandings(track: string, driver?: Driver, records?: Records): Standings {
   function rank(key: keyof Records) {
-    const rows: Entry[] = opponents.map(row => ({ nickname: row.nickname, plate: row.plate, value: row[key], player: false }))
+    const rows: Entry[] = trackOpponents(track).map(row => ({ nickname: row.nickname, plate: row.plate, value: row[key], player: false }))
     if (driver) rows.push({ nickname: driver.nickname, plate: driver.plate, value: records?.[key] ?? null, player: true })
     return rows.sort((a, b) => a.value === null ? 1 : b.value === null ? -1
       : key === 'time' ? a.value - b.value : b.value - a.value)
@@ -44,12 +50,18 @@ const points: Record<ShiftGrade, number> = {
 }
 
 export function raceScore() {
+  let streak = 0, longest = 0
   let body: number | undefined
   let shifts = 0, excursions = 0, outside = false
   let contacts = 0, drift = false, intact = false
   const dirty = new Set<number>()
   return {
-    shift(grade: ShiftGrade) { shifts += points[grade] },
+    shift(grade: ShiftGrade) {
+      shifts += points[grade]
+      streak = grade === 'perfect' ? streak + 1 : 0
+      longest = Math.max(longest, streak)
+    },
+    stats() { return { clean: !excursions, untouched: !contacts, streak: longest, drift } },
     driftFinish() { drift = true },
     bodywork(harm: Harm) {
       // The damage model keeps the latest 64 dents. Even the smallest
@@ -75,7 +87,7 @@ export function raceScore() {
       if (!outside && (offTrack || recovered)) excursions++
       outside = offTrack && !recovered
     },
-    finish(driver: Driver, old: Records | undefined, elapsed: number, budgets: readonly number[]) {
+    finish(driver: Driver, old: Records | undefined, elapsed: number, budgets: readonly number[], track = 'track-1-v1-draft') {
       // Compare the same milliseconds the driver sees. Each checkpoint starts a fresh budget,
       // so the sum of all unused seconds is the sum of the budgets less the lap time.
       const time = Math.round(elapsed * 1000)
@@ -100,7 +112,7 @@ export function raceScore() {
       const records = {
         time: Math.min(old?.time ?? time, time), score: Math.max(old?.score ?? 0, total),
       }
-      const before = raceStandings(driver, old), after = raceStandings(driver, records)
+      const before = raceStandings(track, driver, old), after = raceStandings(track, driver, records)
       const summary: ScoreSummary = {
         lines, bonuses, total,
         times: { before: before.times, after: after.times },

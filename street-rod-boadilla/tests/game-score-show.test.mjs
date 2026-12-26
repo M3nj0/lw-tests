@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { localPlayer } from '../src/game/player.ts'
-import { scoreMenu, scoreShow } from '../src/game/score-show.ts'
-import { raceScore } from '../src/game/score.ts'
+import { scoreShow } from '../src/game/score-show.ts'
 
 class Element {
   attributes = new Map()
@@ -64,144 +62,90 @@ function findAll(node, label) {
 const find = (node, label) => findAll(node, label)[0]
 const playerAt = rows => rows.findIndex(row => row.dataset.player === 'true') + 1
 
-test('the menu shows both saved standings and refreshes the ranks beside the existing button', t => {
-  mockDocument(t)
-  const menu = new Element('div')
-  const compete = new Element('button')
-  menu.append(compete)
-  const show = scoreMenu(menu)
-  const saved = new Map()
-  const store = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) }
-  const player = localPlayer(store)
-  player.register('<Pilot>', 'BOA & 9')
-  show(player.standings('track-1'))
-  const boards = () => findAll(menu, 'board')
-  const own = board => findAll(board, 'board-row').find(row => row.dataset.player === 'true')
-  assert.deepEqual(boards().map(board => find(board, 'board-title').textContent), ['Best Time Ever', 'Top Players'])
-  for (const board of boards()) {
-    assert.equal(findAll(board, 'board-row').length, 11)
-    assert.equal(find(own(board), 'board-value').textContent, '—')
-  }
-
-  player.finish('track-2', raceScore(), 47, [100])
-  const last = player.finish('track-1', raceScore(), 55.25, [50, 50])
-  show(localPlayer(store).standings('track-1'))
-  const [times, scores] = boards()
-  assert.equal(boards().length, 2)
-  assert.equal(find(own(times), 'rank').textContent, '1')
-  assert.equal(find(own(times), 'board-value').textContent, '0:55.250')
-  assert.equal(find(own(scores), 'board-value').textContent, String(last.total))
-  assert.equal(find(own(scores), 'nickname').textContent, '<Pilot>')
-  assert.equal(find(own(scores), 'plate').textContent, 'BOA & 9')
-  assert.equal(menu.children[0], compete)
-  assert.equal(find(menu, 'tally'), undefined)
-})
-
-test('points count in by line and lock the total when the last row settles', t => {
+test('one award at a time feeds a single fixed score after the other clocks stop', t => {
   const { show, stage } = mount(t)
-  assert.equal(show.advance(.9), undefined)
+  show.advance(2.4)
   assert.equal(stage.dataset.phase, 'waiting')
-  assert.equal(show.advance(.3), undefined)
-  assert.equal(stage.dataset.phase, 'tally')
-  const rows = findAll(stage, 'point-row')
-  assert.deepEqual(rows.map(row => row.dataset.stage), ['title', 'waiting', 'waiting', 'waiting'])
-  assert.equal(find(rows[0], 'row-value').textContent, '')
-  assert.equal(find(stage, 'total-value').textContent, '0')
-  assert.equal(show.advance(.3), 'count')
-  assert.equal(rows[0].dataset.stage, 'rolling')
-  assert.equal(show.advance(.55), 'lock')
-  assert.deepEqual(rows.map(row => row.dataset.stage), ['locked', 'title', 'waiting', 'waiting'])
-  assert.equal(find(stage, 'total-value').textContent, '500')
-  assert.equal(show.advance(2.6), 'lock')
-  assert.equal(find(stage, 'total-value').textContent, '860')
-  assert.equal(findAll(stage, 'row-value')[3].textContent, '−40')
-  assert.equal(show.advance(1.1), undefined)
-  assert.equal(find(stage, 'bonus-value'), undefined)
-  assert.equal(find(stage, 'total-value').textContent, '860')
+  show.advance(.25)
+  const total = find(stage, 'total-value')
+  assert.equal(findAll(stage, 'point-row').length, 1)
+  assert.equal(find(stage, 'row-label').textContent, 'Shifts')
+  assert.equal(find(stage, 'row-value').textContent, '+500')
+  assert.equal(show.advance(.4), 'count')
+  assert.ok(+total.textContent > 0 && +total.textContent < 500)
+  assert.equal(find(stage, 'row-value').textContent, '+500')
+  assert.equal(show.advance(.6), 'lock')
+  assert.equal(total.textContent, '500')
+  show.advance(.25)
+  assert.equal(find(stage, 'row-label').textContent, 'Clean sectors')
+  show.advance(2.4)
+  assert.equal(find(stage, 'row-value').textContent, '\u221240')
+  show.advance(1.4)
+  assert.equal(find(stage, 'total-value'), total)
+  assert.equal(total.textContent, '860')
+  assert.equal(find(stage, 'row-label').textContent, 'Final score')
 })
 
-test('a drift finish adds a fourth line before Clean run doubles the total', t => {
-  const { show, stage } = mount(t, false, {
-    ...summary,
-    lines: [...summary.lines.slice(0, 3), { label: 'Drift finish', points: 350 }],
-    bonuses: [{ label: 'Clean run', factor: 2 }],
-    total: 2500,
+test('zero awards are skipped, the multiplier follows the last award, and no movement keeps the score visible', t => {
+  const stable = { before: summary.times.after, after: summary.times.after }
+  const { stage, show } = mount(t, false, {
+    ...summary, times: stable, scores: stable,
+    lines: [{ label: 'Shifts', points: 0 }, { label: 'Bodywork', points: 280 }],
+    bonuses: [{ label: 'Clean run', factor: 2 }], total: 560,
   })
-  show.advance(4.72)
-  assert.equal(findAll(stage, 'row-value')[3].textContent, '+350')
-  assert.equal(find(stage, 'total-value').textContent, '1,250')
-  assert.equal(show.advance(.85), 'lock')
-  assert.equal(find(stage, 'bonus-value').textContent, '×2')
-  assert.equal(find(stage, 'total-value').textContent, '2,500')
+  show.advance(2.7)
+  assert.equal(find(stage, 'row-label').textContent, 'Bodywork')
+  show.advance(1.2)
+  assert.equal(find(stage, 'row-value').textContent, '\u00d72')
+  assert.equal(find(stage, 'total-value').textContent, '280')
+  show.advance(15)
+  assert.equal(find(stage, 'total-value').textContent, '560')
+  assert.equal(findAll(stage, 'board').length, 0)
 })
 
-test('all five lines settle with no multiplier after a drifting finish with time off track', t => {
-  const { show, stage } = mount(t, false, {
-    ...summary,
-    lines: [...summary.lines, { label: 'Drift finish', points: 350 }],
-    total: 1210,
-  })
-  assert.equal(show.advance(5.5), 'lock')
-  assert.equal(findAll(stage, 'point-row').length, 5)
-  assert.equal(findAll(stage, 'row-value')[4].textContent, '+350')
-  assert.equal(find(stage, 'bonus-value'), undefined)
-  assert.equal(find(stage, 'total-value').textContent, '1,210')
-})
-
-test('boards start with eleven previous places and only an improved rank moves', t => {
-  const { show, stage } = mount(t, false, {
-    ...summary,
-    scores: { ...summary.scores, before: summary.scores.before.map(entry => entry.player ? { ...entry, value: 0 } : entry) },
-  })
-  show.advance(6.3)
+test('only changed ranks appear, starting with the previous position and moving in pairs', t => {
+  const { show, stage } = mount(t)
+  show.advance(8.9)
   assert.equal(stage.dataset.phase, 'boards')
-  const [times, scores] = findAll(stage, 'board')
-  const timeRows = () => findAll(times, 'board-row')
-  const scoreRows = () => findAll(scores, 'board-row')
-  assert.equal(timeRows().length, 11)
-  assert.equal(scoreRows().length, 11)
-  assert.equal(playerAt(timeRows()), 11)
-  assert.equal(playerAt(scoreRows()), 11)
-  const playerTime = timeRows().at(-1)
-  const playerScore = scoreRows().at(-1)
-  assert.equal(find(playerTime, 'board-value').textContent, '—')
-  assert.equal(find(playerScore, 'board-value').textContent, '0')
-  show.advance(.7)
-  assert.notEqual(find(playerTime, 'board-value').textContent, '—')
-  assert.equal(playerAt(timeRows()), 11)
-  assert.equal(show.advance(.7), 'lock')
-  assert.equal(playerAt(timeRows()), 3)
-  assert.equal(playerAt(scoreRows()), 11)
-  assert.equal(timeRows()[2], playerTime)
-  assert.equal(find(playerTime, 'board-value').textContent, '1:05.200')
-  assert.equal(find(playerScore, 'board-value').textContent, '860')
-  assert.equal(playerTime.dataset.moving, 'true')
-  assert.equal(timeRows()[3].dataset.moving, 'true')
-  assert.equal(playerScore.dataset.moving, undefined)
-  assert.equal(show.advance(2), 'done')
-  assert.equal(show.advance(1), undefined)
-  assert.equal(stage.dataset.phase, 'boards')
+  const boards = findAll(stage, 'board')
+  assert.equal(boards.length, 1)
+  const rows = () => findAll(boards[0], 'board-row')
+  assert.equal(playerAt(rows()), 11)
+  const player = rows().at(-1)
+  show.advance(1.55)
+  assert.equal(playerAt(rows()), 3)
+  assert.equal(player, rows()[2])
+  assert.equal(find(player, 'board-value').textContent, '1:05.200')
+  assert.equal(player.dataset.moving, 'true')
 })
 
-test('reduced motion presents the final boards immediately and keeps player text literal', t => {
+test('each changed leaderboard gets a turn even with more than two improvements', t => {
+  const pages = [{title: 'Extra', tables: ['A', 'B', 'C'].map(title => ({ title, board: summary.times, format: String }))}]
+  const { show, stage } = mount(t, false, { ...summary, pages })
+  show.advance(8.9)
+  assert.deepEqual(findAll(stage, 'board-title').map(x => x.textContent), ['A', 'B'])
+  show.advance(3.65)
+  assert.deepEqual(findAll(stage, 'board-title').map(x => x.textContent), ['C'])
+  assert.equal(show.complete, false)
+  assert.equal(show.advance(6), 'done')
+  assert.equal(show.complete, true)
+})
+
+test('reduced motion presents settled standings and keeps player text literal', t => {
   const { show, report, stage } = mount(t, true)
-  assert.equal(stage.dataset.phase, 'boards')
-  const [times] = findAll(stage, 'board')
-  const player = findAll(times, 'board-row')[2]
+  const player = findAll(stage, 'board-row')[2]
   assert.equal(player.dataset.player, 'true')
   assert.equal(find(player, 'nickname').textContent, '<img src=x>')
   assert.equal(find(player, 'plate').textContent, 'R&D')
   assert.equal(player.dataset.moving, undefined)
-  assert.equal(show.advance(10), undefined)
   show.dispose()
   assert.equal(report.children.length, 0)
   assert.equal(report.classes.has('srb-score-report'), false)
 })
 
 test('a late frame shows final standings without waiting for intermediate cues', t => {
-  const result = { ...summary, lines: [{ label: 'Off track', points: -50 }], bonuses: [], total: 0 }
-  const { show, stage } = mount(t, false, result)
-  assert.equal(show.advance(9), 'done')
-  assert.equal(playerAt(findAll(findAll(stage, 'board')[0], 'board-row')), 3)
+  const { show, stage } = mount(t)
+  assert.equal(show.advance(30), 'done')
+  assert.equal(playerAt(findAll(stage, 'board-row')), 3)
   assert.equal(show.advance(1), undefined)
 })

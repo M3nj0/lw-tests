@@ -350,6 +350,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       tally(reduced ? Infinity : 0)
       setState('results')
     },
+    get resultsComplete() { return scores?.complete ?? true },
     advanceResults(seconds: number) {
       const cue = tally?.(seconds)
       return scores?.advance(seconds) ?? cue

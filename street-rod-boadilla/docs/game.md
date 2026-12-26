@@ -4,7 +4,7 @@ On the first visit, enter a nickname of up to 16 characters and a plate of up to
 
 Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. The camera circles the parked hatch before the menu opens at the top. Click the driving view during the intro to finish the remaining camera movement within one second. The [game serving guide](game-serving.md) covers the separate game build and map cache.
 
-The main menu shows **Best Time Ever** and **Top Players** below **Competir**, with your own best marks highlighted for the active track. Choose **Competir** to open **Select Track**. The large first card draws the full course and roundabout over the local streets and buildings. The padlock reserves the next slot. Select **Track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down. Two short beeps count in, and the third, long one sounds as the jacket comes down and the clock starts. The route crosses the Nacedero bridge, allows either direction around the Mártires roundabout and finishes on the painted pedestrian crossing by the Palace.
+The main menu highlights your marks for the active track below **Competir**. Use the left and right keys to browse the standings. Choose **Competir** to open **Select Track**. The large first card draws the full course and roundabout over the local streets and buildings. The padlock reserves the next slot. Select **Track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down. Two short beeps count in, and the third, long one sounds as the jacket comes down and the clock starts. The route crosses the Nacedero bridge, allows either direction around the Mártires roundabout and finishes on the painted pedestrian crossing by the Palace.
 
 | Input | Action |
 | --- | --- |
@@ -59,7 +59,7 @@ After the Palace crossing the hatch drives back across the bridge, crosses the s
 
 ### Points and standings
 
-Only a completed race updates your records. Each award appears in turn, then the game counts its points into the total. The standings appear over the return drive.
+Only a completed race updates your records. Once the clocks settle, one award appears at a time above the gold running score. The final score stays in place if your rank has not changed. Otherwise the tables where your position changed appear in pairs during the return drive. Your row starts at its previous position and moves to its new rank. The menu replays improved ranks when you return.
 
 | Action | Points |
 | --- | ---: |
@@ -76,6 +76,8 @@ Only a completed race updates your records. Each award appears in turn, then the
 Brief trips that end before the warning keep your clean run. Deductions can take driving points down to zero. Spare time, an intact engine, bodywork and a drift finish are added afterwards. A handbrake slide continues briefly beyond the line while the timer stays frozen. The automatic driver takes over from the moving car.
 
 **Best Time Ever** keeps the fastest finish to the millisecond. **Top Players** keeps the highest single-race score. The highlighted entries start at the previous positions. Only an improved mark can move you up. The ten opponents use names from the [Rally Finland 2024 entry list](https://juwra.com/finland_2024_entries.html) with fictional plates, times and points.
+
+Each track keeps its own records in this browser. The daily time and score reset on the local calendar day. The other tables keep the fastest clean run, fastest run without contact, longest streak of perfect shifts, least time left at the line, highest finish and handbrake drift finish speeds, smallest difference between successive finishes, largest gain on a personal time record and fastest three-finish average. Sector tables compare each split with the previous crossing, including the final stretch. Track 1 starts with ten synthetic marks on every table. New categories use only finishes recorded since they were added.
 
 ## Driving effects
 

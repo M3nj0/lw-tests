@@ -40,6 +40,41 @@ test('broken or blocked storage cannot prevent a session', () => {
   assert.equal(next.bonuses.length, 1)
 })
 
+test('existing marks survive the upgrade without assigning them a false date', () => {
+  const store = storage()
+  const { id } = localPlayer(store).register('D', '001')
+  const track = 'track-1-v1-draft'
+  store.setItem('street-rod-boadilla:driver:v1:' + id + ':' + track, JSON.stringify({ time: 60000, score: 0 }))
+  const local = localPlayer(store), budgets = [32, 21, 24, 19, 21]
+  const [all, daily] = local.menu(track, budgets)
+  const mark = table => table.board.after.find(row => row.player).value
+  assert.deepEqual(all.tables.map(mark), [60000, 0])
+  assert.deepEqual(daily.tables.map(mark), [null, null])
+  const next = local.finish(track, raceScore(), 78, budgets)
+  assert.deepEqual(next.pages[0].tables.map(mark), [60000, next.total])
+  assert.deepEqual(next.pages[1].tables.map(mark), [78000, next.total])
+})
+
+test('a finish supplies per-track boards to results and a single replay on menu return', () => {
+  const store = storage()
+  const local = localPlayer(store)
+  local.register('D', '001')
+  const track = 'track-1-v1-draft', budgets = [32, 21, 24, 19, 21]
+  const score = raceScore()
+  for (const grade of ['perfect', 'perfect', 'good', 'perfect']) score.shift(grade)
+  const finish = local.finish(track, score, 65, budgets, [17, 30, 42, 55], 43)
+  const tables = finish.pages.flatMap(page => page.tables)
+  assert.equal(tables.length, 18)
+  assert.equal(tables[0].board, finish.times)
+  assert.equal(tables[1].board, finish.scores)
+  assert.ok(tables.every(({ board }) => board.after.length === 11))
+  assert.deepEqual(local.menu(track, budgets), finish.pages)
+  const stable = local.menu(track, budgets)
+  for (const { tables } of stable) for (const { board } of tables) assert.deepEqual(board.before, board.after)
+  assert.deepEqual(localPlayer(store).menu(track, budgets).map(page => page.tables.map(t => t.board)), stable.map(page => page.tables.map(t => t.board)))
+  assert.ok(local.menu('other', budgets).every(page => page.tables.every(({ board }) => board.after.length === 1)))
+})
+
 test('time and driving points survive reloads independently for each course', () => {
   const store = storage()
   const local = localPlayer(store)
@@ -49,7 +84,7 @@ test('time and driving points survive reloads independently for each course', ()
   const first = run('a', 66)
   const own = entries => entries.find(row => row.player)
   for (const board of [first.times, first.scores]) {
-    assert.equal(board.before.length, 11)
+    assert.equal(board.before.length, 1)
     assert.equal(board.before.at(-1).value, null)
     assert.equal(board.before.at(-1).player, true)
     assert.equal(board.after.filter(row => row.player).length, 1)
