@@ -47,7 +47,7 @@ The clutch and left mouse button move together, as do the accelerator and W. Bot
 
 The countdown starts during the pullout. The last three seconds follow Pamela's jacket. Once the hatch reaches the grid you can engage first and go at any time. Crossing the line before the jacket drops ends the run with **FALSE START** and returns you to the menu after the results. A legal run starts on the long beep.
 
-Follow the white course outline at the top right. It turns around your car. A brief arrow warns of a major turn. A single left arrow on the approach to the roundabout indicates the exit. Either direction around the island counts. The frame rate stays above the map.
+Follow the white course outline at the top right. It turns around your car. A gold arrow warns of a major turn below the clocks. If you cross a checkpoint at the same time, the arrow follows **CHECKPOINT** while the turn is still ahead. A single left arrow on the approach to the roundabout indicates the exit. Either direction around the island counts. The frame rate stays above the map.
 
 **Time** counts down to the next checkpoint or the finish. **LAP** shows elapsed time beside it. Track 1 gives you 32 seconds to reach the first checkpoint. The four checkpoints replace the remaining time with 21, 24, 19 and 21 seconds respectively. Cross each one in order. A gold **CHECKPOINT** flashes below the clocks at each crossing. Running out of time ends the run.
 

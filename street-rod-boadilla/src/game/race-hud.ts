@@ -302,7 +302,10 @@ export function createRaceHud(root: HTMLElement, track: Track) {
         previousHeading = frame.heading
       }
       if (frame.checkpoint !== checkpoint) {
-        if (frame.checkpoint > checkpoint) checkpointUntil = frame.elapsed + checkpointNoticeSeconds
+        if (frame.checkpoint > checkpoint) {
+          checkpointUntil = frame.elapsed + checkpointNoticeSeconds
+          if (turnUntil > frame.elapsed) turnUntil += checkpointNoticeSeconds
+        }
         checkpoint = frame.checkpoint
         outline.mark(checkpoint)
       }
@@ -314,13 +317,13 @@ export function createRaceHud(root: HTMLElement, track: Track) {
 
       if (frame.offTrack) turnUntil = 0
       else {
-        if (frame.turn && frame.turn !== lastTurn) turnUntil = frame.elapsed + turnNoticeSeconds
+        if (frame.turn && frame.turn !== lastTurn) turnUntil = Math.max(frame.elapsed, checkpointUntil) + turnNoticeSeconds
         lastTurn = frame.turn
       }
       const direction = frame.elapsed < turnUntil ? frame.turn ?? '' : ''
       // Leave the last direction in place until the fade has finished.
       if (direction && turn.dataset.direction !== direction) turn.dataset.direction = direction
-      const visible = String(!!direction)
+      const visible = String(!!direction && frame.elapsed >= checkpointUntil)
       if (turn.dataset.visible !== visible) turn.dataset.visible = visible
     },
 
