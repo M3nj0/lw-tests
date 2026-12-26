@@ -222,3 +222,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Show the daily tables after unranked finishes](2026-12-26-finish-tables.md)
 - [Match Track 2 training to the visible bridge](2026-12-26-bridge-training.md)
 - [Show one distance on each track card](2026-12-26-single-track-distance.md)
+- [Move the minimap player marker back](2026-12-26-minimap-player-marker.md)
