@@ -144,19 +144,16 @@ test('the engine report waits for a delayed blast, and drivable failures do not 
   expectTenSecondsOfResults(scene, drive)
 })
 
-test('a calibration lap can record every crossing even when the previous clock expires', () => {
-  const { drive } = staged()
-  const race = raceControl(drive, [12, 8, 6], { calibration: true })
-  drive.activeTime = 16
-  race.observe(0)
-  assert.equal(race.result, undefined)
-  assert.equal(race.frame().remaining, 0)
-  drive.checkpointTimes.push(17, 26)
-  drive.activeTime = drive.finishedAt = 36
-  race.observe(0)
-  assert.deepEqual(race.result.splits, [14, 23])
-  assert.equal(race.result.elapsed, 33)
-  assert.equal(race.overtime, true)
+test('the clock times out at each cumulative deadline even without a crossing', () => {
+  for (const [index, deadline] of [15, 23, 29].entries()) {
+    const { drive, race } = staged()
+    drive.checkpointTimes = [13, 21].slice(0, index)
+    drive.activeTime = deadline
+    race.observe(0)
+    assert.equal(race.result?.outcome, 'timeout')
+    assert.equal(race.result.elapsed, deadline - drive.signalAt)
+    assert.equal(race.frame().remaining, 0)
+  }
 })
 
 test('a fast first sector banks time for a slower second sector and the finish', () => {

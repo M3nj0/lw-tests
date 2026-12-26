@@ -206,3 +206,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Widen the checkpoint stripe to 40 cm](2026-12-26-checkpoint-width.md)
 - [Show the daily standings after an unchanged finish](2026-12-26-daily-finish.md)
 - [Carry the clock across checkpoints](2026-12-26-checkpoint-credit.md)
+- [Enforce the clock during lap capture](2026-12-26-timeout-calibration.md)

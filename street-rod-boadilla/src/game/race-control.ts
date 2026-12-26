@@ -28,12 +28,11 @@ export function prepareRace(track: Track, plan: RacePlan): Track {
 
 const tolerance = 1e-6
 
-export function raceControl(drive: Drive, budgets: readonly number[], { calibration = false } = {}) {
+export function raceControl(drive: Drive, budgets: readonly number[]) {
   if (drive.signalAt === undefined) throw new Error('A race needs a start signal.')
   const signal = drive.signalAt
   const splits: number[] = []
   let deadline = signal + budgets[0]
-  let overtime = false
   let topSpeed = 0, distance = 0
   let result: RaceResult | undefined
   let recoveredCrashes = 0, rolling = false
@@ -61,7 +60,6 @@ export function raceControl(drive: Drive, budgets: readonly number[], { calibrat
 
   return {
     get result() { return result },
-    get overtime() { return overtime },
     // Read exactly once after a physics tick, before any track-limit correction.
     observe(metres: number) {
       if (result) return
@@ -72,19 +70,12 @@ export function raceControl(drive: Drive, budgets: readonly number[], { calibrat
       if (drive.engineFailed) return end('engine', drive.activeTime)
       while (splits.length < drive.checkpointTimes.length) {
         const crossing = drive.checkpointTimes[splits.length]
-        if (crossing > deadline + tolerance) {
-          if (!calibration) return end('timeout', deadline)
-          overtime = true
-        }
+        if (crossing > deadline + tolerance) return end('timeout', deadline)
         splits.push(Math.max(0, crossing - signal))
         deadline += budgets[splits.length]
       }
       if (drive.finishedAt !== undefined && drive.finishedAt <= deadline + tolerance) return end('finish', drive.finishedAt)
-      if (drive.activeTime >= deadline - tolerance) {
-        if (!calibration) return end('timeout', deadline)
-        overtime = true
-        if (drive.finishedAt !== undefined) end('finish', drive.finishedAt)
-      }
+      if (drive.activeTime >= deadline - tolerance) end('timeout', deadline)
     },
     frame(): RaceFrame {
       const now = drive.activeTime

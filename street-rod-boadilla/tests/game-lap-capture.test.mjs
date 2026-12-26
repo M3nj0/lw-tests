@@ -29,7 +29,7 @@ test('only an armed calibration receives the manual finish and the exact four cr
   assert.deepEqual(JSON.parse(options.body), { track, splits, elapsed })
 })
 
-test('only an armed development session permits overtime', async () => {
+test('only an armed development server requests timing data', async () => {
   assert.equal(await calibrationArmed(async () => ({ status: 200 })), true)
   assert.equal(await calibrationArmed(async () => ({ status: 204 })), false)
   assert.equal(await calibrationArmed(async () => { throw Error('Offline') }), false)
