@@ -1,9 +1,9 @@
-import { below, defaultPace, trackOpponents, type Board, type Driver, type Records } from './score.ts'
+import { below, defaultPace, spareMilliseconds, trackOpponents, type Board, type Driver, type Records } from './score.ts'
 import { duration, points } from './score-show.ts'
 import { detail } from './random.ts'
 
 const records = [
-  'clean', 'untouched', 'streak', 'finishRemaining', 'finishKmh',
+  'clean', 'untouched', 'streak', 'finishRemaining', 'lapRemaining', 'finishKmh',
   'driftKmh', 'consistency', 'improvement', 'average',
 ] as const
 
@@ -106,12 +106,10 @@ export function updateHistory(old: TrackHistory, previousBest: number | undefine
   if (best !== undefined && time < best) history.improvement = higher(old.improvement, best - time)
   if (recent.length === 2) history.average = faster(old.average, Math.round((recent[0] + recent[1] + time) / 3))
 
+  const left = mark(spareMilliseconds(budgets, time))
+  if (left !== undefined) history.lapRemaining = faster(old.lapRemaining, left)
   const sectors = sectorTimes(run.splits, time, budgets.length)
-  if (sectors) {
-    const left = Math.max(0, Math.round(budgets[budgets.length - 1] * 1000) - sectors[sectors.length - 1])
-    if (mark(left) !== undefined) history.finishRemaining = faster(old.finishRemaining, left)
-    history.sectors = sectors.map((spent, i) => faster(old.sectors[i], spent))
-  }
+  if (sectors) history.sectors = sectors.map((spent, i) => faster(old.sectors[i], spent))
   return history
 }
 
@@ -163,7 +161,7 @@ export function extraPages(track: string, driver: Driver, current: TrackHistory,
     ] },
     { title: 'Precision', tables: [
       table('Perfect Shift Streak', row => row.streak, 11, -1, points),
-      table('Least Time Left', row => row.finishRemaining, 3200, 580, seconds, 50),
+      table('Least Time Left', row => row.lapRemaining, 3200, 580, seconds, 50),
     ] },
     { title: 'Finish Speed', tables: [
       table('Finish Speed', row => row.finishKmh, 112, -1, speed),

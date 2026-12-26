@@ -23,6 +23,14 @@ test('all seven grades contribute in order, and saved seconds include every sect
   assert.deepEqual(result.bonuses, [{ label: 'Clean run', factor: 2 }])
 })
 
+test('fractional checkpoint credits award each full banked second once at the finish', () => {
+  const budgets = [20.85072987813292, 11.70591010797786, 13.35331172315999, 9.167283052646162, 20.52024606507745]
+  const spare = elapsed => raceScore().finish(driver, undefined, elapsed, budgets).summary.lines.find(line => line.label === 'Spare time').points
+  assert.equal(spare(75.597), 0)
+  assert.equal(spare(72.597), 3)
+  assert.equal(spare(72.598), 2)
+})
+
 test('one penalty per continuous excursion, even if a recovery erases the warning in the same tick', () => {
   const score = raceScore()
   for (let i = 0; i < 240; i++) score.road({ warning: true }, false)

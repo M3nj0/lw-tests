@@ -51,7 +51,7 @@ The countdown starts during the pullout. The last three seconds follow Pamela's 
 
 Follow the white course outline at the top right. It turns around your car. A gold arrow warns of a major turn below the clocks. If you cross a checkpoint at the same time, the arrow follows **CHECKPOINT** while the turn is still ahead. A single left arrow on the approach to the roundabout indicates the exit. Either direction around the island counts. The frame rate stays above the map.
 
-**Time** counts down to the next checkpoint or the finish. **LAP** shows elapsed time beside it. Track 1 uses the five sectors of a 1:15.597 calibration lap. The limits in order are 20.851, 11.706, 13.353, 9.167 and 20.520 seconds, shown here to the nearest millisecond. Each crossing starts the next sector with its full allowance. Unused seconds do not carry over. Cross each one in order. A yellow band 40 cm wide lights up the road at the next checkpoint. Its centre marks the timed crossing. It follows the road surface and switches to the next crossing as you pass. A gold **CHECKPOINT** flashes below the clocks at each crossing. Running out of time ends the run.
+**Time** counts down to the next checkpoint or the finish. **LAP** shows elapsed time beside it. Track 1 starts with 20.851 seconds. The four checkpoints add 11.706, 13.353, 9.167 and 20.520 seconds in order, rounded here to the nearest millisecond. Unused time carries forward. A fast sector gives you more time to complete the next one. Cross each one in order. A yellow band 40 cm wide lights up the road at the next checkpoint. Its centre marks the timed crossing. It follows the road surface and switches to the next crossing as you pass. A gold **CHECKPOINT** flashes below the clocks at each crossing. Running out of time ends the run.
 
 **OFF TRACK** appears after two continuous seconds with the entire car off the road. Distance is the gap between the nearest part of the car and the road edge. The distance limit is 2 m on the inside of a bend and 5 m on the outside or along a straight. You have two consecutive seconds beyond that distance to correct your line. Moving back within the limit resets this grace period immediately, even while still off the road. More than ten consecutive seconds entirely off the inside edge also triggers a return. Touching the road clears the warning and all timers. The paved part of the roundabout is open in both directions.
 
@@ -68,7 +68,7 @@ Only a completed race updates your records. Once the clocks settle, one award ap
 | Perfect, Excellent, Great, Good or Okay shift | +200, +140, +100, +65 or +25 |
 | Poor or Horrible shift | −40 or −100 |
 | Sector without a collision or a trip off the road | +100 |
-| Whole second saved across all sectors | +1 |
+| Whole second remaining on the clock at the finish | +1 |
 | Each continuous OFF TRACK warning or recovery, counted once | −250 |
 | Finish with zero engine damage, four working cylinders and an intact radiator | +100 |
 | Bodywork remaining after dents, crush, damaged glass, lights and loose or missing panels | 0 to +300 |

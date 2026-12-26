@@ -39,13 +39,29 @@ test('extra standings group daily records, skills, lap comparisons and all five 
   }
 })
 
+test('Least Time Left ranks the whole lap balance and keeps the separate old final-sector mark', () => {
+  const legacy = readHistory({ finishRemaining: 1500 })
+  const least = history => tables(history).find(table => table.title === 'Least Time Left')
+  assert.equal(playerMark(least(legacy).board), null)
+
+  const first = updateHistory(legacy, undefined, lap({ splits: [] }), budgets, firstDay)
+  assert.equal(playerMark(least(first).board), 42500)
+  assert.deepEqual(first.sectors, [])
+  assert.equal(first.finishRemaining, 1500)
+  const exact = updateHistory(first, 74500, lap({ time: 117000, splits: [31000, 52500, 76600, 94800] }), budgets, firstDay)
+  assert.equal(playerMark(least(exact).board), 0)
+  assert.equal(least(exact).format(0), '0.000 s')
+  assert.equal(exact.finishRemaining, 1500)
+  assert.deepEqual(exact.sectors, [31000, 21500, 24100, 18200, 22200])
+})
+
 test('only the daily records reset overnight and the last two races still count toward lap records', () => {
   const first = updateHistory(empty(), undefined, lap(), budgets, firstDay)
   const second = updateHistory(first, 74500, lap({
     time: 74100, score: 900, splits: [20200, 33000, 44000, 59000], finishKmh: 153.6, clean: false, drift: true, streak: 4,
   }), budgets, firstDay)
   assert.deepEqual(marks(second), [
-    74100, 1200, 74500, 74100, 4, 5900, 154, 154, 400, 400, null, 20200, 12800, 11000, 13800, 14500,
+    74100, 1200, 74500, 74100, 4, 42500, 154, 154, 400, 400, null, 20200, 12800, 11000, 13800, 14500,
   ])
   assert.deepEqual(marks(second, secondDay).slice(0, 2), [null, null])
   const previous = structuredClone(second)
@@ -54,19 +70,19 @@ test('only the daily records reset overnight and the last two races still count 
   }), budgets, secondDay)
   assert.deepEqual(second, previous)
   assert.deepEqual(marks(third, secondDay), [
-    78000, 500, 74500, 74100, 4, 2500, 154, 154, 400, 400, 75533, 20200, 12800, 11000, 13300, 14500,
+    78000, 500, 74500, 74100, 4, 39000, 154, 154, 400, 400, 75533, 20200, 12800, 11000, 13300, 14500,
   ])
   assert.deepEqual(third.recent, [74100, 78000])
   const daily = tables(third, second, secondDay).slice(0, 2)
   assert.deepEqual(daily.map(({ board }) => playerMark(board, 'before')), [null, null])
   assert.deepEqual(daily.map(({ board }) => playerMark(board)), [78000, 500])
-  assert.equal(playerMark(tables(third, second, secondDay)[5].board, 'before'), 5900)
+  assert.equal(playerMark(tables(third, second, secondDay)[5].board, 'before'), 42500)
 })
 
 test('identical successive finishes count, while missing conditions stay unranked', () => {
   const first = updateHistory(empty(), undefined, lap({ clean: true, untouched: false, streak: 0 }), budgets, firstDay)
   const again = updateHistory(first, 74500, lap({ clean: false, untouched: false, streak: 0 }), budgets, firstDay)
-  assert.deepEqual(marks(again).slice(2, 11), [null, null, null, 6500, 112, null, 0, null, null])
+  assert.deepEqual(marks(again).slice(2, 11), [null, null, null, 42500, 112, null, 0, null, null])
   assert.deepEqual(tables(again, first)[8].board.before.at(-1), { ...driver, player: true, value: null })
   assert.equal(tables(again, first)[8].board.after[0].player, true)
 })
@@ -82,7 +98,7 @@ test('old and damaged saves cannot invent daily, sector or consecutive-lap recor
     finishKmh: -5, clean: NaN, untouched: 0.1, streak: Infinity,
   })
   assert.deepEqual(fromDisk.recent, [90000])
-  assert.deepEqual(marks(fromDisk), [null, null, null, null, null, 6500, null, null, null, null, null, 500, null, null, null, 480])
+  assert.deepEqual(marks(fromDisk), [null, null, null, null, null, 42500, null, null, null, null, null, 500, null, null, null, 480])
   assert.deepEqual(readHistory({ recent: [20000, false] }).recent, [])
   const badSplits = updateHistory(empty(), undefined, lap({ splits: [1000, 500, 2000, 3000] }), budgets, firstDay)
   assert.deepEqual(marks(badSplits).slice(10), [null, null, null, null, null, null])

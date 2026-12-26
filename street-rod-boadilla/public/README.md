@@ -1,6 +1,6 @@
 # Map assets and attribution
 
-The [track catalogue](tracks/index.json) stores the time allowed for each sector in seconds. Track 1 uses differences between successive crossings in one manual calibration lap, starting from the signal.
+The [track catalogue](tracks/index.json) stores the initial countdown followed by the seconds added at each checkpoint. Track 1 uses differences between successive crossings in one manual calibration lap, starting from the signal.
 
 The Track 1 selection card uses the same OpenStreetMap geography and Catastro building footprints as the local map. Run `node tools/build-track-backdrop.mjs` from the project root after changing those tiles or the course extent to refresh `src/game/track-backdrop-data.json`.
 

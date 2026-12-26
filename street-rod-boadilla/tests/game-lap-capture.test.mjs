@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { captureLap } from '../src/game/dev/capture-lap.ts'
+import { calibrationArmed, captureLap } from '../src/game/dev/capture-lap.ts'
 
 const track = 'track-1-v1-draft'
 const splits = [17.02246, 34.844, 47.15, 63.091]
@@ -27,6 +27,12 @@ test('only an armed calibration receives the manual finish and the exact four cr
   assert.equal(url, '/__street-rod/calibration')
   assert.equal(options.method, 'POST')
   assert.deepEqual(JSON.parse(options.body), { track, splits, elapsed })
+})
+
+test('only an armed development session permits overtime', async () => {
+  assert.equal(await calibrationArmed(async () => ({ status: 200 })), true)
+  assert.equal(await calibrationArmed(async () => ({ status: 204 })), false)
+  assert.equal(await calibrationArmed(async () => { throw Error('Offline') }), false)
 })
 
 test('an unavailable dev server cannot interrupt the finish', async () => {

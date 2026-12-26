@@ -34,7 +34,8 @@ function search(index, start) {
   // Start every trial at the exact end of the preceding winning sector.
   // Leave the read-only world out of the copy, including all terrain callbacks.
   const { ground, terrain, obstacles, ...state } = start
-  const at = state.checkpointTimes.at(-1) ?? 0, budget = plan.seconds[index]
+  const at = state.checkpointTimes.at(-1) ?? 0
+  const budget = plan.seconds.slice(0, index + 1).reduce((sum, credit) => sum + credit, 0) - at
   const best = []
   for (let trial = 0; trial < trials; trial++) {
     const random = slot => detail(seed, trial + index * trials, slot)

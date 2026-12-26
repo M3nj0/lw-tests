@@ -125,7 +125,7 @@ test('existing personal bests set stable, beatable and spaced rivals without rew
   const history = {
     today: { day, time: 91500, score: 610 }, clean: 95621, untouched: 93000,
     finishKmh: 88, driftKmh: 72, consistency: 1340, improvement: 830,
-    streak: 12, average: 94300, finishRemaining: 1500, sectors: [25100, 17500, 18000, 15500, 14800],
+    streak: 12, average: 94300, finishRemaining: 1300, lapRemaining: 1500, sectors: [25100, 17500, 18000, 15500, 14800],
   }
   store.setItem(key, JSON.stringify({ time: 91000, score: 640, history }))
   const local = localPlayer(store)

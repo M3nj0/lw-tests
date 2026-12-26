@@ -2,7 +2,7 @@ import './client.css'
 import './driver-license.css'
 import { showDriverLicense } from './driver-license.ts'
 import { localPlayer } from './player.ts'
-import { captureLap } from './dev/capture-lap.ts'
+import { calibrationArmed, captureLap } from './dev/capture-lap.ts'
 import { setCarRegistration } from '../car-registration.ts'
 import './race-hud.css'
 import './score-show.css'
@@ -286,6 +286,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const track = createTrack(await map.readJson<unknown>(`tracks/${entry.id}.json`))
     active.throwIfAborted()
     const plan = entry.race
+    let calibration = import.meta.env.DEV && await calibrationArmed()
+    active.throwIfAborted()
     const competition = prepareRace(track, plan)
     const course = createCourse(competition)
     const raceHud = createRaceHud(root, competition)
@@ -571,7 +573,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       controls.clear()
       drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain)
       drive.signalAt = signalSeconds
-      race = raceControl(drive, plan.seconds)
+      race = raceControl(drive, plan.seconds, { calibration: calibration && manual })
       score = raceScore()
       eligible = manual
       limits = createTrackLimits(route, track, map.surfaces)
@@ -761,9 +763,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       score.engine(drive)
       score.bodywork(drive.harm)
       if (drive.finishDrift) score.driftFinish()
-      const summary = eligible && result.outcome === 'finish'
+      const summary = eligible && !race.overtime && result.outcome === 'finish'
         ? player.finish(catalogue.active, score, result.elapsed, plan.seconds, result.splits, drive.finishSpeed) : undefined
-      if (import.meta.env.DEV) void captureLap(eligible, catalogue.active, result)
+      if (import.meta.env.DEV && eligible && result.outcome === 'finish') {
+        calibration = false
+        void captureLap(eligible, catalogue.active, result)
+      }
       raceHud.results(result, reducedMotion.matches, summary)
     }
 

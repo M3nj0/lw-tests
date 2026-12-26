@@ -144,14 +144,47 @@ test('the engine report waits for a delayed blast, and drivable failures do not 
   expectTenSecondsOfResults(scene, drive)
 })
 
-test('a gate before the deadline in the same tick replaces the budget and can only count once', () => {
+test('a calibration lap can record every crossing even when the previous clock expires', () => {
+  const { drive } = staged()
+  const race = raceControl(drive, [12, 8, 6], { calibration: true })
+  drive.activeTime = 16
+  race.observe(0)
+  assert.equal(race.result, undefined)
+  assert.equal(race.frame().remaining, 0)
+  drive.checkpointTimes.push(17, 26)
+  drive.activeTime = drive.finishedAt = 36
+  race.observe(0)
+  assert.deepEqual(race.result.splits, [14, 23])
+  assert.equal(race.result.elapsed, 33)
+  assert.equal(race.overtime, true)
+})
+
+test('a fast first sector banks time for a slower second sector and the finish', () => {
+  const { drive, race } = staged()
+  drive.activeTime = 12.25
+  drive.checkpointTimes.push(12.25)
+  race.observe(0)
+  assert.equal(race.frame().remaining, 10.75)
+  assert.equal(race.frame().budget, 10.75)
+  drive.activeTime = 22
+  drive.checkpointTimes.push(22)
+  race.observe(0)
+  assert.equal(race.frame().remaining, 7)
+  assert.equal(race.frame().budget, 7)
+  drive.finishedAt = drive.activeTime = 28.5
+  race.observe(0)
+  assert.equal(race.result.outcome, 'finish')
+  assert.equal(race.frame().remaining, .5)
+})
+
+test('a gate before the deadline in the same tick adds time only once', () => {
   const { drive, race, cross } = staged()
   cross(20, 8)
   assert.equal(race.frame().checkpoint, 0)
   cross(10, 14.995)
   const frame = race.frame()
   assert.equal(frame.checkpoint, 1)
-  assert.equal(frame.budget, 8)
+  assert.ok(Math.abs(frame.budget - (23 - drive.checkpointTimes[0])) < 1e-9)
   assert.ok(frame.remaining > 7.99 && frame.remaining < 8)
   cross(10, 17)
   assert.ok(race.frame().remaining < 6)
@@ -170,7 +203,7 @@ test('running out of time beats a late checkpoint or a late finish', () => {
     if (last) {
       cross(10, 6)
       cross(20, 9)
-      cross(30, 15.002)
+      cross(30, 29.002)
     } else cross(10, 14.999)
     assert.equal(race.result.outcome, 'timeout')
     assert.equal(race.result.splits.length, last ? 2 : 0)

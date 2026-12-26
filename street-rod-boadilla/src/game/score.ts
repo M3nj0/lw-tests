@@ -66,6 +66,12 @@ const points: Record<ShiftGrade, number> = {
   perfect: 200, excellent: 140, great: 100, good: 65, okay: 25, poor: -40, horrible: -100,
 }
 
+// Round the whole clock once, to the same precision as the recorded finish.
+export function spareMilliseconds(budgets: readonly number[], time: number) {
+  const total = budgets.reduce((sum, seconds) => sum + seconds, 0)
+  return Math.max(0, Math.round(total * 1000) - time)
+}
+
 export function raceScore() {
   let streak = 0, longest = 0
   let body: number | undefined
@@ -105,11 +111,8 @@ export function raceScore() {
       outside = offTrack && !recovered
     },
     finish(driver: Driver, old: Records | undefined, elapsed: number, budgets: readonly number[], track = 'track-1-v1-draft', pace?: Records) {
-      // Compare the same milliseconds the driver sees. Each checkpoint starts a fresh budget,
-      // so the sum of all unused seconds is the sum of the budgets less the lap time.
       const time = Math.round(elapsed * 1000)
-      const spare = Math.max(0, budgets.reduce((sum, seconds) => sum + seconds, 0) * 1000 - time)
-      const timePoints = Math.floor(spare / 1000)
+      const timePoints = Math.floor(spareMilliseconds(budgets, time) / 1000)
       const sectors = Math.max(0, budgets.length - dirty.size) * 100
       // Settle driving deductions before the finish awards. Each displayed
       // deduction is the amount actually removed from the running score.
