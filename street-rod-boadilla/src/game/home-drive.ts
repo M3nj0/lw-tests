@@ -38,6 +38,13 @@ const homeWaypoints: TrackPoint[] = [
   [850.45, 25.09], [872.385, 48.5],
 ]
 
+// Mártires enters the west side of the roundabout and joins the same road to the bridge.
+const martiresWaypoints: TrackPoint[] = [
+  [701.3, -255.55], [703.65, -251.4], [704.1, -248.2], [703.7, -244],
+  [703.8, -240.85], [705, -237.7], [704.8, -229.3], [701.8, -220], [698.56, -212.9],
+  ...homeWaypoints.slice(6),
+]
+
 function path(points: Vector2[], first: Vector2, last: Vector2) {
   const directions = points.map((point, i) => {
     if (i === 0) return first
@@ -134,7 +141,7 @@ function drivePath(route: ReturnType<typeof path>, direction: 1 | -1, entrySpeed
   }
 }
 
-export function homeDrive(track: Track, arrival: Arrival, parked: Object3D) {
+export function homeDrive(track: Track, arrival: Arrival, parked: Object3D, trackId = 'track-1-v1-draft') {
   const bay = new Vector2(parked.position.x, parked.position.z)
   const nose = new Vector3(0, 0, -1).applyQuaternion(parked.quaternion)
   const parkedForward = new Vector2(nose.x, nose.z).normalize()
@@ -146,28 +153,34 @@ export function homeDrive(track: Track, arrival: Arrival, parked: Object3D) {
   const entrySpeed = Math.abs(arrival.speed)
   let start = crossing, startDirection = crossingForward
   const parts: ReturnType<typeof drivePath>[] = []
-  let first = homeWaypoints.findIndex(point => new Vector2(...point).sub(crossing).dot(gateForward) > 3)
+  const fromMartires = trackId === 'track-2'
+  const roadHome = fromMartires ? martiresWaypoints : homeWaypoints
+  // Give an oblique arrival more room to straighten before picking up the road.
+  const joinLead = fromMartires && !backwards ? 3 + 15 * (1 - Math.max(0, alignment) ** 4) : 3
+  let first = roadHome.findIndex(point => new Vector2(...point).sub(crossing).dot(gateForward) > joinLead)
   if (first < 0) first = 0
 
   if (backwards) {
-    // Turn the hatch around at the wider mouth of the roundabout with two changes of gear.
-    const firstStop = new Vector2(726.5, -245.1), secondStop = new Vector2(730, -241.6)
-    const east = new Vector2(1, 0), north = new Vector2(0, 1), west = new Vector2(-1, 0)
-    start = new Vector2(733.5, -245.1)
-    startDirection = west
-    const approachPoints = first === 0 ? [crossing, new Vector2(...homeWaypoints[0]), firstStop] : [crossing, firstStop]
-    first = 1
-    const approach = path(approachPoints, crossingForward.clone().negate(), west)
+    // Turn around at the wider mouth of the roundabout with two changes of gear.
+    const firstStop = fromMartires ? new Vector2(704.5, -244) : new Vector2(726.5, -245.1)
+    const secondStop = fromMartires ? new Vector2(701.3, -247.5) : new Vector2(730, -241.6)
+    const across = fromMartires ? new Vector2(-1, 0) : new Vector2(0, 1)
+    start = fromMartires ? new Vector2(704.5, -251) : new Vector2(733.5, -245.1)
+    startDirection = fromMartires ? new Vector2(0, 1) : new Vector2(-1, 0)
+    const opposite = fromMartires ? new Vector2(0, -1) : new Vector2(1, 0)
+    const approachPoints = first === 0 ? [crossing, new Vector2(...roadHome[0]), firstStop] : [crossing, firstStop]
+    first = fromMartires ? 2 : 1
+    const approach = path(approachPoints, crossingForward.clone().negate(), startDirection)
     parts.push(
       drivePath(approach, -1, entrySpeed, 5, 2, 3.6, 8),
-      drivePath(path([firstStop, secondStop], east, north), 1, 0, 2.8, 1.8, 2),
-      drivePath(path([secondStop, start], north.clone().negate(), east), -1, 0, 2.8, 1.8, 2),
+      drivePath(path([firstStop, secondStop], opposite, across), 1, 0, 2.8, 1.8, 2),
+      drivePath(path([secondStop, start], across.clone().negate(), opposite), -1, 0, 2.8, 1.8, 2),
     )
   }
 
   // Pull diagonally across the road, then back into the marked space.
   const turn = new Vector2(892.25, 66.1), turnaround = new Vector2(1, 0)
-  const waypoints = [...homeWaypoints.slice(first), track.start.point, [888.1, 65.1] as TrackPoint]
+  const waypoints = [...roadHome.slice(first), track.start.point, [888.1, 65.1] as TrackPoint]
   const outbound = path(
     [start, ...waypoints.map(point => new Vector2(...point)), turn],
     startDirection, turnaround,

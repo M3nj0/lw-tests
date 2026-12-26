@@ -18,6 +18,7 @@ export default defineConfig({
       allow: [path('./')],
       // Keep Vite's default exclusions as well as the local capture and its draft.
       deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
+        '**/.tmp/calibration-track-2.json', '**/.tmp/calibration-track-2-armed',
         '**/.tmp/calibration.json', '**/.tmp/calibration-armed', '**/.tmp/calibration-write-*/**'],
     },
   },

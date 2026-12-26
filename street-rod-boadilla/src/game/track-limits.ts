@@ -11,6 +11,7 @@ import { surfaceNumber } from './surfaces.ts'
 import { createRoadDistance, type SurfaceAt } from './track-road-edge.ts'
 
 type Turn = 'left' | 'right'
+export type Roundabout = { entry: number; exit: number }
 type Leg = Track['legs'][number] & { from?: string; to?: string }
 type Passage = { fork: string; branch: number; entry: number; exit: number; turn?: Turn }
 type Warning = { at: number; end: number; turn: Turn; fork?: string }
@@ -136,8 +137,16 @@ function rejoin(drive: Drive, route: Route, { branch, distance }: Hint) {
   })
 }
 
-export function createTrackLimits(route: Route, track: Track, surfaces?: readonly CorridorSurfaces[]) {
-  const passages = passagesOf(track), allPassages = passages.flat()
+export function createTrackLimits(route: Route, track: Track, surfaces?: readonly CorridorSurfaces[], roundabout?: Roundabout) {
+  const passages = passagesOf(track)
+  // A linear route may trace only one side of the island. Read the exit direction
+  // from the two adjoining streets, outside the smoothed headings at the corners.
+  if (roundabout) {
+    const { entry, exit } = roundabout
+    const angle = wrap(route.headingAt(0, exit + 8) - route.headingAt(0, entry - 8))
+    passages[0].push({ branch: 0, fork: 'roundabout', entry, exit, turn: Math.abs(angle) >= Math.PI / 6 ? directionOf(angle) : undefined })
+  }
+  const allPassages = passages.flat()
   const warnings = route.branches.map((line, branch) => warningsOf(route, branch, line, passages[branch]))
   const announced = new Set<string>()
   let approach: string | undefined
@@ -211,6 +220,7 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
       // Share a single cue between both ways around the same island. Braking
       // shortens the look-ahead, but must not retrigger the cue on acceleration.
       const cue = warnings[branch].find(({ at, end, fork }) =>
+        (!roundabout || !passage || at <= roundabout.exit) &&
         distance <= end && (fork && fork === approach || drive.forwardSpeed >= 3 && at - distance <= ahead))
       if (cue?.fork && cue.fork !== approach && announced.has(cue.fork)) {
         turn = undefined

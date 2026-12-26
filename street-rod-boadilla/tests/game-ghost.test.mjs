@@ -159,3 +159,26 @@ test('one sees through it, it casts no shadow, and it is gone where both cars ar
   ghost.dispose()
   assert.equal(scene.children.length, 0)
 })
+
+test('the Track 2 ghost takes all four gates and finishes within the calibrated clock', async () => {
+  const town = await loadWorld('track-2')
+  const plan = (await read('public/tracks/index.json')).tracks[1].race
+  const road = prepareRace(town.track, plan)
+  const course = createCourse(road)
+  const model = await read('src/game/ai/models/track-2-sectors.json')
+  const ghost = createGhost({
+    ...town, track: road, course, route: createRoute(road, town.terrain), surfaces, budgets: plan.seconds,
+  }, createAiDriver(road, town.terrain, model), new Group())
+  const player = createDrive(course, town.ground, 1, town.obstacles, town.terrain)
+  player.signalAt = signalSeconds
+  ghost.enable(true)
+  for (let i = 0; i < 75 / tickSeconds && !ghost.result; i++) {
+    player.activeTime += tickSeconds
+    ghost.tick(player)
+  }
+  assert.equal(ghost.result?.outcome, 'finish')
+  assert.equal(ghost.result.splits.length, 4)
+  ghost.result.splits.forEach((time, i) => assert.ok(Math.abs(time - model.splits[i]) < 1e-6))
+  assert.ok(Math.abs(ghost.result.elapsed - model.elapsed) < 1e-6)
+  ghost.dispose()
+})

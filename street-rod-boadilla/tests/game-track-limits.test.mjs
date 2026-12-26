@@ -22,10 +22,10 @@ const corner = side => trackFrom([
   [69, side * 70],
 ])
 
-function prepare(track, terrain, ground, surfaces) {
+function prepare(track, terrain, ground, surfaces, roundabout) {
   const course = createCourse(track)
   const route = createRoute(track, terrain)
-  return { course, route, drive: createDrive(course, ground, 1, undefined, terrain), limits: createTrackLimits(route, track, surfaces) }
+  return { course, route, drive: createDrive(course, ground, 1, undefined, terrain), limits: createTrackLimits(route, track, surfaces, roundabout) }
 }
 
 function pointBeside(route, branch, distance, offset) {
@@ -326,6 +326,26 @@ test('straight roads and gentle bends do not show turn advice', () => {
   }
 })
 
+test('a single route through a roundabout gives its exit direction once, even with another bend ahead', () => {
+  for (const sign of [-1, 1]) for (const speed of [10, 25, 60]) {
+    const track = trackFrom([[0, 0], [120, 0], [120, sign * 12], [138, sign * 12],
+      [138, sign * 105], [200, sign * 105]])
+    const setup = prepare(track, undefined, undefined, undefined, { entry: 120, exit: 150 })
+    const { drive, limits } = setup
+    const cues = []
+    let before
+    for (let distance = 0; distance <= 150; distance++) {
+      drive.forwardSpeed = distance === 115 ? 1 : speed
+      follow(setup, 0, distance, 0, distance)
+      if (limits.turn && limits.turn !== before) cues.push(limits.turn)
+      before = limits.turn
+    }
+    assert.deepEqual(cues, [sign < 0 ? 'left' : 'right'])
+    follow(setup, 0, 220, 0, 151)
+    assert.equal(limits.turn, sign < 0 ? 'right' : 'left')
+  }
+})
+
 const read = path => JSON.parse(readFileSync(path, 'utf8'))
 const track1 = createTrack(read('public/tracks/track-1-v1-draft.json'))
 const surfaces1 = ['nacedero', ...streetBands.map(([id]) => id)].map(id => read(`public/map-details/corridors/${id}-surfaces.json`))
@@ -507,4 +527,46 @@ test('the paved crossing in front of the Palace never warns a car following its 
     follow(setup, 0, at, .5, at)
     assert.equal(setup.limits.outside, undefined)
   }
+})
+
+function prepareTrack2() {
+  const { race } = read('public/tracks/index.json').tracks.find(entry => entry.id === 'track-2')
+  const track = createTrack(read('public/tracks/track-2.json'))
+  return { ...prepare(track, terrain1, undefined, surfaces1, race.roundabout), roundabout: race.roundabout }
+}
+
+test('Track 2 stays on road from the grid through Paseo and the northern roundabout to the finish', () => {
+  for (const [speed, offset] of [[10, -1.25], [22, 0], [60, 1.25]]) {
+    const { drive, limits, route, roundabout } = prepareTrack2()
+    assert.equal(route.branches.length, 1)
+    const { length } = route.branches[0]
+    const approach = [], north = []
+    let previous
+    for (let d = 0; d <= length; d += .5) {
+      drive.point = pointBeside(route, 0, d, offset)
+      drive.heading = route.headingAt(0, d)
+      drive.forwardSpeed = speed
+      assert.equal(limits.step(drive, .5 / speed), false, `reset at ${d} m`)
+      assert.equal(limits.outside, undefined, `off road at ${d} m, offset ${offset}`)
+      assert.ok(Math.abs(limits.position.distance - d) < 2, `wrong route position at ${d} m`)
+      if (limits.turn && limits.turn !== previous) {
+        if (d < 100) approach.push(limits.turn)
+        if (d >= roundabout.entry - 100 && d <= roundabout.exit) north.push(limits.turn)
+      }
+      previous = limits.turn
+    }
+    assert.deepEqual(approach, ['left'])
+    assert.deepEqual(north, ['right'])
+  }
+})
+
+test('cutting across the northern island still triggers the inside rule on Track 2', () => {
+  const setup = prepareTrack2(), { drive, limits, route } = setup
+  follow(setup, 0, 920)
+  drive.point = pointBeside(route, 0, 920, -8)
+  assert.equal(limits.step(drive, tickSeconds), false)
+  assert.equal(limits.outside.side, 'inside')
+  assert.ok(limits.outside.metres > 2)
+  assert.equal(limits.step(drive, 2 - tickSeconds), true)
+  assert.ok(limits.position.distance < 911)
 })

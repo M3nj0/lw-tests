@@ -1,10 +1,12 @@
 # Map assets and attribution
 
-The [track catalogue](tracks/index.json) stores the initial countdown followed by the seconds added at each checkpoint. Track 1 uses differences between successive crossings in one manual calibration lap, starting from the signal.
+The [track catalogue](tracks/index.json) stores the initial countdown followed by the seconds added at each checkpoint. Each course uses the rounded-up differences between successive crossings in its own manual calibration lap, starting from the signal. The difficulty comes from the catalogue. The distance comes from each playable route.
 
-Each entry also defines its garage. The forward vector points from the bays toward the road. Each bay gives the vehicle model, its display name and its centre in map coordinates. Track 1 spaces the Torino, Rally Hatch and Mini Cooper across the diagonal markings beside the start to leave room for the wide Torino.
+Each entry also defines its garage. The forward vector points from the bays toward the road. Each bay gives the vehicle model, its display name and its centre in map coordinates. Both tracks space the Torino, Rally Hatch and Mini Cooper across the diagonal markings beside the start to leave room for the wide Torino.
 
-The Track 1 selection card uses the same OpenStreetMap geography and Catastro building footprints as the local map. Run `node tools/build-track-backdrop.mjs` from the project root after changing those tiles or the course extent to refresh `src/game/track-backdrop-data.json`.
+Both selection cards use the same OpenStreetMap geography and Catastro building footprints as the local map. Run `node tools/build-track-backdrop.mjs` from the project root after changing those tiles or the course extent to refresh both backdrops.
+
+[Track 2](tracks/track-2.json) follows the [112 saved street sections](../editor/selections/street-track-2.json). The [road surfaces](map-details/corridors/san-sebastian-surfaces.json) and [frontage](map-details/corridors/san-sebastian-frontage.json) connect Pedro González and Radio Peninsular through San Sebastián. The local street geography guides the road edges. Junction widths, crossings and kerbs are approximations for driving.
 
 Vite serves these files from the app's public base. The map includes a municipal boundary, an elevation grid, a painted overview and tiled layers with 400 m cells.
 

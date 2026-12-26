@@ -1,5 +1,6 @@
 import './client.css'
 import './garage.css'
+import './track-picker.css'
 import { createGarage, type Bay, type GaragePlan } from './garage.ts'
 import { garagePicker } from './garage-picker.ts'
 import { carPhysics } from './car-physics.ts'
@@ -101,7 +102,7 @@ const chaseHeight = 2.6
 const raceMusicUrl = new URL('./magical-sound-shower-cover.mp3', import.meta.url).href
 
 type Phase = 'menu' | 'track' | 'garage' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
-type Catalogue = { active: string; tracks: { id: string; name: string; garage: GaragePlan; race: RacePlan }[] }
+type Catalogue = { active: string; tracks: { id: string; name: string; difficulty: string; garage: GaragePlan; race: RacePlan }[] }
 
 function formatTime(seconds: number) {
   const total = Math.floor(seconds * 1000)
@@ -184,7 +185,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const modes = root.querySelector<HTMLDivElement>('.srb-game-modes')!
     const options = root.querySelector<HTMLElement>('.srb-game-options')!
     const tracks = root.querySelector<HTMLDivElement>('.srb-game-tracks')!
-    const trackButton = tracks.querySelector('button')!
+    const template = tracks.querySelector('button')!
     const hud = root.querySelector<HTMLDivElement>('.srb-game-hud')!
     const countFrame = frameRate(root)
     const dials = hud.querySelector<HTMLElement>('.srb-game-dials')!
@@ -286,17 +287,26 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       map.readJson<{ terrain: string[] }>('map-details/index.json'),
     ])
     active.throwIfAborted()
-    const entry = catalogue.tracks.find(track => track.id === catalogue.active)
-    if (!entry || entry.id !== 'track-1-v1-draft') throw new Error('Track 1 is unavailable.')
-    const track = createTrack(await map.readJson<unknown>(`tracks/${entry.id}.json`))
+    const races = await Promise.all(catalogue.tracks.map(async (entry, i) => {
+      const track = createTrack(await map.readJson<unknown>(`tracks/${entry.id}.json`))
+      const plan = entry.race
+      const competition = prepareRace(track, plan)
+      const trackButton = i ? template.cloneNode(false) as HTMLButtonElement : template
+      if (i) trackButton.append(document.createElement('strong'))
+      trackButton.prepend(trackPreview(track))
+      trackButton.querySelector('strong')!.textContent = entry.name
+      trackButton.dataset.track = entry.id
+      return { entry, track, plan, competition, course: createCourse(competition), trackButton }
+    }))
     active.throwIfAborted()
-    const plan = entry.race
-    const competition = prepareRace(track, plan)
-    const course = createCourse(competition)
+    const initial = races.find(row => row.entry.id === catalogue.active)
+    if (!initial) throw new Error('The active track is unavailable.')
+    let { entry, track, plan, competition, course, trackButton } = initial
     const raceHud = createRaceHud(root, competition)
-    trackButton.prepend(trackPreview(track))
-    trackButton.querySelector('strong')!.textContent = entry.name
-    const road = centreline(track.legs), built = new Set(await map.readJson<string[]>('buildings/index.json'))
+    if (races.length > 1) tracks.querySelector('.srb-game-locked')!.replaceWith(...races.slice(1).map(row => row.trackButton))
+    // Both courses share a start, garage and map. Load the union of collision tiles once.
+    const road = centreline(races.flatMap(row => row.track.legs))
+    const built = new Set(await map.readJson<string[]>('buildings/index.json'))
     const houses = (await Promise.all(tilesAlong(road).filter(id => built.has(id)).map(id => map.readJson<SourceBuilding[]>(`buildings/${id}.json`)))).flat()
     const upright = await map.standing(tilesAlong(road))
     active.throwIfAborted()
@@ -318,6 +328,22 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let pulloutRadius = 0, pulloutHeight = 0
     const player = localPlayer()
     const showStandings = scoreMenu(modes, active)
+    const boardSwitcher = document.createElement('nav')
+    boardSwitcher.className = 'srb-score-tracks'
+    boardSwitcher.setAttribute('aria-label', 'Standings by track')
+    const boardButtons = races.map(row => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = row.entry.name
+      button.addEventListener('click', () => showTrackScores(row.entry), { signal: active })
+      boardSwitcher.append(button)
+      return button
+    })
+    modes.querySelector('.srb-score-menu')!.prepend(boardSwitcher)
+    function showTrackScores(chosen: Catalogue['tracks'][number]) {
+      boardButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(races[i].entry === chosen)))
+      showStandings(player.menu(chosen.id, chosen.race.seconds))
+    }
     function personalizeCar(plate: string) {
       for (const bay of garage.bays) setCarRegistration(bay.vehicle.group, plate)
     }
@@ -352,10 +378,26 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       ground: surface, sound, car, camera: chase,
     })
     const terrain = createTerrainMap(map.surfaces, map.kerbs)
-    const route = createRoute(track, terrain)
-    const checkpointLight = createCheckpointLight(competition.checkpoints, surface, createRoadSurface(map.surfaces))
-    map.scene.add(checkpointLight.group)
-    active.addEventListener('abort', checkpointLight.dispose, { once: true })
+    const roadSurface = createRoadSurface(map.surfaces)
+    const circuits = races.map(row => {
+      const route = createRoute(row.track, terrain)
+      const distances = route.branches.map(branch => branch.length / 1000)
+      const info = document.createElement('span')
+      info.className = 'srb-track-info'
+      const difficulty = document.createElement('b')
+      difficulty.textContent = row.entry.difficulty
+      const distance = document.createElement('span')
+      const lengths = [...new Set(distances.map(km => km.toFixed(2)))].sort((a, b) => Number(a) - Number(b))
+      distance.textContent = lengths.join('\u2013') + ' km'
+      info.append(difficulty, distance)
+      row.trackButton.append(info)
+      const checkpointLight = createCheckpointLight(row.competition.checkpoints, surface, roadSurface)
+      map.scene.add(checkpointLight.group)
+      active.addEventListener('abort', checkpointLight.dispose, { once: true })
+      return { ...row, route, checkpointLight }
+    })
+    let { route, checkpointLight } = circuits.find(row => row.entry === entry)!
+    let setLabTrack: ((id: string) => void) | undefined
     // The model of everything that a crash can move, by the id of its obstacle.
     const standing = new Map<number, THREE.Object3D>()
     function addBollard(model: THREE.Group) {
@@ -495,7 +537,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       phase = 'menu'
       tracks.hidden = true
       options.hidden = true
-      showStandings(player.menu(catalogue.active, plan.seconds))
+      showTrackScores(entry)
       modes.hidden = false
       if (focus) compete.focus({ preventScroll: true })
     }
@@ -579,8 +621,15 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       music.prepare()
       trackButton.focus({ preventScroll: true })
     }, { signal: active })
-    trackButton.addEventListener('click', () => {
+    for (const circuit of circuits) circuit.trackButton.addEventListener('click', () => {
       if (phase !== 'track') return
+      if (entry !== circuit.entry) {
+        checkpointLight.group.visible = false
+        ;({ entry, track, plan, competition, course, trackButton, route, checkpointLight } = circuit)
+        checkpointLight.group.visible = true
+        raceHud.setTrack(competition)
+        setLabTrack?.(entry.id)
+      }
       tracks.hidden = true
       phase = 'garage'
       picker.open(parked.position)
@@ -588,8 +637,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     async function startRace(bay: Bay, event: Event) {
       if (phase !== 'garage') return
-      const unlimited = import.meta.env.DEV && manual && await unlimitedCalibration()
-      if (active.aborted || phase !== 'garage') return
+      const selected = entry
+      const unlimited = plan.unlimited || (import.meta.env.DEV && manual && await unlimitedCalibration(fetch, entry.id))
+      if (active.aborted || phase !== 'garage' || selected !== entry) return
       pulloutAim.copy(picker.close())
       garage.choose(bay)
       parked = bay.parked
@@ -601,7 +651,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       race = raceControl(drive, plan.seconds, { unlimited })
       score = raceScore()
       eligible = manual
-      limits = createTrackLimits(route, track, map.surfaces)
+      limits = createTrackLimits(route, track, map.surfaces, plan.roundabout)
       settling = homeTime = homeDistance = 0
       reported = stagedScene = false
       clearLab?.()
@@ -790,9 +840,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       score.engine(drive)
       score.bodywork(drive.harm)
       if (drive.finishDrift) score.driftFinish()
-      const summary = eligible && !race.unlimited && result.outcome === 'finish'
-        ? player.finish(catalogue.active, score, result.elapsed, plan.seconds, result.splits, drive.finishSpeed) : undefined
-      if (import.meta.env.DEV) void captureLap(eligible, catalogue.active, result)
+      const summary = eligible && (!race.unlimited || plan.unlimited) && result.outcome === 'finish'
+        ? player.finish(entry.id, score, result.elapsed, plan.seconds, result.splits, drive.finishSpeed) : undefined
+      if (import.meta.env.DEV) void captureLap(eligible, entry.id, result)
       raceHud.results(result, reducedMotion.matches, summary)
     }
 
@@ -833,7 +883,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         const arrival = drive.flight.asleep
           ? { point: track.finish.point, forward: track.finish.direction, speed: 0 }
           : { ...sampleCar(drive), speed: drive.speed ? Math.sign(drive.forwardSpeed) * drive.speed : drive.finishSpeed! }
-        home = homeDrive(track, arrival, parked)
+        home = homeDrive(track, arrival, parked, entry.id)
         updateHomeDrive(drive, home.sample(0))
         setPace(1)
         phase = 'home'
@@ -1014,10 +1064,26 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const [{ mountFailureLab }, { approach, facingPost, openWall, placeOf, stageImpact, stageRow, stageTrees, stageWall, stuntStages }, { createColliderView }, { besideSurface, facingKerb }, { loadAiDriver }, { createGhost }] = await Promise.all([
         import('./dev/failure-lab.ts'), import('./dev/crash-stage.ts'), import('./dev/collider-view.ts'), import('./dev/surface-stage.ts'), import('./dev/ai-driver.ts'), import('./dev/ghost.ts'),
       ])
-      const [ai, rival] = await Promise.all([loadAiDriver(track, terrain), loadAiDriver(track, terrain)])
-      active.throwIfAborted()
-      const ghost = createGhost({ course, track: competition, route, budgets: plan.seconds, surfaces: map.surfaces, ground: surface, obstacles, terrain }, rival, map.scene)
-      active.addEventListener('abort', ghost.dispose, { once: true })
+      const drivers = await Promise.all(circuits.map(async circuit => {
+        const { track, competition, route, course, plan, entry } = circuit
+        const ai = await loadAiDriver(track, terrain, entry.id)
+        const rival = await loadAiDriver(track, terrain, entry.id)
+        active.throwIfAborted()
+        const ghost = createGhost({ course, track: competition, route, budgets: plan.seconds, unlimited: plan.unlimited, surfaces: map.surfaces, ground: surface, obstacles, terrain }, rival, map.scene)
+        active.addEventListener('abort', ghost.dispose, { once: true })
+        return { id: entry.id, ai, ghost }
+      }))
+      let { ai, ghost } = drivers.find(row => row.id === entry.id)!
+      let ghostEnabled = false
+      setLabTrack = id => {
+        ai.enable(false)
+        ghost.enable(false)
+        const current = drivers.find(row => row.id === id)!
+        ai = current.ai
+        ghost = current.ghost
+        ai.enable(!manual)
+        ghost.enable(ghostEnabled)
+      }
       labCoast = () => ghost.tick(drive)
       labTick = (input, gear) => {
         tick(...ai.frame(drive, input, gear))
@@ -1419,7 +1485,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           // The lever of the player goes on from the gear that the car is in.
           selectedGear = drive.gear
         },
-        ghost: ghost.enable,
+        ghost(on) { ghostEnabled = on; ghost.enable(on) },
         aiFinish: () => ai.finish === undefined ? undefined : formatTime(ai.finish),
         stats: () => ({ particles: particles.stats().live, debris: debris.stats().live, calls: view.info.render.calls }),
       })

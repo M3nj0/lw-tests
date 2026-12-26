@@ -4,6 +4,7 @@
     {
       "id": "track-1-v1-draft",
       "name": "Track 1",
+      "difficulty": "Easy",
       "garage": {
         "forward": [1.621, -4.46],
         "bays": [
@@ -27,6 +28,23 @@
           13,
           13
         ]
+      }
+    },
+    {
+      "id": "track-2",
+      "name": "Track 2",
+      "difficulty": "Medium",
+      "garage": {
+        "forward": [1.621, -4.46],
+        "bays": [
+          { "model": "hatch", "name": "Rally Hatch", "point": [883.87984, 70.32755] },
+          { "model": "torino", "name": "Torino", "point": [886.71984, 72.60083] },
+          { "model": "mini", "name": "Mini Cooper", "point": [880.885, 68.711] }
+        ]
+      },
+      "race": {
+        "roundabout": { "entry": 902, "exit": 939 },
+        "seconds": [18, 16, 8, 12, 14]
       }
     }
   ]

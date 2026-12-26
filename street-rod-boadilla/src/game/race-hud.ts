@@ -78,7 +78,16 @@ function courseMap(track: Track, legs: TrackPoint[][], project: (point: TrackPoi
     return mark
   })
   marker('start', track.start.point).append(svg('circle', 'start-shape', { r: '3.2' }))
-  marker('finish', track.finish.point).append(
+  const finish = marker('finish', track.finish.point)
+  if ('lengthMeters' in track) {
+    const [dx, dz] = track.finish.direction
+    const degrees = Math.atan2(dz, dx) * 180 / Math.PI
+    finish.append(svg('path', 'finish-line', {
+      d: 'M0 -5.6V5.6', transform: `rotate(${degrees})`, fill: 'none',
+      stroke: 'var(--race-ink)', 'stroke-width': '1.8', 'stroke-linecap': 'round',
+    }))
+  }
+  finish.append(
     svg('path', 'finish-pole', { d: 'M0 0V-10', stroke: '#09121d', 'stroke-width': '1.8' }),
     svg('rect', 'finish-shape', { x: '0', y: '-10', width: '8.4', height: '6.6', rx: '.6' }),
     svg('path', 'finish-checks', { transform: 'translate(4.2 -6.7)', d: 'M-3.3,-2.4h2.2V0h-2.2ZM1.1,-2.4h2.2V0H1.1ZM-1.1,0h2.2v2.4h-2.2Z' }),
@@ -101,7 +110,8 @@ function overviewMap(track: Track, legs: TrackPoint[][], width: number, height: 
     width / 2 + (x - centreX) * scale,
     height / 2 + (z - centreZ) * scale,
   ]
-  if (track.name === 'track 1') map.append(trackBackdrop(project))
+  const name = track.name.toLowerCase()
+  if (name === 'track 1' || name === 'track 2') map.append(trackBackdrop(project, name))
   map.append(courseMap(track, legs, project).course)
   return map
 }
@@ -204,7 +214,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   const remainingTime = html('span', 'remaining-time')
   const drain = html('div', 'drain')
   const fill = html('div', 'drain-fill')
-  const outline = liveMap(track)
+  let outline = liveMap(track)
 
   total.append(html('span', 'label', 'LAP'), totalTime)
   runningTime.append(remainingTime, secondsUnit)
@@ -282,17 +292,27 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     } else notice.replaceChildren()
   }
 
+  function hide() {
+    scores?.dispose()
+    scores = undefined
+    tally = undefined
+    setState('hidden')
+    checkpoint = checkpointUntil = turnUntil = 0
+    lastTurn = undefined
+    turn.dataset.visible = 'false'
+    showNotice('')
+    outline.mark(0)
+  }
+
   return {
-    hide() {
-      scores?.dispose()
-      scores = undefined
-      tally = undefined
-      setState('hidden')
-      checkpoint = checkpointUntil = turnUntil = 0
-      lastTurn = undefined
-      turn.dataset.visible = 'false'
-      showNotice('')
-      outline.mark(0)
+    hide,
+    setTrack(next: Track) {
+      if (next === track) return
+      track = next
+      outline = liveMap(next)
+      live.replaceChildren(timers, outline.map, notice, turn)
+      previousX = previousZ = previousHeading = undefined
+      hide()
     },
 
     update(frame: RaceFrame) {

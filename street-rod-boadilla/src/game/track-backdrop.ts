@@ -1,22 +1,24 @@
 import type { TrackPoint } from '../track.ts'
-import geometry from './track-backdrop-data.json' with { type: 'json' }
+import first from './track-backdrop-data.json' with { type: 'json' }
+import second from './track-2-backdrop-data.json' with { type: 'json' }
 
 const svgNamespace = 'http://www.w3.org/2000/svg'
-
-function layer(name: keyof typeof geometry, attributes: Record<string, string>, suffix = '') {
-  const path = document.createElementNS(svgNamespace, 'path')
-  path.setAttribute('class', `srb-race-map-${name}${suffix}`)
-  path.setAttribute('d', geometry[name])
-  for (const [key, value] of Object.entries(attributes)) path.setAttribute(key, value)
-  return path
-}
+const artwork = { 'track 1': first, 'track 2': second }
 
 function road(stroke: string, width: number) {
   return { fill: 'none', stroke, 'stroke-width': String(width), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
 }
 
 // Reuse the selector's affine world-to-card projection for the prebuilt path data.
-export function trackBackdrop(project: (point: TrackPoint) => TrackPoint): SVGGElement {
+export function trackBackdrop(project: (point: TrackPoint) => TrackPoint, track: keyof typeof artwork = 'track 1'): SVGGElement {
+  const geometry = artwork[track]
+  function layer(name: keyof typeof geometry, attributes: Record<string, string>, suffix = '') {
+    const path = document.createElementNS(svgNamespace, 'path')
+    path.setAttribute('class', `srb-race-map-${name}${suffix}`)
+    path.setAttribute('d', geometry[name])
+    for (const [key, value] of Object.entries(attributes)) path.setAttribute(key, value)
+    return path
+  }
   const [x, y] = project([0, 0])
   const [xFromX, yFromX] = project([1, 0])
   const [xFromZ, yFromZ] = project([0, 1])

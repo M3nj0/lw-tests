@@ -1,4 +1,5 @@
 // One drive from the staged car to its end, stepped by whoever drives it. It does to the simulation what `client.tick` does, and shows nothing.
+import type { CarModel } from '../car-physics.ts'
 import { tickSeconds } from '../clock.ts'
 import { createDrive, requestShift, stepDrive, type DriveInput, type Gear } from '../course.ts'
 import type { World } from './world.ts'
@@ -9,8 +10,8 @@ export type SessionWorld = Pick<World, 'course' | 'ground' | 'obstacles' | 'terr
 
 export const idleFrame: Readonly<Frame> = Object.freeze({ steer: 0, throttle: false, brake: false, handbrake: false, clutch: false })
 
-export function createSession({ course, ground, obstacles, terrain }: SessionWorld, seed: number) {
-  const drive = createDrive(course, ground, seed, obstacles, terrain)
+export function createSession({ course, ground, obstacles, terrain }: SessionWorld, seed: number, model: CarModel = 'hatch') {
+  const drive = createDrive(course, ground, seed, obstacles, terrain, model)
   let ticks = 0
   return {
     drive, seed,

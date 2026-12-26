@@ -21,7 +21,7 @@ npm ci
 
 Open the address printed by the command. The first game visit downloads the map. Later visits reuse verified packs that the browser has retained. Installation creates the ignored `.tmp/` scratch directory.
 
-In the game, choose **QUICK RACE** and **Track 1**, then drive with WASD or the arrow keys. Hold the left mouse button to grab the shifter, move it along the H pattern and release to select a gear. See the [game guide](docs/game.md) and [serving guide](docs/game-serving.md). In the creation viewport, click the map to capture the mouse. The [editor guide](docs/editor.md) lists the editing and flight controls.
+In the game, choose **QUICK RACE**, a track and a car, then drive with WASD or the arrow keys. Hold the left mouse button to grab the shifter, move it along the H pattern and release to select a gear. See the [game guide](docs/game.md) and [serving guide](docs/game-serving.md). In the creation viewport, click the map to capture the mouse. The [editor guide](docs/editor.md) lists the editing and flight controls.
 
 ## Project map
 

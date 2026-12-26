@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createTrack } from '../src/track.ts'
+import { createRoute } from '../src/game/ai/route.ts'
+import { createCourse, createDrive } from '../src/game/course.ts'
 import { createRaceHud, trackPreview } from '../src/game/race-hud.ts'
+import { createTrackLimits } from '../src/game/track-limits.ts'
 
 const track = createTrack({
   version: 2, name: 'Test track', start: 'start', finish: 'finish',
@@ -14,6 +18,8 @@ const track = createTrack({
   ],
   checkpoints: ['exit'],
 })
+
+const linear = createTrack(JSON.parse(readFileSync(new URL('../public/tracks/track-2.json', import.meta.url), 'utf8')))
 
 class Element {
   attributes = new Map()
@@ -50,6 +56,11 @@ function mount(t) {
 function find(node, name) {
   if ((node.className ?? node.getAttribute('class') ?? '').split(' ').includes(`srb-race-${name}`)) return node
   return node.children.map(child => find(child, name)).find(Boolean)
+}
+
+function findAll(node, name) {
+  const classes = (node.className ?? node.getAttribute('class') ?? '').split(' ')
+  return [...(classes.includes(`srb-race-${name}`) ? [node] : []), ...node.children.flatMap(child => findAll(child, name))]
 }
 
 test('the preview fits the whole course and paints both sides of the roundabout with the same trace', t => {
@@ -89,6 +100,77 @@ test('the live map keeps the car up while translating and rotating the course', 
   assert.match(course.getAttribute('transform'), /rotate\(-180\)/)
   assert.equal(find(course, 'car'), undefined)
   assert.equal(find(view, 'car'), marker)
+})
+
+test('the second card shows one continuous track, four checkpoints and an aligned finish line', t => {
+  mount(t)
+  const preview = trackPreview(linear)
+  const route = find(preview, 'route').getAttribute('d')
+  assert.equal(route.match(/M/g).length, 1)
+  assert.equal(findAll(preview, 'checkpoint').length, 4)
+  assert.ok(find(preview, 'start'))
+  const finish = find(preview, 'finish')
+  const end = route.split('L').at(-1).split(',').map(Number)
+  const [x, y] = finish.getAttribute('transform').match(/translate\(([^ ]+) ([^)]+)\)/).slice(1).map(Number)
+  assert.ok(Math.hypot(x - end[0], y - end[1]) < .01)
+  const line = find(finish, 'finish-line')
+  const bearing = Number(line.getAttribute('transform').match(/rotate\(([^)]+)\)/)[1])
+  assert.ok(Math.abs(bearing - Math.atan2(linear.finish.direction[1], linear.finish.direction[0]) * 180 / Math.PI) < .001)
+  assert.ok(find(preview, 'map-streets'))
+  assert.ok(find(preview, 'map-buildings'))
+  assert.notEqual(find(preview, 'map-streets').getAttribute('d'), find(trackPreview({ ...track, name: 'track 1' }), 'map-streets').getAttribute('d'))
+})
+
+test('changing tracks resets the live course, timing notices and checkpoint state in the same HUD', t => {
+  const { hud, view, update } = mount(t)
+  update({ elapsed: 6, point: linear.start.point, checkpoint: 1, turn: 'left' })
+  const timers = find(view, 'timers')
+  const oldMap = find(view, 'live-map')
+  hud.setTrack(linear)
+  assert.equal(view.dataset.state, 'hidden')
+  assert.equal(find(view, 'notice').textContent, '')
+  assert.equal(find(view, 'turn').dataset.visible, 'false')
+  update({ point: linear.start.point })
+  const map = find(view, 'live-map')
+  assert.notEqual(map, oldMap)
+  assert.equal(find(view, 'timers'), timers)
+  assert.equal(findAll(view, 'live-map').length, 1)
+  assert.equal(find(map, 'route').getAttribute('d').match(/M/g).length, 1)
+  assert.ok(find(map, 'finish-line'))
+  assert.ok(find(map, 'map-course').getAttribute('transform'))
+  const marks = () => findAll(map, 'checkpoint').map(mark => mark.getAttribute('data-state'))
+  assert.deepEqual(marks(), ['next', 'pending', 'pending', 'pending'])
+  update({ elapsed: 12, checkpoint: 3 })
+  assert.deepEqual(marks(), ['passed', 'passed', 'passed', 'next'])
+  update({ elapsed: 15, checkpoint: 4 })
+  assert.deepEqual(marks(), ['passed', 'passed', 'passed', 'passed'])
+  hud.setTrack(track)
+  assert.equal(find(view, 'route').getAttribute('d'), find(oldMap, 'route').getAttribute('d'))
+  assert.equal(find(view, 'finish-line'), undefined)
+})
+
+test('the first left and the following right on the Track 2 course show their real turn arrows', t => {
+  const { hud, view, update } = mount(t)
+  hud.setTrack(linear)
+  const route = createRoute(linear), limits = createTrackLimits(route, linear)
+  const drive = createDrive(createCourse(linear)), arrow = find(view, 'turn')
+  drive.forwardSpeed = 12
+  const cues = []
+  let visible = false
+  for (let tick = 0; tick <= 3800; tick++) {
+    const distance = tick / 10
+    drive.point = route.pointAt(0, distance)
+    drive.heading = route.headingAt(0, distance)
+    limits.step(drive, 1 / 120)
+    update({ point: drive.point, heading: drive.heading, elapsed: tick / 120, turn: limits.turn })
+    const active = arrow.dataset.visible === 'true'
+    if (active && !visible) cues.push({ distance, direction: arrow.dataset.direction })
+    if (distance === 94) assert.equal(active, false, 'the first left into Paseo de Madrid has already passed')
+    visible = active
+  }
+  assert.deepEqual(cues.map(cue => cue.direction), ['left', 'left', 'right'])
+  assert.ok(cues[0].distance > 25 && cues[0].distance < 55)
+  assert.ok(cues[2].distance > 345 && cues[2].distance < 375)
 })
 
 test('an unlimited lap shows infinity with a running lap clock and restores seconds afterwards', t => {

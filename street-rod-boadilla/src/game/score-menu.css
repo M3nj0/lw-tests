@@ -105,3 +105,33 @@
   .srb-score-menu .srb-score-menu-page .srb-score-board-title { font-size: min(4.5cqw, 7cqh); }
   .srb-score-menu .srb-score-boards[data-single='true'] { width: min(88cqw, 32rem); }
 }
+
+.srb-score-menu:has(.srb-score-tracks) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.srb-score-tracks {
+  pointer-events: auto;
+  display: flex;
+  gap: 1.1em;
+  font-size: clamp(.85rem, min(3.2vw, 3.2dvh), 1.65rem);
+}
+.srb-game .srb-score-tracks button,
+.srb-game .srb-score-tracks button:hover {
+  padding: .2em .48em .3em;
+  min-width: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: #efefff;
+  font: italic 900 1em/1 var(--race-type);
+  text-transform: uppercase;
+  text-shadow: 0 .11em #00152f, 0 0 .4em #020d20;
+}
+.srb-game .srb-score-tracks button[aria-pressed='true'] {
+  color: var(--mint);
+  background: linear-gradient(110deg, transparent 4%, currentColor 5% 95%, transparent 96%) bottom / 100% .12em no-repeat;
+}
+.srb-game .srb-score-tracks button:is(:hover, :focus-visible) {
+  filter: drop-shadow(0 0 .25em #83fbe5);
+}

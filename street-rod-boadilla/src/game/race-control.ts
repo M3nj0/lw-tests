@@ -1,9 +1,12 @@
 import type { Track } from '../track.ts'
+import type { Roundabout } from './track-limits.ts'
 import { tumbling } from './chassis.ts'
 import type { Drive } from './course.ts'
 import type { RaceFrame, RaceResult } from './race-hud.ts'
 
 export type RacePlan = {
+  roundabout?: Roundabout
+  unlimited?: boolean
   after?: string
   metres?: number[]
   seconds: number[]
@@ -20,6 +23,7 @@ export function prepareRace(track: Track, plan: RacePlan): Track {
       return leg.sample(distance)
     })
   }
+  if (plan.unlimited && !plan.seconds.length) return { ...track, checkpoints }
   if (plan.seconds.length !== checkpoints.length + 1 || plan.seconds.some(s => !Number.isFinite(s) || s <= 0)) {
     throw new Error('Every sector needs a time limit.')
   }
@@ -73,7 +77,7 @@ export function raceControl(drive: Drive, budgets: readonly number[], { unlimite
         const crossing = drive.checkpointTimes[splits.length]
         if (crossing > deadline + tolerance) return end('timeout', deadline)
         splits.push(Math.max(0, crossing - signal))
-        deadline += budgets[splits.length]
+        if (!unlimited) deadline += budgets[splits.length]
       }
       if (drive.finishedAt !== undefined && drive.finishedAt <= deadline + tolerance) return end('finish', drive.finishedAt)
       if (drive.activeTime >= deadline - tolerance) end('timeout', deadline)

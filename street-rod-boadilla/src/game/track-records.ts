@@ -1,4 +1,4 @@
-import { below, defaultPace, spareMilliseconds, trackOpponents, type Board, type Driver, type Records } from './score.ts'
+import { below, paceForTrack, spareMilliseconds, trackOpponents, type Board, type Driver, type Records } from './score.ts'
 import { duration, points } from './score-show.ts'
 import { detail } from './random.ts'
 
@@ -107,7 +107,7 @@ export function updateHistory(old: TrackHistory, previousBest: number | undefine
   if (recent.length === 2) history.average = faster(old.average, Math.round((recent[0] + recent[1] + time) / 3))
 
   const left = mark(spareMilliseconds(budgets, time))
-  if (left !== undefined) history.lapRemaining = faster(old.lapRemaining, left)
+  if (budgets.some(seconds => seconds > 0) && left !== undefined) history.lapRemaining = faster(old.lapRemaining, left)
   const sectors = sectorTimes(run.splits, time, budgets.length)
   if (sectors) history.sectors = sectors.map((spent, i) => faster(old.sectors[i], spent))
   return history
@@ -121,6 +121,7 @@ export function extraPages(track: string, driver: Driver, current: TrackHistory,
   budgets: readonly number[], day: string, pace?: Records & { history: TrackHistory }): MenuPage[] {
   const opponents = trackOpponents(track, pace)
   const seed = pace?.history ?? readHistory(undefined)
+  const defaultPace = paceForTrack(track)
   const lap = pace?.time || defaultPace.time
   const score = pace?.score || defaultPace.score
   const dayNumber = Math.floor(Date.parse(day) / 86400000) || 0
@@ -161,7 +162,7 @@ export function extraPages(track: string, driver: Driver, current: TrackHistory,
     ] },
     { title: 'Precision', tables: [
       table('Perfect Shift Streak', row => row.streak, 11, -1, points),
-      table('Least Time Left', row => row.lapRemaining, 3200, 580, seconds, 50),
+      ...(budgets.some(credit => credit > 0) ? [table('Least Time Left', row => row.lapRemaining, 3200, 580, seconds, 50)] : []),
     ] },
     { title: 'Finish Speed', tables: [
       table('Finish Speed', row => row.finishKmh, 112, -1, speed),
@@ -174,8 +175,9 @@ export function extraPages(track: string, driver: Driver, current: TrackHistory,
   ]
 
   const total = budgets.reduce((sum, budget) => sum + budget, 0)
-  const sectors = budgets.map((budget, i) => table(`Sector ${i + 1}`, row => row.sectors[i],
-    Math.round(lap * budget / total), Math.round(budget * 18), duration, 50))
+  const weights = total ? budgets : Array(budgets.length || current.sectors.length).fill(1) as number[]
+  const sectors = weights.map((budget, i) => table(`Sector ${i + 1}`, row => row.sectors[i],
+    Math.round(lap * budget / (total || weights.length)), total ? Math.round(budget * 18) : 350, duration, 50))
   const average = table('Three-Lap Average', row => row.average, lap + 2100, 2100, duration, 100)
   pages.push({ title: 'Lap Pace', tables: [average, ...sectors.slice(0, 1)] })
   for (let i = 1; i < sectors.length; i += 2) {

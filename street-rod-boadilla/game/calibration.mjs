@@ -1,4 +1,4 @@
-import { link, lstat, mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { link, lstat, mkdtemp, readFile, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const endpoint = '/__street-rod/calibration'
@@ -28,7 +28,7 @@ async function info(path) {
   }
 }
 
-async function readFinish(request) {
+async function readFinish(request, expectedTrack) {
   const type = request.headers['content-type']?.split(';')[0].trim().toLowerCase()
   if (type !== 'application/json') return { status: 415 }
   if (Number(request.headers['content-length']) > maxBytes) return { status: 413 }
@@ -43,18 +43,20 @@ async function readFinish(request) {
   try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')) }
   catch { return { status: 400 } }
   const { track, splits, elapsed } = data ?? {}
-  if (track !== trackId || !Array.isArray(splits) || splits.length !== 4 ||
+  if (track !== expectedTrack || !Array.isArray(splits) || splits.length !== 4 ||
     !splits.every((time, i) => Number.isFinite(time) && time > (splits[i - 1] ?? 0)) ||
     !Number.isFinite(elapsed) || elapsed <= splits[3]) return { status: 400 }
   return { payload: { track, splits, elapsed } }
 }
 
-async function capture(folder, file, flag, payload) {
+async function capture(folder, file, flag, payload, continuous) {
   const writing = await mkdtemp(join(folder, 'calibration-write-'))
   const draft = join(writing, 'record.json')
   try {
     await writeFile(draft, JSON.stringify(payload) + '\n', { mode: 0o600 })
     if (!(await info(flag))?.isFile()) return
+    // Practice on Track 2 keeps the latest complete lap until calibration is disarmed.
+    if (continuous) return await rename(draft, file)
     // Publish a complete file exclusively, even if another POST is writing at the same time.
     try { await link(draft, file) }
     catch (error) {
@@ -69,13 +71,15 @@ async function capture(folder, file, flag, payload) {
 }
 
 export function gameCalibration(folder) {
-  const file = join(folder, 'calibration.json'), flag = join(folder, 'calibration-armed')
   return {
     name: 'game-calibration',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
-        if (request.url !== endpoint) return next()
+        const continuous = request.url === endpoint + '/track-2'
+        if (!continuous && request.url !== endpoint) return next()
+        const slot = continuous ? 'calibration-track-2' : 'calibration'
+        const file = join(folder, slot + '.json'), flag = join(folder, slot + '-armed')
         response.setHeader('Cache-Control', 'no-store')
         function end(status) {
           response.statusCode = status
@@ -87,14 +91,14 @@ export function gameCalibration(folder) {
             return end(405)
           }
           if (!allowed(request)) return end(403)
-          const armed = !(await info(file)) && (await info(flag))?.isFile()
+          const armed = (continuous || !(await info(file))) && (await info(flag))?.isFile()
           if (!armed) return end(204)
           if (request.method === 'GET') {
             if ((await readFile(flag, 'utf8')).trim() === 'unlimited') response.setHeader('X-Calibration-Clock', 'unlimited')
             return end(200)
           }
-          const { payload, status } = await readFinish(request)
-          if (payload) await capture(folder, file, flag, payload)
+          const { payload, status } = await readFinish(request, continuous ? 'track-2' : trackId)
+          if (payload) await capture(folder, file, flag, payload, continuous)
           end(status ?? 204)
         } catch (error) {
           server.config.logger.error(error.stack || String(error))

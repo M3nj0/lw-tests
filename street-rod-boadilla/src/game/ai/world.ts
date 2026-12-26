@@ -27,7 +27,7 @@ export type WorldFiles = {
 }
 
 type StreetFrontage = { axis: Point; fronts: Frontage[]; tiles: CorridorBlocks; trees: PlantedTree[] }
-const trackId = 'track-1-v1-draft', details = 'map-details', corridorDir = `${details}/corridors`
+const details = 'map-details', corridorDir = `${details}/corridors`
 
 // Some builders paint textures next to the obstacles. Nobody looks at them here, so they paint on nothing.
 function unseen<T>(build: () => T): T {
@@ -41,8 +41,8 @@ function unseen<T>(build: () => T): T {
   }
 }
 
-export async function createWorld({ json, bytes }: WorldFiles) {
-  const [catalog, elevations, treeTiles, survey, nacedero, blocks, bands, trackData, buildingTiles] = await Promise.all([
+export async function createWorld({ json, bytes }: WorldFiles, trackId = 'track-1-v1-draft') {
+  const [catalog, elevations, treeTiles, survey, nacedero, blocks, bands, tracks, buildingTiles] = await Promise.all([
     json<{ terrain: string[]; objects: string[] }>(`${details}/index.json`),
     bytes(`${details}/elevations.bin`),
     json<string[]>('trees/index.json'),
@@ -55,11 +55,16 @@ export async function createWorld({ json, bytes }: WorldFiles) {
       ])
       return { name, surfaces, frontage }
     })),
-    json<unknown>(`tracks/${trackId}.json`),
+    json<{ tracks: { id: string }[] }>('tracks/index.json').then(({ tracks }) => Promise.all(
+      tracks.map(async ({ id }) => ({ id, track: createTrack(await json<unknown>(`tracks/${id}.json`)) })),
+    )),
     json<string[]>('buildings/index.json'),
   ])
-  const track = createTrack(trackData), course = createCourse(track)
-  const road = centreline(track.legs), tiles = tilesAlong(road)
+  const track = tracks.find(row => row.id === trackId)?.track
+  if (!track) throw new Error('Unknown track: ' + trackId)
+  const course = createCourse(track)
+  // Use the same collision tiles and street clearances as the shared browser map.
+  const road = centreline(tracks.flatMap(row => row.track.legs)), tiles = tilesAlong(road)
 
   // The part of `loadMap` that makes something solid.
   const { ground: bare } = createTerrain(elevations, [], new THREE.Texture())

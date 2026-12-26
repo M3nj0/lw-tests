@@ -1,0 +1,46 @@
+/* Keep the map clear from edge to edge, with the circuit data along the bottom. */
+.srb-game-tracks:has(.srb-game-track + .srb-game-track) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(94vw, 88rem, 174vh);
+}
+.srb-game .srb-game-track[data-track] {
+  grid-template-rows: 1fr auto;
+  grid-template-columns: 1fr auto;
+  background: linear-gradient(160deg, #123040, #081624);
+}
+.srb-game-track[data-track] svg {
+  grid-column: 1 / -1;
+  max-height: 53vh;
+}
+.srb-game-track[data-track] strong {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  justify-self: start;
+  margin: 0 0 .45em .55em;
+  font-size: min(3.9vh, 3.2vw, 2.4rem);
+}
+.srb-track-info {
+  align-self: center;
+  display: flex;
+  gap: .85em;
+  align-items: baseline;
+  padding: 0 1em .65em .3em;
+  font: italic 850 min(2.65vh, 1.94vw, 1.55rem)/1.15 Bahnschrift, 'Arial Narrow', system-ui, sans-serif;
+  color: #f3fbff;
+  white-space: nowrap;
+}
+.srb-track-info b {
+  color: #83fbe5;
+  text-transform: uppercase;
+}
+.srb-game-track[data-track='track-2'] .srb-track-info b { color: #ffda7c; }
+@media (orientation: portrait) {
+  .srb-game-tracks:has(.srb-game-track + .srb-game-track) {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(92vw, 55vh);
+  }
+  .srb-game-track[data-track] svg { max-height: 32vh; }
+  .srb-game-track[data-track] strong { font-size: min(3.5vh, 5vw); }
+  .srb-track-info { font-size: min(2.3vh, 3.5vw); }
+}

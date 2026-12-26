@@ -216,3 +216,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Open the second left turn on the start straight](2026-12-26-paseo-junction.md)
 - [Give the Torino more space and a single exhaust](2026-12-26-torino-scale.md)
 - [Add the Mini Cooper and tune its low-speed steering](2026-12-26-mini-cooper.md)
+- [Race Track 2 and return to the shared garage](2026-12-26-track-two.md)

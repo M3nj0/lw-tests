@@ -1,4 +1,4 @@
-import { defaultPace, raceStandings, type raceScore, type Records } from './score.ts'
+import { paceForTrack, raceStandings, type raceScore, type Records } from './score.ts'
 import { mainPage } from './score-show.ts'
 import { extraPages, readHistory, updateHistory, type MenuPage, type TrackHistory } from './track-records.ts'
 
@@ -128,7 +128,9 @@ export function localPlayer(store: Store | undefined = browserStore()) {
       if (!profile) throw new Error('Missing local driver.')
       const key = recordsKey(profile.id, track)
       const old = readRecords(key), day = localDay()
-      const rivals = old?.rivals ?? { ...defaultPace, history: readHistory(undefined) }
+      const rivals = old?.rivals ?? { ...paceForTrack(track), history: readHistory(undefined) }
+      // An unlimited circuit still has sectors. None carries a spare-time award.
+      if (!budgets.length) budgets = Array(splits.length + 1).fill(0)
       const { records, summary } = run.finish(profile, old, elapsed, budgets, track, rivals)
       const previous = old?.history ?? readHistory(undefined)
       const history = updateHistory(previous, old?.time, {

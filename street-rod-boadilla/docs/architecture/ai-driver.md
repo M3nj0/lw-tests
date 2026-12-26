@@ -1,14 +1,14 @@
 # The AI driver
 
-**Sector best** drives Track 1 in the development Lab. It uses one set of steering, braking and shifting parameters for each of the five sectors. The car drives the entire race at 120 ticks per second. It carries its speed, gear, suspension and damage through the four checkpoints. The ghost runs the same policy in its own car.
+**Sector best** drives both tracks in the development Lab. It uses one set of steering, braking and shifting parameters for each of the five sectors. The car drives the entire race at 120 ticks per second. It carries its speed, gear, suspension and damage through the four checkpoints. The ghost runs the same policy in its own car.
 
 ## Watch it in the game
 
 1. Run `npm run game:dev` and open the game.
 2. Press **F2** and open **AI driver**. Choose **Let the AI drive** to watch Sector best or **Ghost car** to race it.
-3. Start Track 1. Both options wait for Pamela's jacket signal.
+3. Start either track. Both options wait for Pamela's jacket signal.
 
-**Let the AI drive** replaces the player's inputs and gear changes until you untick it. You can hand over either way during a lap. **Last finish** shows the driver's last completion time. The [adapter](../../src/game/dev/ai-driver.ts) starts a fresh policy when enabled, when a new drive begins or when the car moves more than 5 m in a tick, as it can after a Lab move or recovery. The [game client](../../src/game/client.ts) loads the adapter and the [sector model](../../src/game/ai/models/track-1-sectors.json) only in development.
+**Let the AI drive** replaces the player's inputs and gear changes until you untick it. You can hand over either way during a lap. **Last finish** shows the driver's last completion time. The [adapter](../../src/game/dev/ai-driver.ts) starts a fresh policy when enabled, when a new drive begins or when the car moves more than 5 m in a tick, as it can after a Lab move or recovery. The [game client](../../src/game/client.ts) loads the adapter and the [Track 1](../../src/game/ai/models/track-1-sectors.json) and [Track 2](../../src/game/ai/models/track-2-sectors.json) models only in development.
 
 ### Race against its ghost
 
@@ -26,7 +26,10 @@ From the project directory, write a candidate to the [scratch directory](../../D
 
 ```sh
 node tools/ai/train-sectors.mjs .tmp/track-1-sectors.json 8 1100
+node tools/ai/train-sectors.mjs .tmp/track-2-sectors.json 3 170 track-2
 ```
+
+The optional final argument selects the track. It defaults to Track 1. The Track 2 Rally Hatch ghost finishes in 52.659 s.
 
 The [trainer](../../tools/ai/train-sectors.mjs) takes an output path, an integer seed (default 1) and a positive number of trials per sector (default 500). It starts from fixed parameters each time. The [track catalogue](../../public/tracks/index.json) supplies checkpoint positions and clock credits. Each sector has the accumulated credits less the time already spent reaching it. Each trial starts from the exact state at the end of the preceding winning sector. The search keeps the ten fastest distinct valid times in the current sector and varies their parameters. It rejects missed deadlines, contacts, wrecks and engine failures. The fastest valid trial supplies the next sector's starting state.
 

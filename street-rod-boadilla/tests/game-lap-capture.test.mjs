@@ -46,3 +46,12 @@ test('the infinite clock needs an armed server and an explicit opt-in', async ()
 test('an unavailable dev server cannot interrupt the finish', async () => {
   await captureLap(true, track, result, async () => { throw Error('Offline') })
 })
+
+test('Track 2 checks and posts to its own local recording slot', async () => {
+  const calls = []
+  await captureLap(true, 'track-2', result, async (url, options) => {
+    calls.push(url)
+    return { status: 200 }
+  })
+  assert.deepEqual(calls, Array(2).fill('/__street-rod/calibration/track-2'))
+})

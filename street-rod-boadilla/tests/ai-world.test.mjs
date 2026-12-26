@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { lineOfSight } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
+import { createSession } from '../src/game/ai/session.ts'
 import { listObstacles } from '../src/game/ai/world.ts'
 import { loadWorld } from '../tools/ai/node-world.mjs'
 
@@ -23,7 +24,7 @@ test('everything solid in the game is solid here', () => {
   const counts = {}
   for (const { kind } of solid) counts[kind] = (counts[kind] ?? 0) + 1
   assert.deepEqual(counts, {
-    bollard: 36, wall: 4580, parapet: 321, railing: 14, hedge: 577, tallLamp: 59, youngTree: 206, plinth: 1, mast: 1, sign: 20, lamppost: 22, tree: 438,
+    bollard: 36, wall: 5904, parapet: 340, railing: 14, hedge: 577, tallLamp: 148, youngTree: 246, plinth: 1, mast: 1, sign: 20, lamppost: 22, tree: 560,
   })
   for (const { kind, base, bottom, top } of solid) assert.ok(Number.isFinite(base) && top > bottom, kind)
 })
@@ -46,4 +47,8 @@ test('a car driven straight at a bollard at 80 km/h strikes it', () => {
     if (car.contacts.some(contact => contact.obstacle === id && contact.kind === 'bollard')) struck++
   }
   assert.ok(struck >= 10, `${struck} bollards struck`)
+})
+
+test('sector trials use the selected car from the grid', () => {
+  for (const model of ['torino', 'mini', 'hatch']) assert.equal(createSession(world, 1, model).drive.model, model)
 })

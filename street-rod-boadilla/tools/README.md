@@ -2,10 +2,10 @@
 
 Run the commands from the project directory after following the [development setup](../DEVELOPMENT.md).
 
-## Track 1
+## Race tracks
 
 - [Train Sector best](../docs/architecture/ai-driver.md#train-sector-best) with [train-sectors.mjs](ai/train-sectors.mjs). The trainer searches one sector at a time and checks the full lap with the competition gates and road limits before writing a candidate for the Lab driver and ghost.
-- Run `node tools/build-track-backdrop.mjs` to rebuild the [track selector artwork](../src/game/track-backdrop-data.json) from local roads and buildings. The [generator](build-track-backdrop.mjs) uses the [map assets and attribution](../public/README.md).
+- Run `node tools/build-track-backdrop.mjs` to rebuild the [track selector artwork](../src/game/track-backdrop-data.json) and [Track 2 artwork](../src/game/track-2-backdrop-data.json) from local roads and buildings. The [generator](build-track-backdrop.mjs) uses the [map assets and attribution](../public/README.md).
 
 ## Offline neural network experiments
 

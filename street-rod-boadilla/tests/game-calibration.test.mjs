@@ -117,6 +117,30 @@ test('invalid, nonmonotone or oversized JSON does not spend the flag', async t =
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), first)
 })
 
+test('the second circuit keeps its latest manual time without consuming the first flag or file', async t => {
+  const { folder, call, file, arm, flag } = await setup(t)
+  const url = endpoint + '/track-2'
+  const secondFile = join(folder, 'calibration-track-2.json')
+  const secondFlag = join(folder, 'calibration-track-2-armed')
+  await arm()
+  assert.equal((await call({ method: 'GET', url })).status, 204)
+  await writeFile(secondFlag, 'unlimited')
+  assert.equal((await call({ method: 'GET', url })).status, 200)
+  assert.equal((await call({ url, data: first })).status, 400)
+  const lap = { ...first, track: 'track-2' }
+  for (const elapsed of [84.713, 73.782]) {
+    const data = { ...lap, elapsed }
+    assert.equal((await call({ url, data })).status, 204)
+    assert.deepEqual(JSON.parse(await readFile(secondFile, 'utf8')), data)
+  }
+  assert.equal(await readFile(flag, 'utf8'), '')
+  assert.equal((await call()).status, 204)
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), first)
+  assert.equal((await call({ method: 'GET', url })).status, 200)
+  await rm(secondFlag)
+  assert.equal((await call({ method: 'GET', url })).status, 204)
+})
+
 test('simultaneous POSTs publish one complete finish and leave only its record', async t => {
   const { arm, call, folder, file } = await setup(t)
   const second = { ...first, elapsed: 80 }
@@ -131,7 +155,7 @@ test('simultaneous POSTs publish one complete finish and leave only its record',
 test('Vite serves neither the armed flag nor the capture or its temporary files', async () => {
   const configFile = fileURLToPath(new URL('../vite.game.config.ts', import.meta.url))
   const config = await resolveConfig({ configFile }, 'serve')
-  for (const relative of ['.tmp/calibration.json', '.tmp/calibration-armed', '.tmp/calibration-write-000/record.json']) {
+  for (const relative of ['.tmp/calibration-track-2.json', '.tmp/calibration-track-2-armed', '.tmp/calibration.json', '.tmp/calibration-armed', '.tmp/calibration-write-000/record.json']) {
     const file = normalizePath(fileURLToPath(new URL(`../${relative}`, import.meta.url)))
     assert.equal(isFileServingAllowed(config, `/@fs/${file}`), false)
   }

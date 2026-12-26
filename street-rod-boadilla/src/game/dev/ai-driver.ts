@@ -43,7 +43,9 @@ export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, 
   }
 }
 
-export async function loadAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap) {
-  const { default: encoded } = await import('../ai/models/track-1-sectors.json?raw')
+export async function loadAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, id = 'track-1-v1-draft') {
+  const { default: encoded } = id === 'track-2'
+    ? await import('../ai/models/track-2-sectors.json?raw')
+    : await import('../ai/models/track-1-sectors.json?raw')
   return createAiDriver(track, terrain, JSON.parse(encoded) as SectorModel)
 }

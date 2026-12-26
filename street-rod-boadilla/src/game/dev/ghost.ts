@@ -15,7 +15,7 @@ import { capturePose, createDrivingCar } from '../vehicle.ts'
 import type { createAiDriver } from './ai-driver.ts'
 
 type World = {
-  course: Course; track: Track; route: Route; budgets: readonly number[]; surfaces?: readonly CorridorSurfaces[]
+  course: Course; track: Track; route: Route; budgets: readonly number[]; unlimited?: boolean; surfaces?: readonly CorridorSurfaces[]
   ground: (x: number, z: number) => number; obstacles: Obstacles; terrain: TerrainMap
 }
 type Lap = { drive: Drive; pose: ReturnType<typeof capturePose>; race: ReturnType<typeof raceControl>; limits: ReturnType<typeof createTrackLimits> }
@@ -72,7 +72,7 @@ function createBody(ground: World['ground'], scene: THREE.Object3D) {
   }
 }
 
-export function createGhost({ course, track, route, budgets, surfaces, ground, obstacles, terrain }: World,
+export function createGhost({ course, track, route, budgets, unlimited, surfaces, ground, obstacles, terrain }: World,
   ai: ReturnType<typeof createAiDriver>, scene: THREE.Object3D) {
   const around = readOnly(obstacles)
   let on = false, player: Drive | undefined, lap: Lap | undefined, body: ReturnType<typeof createBody> | undefined
@@ -88,7 +88,7 @@ export function createGhost({ course, track, route, budgets, surfaces, ground, o
     if (of.activeTime > 0 && signalled(of.activeTime, of.signalAt)) return
     const drive = createDrive(course, ground, 1, around, terrain)
     drive.signalAt = 0 // it does nothing before the signal, so its own clock starts there
-    lap = { drive, pose: capturePose(drive), race: raceControl(drive, budgets), limits: createTrackLimits(route, track, surfaces) }
+    lap = { drive, pose: capturePose(drive), race: raceControl(drive, budgets, { unlimited }), limits: createTrackLimits(route, track, surfaces) }
   }
 
   return {

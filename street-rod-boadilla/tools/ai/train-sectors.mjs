@@ -1,4 +1,4 @@
-// node tools/ai/train-sectors.mjs <output> [seed] [trials per sector]
+// node tools/ai/train-sectors.mjs <output> [seed] [trials per sector] [track id] [car]
 import { writeFile } from 'node:fs/promises'
 import { streetBands } from '../../src/editor/corridor-catalog.ts'
 import { createRoute } from '../../src/game/ai/route.ts'
@@ -12,17 +12,20 @@ import { signalSeconds } from '../../src/game/starter.ts'
 import { createTrackLimits } from '../../src/game/track-limits.ts'
 import { diskFiles, loadWorld } from './node-world.mjs'
 
-const [output, seedText = '1', count = '500'] = process.argv.slice(2)
+const [output, seedText = '1', count = '500', trackId = 'track-1-v1-draft', car = 'hatch'] = process.argv.slice(2)
 const seed = Number(seedText), trials = Number(count)
 if (!output || !Number.isSafeInteger(seed) || !Number.isSafeInteger(trials) || trials < 1) throw Error('Expected output path, integer seed and positive trial count.')
-const world = await loadWorld()
-const { race: plan, id } = (await diskFiles.json('tracks/index.json')).tracks.find(entry => entry.id === 'track-1-v1-draft')
+if (!['hatch', 'torino', 'mini'].includes(car)) throw Error('Unknown car: ' + car)
+const entry = (await diskFiles.json('tracks/index.json')).tracks.find(row => row.id === trackId)
+if (!entry) throw Error('Unknown track: ' + trackId)
+const { race: plan, id } = entry
+const world = await loadWorld(id)
 const track = prepareRace(world.track, plan), course = createCourse(track)
 const surfaces = await Promise.all(['nacedero', ...streetBands.map(([band]) => band)]
   .map(name => diskFiles.json('map-details/corridors/' + name + '-surfaces.json')))
 const route = createRoute(track, world.terrain)
-const session = (seed = 1) => createSession({ ...world, course }, seed)
-const model = { version: 1, track: id, sectors: [], splits: [], elapsed: 0, seed, trials }
+const session = (seed = 1) => createSession({ ...world, course }, seed, car)
+const model = { version: 1, track: id, ...(car === 'hatch' ? {} : { car }), sectors: [], splits: [], elapsed: 0, seed, trials }
 
 // Look-ahead seconds and metres, yaw damping, dead zone, corner and braking
 // acceleration, braking margin, upshift rpm and lateral position in metres.
@@ -35,7 +38,7 @@ function search(index, start) {
   // Leave the read-only world out of the copy, including all terrain callbacks.
   const { ground, terrain, obstacles, ...state } = start
   const at = state.checkpointTimes.at(-1) ?? 0
-  const budget = plan.seconds.slice(0, index + 1).reduce((sum, credit) => sum + credit, 0) - at
+  const budget = plan.unlimited ? 90 : plan.seconds.slice(0, index + 1).reduce((sum, credit) => sum + credit, 0) - at
   const best = []
   for (let trial = 0; trial < trials; trial++) {
     const random = slot => detail(seed, trial + index * trials, slot)
@@ -69,19 +72,20 @@ function search(index, start) {
 function verify(signal, seed) {
   const run = session(seed), drive = run.drive
   drive.signalAt = signal
-  const race = raceControl(drive, plan.seconds), limits = createTrackLimits(route, track, surfaces)
+  const race = raceControl(drive, plan.seconds, plan), limits = createTrackLimits(route, track, surfaces, plan.roundabout)
   const think = createSectorPolicy(track, world.terrain, model)
-  while (!race.result) {
+  while (!race.result && drive.activeTime <= (track.checkpoints.length + 1) * 90 + signal) {
     race.observe(run.step(drive.activeTime < signal - 1e-6 ? idleFrame : think(drive)))
     if (!race.result && limits.step(drive, tickSeconds)) throw Error('Repositioned')
   }
+  if (!race.result) throw Error('No finish during verification')
   if (race.result.outcome !== 'finish') throw Error(race.result.outcome)
   return race.result
 }
 
 let drive = session().drive
 drive.signalAt = 0
-for (const index of plan.seconds.keys()) drive = search(index, drive)
+for (let index = 0; index <= track.checkpoints.length; index++) drive = search(index, drive)
 model.splits = drive.checkpointTimes
 model.elapsed = drive.finishedAt
 for (const [signal, seed] of [[0, 1], [signalSeconds, 7]]) {

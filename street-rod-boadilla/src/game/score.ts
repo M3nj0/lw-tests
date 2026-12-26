@@ -42,8 +42,12 @@ export function below(target: number, rank: number) {
   return Math.max(0, Math.min(best - rank, Math.round(best * (10 - rank) / 10)))
 }
 
-export function trackOpponents(track: string, pace: Records = defaultPace) {
-  if (track !== 'track-1-v1-draft') return []
+export function paceForTrack(track: string) {
+  return track === 'track-2' ? { time: 76000, score: 1100 } : defaultPace
+}
+
+export function trackOpponents(track: string, pace: Records = paceForTrack(track)) {
+  if (track !== 'track-1-v1-draft' && track !== 'track-2') return []
   const time = pace.time || defaultPace.time, score = pace.score || defaultPace.score
   const gap = Math.max(1, Math.min(2400, Math.floor((116000 - time) / opponents.length)))
   return opponents.map((driver, i) => ({
@@ -121,7 +125,7 @@ export function raceScore() {
       if (shifts >= 0) lines.unshift(shiftLine)
       else lines.push(shiftLine)
       if (excursions) lines.push({ label: 'Off track', points: -Math.min(250 * excursions, sectors + shiftLine.points) })
-      lines.push({ label: 'Spare time', points: timePoints })
+      if (budgets.some(seconds => seconds > 0)) lines.push({ label: 'Spare time', points: timePoints })
       if (intact) lines.push({ label: 'Engine intact', points: 100 })
       if (body !== undefined) lines.push({ label: 'Bodywork', points: body })
       if (drift) lines.push({ label: 'Drift finish', points: 350 })

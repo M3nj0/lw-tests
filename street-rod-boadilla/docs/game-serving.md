@@ -4,9 +4,11 @@ Run `npm run game:dev` and open `http://localhost:5174/`. Start the creation vie
 
 ## Capture one calibration lap
 
-On the machine running the development game, create an empty `.tmp/calibration-armed` file before crossing the finish. Every checkpoint and the finish keep their regular deadlines. A timeout ends the race and leaves the capture armed for a retry. For unlimited calibration, write `unlimited` into the flag before selecting the track. The manual run shows infinity for Time and keeps LAP and the crossing times running. It skips the standings. The first valid finish consumes the flag, so the next run uses normal deadlines again.
+For Track 1 on the machine running the development game, create an empty `.tmp/calibration-armed` file before crossing the finish. Every checkpoint and the finish keep their regular deadlines. A timeout ends the race and leaves the capture armed for a retry. For unlimited calibration, write `unlimited` into the flag before selecting the track. The manual run shows infinity for Time and keeps LAP and the crossing times running. It skips the standings. The first valid finish consumes the flag, so the next run uses normal deadlines again.
 
 The [local timing middleware](../game/calibration.mjs) accepts a single manual finish from the game on that machine. It writes the track ID, four cumulative checkpoint seconds and total seconds to `.tmp/calibration.json` and consumes the flag. The ghost can run beside the driver. Handing control to the AI disqualifies the lap.
+
+For Track 2 use `.tmp/calibration-track-2-armed` instead. Set its contents to `unlimited` for practice. Each manual finish replaces `.tmp/calibration-track-2.json` until you remove that flag. Reload before selecting the track to pick up catalogue changes. For both tracks subtract each previous crossing from the next, starting at zero and including the finish. Round each difference up to whole seconds and put the five credits in [the catalogue](../public/tracks/index.json).
 
 Subtract consecutive marks at full precision starting at zero, then round each difference up to the next whole second to obtain the opening time and four checkpoint credits. Move the previous capture out of the way before arming another run. The game development server blocks direct file requests for these scratch files. The deployed game has no timing endpoint.
 

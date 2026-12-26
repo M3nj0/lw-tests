@@ -13,4 +13,4 @@ export const diskFiles = {
   },
 }
 
-export const loadWorld = () => createWorld(diskFiles)
+export const loadWorld = trackId => createWorld(diskFiles, trackId)

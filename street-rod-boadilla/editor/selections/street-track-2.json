@@ -1,0 +1,2147 @@
+{
+  "version": 1,
+  "name": "track-2",
+  "kind": "street",
+  "streetNames": [
+    "Avenida de España",
+    "Paseo de Madrid",
+    "Calle de Enrique Calabia",
+    "Calle de Calvo Sotelo",
+    "Ronda de San Babilés",
+    "Carretera de Majadahonda",
+    "Calle Pedro González",
+    "Calle Camino San Sebastián",
+    "Calle Radio Peninsular",
+    "Calle de los Mártires"
+  ],
+  "sections": [
+    {
+      "tile": "2_0",
+      "roadIndex": 23,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          884.05,
+          60.95
+        ],
+        [
+          872.385,
+          48.5
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 23,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          872.385,
+          48.5
+        ],
+        [
+          860.72,
+          36.05
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 22,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          860.72,
+          36.05
+        ],
+        [
+          854.07,
+          28.95
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 24,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          854.07,
+          28.95
+        ],
+        [
+          850.45,
+          25.09
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 24,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          850.45,
+          25.09
+        ],
+        [
+          841.57,
+          15.62
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 24,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          841.57,
+          15.62
+        ],
+        [
+          835.05,
+          8.66
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 21,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Avenida de España",
+      "highway": "tertiary",
+      "widthMeters": 6.5,
+      "points": [
+        [
+          835.05,
+          8.66
+        ],
+        [
+          829.67,
+          2.92
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 0,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Paseo de Madrid",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          829.67,
+          2.92
+        ],
+        [
+          824.79,
+          5.18
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 0,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Paseo de Madrid",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          824.79,
+          5.18
+        ],
+        [
+          814.17,
+          8.87
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 0,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Paseo de Madrid",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          814.17,
+          8.87
+        ],
+        [
+          809.13,
+          9.88
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 0,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Paseo de Madrid",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          809.13,
+          9.88
+        ],
+        [
+          804.2,
+          10.86
+        ]
+      ]
+    },
+    {
+      "tile": "2_0",
+      "roadIndex": 0,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Paseo de Madrid",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          804.2,
+          10.86
+        ],
+        [
+          800,
+          11.1
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 3,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Paseo de Madrid",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          800,
+          11.1
+        ],
+        [
+          794.64,
+          11.41
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 3,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Paseo de Madrid",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          794.64,
+          11.41
+        ],
+        [
+          783.81,
+          10.04
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 3,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Paseo de Madrid",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          783.81,
+          10.04
+        ],
+        [
+          772.05,
+          7.08
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 11,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          772.05,
+          7.08
+        ],
+        [
+          760.16,
+          0.45999999999999996
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 11,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          760.16,
+          0.46
+        ],
+        [
+          759.06,
+          0
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 30,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          759.06,
+          0
+        ],
+        [
+          751.04,
+          -3.37
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 30,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          751.04,
+          -3.37
+        ],
+        [
+          738.98,
+          -8.19
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 30,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          738.98,
+          -8.19
+        ],
+        [
+          731.16,
+          -10.98
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 30,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          731.16,
+          -10.98
+        ],
+        [
+          717.79,
+          -17.65
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 30,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          717.79,
+          -17.65
+        ],
+        [
+          709.53,
+          -23.69
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 24,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          707.53,
+          -26.24
+        ],
+        [
+          709.53,
+          -23.69
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 24,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          702.25,
+          -32.88
+        ],
+        [
+          707.53,
+          -26.24
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 48,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          702.25,
+          -32.88
+        ],
+        [
+          695.79,
+          -41.37
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 48,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          695.79,
+          -41.37
+        ],
+        [
+          683.94,
+          -56.95
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 48,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          683.94,
+          -56.95
+        ],
+        [
+          678.05,
+          -60.39
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 48,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de Enrique Calabia",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          678.05,
+          -60.39
+        ],
+        [
+          663.78,
+          -67.59
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 25,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de Calvo Sotelo",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          663.78,
+          -67.59
+        ],
+        [
+          659.26,
+          -60.87
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 25,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de Calvo Sotelo",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          659.26,
+          -60.87
+        ],
+        [
+          653.22,
+          -52.71
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 183,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de Calvo Sotelo",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          653.22,
+          -52.71
+        ],
+        [
+          637.83,
+          -35.7
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 183,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Calle de Calvo Sotelo",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          637.83,
+          -35.7
+        ],
+        [
+          622.44,
+          -18.690000000000005
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 183,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de Calvo Sotelo",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          622.44,
+          -18.69
+        ],
+        [
+          618.69,
+          -15.54
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 183,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de Calvo Sotelo",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          618.69,
+          -15.54
+        ],
+        [
+          599.51,
+          0
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 95,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle de Calvo Sotelo",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          599.51,
+          0
+        ],
+        [
+          583.735,
+          12.78
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 95,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Calle de Calvo Sotelo",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          583.735,
+          12.78
+        ],
+        [
+          567.96,
+          25.56
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 2,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          567.96,
+          25.56
+        ],
+        [
+          557.53,
+          8.46
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 2,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          557.53,
+          8.46
+        ],
+        [
+          554.68,
+          2.21
+        ]
+      ]
+    },
+    {
+      "tile": "1_0",
+      "roadIndex": 5,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          554.68,
+          2.21
+        ],
+        [
+          554.1,
+          0
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 27,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          554.1,
+          0
+        ],
+        [
+          549.1949999999999,
+          -18.63
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 27,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          549.1949999999999,
+          -18.63
+        ],
+        [
+          544.29,
+          -37.26
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 27,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          544.29,
+          -37.26
+        ],
+        [
+          543.3,
+          -41.54
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 27,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          543.3,
+          -41.54
+        ],
+        [
+          543.42,
+          -44.71
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 27,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          543.42,
+          -44.71
+        ],
+        [
+          544.18,
+          -48.05
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 27,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          544.18,
+          -48.05
+        ],
+        [
+          546.67,
+          -52.27
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 212,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          546.67,
+          -52.27
+        ],
+        [
+          541.28,
+          -57.03
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 212,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          541.28,
+          -57.03
+        ],
+        [
+          539.11,
+          -59.41
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 211,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Ronda de San Babilés",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          539.11,
+          -59.41
+        ],
+        [
+          528.16,
+          -71.45
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          528.16,
+          -71.45
+        ],
+        [
+          522.905,
+          -86.575
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          522.905,
+          -86.575
+        ],
+        [
+          517.65,
+          -101.7
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          517.65,
+          -101.7
+        ],
+        [
+          512.47,
+          -114.25
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          512.47,
+          -114.25
+        ],
+        [
+          503.86,
+          -130.59
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          503.86,
+          -130.59
+        ],
+        [
+          491.33,
+          -149.81
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          491.33,
+          -149.81
+        ],
+        [
+          475.005,
+          -171.26999999999998
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 4,
+      "partIndex": 1,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          475.005,
+          -171.26999999999998
+        ],
+        [
+          458.68,
+          -192.73
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          458.68,
+          -192.73
+        ],
+        [
+          455.11,
+          -197.42
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          455.11,
+          -197.42
+        ],
+        [
+          439.27,
+          -217.13
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 6,
+      "partIndex": 1,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          439.27,
+          -217.13
+        ],
+        [
+          423.43,
+          -236.84
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 6,
+      "partIndex": 2,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          423.43,
+          -236.84
+        ],
+        [
+          407.59,
+          -256.55
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 62,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          407.59,
+          -256.55
+        ],
+        [
+          400,
+          -266.52
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 54,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          400,
+          -266.52
+        ],
+        [
+          389.325,
+          -280.53499999999997
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 54,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          389.325,
+          -280.53499999999997
+        ],
+        [
+          378.65,
+          -294.55
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 54,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          378.65,
+          -294.55
+        ],
+        [
+          365.01,
+          -312.45500000000004
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 54,
+      "segmentIndex": 1,
+      "partIndex": 1,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          365.01,
+          -312.45500000000004
+        ],
+        [
+          351.37,
+          -330.36
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 54,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          351.37,
+          -330.36
+        ],
+        [
+          338.47,
+          -347.17
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 54,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          338.47,
+          -347.17
+        ],
+        [
+          333.57,
+          -353.74
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 230,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          333.57,
+          -353.74
+        ],
+        [
+          330.83,
+          -357.23
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 230,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          330.83,
+          -357.23
+        ],
+        [
+          322.55,
+          -371.34
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 230,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          322.55,
+          -371.34
+        ],
+        [
+          315.19,
+          -386.08
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 230,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Carretera de Majadahonda",
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          315.19,
+          -386.08
+        ],
+        [
+          312.48,
+          -391.84
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 223,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": null,
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          312.48,
+          -391.84
+        ],
+        [
+          317.03,
+          -396.04
+        ]
+      ]
+    },
+    {
+      "tile": "0_-1",
+      "roadIndex": 223,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": null,
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          317.03,
+          -396.04
+        ],
+        [
+          319.77,
+          -400
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 175,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": null,
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          319.77,
+          -400
+        ],
+        [
+          320.08,
+          -400.45
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 175,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": null,
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          320.08,
+          -400.45
+        ],
+        [
+          322.68,
+          -407.12
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 175,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": null,
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          322.68,
+          -407.12
+        ],
+        [
+          324.45,
+          -413.87
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 175,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": null,
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          324.45,
+          -413.87
+        ],
+        [
+          325.14,
+          -419.76
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 175,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": null,
+      "highway": "tertiary",
+      "widthMeters": 6.4,
+      "points": [
+        [
+          325.14,
+          -419.76
+        ],
+        [
+          323.47,
+          -425.78
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 18,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle Pedro González",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          323.47,
+          -425.78
+        ],
+        [
+          336.95,
+          -435.92
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 18,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle Pedro González",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          336.95,
+          -435.92
+        ],
+        [
+          341.79,
+          -439.56
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 18,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle Pedro González",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          341.79,
+          -439.56
+        ],
+        [
+          347.35,
+          -443.87
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 18,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle Pedro González",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          347.35,
+          -443.87
+        ],
+        [
+          366.985,
+          -459.12
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 18,
+      "segmentIndex": 3,
+      "partIndex": 1,
+      "name": "Calle Pedro González",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          366.985,
+          -459.12
+        ],
+        [
+          386.62,
+          -474.37
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 18,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle Pedro González",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          386.62,
+          -474.37
+        ],
+        [
+          393.99,
+          -481.56
+        ]
+      ]
+    },
+    {
+      "tile": "0_-2",
+      "roadIndex": 18,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Calle Pedro González",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          393.99,
+          -481.56
+        ],
+        [
+          400,
+          -487.43
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 2,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle Pedro González",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          400,
+          -487.43
+        ],
+        [
+          401.09,
+          -488.49
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 5,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          406.97,
+          -485.1
+        ],
+        [
+          401.09,
+          -488.49
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 5,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          433.92,
+          -469.63
+        ],
+        [
+          406.97,
+          -485.1
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 5,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          445,
+          -462.92
+        ],
+        [
+          433.92,
+          -469.63
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 5,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          462.1,
+          -452.55
+        ],
+        [
+          445,
+          -462.92
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 5,
+      "segmentIndex": 0,
+      "partIndex": 1,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          481.145,
+          -441.01
+        ],
+        [
+          462.1,
+          -452.55
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 5,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          500.19,
+          -429.47
+        ],
+        [
+          481.145,
+          -441.01
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 3,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          511.42,
+          -418.66
+        ],
+        [
+          500.19,
+          -429.47
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 3,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          522.92,
+          -407.46
+        ],
+        [
+          511.42,
+          -418.66
+        ]
+      ]
+    },
+    {
+      "tile": "1_-2",
+      "roadIndex": 3,
+      "segmentIndex": 0,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          529.27,
+          -400
+        ],
+        [
+          522.92,
+          -407.46
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 6,
+      "segmentIndex": 8,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          530.28,
+          -398.81
+        ],
+        [
+          529.27,
+          -400
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 6,
+      "segmentIndex": 7,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          535,
+          -392.65
+        ],
+        [
+          530.28,
+          -398.81
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 6,
+      "segmentIndex": 6,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          542.6,
+          -380.32
+        ],
+        [
+          535,
+          -392.65
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 6,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          552.04,
+          -360.38
+        ],
+        [
+          542.6,
+          -380.32
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 6,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          556.99,
+          -347.74
+        ],
+        [
+          552.04,
+          -360.38
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 6,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle Camino San Sebastián",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          559.62,
+          -340.5
+        ],
+        [
+          556.99,
+          -347.74
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 7,
+      "segmentIndex": 8,
+      "partIndex": 0,
+      "name": "Calle Radio Peninsular",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          559.62,
+          -340.5
+        ],
+        [
+          578.5133333333333,
+          -352.9633333333333
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 7,
+      "segmentIndex": 8,
+      "partIndex": 1,
+      "name": "Calle Radio Peninsular",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          578.5133333333333,
+          -352.9633333333333
+        ],
+        [
+          597.4066666666666,
+          -365.4266666666667
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 7,
+      "segmentIndex": 8,
+      "partIndex": 2,
+      "name": "Calle Radio Peninsular",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          597.4066666666666,
+          -365.4266666666667
+        ],
+        [
+          616.3,
+          -377.89
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 7,
+      "segmentIndex": 9,
+      "partIndex": 0,
+      "name": "Calle Radio Peninsular",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          616.3,
+          -377.89
+        ],
+        [
+          621.64,
+          -381.42
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 7,
+      "segmentIndex": 10,
+      "partIndex": 0,
+      "name": "Calle Radio Peninsular",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          621.64,
+          -381.42
+        ],
+        [
+          624.76,
+          -383.48
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 5,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          633.37,
+          -369.43
+        ],
+        [
+          624.76,
+          -383.48
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 5,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          641.98,
+          -355.38
+        ],
+        [
+          633.37,
+          -369.43
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 4,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          657.39,
+          -328.76
+        ],
+        [
+          641.98,
+          -355.38
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 3,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          662.54,
+          -319.11
+        ],
+        [
+          657.39,
+          -328.76
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 2,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          666.57,
+          -312.41
+        ],
+        [
+          662.54,
+          -319.11
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 1,
+      "partIndex": 1,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          682.245,
+          -286.44500000000005
+        ],
+        [
+          666.57,
+          -312.41
+        ]
+      ]
+    },
+    {
+      "tile": "1_-1",
+      "roadIndex": 2,
+      "segmentIndex": 1,
+      "partIndex": 0,
+      "name": "Calle de los Mártires",
+      "highway": "residential",
+      "widthMeters": 5.5,
+      "points": [
+        [
+          697.92,
+          -260.48
+        ],
+        [
+          682.245,
+          -286.44500000000005
+        ]
+      ]
+    }
+  ]
+}
