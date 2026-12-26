@@ -113,12 +113,14 @@ test('one award at a time feeds a single fixed score after the other clocks stop
   assert.equal(total.textContent, '500')
   show.advance(.25)
   assert.equal(find(stage, 'row-label').textContent, 'Clean sectors')
+  assert.deepEqual(findAll(stage, 'earned-name').map(el => el.textContent), ['Shifts'])
   show.advance(2.4)
   assert.equal(find(stage, 'row-value').textContent, '\u221240')
   show.advance(1.4)
   assert.equal(find(stage, 'total-value'), total)
   assert.equal(total.textContent, '860')
   assert.equal(find(stage, 'row-label').textContent, 'Final score')
+  assert.deepEqual(findAll(stage, 'earned-amount').map(el => el.textContent), ['+500', '+100', '+300', '−40'])
 })
 
 test('zero awards are skipped, the multiplier follows the last award, and no movement keeps the score visible', t => {
@@ -135,12 +137,13 @@ test('zero awards are skipped, the multiplier follows the last award, and no mov
   assert.equal(find(stage, 'total-value').textContent, '280')
   show.advance(15)
   assert.equal(find(stage, 'total-value').textContent, '560')
+  assert.deepEqual(findAll(stage, 'earned-amount').map(el => el.textContent), ['+280', '×2'])
   assert.equal(findAll(stage, 'board').length, 0)
 })
 
 test('only changed ranks appear, starting with the previous position and moving in pairs', t => {
   const { show, stage } = mount(t)
-  show.advance(8.9)
+  show.advance(9.9)
   assert.equal(stage.dataset.phase, 'boards')
   const boards = findAll(stage, 'board')
   assert.equal(boards.length, 1)
@@ -158,7 +161,7 @@ test('only changed ranks appear, starting with the previous position and moving 
 test('each changed leaderboard gets a turn even with more than two improvements', t => {
   const pages = [{title: 'Extra', tables: ['A', 'B', 'C'].map(title => ({ title, board: summary.times, format: String }))}]
   const { show, stage } = mount(t, false, { ...summary, pages })
-  show.advance(8.9)
+  show.advance(9.9)
   assert.deepEqual(findAll(stage, 'board-title').map(x => x.textContent), ['A', 'B'])
   show.advance(3.65)
   assert.deepEqual(findAll(stage, 'board-title').map(x => x.textContent), ['C'])

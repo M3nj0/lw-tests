@@ -47,7 +47,8 @@ function calculation(summary: ScoreSummary) {
   const sparks = html('span', 'stars')
   sparks.setAttribute('aria-hidden', 'true')
   total.append(value, sparks)
-  panel.append(row, total)
+  const history = html('ol', 'history')
+  panel.append(row, total, history)
 
   let sum = 0, current = -1
   const awards = summary.lines.filter(line => line.points !== 0).map(line => {
@@ -62,11 +63,33 @@ function calculation(summary: ScoreSummary) {
     awards.push({ label: bonus.label, amount: '\u00d7' + bonus.factor, from, to: sum })
   }
   const ends = awards.map((_, i) => firstAward + i * awardSeconds + countUntil)
+  let recorded = 0
+  function settle(index: number) {
+    while (recorded < Math.min(index, awards.length)) {
+      const award = awards[recorded]
+      const line = html('li', 'earned')
+      line.dataset.loss = String(award.to < award.from)
+      line.append(html('span', 'earned-name', award.label), html('span', 'earned-amount', award.amount))
+      history.append(line)
+      // Measure only at the handoff. A late frame fills missed rows in place.
+      if (recorded === current && line.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const from = row.getBoundingClientRect(), to = line.getBoundingClientRect()
+        const x = from.left + from.width / 2 - to.left - to.width / 2
+        const y = from.top + from.height / 2 - to.top - to.height / 2
+        line.animate([
+          { transform: 'translate(' + x + 'px,' + y + 'px) scale(1.25)', opacity: .5 },
+          { transform: 'none', opacity: 1 },
+        ], { duration: 330, easing: 'cubic-bezier(.16,.86,.3,1)' })
+      }
+      recorded++
+    }
+  }
   const finalAt = firstAward + awards.length * awardSeconds
   return {
     panel, finalAt, ends,
     advance(age: number) {
       const index = Math.floor((age - firstAward) / awardSeconds)
+      settle(index)
       if (index >= awards.length) {
         put(label, 'Final score')
         put(amount, '')
@@ -184,7 +207,7 @@ export function scoreShow(report: HTMLElement, summary: ScoreSummary, reduced: b
   const changed = (summary.pages ?? [mainPage(summary)]).flatMap(page => page.tables).filter(({ board }) =>
     board.before.findIndex(row => row.player) !== board.after.findIndex(row => row.player))
   const count = Math.ceil(changed.length / 2)
-  const start = reduced ? 0 : tally.finalAt + 1.45
+  const start = reduced ? 0 : tally.finalAt + 2.45
   const end = start + count * pageSeconds
   report.classList.add('srb-score-report')
   report.append(stage)
