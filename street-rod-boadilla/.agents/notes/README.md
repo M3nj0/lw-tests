@@ -184,3 +184,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Raise the checkpoint text above the road](2026-12-26-checkpoint-text.md)
 - [Wait for a rollover to resolve](2026-12-26-rollover-resolution.md)
 - [Match the turn arrow to the checkpoint text](2026-12-26-turn-cue.md)
+- [Keep steering while the blown engine report is visible](2026-12-26-engine-report-controls.md)

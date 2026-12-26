@@ -2,13 +2,76 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
 import { drivingClock, tickSeconds } from '../src/game/clock.ts'
-import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
+import { blowEngine, createDrive, requestShift, stepDrive } from '../src/game/course.ts'
+import { canDriveReport, drivingControls } from '../src/game/controls.ts'
+import { stepMotion } from '../src/game/dynamics.ts'
+import { nobody } from '../src/game/pilot.ts'
+import { afterRace, raceControl } from '../src/game/race-control.ts'
 import { chaseCamera, introOrbit } from '../src/game/chase.ts'
 import { createDrivingCar, capturePose } from '../src/game/vehicle.ts'
 import { bit } from '../src/game/failure.ts'
 import { audioLevels, boomLevels, drivingSound, louderBang, misfireLevels, popLevels } from '../src/game/sound.ts'
 
 const gas = { throttle: true, brake: false, steer: 0 }
+
+test('the visible engine report accepts real steering and braking while its result stays frozen', () => {
+  const gate = x => ({ point: [x, 0], direction: [1, 0] })
+  const course = { start: gate(4), checkpoints: [], finish: gate(1000) }
+  const drive = createDrive(course)
+  Object.assign(drive, { signalAt: 3, startedAt: 3, activeTime: 9, speed: 20, forwardSpeed: 20, vx: 20, gear: 3 })
+  blowEngine(drive, bit.puff, 1)
+  assert.ok(drive.engineFailed)
+  drive.failureAge = 3
+  const race = raceControl(drive, [60])
+  race.observe(80)
+  const result = structuredClone(race.result)
+  const ending = afterRace(race.result.outcome)
+  let action = ending.step(drive, 2.99)
+  assert.equal(action, 'watch')
+
+  const original = { window: globalThis.window, document: globalThis.document }
+  const window = new EventTarget(), document = new EventTarget(), abort = new AbortController()
+  Object.assign(globalThis, { window, document })
+  try {
+    let escaped = false
+    const acceptsKeys = () => canDriveReport(race.result.outcome, action === 'report')
+    const controls = drivingControls(new EventTarget(), abort.signal, { acceptsKeys, escape: () => { escaped = true } })
+    const key = (type, code) => window.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { code }))
+    key('keydown', 'KeyA')
+    assert.equal(controls.read().steer, 0)
+    action = ending.step(drive, .01)
+    assert.equal(action, 'report')
+    key('keydown', 'KeyA')
+    key('keydown', 'KeyW')
+    for (let i = 0; i < 36; i++) stepMotion(drive, acceptsKeys() ? controls.read() : nobody, tickSeconds)
+    assert.ok(drive.heading < -.03 && drive.point[0] > 4)
+    assert.ok(drive.engineFailed && drive.rpm === 0 && drive.throttle === 0 && drive.speed < 20)
+    key('keyup', 'KeyA')
+    key('keydown', 'KeyS')
+    const rolling = drive.speed
+    for (let i = 0; i < 60; i++) stepMotion(drive, acceptsKeys() ? controls.read() : nobody, tickSeconds)
+    assert.ok(drive.speed < rolling - 4)
+    assert.deepEqual(race.result, result)
+    assert.equal(ending.step(drive, 9.99), 'report')
+    assert.equal(ending.step(drive, .01), 'reset')
+    key('keydown', 'Escape')
+    assert.ok(escaped)
+  } finally {
+    abort.abort()
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name]
+      else globalThis[name] = value
+    }
+  }
+})
+
+test('engine controls are specific to its visible report and leave the other endings alone', () => {
+  assert.equal(canDriveReport('engine', true), true)
+  assert.equal(canDriveReport('engine', false), false)
+  for (const outcome of ['wreck', 'finish', 'timeout', 'falseStart', undefined]) {
+    assert.equal(canDriveReport(outcome, true), false)
+  }
+})
 
 test('fast-forward completes the remaining intro orbit in one second without restarting it', () => {
   const intro = introOrbit()

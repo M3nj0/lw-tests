@@ -23,7 +23,7 @@ import { crownWidth, trunkRadius } from '../editor/standing.ts'
 import { loadMap } from '../editor/map.ts'
 import { createTrack, type TrackPoint } from '../track.ts'
 import type { PostKind } from './dev/crash-stage.ts'
-import { drivingControls } from './controls.ts'
+import { canDriveReport, drivingControls } from './controls.ts'
 import { angleBetween, chaseCamera, introOrbit, type Aloft } from './chase.ts'
 import { centre as centreHeight, createFlight } from './chassis.ts'
 import { createObstacles, kinds, knockOver, lineOfSight, stepLoose, type Outcome, type OutcomeId } from './collision.ts'
@@ -513,8 +513,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       return !paused && phase === 'driving' && !race.result
     }
 
+    function drivingReport() {
+      return !paused && phase === 'finish' && canDriveReport(race.result?.outcome, reported)
+    }
+
     function acceptsKeys() {
-      return (!paused && phase === 'pullout') || driving()
+      return (!paused && phase === 'pullout') || driving() || drivingReport()
     }
 
     function queueInput(input: DriveInput) {
@@ -537,7 +541,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     })
     const shifter = shiftIndicator(root, active, {
       canvas,
-      acceptsShift: driving,
+      acceptsShift: () => driving() || drivingReport(),
       canEngage: gear => canShift(drive, gear),
       sensitivity: () => shiftSensitivity,
       gear: () => selectedGear,
@@ -547,11 +551,16 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         queueInput(controls.read())
       },
       shift: next => {
+        if (drivingReport()) {
+          requestShift(drive, next)
+          selectedGear = drive.gear
+          return
+        }
         // The selector can reopen before the previous release reaches its physics tick.
         selectedGear = next
         simulation.queue(performance.now(), next)
       },
-      forecastRpm: gear => lockedRpm(drive.forwardSpeed, gear),
+      forecastRpm: gear => drivingReport() ? 0 : lockedRpm(drive.forwardSpeed, gear),
     })
     compete.addEventListener('click', () => {
       if (phase !== 'menu') return
@@ -761,12 +770,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function finishDrive(seconds: number, shaking: number, real: number) {
       const drifting = !!drive.finishDrift
+      const manualReport = drivingReport()
+      const input = manualReport ? { ...controls.read(), clutch: clutchHeld } : nobody
       // The race clock is frozen. The impact, engine failure, pilot and camera keep moving.
       for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) {
         const pose = capturePose(drive)
         labCoast?.()
         if (ending.playOut) {
-          stepMotion(drive, nobody, tickSeconds)
+          stepMotion(drive, input, tickSeconds)
           drive.activeTime += tickSeconds
           lastPose = pose
           observeCar()
@@ -783,6 +794,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         }
       }
       const fraction = settling / tickSeconds
+      if (manualReport) shifter.refresh()
       if (ending.playOut || drive.flight.flying || drifting) showCar(fraction)
       renderDrive(seconds, shaking, real, fraction)
       const action = ending.step(drive, real)
@@ -911,7 +923,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           phase = 'finish'
           pedals.hide()
           ending = afterRace(race.result.outcome)
-          controls.clear()
+          if (race.result.outcome === 'engine') selectedGear = drive.gear
+          else controls.clear()
           shifter.clear()
           hud.hidden = true
           raceHud.hide()

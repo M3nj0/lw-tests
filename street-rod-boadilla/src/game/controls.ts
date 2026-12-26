@@ -1,4 +1,9 @@
 import type { DriveInput } from './course.ts'
+import type { RaceResult } from './race-hud.ts'
+
+export function canDriveReport(outcome: RaceResult['outcome'] | undefined, shown: boolean) {
+  return outcome === 'engine' && shown
+}
 
 export function drivingControls(canvas: HTMLCanvasElement, signal: AbortSignal, options: {
   acceptsKeys: () => boolean
