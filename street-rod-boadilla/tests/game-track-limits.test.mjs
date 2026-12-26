@@ -40,6 +40,34 @@ function follow({ route, drive, limits }, branch, to, offset = 0, from = 0) {
   }
 }
 
+function expectDistanceReset({ limits, drive }) {
+  assert.equal(limits.step(drive, 2 - tickSeconds), false)
+  assert.equal(limits.step(drive, tickSeconds), true)
+  assert.equal(limits.outside, undefined)
+  assert.equal(limits.warning, false)
+}
+
+test('the distance grace requires two continuous seconds past the current limit on either side', () => {
+  for (const [side, threshold] of [[-1, 2], [1, 5]]) {
+    const setup = prepare(trackFrom([[0, 0], [40, 0], [40, -40]])), { route, drive, limits } = setup
+    follow(setup, 0, 32)
+    const at = gap => pointBeside(route, 0, 32, side * (4.5 + .91 + gap))
+    for (const back of [threshold, threshold - .01, -.01]) {
+      drive.point = at(threshold + .01)
+      for (let i = 0; i < 239; i++) assert.equal(limits.step(drive, tickSeconds), false)
+      drive.point = at(back)
+      assert.equal(limits.step(drive, tickSeconds), false)
+      assert.equal(!!limits.outside, back > 0)
+    }
+    drive.point = at(threshold + .01)
+    for (let i = 0; i < 239; i++) assert.equal(limits.step(drive, tickSeconds), false)
+    assert.equal(limits.step(drive, tickSeconds), true)
+    drive.point = at(threshold + .01)
+    drive.heading = route.headingAt(0, 32)
+    expectDistanceReset(setup)
+  }
+})
+
 test('the warning waits for two uninterrupted seconds off road and clears on reentry or recovery', () => {
   const setup = prepare(straight)
   const { drive, limits } = setup
@@ -52,7 +80,8 @@ test('the warning waits for two uninterrupted seconds off road and clears on ree
     limits.step(drive, tickSeconds)
     assert.equal(limits.warning, true)
     drive.point = [48, side === -1 ? 0 : 11]
-    assert.equal(limits.step(drive, tickSeconds), side === 1)
+    if (side === 1) expectDistanceReset(setup)
+    else assert.equal(limits.step(drive, tickSeconds), false)
     assert.equal(limits.warning, false)
   }
 })
@@ -65,7 +94,7 @@ test('the straight allows five metres beyond either edge for any duration', () =
     drive.point = [48, side * (9.5 + .91)]
     for (let i = 0; i < 1440; i++) assert.equal(limits.step(drive, tickSeconds), false)
     drive.point = [48, side * (9.51 + .91)]
-    assert.equal(limits.step(drive, tickSeconds), true)
+    expectDistanceReset(setup)
     assert.deepEqual(drive.point, [38, 0])
   }
 })
@@ -78,7 +107,7 @@ test('either curve has a two-metre inside limit and a five-metre outside limit',
       drive.point = pointBeside(route, 0, 62, offset * (4.5 + .91 + limit - .05))
       assert.equal(limits.step(drive, tickSeconds), false)
       drive.point = pointBeside(route, 0, 62, offset * (4.5 + .91 + limit + .05))
-      assert.equal(limits.step(drive, tickSeconds), true)
+      expectDistanceReset(setup)
     }
   }
 })
@@ -90,7 +119,7 @@ test('exactly two metres beyond the inside edge is allowed', () => {
     drive.point = [32, side * (6.5 + .91)]
     assert.equal(limits.step(drive, tickSeconds), false)
     drive.point = [32, side * (6.51 + .91)]
-    assert.equal(limits.step(drive, tickSeconds), true)
+    expectDistanceReset(setup)
   }
 })
 
@@ -118,7 +147,7 @@ test('the two edges follow the actual carriageway and a separate strip of asphal
     drive.point = [45, at + Math.sign(at) * .91]
     assert.equal(limits.step(drive, tickSeconds), false)
     drive.point = [45, beyond + Math.sign(beyond) * .91]
-    assert.equal(limits.step(drive, tickSeconds), true)
+    expectDistanceReset(setup)
   }
 })
 
@@ -127,7 +156,7 @@ test('a visit to nearby asphalt does not skip to a later part of the track', () 
   const setup = prepare(hairpin), { drive, limits } = setup
   follow(setup, 0, 35)
   drive.point = [36, 12]
-  assert.equal(limits.step(drive, tickSeconds), true)
+  expectDistanceReset(setup)
   assert.deepEqual(drive.point, [26, 0])
   assert.equal(drive.heading, 0)
 })
@@ -163,7 +192,7 @@ test('a wide carriageway and an open junction both use the continuous asphalt ed
     drive.point = [45, edge + .91 + 5]
     assert.equal(limits.step(drive, tickSeconds), false)
     drive.point = [45, edge + .91 + 5.01]
-    assert.equal(limits.step(drive, tickSeconds), true)
+    expectDistanceReset(setup)
   }
 })
 
@@ -171,13 +200,13 @@ test('the first manual tick after repositioning counts input and still checks th
   const setup = prepare(straight), { drive, limits } = setup
   follow(setup, 0, 48)
   drive.point = [48, 11]
-  assert.equal(limits.step(drive, tickSeconds), true)
+  expectDistanceReset(setup)
   assert.equal(limits.position.distance, 38)
   stepDrive(setup.course, drive, { steer: 1, brake: false, throttle: true }, tickSeconds)
   assert.ok(drive.steering < 0 && drive.throttle > 0 && drive.collisionGrace > 1.49)
   assert.equal(limits.step(drive, tickSeconds), false)
   drive.point = [38, 10.51]
-  assert.equal(limits.step(drive, tickSeconds), true)
+  expectDistanceReset(setup)
   assert.deepEqual(drive.point, [28, 0])
 })
 
@@ -190,7 +219,7 @@ test('a tumble beyond the limit completes before the wheels can rejoin the road'
   assert.equal(limits.step(drive, tickSeconds), false, 'a free roll before its first roof impact')
   drive.rollRate = 0
   drive.wreck.live = true
-  assert.equal(limits.step(drive, tickSeconds), false)
+  assert.equal(limits.step(drive, 2), false)
   assert.equal(drive.flight.flying, true)
   assert.deepEqual(drive.point, [48, 11])
   drive.flight.flying = false
@@ -213,7 +242,7 @@ test('rejoining preserves speed and damage and resamples the road at the new pos
     activeTime: 9, startedAt: 2, checkpoint: 3, damage: .6, cylinders: 3,
     pinned: 1, stun: .2, touching: 2, touchAge: .02, over: 2,
   })
-  assert.equal(limits.step(drive, tickSeconds), true)
+  expectDistanceReset(setup)
   assert.deepEqual(drive.point, [38, 0])
   assert.equal(drive.heading, 0)
   assert.equal(drive.speed, 28)
@@ -319,7 +348,8 @@ test('an angled kerb measures the perpendicular distance to the asphalt', () => 
   follow(setup, 0, 20)
   for (const gap of [0.01, 5, 5.01]) {
     drive.point = [20, 5 + .91 + 2.05 * .2 + gap * Math.hypot(1, .2)]
-    assert.equal(limits.step(drive, tickSeconds), gap > 5)
+    if (gap > 5) expectDistanceReset(setup)
+    else assert.equal(limits.step(drive, tickSeconds), false)
     if (gap <= 5) assert.ok(Math.abs(limits.outside.metres - gap) < .0001)
   }
 })
@@ -352,7 +382,7 @@ test('on the Nacedero straight the first centimetre and the five-metre threshold
     assert.equal(limits.step(drive, tickSeconds), false)
   }
   drive.point = markedEdge(route, 120, 1)(5.01)
-  assert.equal(limits.step(drive, tickSeconds), true)
+  expectDistanceReset(setup)
   assert.equal(limits.outside, undefined)
   assert.ok(Math.abs(limits.position.distance - 110) < .01)
 })
@@ -372,8 +402,11 @@ test('the inner edge of the real Nacedero curve starts both limits as the car le
     if (timer) {
       for (let i = 1; i < 1200; i++) assert.equal(limits.step(drive, tickSeconds), false)
       assert.ok(Math.abs(limits.outside.seconds - 10) < 1e-7)
-    } else drive.point = edge(2.01)
-    assert.equal(limits.step(drive, tickSeconds), true)
+      assert.equal(limits.step(drive, tickSeconds), true)
+    } else {
+      drive.point = edge(2.01)
+      expectDistanceReset(setup)
+    }
   }
 })
 
@@ -421,7 +454,8 @@ test('the open asphalt by the roundabout permits crossing, and the island still 
     for (let step = 1; step <= steps; step++) {
       drive.point = a.map((value, i) => value + (b[i] - value) * step / steps)
       if (crossing.legal) assert.equal(terrain1.surfaceAt(...drive.point), surfaceNumber.asphalt)
-      if (limits.step(drive, tickSeconds)) {
+      // Cross at walking pace so the island remains over the limit for two seconds.
+      if (limits.step(drive, .25)) {
         replaced = true
         const place = route.locate(drive.point)
         assert.equal(place.branch, 0)

@@ -18,6 +18,7 @@ type Leaving = Readonly<{ side: 'inside' | 'outside'; metres: number; seconds: n
 
 const insideMetres = 2, outsideMetres = 5, insideSeconds = 10, setback = 10
 const warningSeconds = 2
+const distanceGraceSeconds = 2
 const precision = 1e-7
 const isRoad = (surface: number) => surface === surfaceNumber.asphalt || surface === surfaceNumber.stone
 const directionOf = (angle: number): Turn => angle < 0 ? 'left' : 'right'
@@ -142,7 +143,7 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
   let approach: string | undefined
   const painted = surfaces?.length ? createRoadDistance(surfaces, outsideMetres) : undefined
   let hint: Readonly<Hint> = { branch: 0, distance: 0 }, turn: Turn | undefined, outside: Leaving | undefined
-  let timeOffRoad = 0
+  let timeOffRoad = 0, timeBeyondLimit = 0
 
   // An asphalt apron can connect the carriageway on both sides of an island. Check the other line there only.
   function nearbyPassage(point: TrackPoint, passage: Passage, surfaceAt: SurfaceAt) {
@@ -191,14 +192,17 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
       // The HUD delay continues across a change of bend. The inside limit has its own timer.
       timeOffRoad = outside ? timeOffRoad + seconds : 0
       const tooLong = inside && outside && outside.seconds > insideSeconds + precision
+      // Only consecutive time beyond the current distance limit counts. A car
+      // can move back within that limit while still entirely off the road.
       const tooFar = beyond > (inside ? insideMetres : outsideMetres) + precision
+      timeBeyondLimit = tooFar ? timeBeyondLimit + seconds : 0
       // Rejoining replaces the chassis pose. Let a tumbling car land first.
       if (drive.flight.flying && (drive.wreck.live || tumbling(drive))) return false
-      if (tooFar || tooLong || pastEnd(route, track, drive.point, place) > outsideMetres + precision) {
+      if (timeBeyondLimit + precision >= distanceGraceSeconds || tooLong || pastEnd(route, track, drive.point, place) > outsideMetres + precision) {
         hint = { branch, distance: Math.max(0, distance - setback) }
         rejoin(drive, route, hint)
         outside = undefined
-        timeOffRoad = 0
+        timeOffRoad = timeBeyondLimit = 0
         approach = undefined
         turn = undefined
         return true
