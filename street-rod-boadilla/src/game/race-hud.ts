@@ -364,7 +364,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     clearShift: clearShiftFeedback,
     shift(grade: ShiftGrade) {
       if (hud.dataset.state !== 'driving') return
-      const stamp = html('span', 'shift-stamp', `${grade.toUpperCase()} SHIFT!`)
+      const stamp = html('span', 'shift-stamp', grade === 'okay' ? 'GOOD ENOUGH!' : `${grade.toUpperCase()} SHIFT!`)
       stamp.dataset.grade = grade
       const sparks = html('span', 'shift-sparks')
       sparks.setAttribute('aria-hidden', 'true')

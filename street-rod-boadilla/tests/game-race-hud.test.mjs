@@ -271,7 +271,7 @@ test('each shift grade shows a fresh stamp and the last shift sets its expiry', 
   update({ elapsed: 3 })
   for (const grade of ['excellent', 'great', 'good', 'okay', 'poor', 'horrible', 'perfect']) {
     hud.shift(grade)
-    assert.equal(feedback.textContent, `${grade.toUpperCase()} SHIFT!`)
+    assert.equal(feedback.textContent, grade === 'okay' ? 'GOOD ENOUGH!' : `${grade.toUpperCase()} SHIFT!`)
     assert.equal(feedback.children[0].dataset.grade, grade)
   }
   const firstStamp = feedback.children[0]

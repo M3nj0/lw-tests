@@ -19,7 +19,7 @@ The **Rally Hatch** sits between the other cars in weight and acceleration. The 
 
 The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The engaged gear is mint. Gold marks the next selection and coral warns of a dangerous or blocked shift. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
 
-When you change between forward gears the lever gives way to a short rating. From best to worst the grades are **Perfect**, **Excellent**, **Great**, **Good**, **Okay**, **Poor** and **Horrible**. Grabbing the lever again clears the rating. If a bad shift blows the engine, a still image of a broken piston appears briefly on its own at the lever.
+When you change between forward gears the lever gives way to a short rating. From best to worst the grades are **Perfect**, **Excellent**, **Great**, **Good**, **Good Enough!**, **Poor** and **Horrible**. Grabbing the lever again clears the rating. If a bad shift blows the engine, a still image of a broken piston appears briefly on its own at the lever.
 
 In the Rally Hatch, grab the lever just before the 7,700 rpm cut and select the next gear. The window opens at 7,100 rpm in first, 7,400 in second, 7,550 in third and 7,625 in fourth. The game checks the revs when you grab the lever and takes road speed into account. Revving with the clutch open cannot improve the grade. Riding the limiter or skipping gears lowers it. On a downshift aim for 4,200 to 5,600 rpm in the new gear at release.
 
@@ -71,7 +71,7 @@ Only a completed race updates your records. Once the clocks settle, one award ap
 
 | Action | Points |
 | --- | ---: |
-| Perfect, Excellent, Great, Good or Okay shift | +200, +140, +100, +65 or +25 |
+| Perfect, Excellent, Great, Good or Good Enough! | +200, +140, +100, +65 or +25 |
 | Poor or Horrible shift | −40 or −100 |
 | Sector without a collision or a trip off the road | +100 |
 | Whole second remaining on the clock at the finish | +1 |

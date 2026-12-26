@@ -217,3 +217,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Give the Torino more space and a single exhaust](2026-12-26-torino-scale.md)
 - [Add the Mini Cooper and tune its low-speed steering](2026-12-26-mini-cooper.md)
 - [Race Track 2 and return to the shared garage](2026-12-26-track-two.md)
+- [Show Good Enough for an acceptable shift](2026-12-26-good-enough.md)
