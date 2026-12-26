@@ -14,7 +14,7 @@ type Turn = 'left' | 'right'
 export type Roundabout = { entry: number; exit: number }
 type Leg = Track['legs'][number] & { from?: string; to?: string }
 type Passage = { fork: string; branch: number; entry: number; exit: number; turn?: Turn }
-type Warning = { at: number; end: number; turn: Turn; fork?: string }
+type Warning = { at: number; end: number; turn: Turn; fork?: string; lookAhead?: number }
 type Leaving = Readonly<{ side: 'inside' | 'outside'; metres: number; seconds: number }>
 
 const insideMetres = 2, outsideMetres = 5, insideSeconds = 10, setback = 10
@@ -71,7 +71,8 @@ function warningsOf(route: Route, branch: number, { length }: Route['branches'][
       turn.end = distance + 3
     }
   }
-  return warnings.sort((a, b) => a.at - b.at)
+  warnings.sort((a, b) => a.at - b.at)
+  return warnings
 }
 
 // Trace only the strip between the route and the car. A side street may widen this
@@ -148,6 +149,10 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
   }
   const allPassages = passages.flat()
   const warnings = route.branches.map((line, branch) => warningsOf(route, branch, line, passages[branch]))
+  if (track.name === 'Track 2') {
+    const secondCurve = warnings.flat().filter(warning => !warning.fork)[1]
+    if (secondCurve) secondCurve.lookAhead = 65
+  }
   const announced = new Set<string>()
   let approach: string | undefined
   const painted = surfaces?.length ? createRoadDistance(surfaces, outsideMetres) : undefined
@@ -219,9 +224,9 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
       const ahead = Math.min(90, 18 + drive.forwardSpeed * 1.35)
       // Share a single cue between both ways around the same island. Braking
       // shortens the look-ahead, but must not retrigger the cue on acceleration.
-      const cue = warnings[branch].find(({ at, end, fork }) =>
+      const cue = warnings[branch].find(({ at, end, fork, lookAhead }) =>
         (!roundabout || !passage || at <= roundabout.exit) &&
-        distance <= end && (fork && fork === approach || drive.forwardSpeed >= 3 && at - distance <= ahead))
+        distance <= end && (fork && fork === approach || drive.forwardSpeed >= 3 && at - distance <= (lookAhead ?? ahead)))
       if (cue?.fork && cue.fork !== approach && announced.has(cue.fork)) {
         turn = undefined
       } else {
