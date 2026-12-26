@@ -18,6 +18,7 @@ export type TrackHistory = Partial<Record<RecordName, number>> & {
 
 export type MenuPage = {
   title: string
+  daily?: boolean
   tables: { title: string; board: Board; format: (value: number) => string }[]
 }
 
@@ -152,7 +153,7 @@ export function extraPages(track: string, driver: Driver, current: TrackHistory,
   const timeToday = lap + 200 + Math.floor(detail(1, dayNumber, 0) * 950)
   const scoreToday = Math.max(1, score - 5 - Math.floor(detail(1, dayNumber, 1) * score * .05))
   const pages = [
-    { title: 'Today', tables: [
+    { title: 'Today', daily: true, tables: [
       table('Best Time Today', dailyTime, timeToday, 2400, duration, 100),
       table('Top Score Today', dailyScore, scoreToday, -1, points),
     ] },

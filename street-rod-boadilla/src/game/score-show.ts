@@ -190,7 +190,7 @@ export function leaderboard(title: string, board: Board, format: (value: number)
         settled = true
         put(player.mark, format(next))
         if (animate) player.row.dataset.markLocked = 'true'
-        if (after >= 0 && after < before) rise(animate)
+        if (after >= 0 && after !== before) rise(animate)
         return false
       }
       if (previous == null || next === previous) return false
@@ -204,10 +204,12 @@ export function scoreShow(report: HTMLElement, summary: ScoreSummary, reduced: b
   const stage = html('div', 'show')
   const boards = html('div', 'boards')
   const tally = calculation(summary)
-  const changed = (summary.pages ?? [mainPage(summary)]).flatMap(page => page.tables).filter(({ board }) =>
+  const pages = summary.pages ?? [mainPage(summary)]
+  const changed = pages.flatMap(page => page.tables).filter(({ board }) =>
     board.before.findIndex(row => row.player) !== board.after.findIndex(row => row.player))
-  const count = Math.ceil(changed.length / 2)
-  const start = reduced ? 0 : tally.finalAt + 2.45
+  const selected = changed.length ? changed : pages.find(page => page.daily)?.tables ?? mainPage(summary).tables
+  const count = Math.ceil(selected.length / 2)
+  const start = (reduced ? 0 : tally.finalAt) + 2.45
   const end = start + count * pageSeconds
   report.classList.add('srb-score-report')
   report.append(stage)
@@ -222,7 +224,7 @@ export function scoreShow(report: HTMLElement, summary: ScoreSummary, reduced: b
     stage.dataset.phase = 'boards'
     tally.panel.hidden = true
     boards.hidden = false
-    tables = changed.slice(index * 2, index * 2 + 2).map(({ title, board, format }) =>
+    tables = selected.slice(index * 2, index * 2 + 2).map(({ title, board, format }) =>
       leaderboard(title, board, format, reduced))
     boards.dataset.single = String(tables.length === 1)
     boards.replaceChildren(...tables.map(({ table }) => table))
@@ -230,12 +232,8 @@ export function scoreShow(report: HTMLElement, summary: ScoreSummary, reduced: b
 
   if (reduced) {
     stage.dataset.reduced = 'true'
-    if (count) display(0)
-    else {
-      stage.dataset.phase = 'tally'
-      tally.advance(Infinity)
-      done = true
-    }
+    stage.dataset.phase = 'tally'
+    tally.advance(Infinity)
   }
 
   return {
@@ -246,17 +244,19 @@ export function scoreShow(report: HTMLElement, summary: ScoreSummary, reduced: b
       age += seconds
       const crossed = (time: number) => previous < time && age >= time
       let rolling = false, lock = false
-      if (count && age >= start) {
+      if (age >= start) {
         const index = Math.min(count - 1, Math.floor((age - start) / pageSeconds))
         const opened = start + index * pageSeconds
         if (index !== page) display(index)
         const elapsed = age - opened
+        const leaving = !reduced && index < count - 1 && elapsed >= pageSeconds - .25
+        if (boards.dataset.leaving !== String(leaving)) boards.dataset.leaving = String(leaving)
         for (const table of tables) {
           if (table.advance(elapsed, elapsed < 2.29)) rolling = true
         }
         lock = crossed(opened) || crossed(opened + rankTime)
-      } else if (age >= firstAward) {
-        stage.dataset.phase = count && age >= start - .3 ? 'fading' : 'tally'
+      } else if (!reduced && age >= firstAward) {
+        stage.dataset.phase = age >= start - .3 ? 'fading' : 'tally'
         rolling = tally.advance(age)
         lock = tally.ends.some(crossed) || crossed(tally.finalAt)
       }

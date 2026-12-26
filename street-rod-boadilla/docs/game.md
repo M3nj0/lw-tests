@@ -61,7 +61,7 @@ After the Palace crossing the hatch drives back across the bridge, crosses the s
 
 ### Points and standings
 
-Only a completed race updates your records. Once the clocks settle, one award appears at a time above the gold running score. Each item settles below the total so you can read the entire breakdown together. The final score stays in place if your rank has not changed. Otherwise the tables where your position changed appear in pairs during the return drive. Your row starts at its previous position and moves to its new rank. The menu replays improved ranks when you return.
+Only a completed race updates your records. Once the clocks settle, one award appears at a time above the gold running score. Each item settles below the total so you can read the entire breakdown together. After a short pause, the breakdown gives way to the tables where your position changed. They appear in pairs during the return drive. Your row moves from the previous position to the new rank before the next pair appears. If all your positions stayed the same, you see **Best Time Today** and **Top Score Today**. The menu replays improved ranks when you return.
 
 | Action | Points |
 | --- | ---: |

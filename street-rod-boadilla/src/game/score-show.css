@@ -230,6 +230,7 @@
 .srb-score-board + .srb-score-board { --board-accent: var(--gold); }
 .srb-score-show[data-phase='boards'] .srb-score-board { animation: srb-score-board-enter .42s cubic-bezier(.17, .85, .25, 1) both; }
 .srb-score-show[data-phase='boards'] .srb-score-board + .srb-score-board { animation-delay: .065s; }
+.srb-score-show .srb-score-boards[data-leaving='true'] { animation: srb-score-board-exit .25s ease-in both; }
 .srb-score-board-title {
   color: var(--board-accent);
   font: italic 950 min(3.4cqw, 9.2cqh)/1 var(--race-type);
@@ -297,6 +298,10 @@
 @keyframes srb-score-board-enter {
   from { opacity: 0; transform: translateY(.7rem); }
   to { opacity: 1; transform: none; }
+}
+
+@keyframes srb-score-board-exit {
+  to { opacity: 0; transform: translateY(-.7rem); }
 }
 
 @keyframes srb-score-mark-lock { 23% { background-color: #9cebd246; text-shadow: 0 0 .35em currentColor; } }

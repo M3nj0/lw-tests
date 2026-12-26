@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { leaderboard, scoreShow } from '../src/game/score-show.ts'
+import { localPlayer } from '../src/game/player.ts'
+import { raceScore } from '../src/game/score.ts'
 
 class Element {
   attributes = new Map()
@@ -123,7 +125,7 @@ test('one award at a time feeds a single fixed score after the other clocks stop
   assert.deepEqual(findAll(stage, 'earned-amount').map(el => el.textContent), ['+500', '+100', '+300', '−40'])
 })
 
-test('zero awards are skipped, the multiplier follows the last award, and no movement keeps the score visible', t => {
+test('zero awards are skipped and the multiplier settles before the standings', t => {
   const stable = { before: summary.times.after, after: summary.times.after }
   const { stage, show } = mount(t, false, {
     ...summary, times: stable, scores: stable,
@@ -135,10 +137,36 @@ test('zero awards are skipped, the multiplier follows the last award, and no mov
   show.advance(1.2)
   assert.equal(find(stage, 'row-value').textContent, '\u00d72')
   assert.equal(find(stage, 'total-value').textContent, '280')
-  show.advance(15)
+  show.advance(1.3)
   assert.equal(find(stage, 'total-value').textContent, '560')
   assert.deepEqual(findAll(stage, 'earned-amount').map(el => el.textContent), ['+280', '×2'])
   assert.equal(findAll(stage, 'board').length, 0)
+})
+
+test('a repeat finish replaces the settled score with both daily tables when no rank changes', t => {
+  const local = localPlayer()
+  local.register('Rally', 'TRACK')
+  const finish = () => local.finish('track-1-v1-draft', raceScore(), 71, [21, 12, 14, 10, 21], [20, 31, 44, 53], 42)
+  // Fill the two-lap and three-lap boards before repeating the same marks.
+  finish()
+  finish()
+  finish()
+  const result = finish()
+  const { show, stage } = mount(t, false, result)
+  const awards = result.lines.filter(line => line.points).length + result.bonuses.length
+  show.advance(2.5 + awards * 1.2 + .5)
+  assert.equal(stage.dataset.phase, 'tally')
+  assert.equal(findAll(stage, 'earned-name').length, awards)
+  show.advance(2)
+  assert.equal(stage.dataset.phase, 'boards')
+  assert.equal(show.complete, false)
+  assert.equal(find(stage, 'tally').hidden, true)
+  assert.deepEqual(findAll(stage, 'board-title').map(title => title.textContent), ['Best Time Today', 'Top Score Today'])
+  show.advance(1.6)
+  const players = findAll(stage, 'board-row').filter(row => row.dataset.player)
+  assert.deepEqual(players.map(row => find(row, 'board-value').textContent), ['1:11.000', result.total.toLocaleString('en-US')])
+  assert.ok(players.every(row => !row.dataset.moving))
+  assert.equal(show.advance(2.1), 'done')
 })
 
 test('only changed ranks appear, starting with the previous position and moving in pairs', t => {
@@ -163,8 +191,15 @@ test('each changed leaderboard gets a turn even with more than two improvements'
   const { show, stage } = mount(t, false, { ...summary, pages })
   show.advance(9.9)
   assert.deepEqual(findAll(stage, 'board-title').map(x => x.textContent), ['A', 'B'])
-  show.advance(3.65)
+  show.advance(1.55)
+  for (const board of findAll(stage, 'board')) assert.equal(findAll(board, 'board-row')[2].dataset.moving, 'true')
+  show.advance(1.8)
+  assert.equal(find(stage, 'boards').dataset.leaving, 'true')
+  show.advance(.3)
   assert.deepEqual(findAll(stage, 'board-title').map(x => x.textContent), ['C'])
+  assert.equal(find(stage, 'boards').dataset.leaving, 'false')
+  show.advance(1.55)
+  assert.equal(findAll(stage, 'board-row')[2].dataset.moving, 'true')
   assert.equal(show.complete, false)
   assert.equal(show.advance(6), 'done')
   assert.equal(show.complete, true)
@@ -172,6 +207,9 @@ test('each changed leaderboard gets a turn even with more than two improvements'
 
 test('reduced motion presents settled standings and keeps player text literal', t => {
   const { show, report, stage } = mount(t, true)
+  assert.equal(stage.dataset.phase, 'tally')
+  assert.equal(find(stage, 'total-value').textContent, '860')
+  show.advance(2.5)
   const player = findAll(stage, 'board-row')[2]
   assert.equal(player.dataset.player, 'true')
   assert.equal(find(player, 'nickname').textContent, '<img src=x>')
