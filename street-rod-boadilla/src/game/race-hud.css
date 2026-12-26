@@ -212,7 +212,7 @@
   animation: srb-race-stamp .24s cubic-bezier(.14, .8, .26, 1) both;
 }
 
-.srb-race-stamp::before,
+.srb-race-stamp:not([data-kind='checkpoint'])::before,
 .srb-race-turn::before {
   content: '';
   position: absolute;
@@ -234,8 +234,11 @@
   --notice-accent: var(--race-warn);
   font-size: min(6vw, 8vh);
 }
+.srb-race-notice:has([data-kind='checkpoint']) { top: 20%; opacity: .88; }
 .srb-race-stamp[data-kind='checkpoint'] {
   --notice-accent: var(--race-next);
+  padding: 0;
+  font-size: min(7.2vw, 10.5vh, 5.8rem);
   animation: srb-race-checkpoint .98s ease both;
 }
 
@@ -499,6 +502,7 @@
   .srb-race-timers { left: 44%; font-size: clamp(10px, 3.4vw, 13px); }
   .srb-race-live-map { top: calc(var(--race-top) + 2.85rem); width: min(42vw, 12.5rem); }
   .srb-race-notice { top: 39%; }
+  .srb-race-notice:has([data-kind='checkpoint']) { top: 32%; }
   .srb-race-turn { top: 53%; }
   .srb-race-shift-feedback {
     font-size: clamp(.73rem, 4vw, 1.1rem);
@@ -508,6 +512,7 @@
 @media (max-height: 420px) {
   .srb-race-live-map { width: min(43vw, 50vh); }
   .srb-race-notice { top: 45%; }
+  .srb-race-notice:has([data-kind='checkpoint']) { top: 24%; }
   .srb-race-stamp { font-size: min(7vw, 14vh); }
   .srb-race-stamp[data-kind='count'],
   .srb-race-stamp[data-kind='go'] { font-size: min(12vw, 23vh); }

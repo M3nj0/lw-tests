@@ -181,3 +181,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Print the driver plate on the rally hatch](2026-12-26-car-registration.md)
 - [Register a local driver and count driving awards at the finish](2026-12-26-local-race-results.md)
 - [Wait two seconds before the off-track warning](2026-12-26-off-track-warning-delay.md)
+- [Raise the checkpoint text above the road](2026-12-26-checkpoint-text.md)

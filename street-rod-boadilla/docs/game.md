@@ -49,7 +49,7 @@ The countdown starts during the pullout. The last three seconds follow Pamela's 
 
 Follow the white course outline at the top right. It turns around your car. A brief arrow warns of a major turn. A single left arrow on the approach to the roundabout indicates the exit. Either direction around the island counts. The frame rate stays above the map.
 
-**Time** counts down to the next checkpoint or the finish. **LAP** shows elapsed time beside it. Track 1 gives you 32 seconds to reach the first checkpoint. The four checkpoints replace the remaining time with 21, 24, 19 and 21 seconds respectively. Cross each one in order. Running out of time ends the run.
+**Time** counts down to the next checkpoint or the finish. **LAP** shows elapsed time beside it. Track 1 gives you 32 seconds to reach the first checkpoint. The four checkpoints replace the remaining time with 21, 24, 19 and 21 seconds respectively. Cross each one in order. A gold **CHECKPOINT** flashes below the clocks at each crossing. Running out of time ends the run.
 
 **OFF TRACK** appears after two continuous seconds with the entire car off the road. The delay applies only to the warning. Distance is the gap between the nearest part of the car and the road edge. On the inside of a bend the limit is 2 m or ten consecutive seconds, whichever comes first. Touching the road again clears the warning and resets the timer. On the outside or along a straight you can go up to 5 m beyond the edge for any length of time. The paved part of the roundabout is open in both directions.
 
