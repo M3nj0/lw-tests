@@ -2,6 +2,12 @@
 
 Run `npm run game:dev` and open `http://localhost:5174/`. Start the creation viewport separately with `npm run dev`, normally on `http://localhost:5173/`. The [driving guide](game.md) covers the menu and controls.
 
+## Capture one calibration lap
+
+On the machine running the development game, create an empty `.tmp/calibration-armed` file before driving. The [local timing middleware](../game/calibration.mjs) accepts a single manual finish from the game on that machine. It writes the track ID, four cumulative checkpoint seconds and total seconds to `.tmp/calibration.json` and consumes the flag. The ghost can run beside the driver. Handing control to the AI disqualifies the lap.
+
+Subtract consecutive marks starting at zero to obtain five independent sector budgets. Move the previous capture out of the way before arming another run. The game development server blocks direct file requests for these scratch files. The deployed game has no timing endpoint.
+
 ## Build and preview
 
 Run `npm run game:build` to write the standalone web client to `dist-game/`. Run `npm run game:preview` to serve that build locally on `http://localhost:4174/`. The creation viewport uses `npm run build`, `dist/` and `npm run preview`. [Vite static deployment guide](https://vite.dev/guide/static-deploy)

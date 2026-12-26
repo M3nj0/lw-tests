@@ -2,6 +2,7 @@ import './client.css'
 import './driver-license.css'
 import { showDriverLicense } from './driver-license.ts'
 import { localPlayer } from './player.ts'
+import { captureLap } from './dev/capture-lap.ts'
 import { setCarRegistration } from '../car-registration.ts'
 import './race-hud.css'
 import './score-show.css'
@@ -762,6 +763,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (drive.finishDrift) score.driftFinish()
       const summary = eligible && result.outcome === 'finish'
         ? player.finish(catalogue.active, score, result.elapsed, plan.seconds, result.splits, drive.finishSpeed) : undefined
+      if (import.meta.env.DEV) void captureLap(eligible, catalogue.active, result)
       raceHud.results(result, reducedMotion.matches, summary)
     }
 
