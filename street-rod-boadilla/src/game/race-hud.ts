@@ -133,7 +133,7 @@ function liveMap(track: Track) {
   const { course, checkpoints } = courseMap(track, legs, project)
   const bounds = legs.flat().map(project)
   const centreX = 125, centreY = 130
-  const car = svg('g', 'car', { transform: `translate(${centreX} ${centreY + 3})` })
+  const car = svg('g', 'car', { transform: `translate(${centreX} ${centreY + 8})` })
   car.append(svg('path', 'car-pointer', { d: 'M0,-10 6,7 0,4 -6,7Z' }))
   map.append(course, car)
   return {
