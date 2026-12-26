@@ -14,7 +14,7 @@ The [driver license](game/driver-license.ts) and [portrait styles](game/driver-l
 
 The [track picker](game/track-picker.css) shows each route distance and difficulty. The [game client](game/client.ts) switches courses, checkpoint lights, standings and Lab drivers while reusing the garage. The [track preview and race HUD](game/race-hud.ts) draw the course, shared turn and checkpoint notices, and timing displays with [responsive styles](game/race-hud.css). The [race controller](game/race-control.ts) times sectors from the jacket signal and the [gate crossings](game/course.ts). It waits for the [chassis](game/chassis.ts) to settle before calling a rollover a wreck.
 
-The [local timing client](game/dev/capture-lap.ts) checks for an [unlimited calibration](../docs/game-serving.md#capture-one-calibration-lap) at track selection. The lap clock and checkpoint times still run and this practice finish stays out of the standings.
+The [local timing client](game/dev/capture-lap.ts) checks for an [unlimited calibration](../docs/game-serving.md#capture-one-calibration-lap) at track selection. The lap clock and checkpoint times still run and practice finishes show the daily tables without updating records.
 
 The [shift judge](game/shift-grade.ts) records the first clutch tick and grades accepted manual shifts. The popup shares the gate position in [client styles](game/client.css). The [race HUD](game/race-hud.ts) shows the [piston supplied by the maintainer](game/angry-broken-piston.png) once the failure starts. The [powertrain](game/dynamics.ts) preserves the cause through delayed shutdowns. See the [acceleration measurements](../.agents/investigations/shift-01.md).
 

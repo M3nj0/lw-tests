@@ -67,7 +67,7 @@ After finishing Track 2 the car follows the west side of the Palace roundabout t
 
 ### Points and standings
 
-Only a completed race updates your records. Once the clocks settle, one award appears at a time above the gold running score. Each item settles below the total so you can read the entire breakdown together. After a short pause, the breakdown gives way to the tables where your position changed. They appear in pairs during the return drive. Your row moves from the previous position to the new rank before the next pair appears. If all your positions stayed the same, you see **Best Time Today** and **Top Score Today**. The menu replays improved ranks when you return.
+Only a completed manual race updates your records. A ghost can race alongside you. If the Lab driver takes the wheel, the game still shows the tally and the daily standings but keeps your personal records unchanged. Once the clocks settle, one award appears at a time above the gold running score. Each item settles below the total so you can read the entire breakdown together. After a short pause, the breakdown gives way to the tables where your position changed. They appear in pairs during the return drive. Your row moves from the previous position to the new rank before the next pair appears. If all your positions stayed the same, you see **Best Time Today** and **Top Score Today**. The menu replays improved ranks when you return.
 
 | Action | Points |
 | --- | ---: |

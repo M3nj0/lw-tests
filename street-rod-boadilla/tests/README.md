@@ -14,6 +14,8 @@ The [street selection suite](editor-streets.test.mjs) checks picking and extendi
 
 The [ghost suite](game-ghost.test.mjs) changes cars on Track 2 and checks the four splits, finish time, collisions and disposal of the previous model.
 
+The [score show](game-score-show.test.mjs) checks the first Track 2 finish and the daily tables after an unranked run.
+
 The [catalogue](game-catalogue.test.mjs) checks the two clocks, spare seconds and road coverage. The [Track 2 suite](game-track-2.test.mjs) checks all 112 selected streets, the four checkpoints and the return to each parking bay.
 
 The [track suite](track.test.mjs) checks direction recovery from street picks, start and finish, checkpoints, arrow height on sloping roads and editor cleanup. It also checks directed branches and checks the street sections of the first track against the saved selection and its finish against the Palace crossing paint.

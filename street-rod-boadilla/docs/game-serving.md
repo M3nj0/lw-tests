@@ -4,7 +4,7 @@ Run `npm run game:dev` and open `http://localhost:5174/`. Start the creation vie
 
 ## Capture one calibration lap
 
-For Track 1 on the machine running the development game, create an empty `.tmp/calibration-armed` file before crossing the finish. Every checkpoint and the finish keep their regular deadlines. A timeout ends the race and leaves the capture armed for a retry. For unlimited calibration, write `unlimited` into the flag before selecting the track. The manual run shows infinity for Time and keeps LAP and the crossing times running. It skips the standings. The first valid finish consumes the flag, so the next run uses normal deadlines again.
+For Track 1 on the machine running the development game, create an empty `.tmp/calibration-armed` file before crossing the finish. Every checkpoint and the finish keep their regular deadlines. A timeout ends the race and leaves the capture armed for a retry. For unlimited calibration, write `unlimited` into the flag before selecting the track. The manual run shows infinity for Time and keeps LAP and the crossing times running. The tally and daily standings still appear. The calibration does not update personal records. The first valid finish consumes the flag, so the next run uses normal deadlines again.
 
 The [local timing middleware](../game/calibration.mjs) accepts a single manual finish from the game on that machine. It writes the track ID, four cumulative checkpoint seconds and total seconds to `.tmp/calibration.json` and consumes the flag. The ghost can run beside the driver. Handing control to the AI disqualifies the lap.
 

@@ -226,3 +226,25 @@ test('a late frame shows final standings without waiting for intermediate cues',
   assert.equal(playerAt(findAll(stage, 'board-row')), 3)
   assert.equal(show.advance(1), undefined)
 })
+
+test('Track 2 shows the daily boards after an unranked finish without writing a personal best', t => {
+  const local = localPlayer()
+  local.register('Pilot', 'T-02')
+  const credits = [18, 16, 8, 12, 14]
+  const splits = [17.293, 33.010, 40.782, 52.533]
+  const manual = local.finish('track-2', raceScore(), 65.620, credits, splits)
+  const { show, stage } = mount(t, false, manual)
+  show.advance(10)
+  assert.equal(stage.dataset.phase, 'boards')
+  assert.deepEqual(findAll(stage, 'board-title').map(row => row.textContent), ['Best Time Ever', 'Top Players'])
+  const before = local.menu('track-2', credits)
+  const run = raceScore()
+  run.shift('perfect')
+  const demo = local.finish('track-2', run, 51.184, credits, [13, 24, 31, 41], 40, { ranked: false })
+  const preview = mount(t, false, demo)
+  preview.show.advance(14)
+  assert.equal(preview.stage.dataset.phase, 'boards')
+  assert.deepEqual(findAll(preview.stage, 'board-title').map(row => row.textContent), ['Best Time Today', 'Top Score Today'])
+  assert.deepEqual(local.menu('track-2', credits).map(page => page.tables.map(table => table.board.after)),
+    before.map(page => page.tables.map(table => table.board.after)))
+})

@@ -840,8 +840,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       score.engine(drive)
       score.bodywork(drive.harm)
       if (drive.finishDrift) score.driftFinish()
-      const summary = eligible && (!race.unlimited || plan.unlimited) && result.outcome === 'finish'
-        ? player.finish(entry.id, score, result.elapsed, plan.seconds, result.splits, drive.finishSpeed) : undefined
+      const ranked = eligible && (!race.unlimited || plan.unlimited === true)
+      const summary = result.outcome === 'finish'
+        ? player.finish(entry.id, score, result.elapsed, plan.seconds, result.splits, drive.finishSpeed, { ranked }) : undefined
       if (import.meta.env.DEV) void captureLap(eligible, entry.id, result)
       raceHud.results(result, reducedMotion.matches, summary)
     }

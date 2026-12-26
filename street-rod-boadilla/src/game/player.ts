@@ -124,7 +124,8 @@ export function localPlayer(store: Store | undefined = browserStore()) {
       replay = undefined
       return true
     },
-    finish(track: string, run: ReturnType<typeof raceScore>, elapsed: number, budgets: readonly number[], splits: readonly number[] = [], finishSpeed?: number) {
+    finish(track: string, run: ReturnType<typeof raceScore>, elapsed: number, budgets: readonly number[], splits: readonly number[] = [], finishSpeed?: number,
+      { ranked = true } = {}) {
       if (!profile) throw new Error('Missing local driver.')
       const key = recordsKey(profile.id, track)
       const old = readRecords(key), day = localDay()
@@ -133,6 +134,13 @@ export function localPlayer(store: Store | undefined = browserStore()) {
       if (!budgets.length) budgets = Array(splits.length + 1).fill(0)
       const { records, summary } = run.finish(profile, old, elapsed, budgets, track, rivals)
       const previous = old?.history ?? readHistory(undefined)
+      if (!ranked) {
+        // Practice and Lab laps still get a tally, followed by the real daily boards.
+        const pages = extraPages(track, profile, previous, undefined, budgets, day, rivals).filter(page => page.daily)
+        summary.times.after = summary.times.before
+        summary.scores.after = summary.scores.before
+        return { ...summary, pages }
+      }
       const history = updateHistory(previous, old?.time, {
         ...run.stats(), time: Math.round(elapsed * 1000), score: summary.total,
         splits: splits.map(split => Math.round(split * 1000)), finishKmh: Math.abs(finishSpeed ?? NaN) * 3.6,
