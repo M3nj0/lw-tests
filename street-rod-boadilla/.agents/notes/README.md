@@ -188,3 +188,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Allow two continuous seconds beyond the distance limit](2026-12-26-distance-grace.md)
 - [Show saved standings below Competir](2026-12-26-menu-standings.md)
 - [Keep points for short legal departures](2026-12-26-legal-departures.md)
+- [Reward finishing with an untouched engine](2026-12-26-engine-intact.md)

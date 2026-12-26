@@ -765,6 +765,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (reported) return
       reported = true
       const result = race.result!
+      score.engine(drive)
       if (drive.finishDrift) score.driftFinish()
       const summary = eligible && result.outcome === 'finish'
         ? player.finish(catalogue.active, score, result.elapsed, plan.seconds) : undefined

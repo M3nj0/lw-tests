@@ -69,6 +69,18 @@ test('clean driving and shift quality outweigh a faster time, with a fixed handb
   assert.equal(finish(slower, 89).total, plain.total + 350 * 2)
 })
 
+test('only an undamaged engine earns its finish award', () => {
+  const intact = { damage: 0, cylinders: 4, failures: 0, engineFailed: false, harm: { dead: false } }
+  for (const change of [{}, { damage: .00001 }, { cylinders: 3 }, { failures: 1 }, { engineFailed: true }, { harm: { dead: true } }, { harm: { steaming: .1 } }]) {
+    const run = raceScore()
+    run.engine({ ...intact, ...change })
+    const result = finish(run)
+    const expected = Object.keys(change).length ? 0 : 100
+    assert.equal(result.lines.find(line => line.label === 'Engine intact')?.points ?? 0, expected)
+    assert.equal(result.total, (500 + 47 + expected) * 2)
+  }
+})
+
 test('both boards have stable opponents and independently rank the new arrival', () => {
   const score = raceScore()
   score.shift('perfect')

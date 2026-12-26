@@ -1,4 +1,5 @@
 import type { ShiftGrade } from './shift-grade.ts'
+import type { Drive } from './course.ts'
 
 type Driver = { nickname: string; plate: string }
 type Entry = Driver & { value: number | null; player: boolean }
@@ -43,11 +44,14 @@ const points: Record<ShiftGrade, number> = {
 
 export function raceScore() {
   let shifts = 0, excursions = 0, outside = false
-  let contacts = 0, drift = false
+  let contacts = 0, drift = false, intact = false
   const dirty = new Set<number>()
   return {
     shift(grade: ShiftGrade) { shifts += points[grade] },
     driftFinish() { drift = true },
+    engine({ damage, engineFailed, failures, cylinders, harm }: Pick<Drive, 'damage' | 'engineFailed' | 'failures' | 'cylinders' | 'harm'>) {
+      intact = damage === 0 && !engineFailed && !failures && cylinders === 4 && !harm.dead && !harm.steaming
+    },
     road({ warning: offTrack }: { readonly warning: boolean }, recovered: boolean, sector = 0, contactCount = 0) {
       if (offTrack || recovered || contactCount > contacts) dirty.add(sector)
       contacts = contactCount
@@ -70,6 +74,7 @@ export function raceScore() {
       else lines.push(shiftLine)
       if (excursions) lines.push({ label: 'Off track', points: -Math.min(250 * excursions, sectors + shiftLine.points) })
       lines.push({ label: 'Spare time', points: timePoints })
+      if (intact) lines.push({ label: 'Engine intact', points: 100 })
       if (drift) lines.push({ label: 'Drift finish', points: 350 })
       const bonuses: ScoreSummary['bonuses'] = []
       if (!excursions) bonuses.push({ label: 'Clean run', factor: 2 })
