@@ -220,7 +220,11 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   turn.append(arrow)
   const shiftFeedback = html('div', 'shift-feedback')
   shiftFeedback.setAttribute('role', 'status')
-  live.append(timers, outline.map, notice, turn, shiftFeedback)
+  const piston = html('img', 'broken-piston')
+  piston.decoding = 'async'
+  piston.alt = ''
+  piston.src = new URL('./angry-broken-piston.png', import.meta.url).href
+  live.append(timers, outline.map, notice, turn)
 
   const report = html('section', 'results')
   const resultTitle = html('h2', 'result-title')
@@ -233,7 +237,8 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   resultHeader.append(resultTitle, resultTime)
   resultDetails.append(splits, statistics)
   report.append(resultHeader, resultDetails)
-  hud.append(live, report)
+  // The shift stamp can outlive the instruments while a blown engine plays out.
+  hud.append(live, shiftFeedback, report)
   root.append(hud)
 
   let tally: ReturnType<typeof tallyResults> | undefined
@@ -246,7 +251,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   outline.mark(0)
   setState('hidden')
 
-  function setState(state: 'hidden' | 'driving' | 'results') {
+  function setState(state: 'hidden' | 'driving' | 'brokenShift' | 'results') {
     if (hud.dataset.state === state) return
     if (state !== 'driving') clearShiftFeedback()
     hud.dataset.state = state
@@ -258,6 +263,12 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     clearTimeout(shiftTimer)
     shiftTimer = undefined
     shiftFeedback.replaceChildren()
+  }
+
+  function showShift(content: HTMLElement) {
+    clearTimeout(shiftTimer)
+    shiftFeedback.replaceChildren(content)
+    shiftTimer = setTimeout(clearShiftFeedback, shiftNoticeMilliseconds)
   }
 
   function showNotice(text: string, kind?: 'count' | 'go' | 'checkpoint' | 'outside') {
@@ -330,15 +341,17 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     clearShift: clearShiftFeedback,
     shift(grade: ShiftGrade) {
       if (hud.dataset.state !== 'driving') return
-      clearTimeout(shiftTimer)
       const stamp = html('span', 'shift-stamp', `${grade.toUpperCase()} SHIFT!`)
       stamp.dataset.grade = grade
-      stamp.style.animationDuration = `${shiftNoticeMilliseconds}ms`
       const sparks = html('span', 'shift-sparks')
       sparks.setAttribute('aria-hidden', 'true')
       stamp.append(sparks)
-      shiftFeedback.replaceChildren(stamp)
-      shiftTimer = setTimeout(clearShiftFeedback, shiftNoticeMilliseconds)
+      stamp.style.animationDuration = `${shiftNoticeMilliseconds}ms`
+      showShift(stamp)
+    },
+    brokenShift() {
+      setState('brokenShift')
+      showShift(piston)
     },
 
     results(result: RaceResult, reduced = false, summary?: ScoreSummary) {

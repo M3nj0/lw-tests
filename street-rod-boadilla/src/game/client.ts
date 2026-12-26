@@ -962,12 +962,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         if (phase !== 'photo' && !paused) updateStarter(Math.min(.1, visibleSeconds))
       }
       draw()
+      if (phase === 'finish' && !reported && ending.takeBrokenShift(drive)) raceHud.brokenShift()
     }
 
     if (import.meta.env.DEV) {
       const repair = () => {
         Object.assign(drive, {
-          engineFailed: false, damage: 0, frontDrop: 0, limiterExposure: 0, rpm: 900,
+          engineFailed: false, failureCause: undefined, damage: 0, frontDrop: 0, limiterExposure: 0, rpm: 900,
           failures: 0, combos: 0, held: 0, extras: 0, failureAge: 0, failureSeverity: 0, cylinders: 4, missPhase: 0,
         })
         car.restore()

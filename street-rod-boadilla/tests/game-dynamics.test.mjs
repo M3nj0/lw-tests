@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { bit, broadsideThrow, engineLife, failureMoment } from '../src/game/failure.ts'
+import { comboBit, silence } from '../src/game/combos.ts'
 import test from 'node:test'
 import { bridgeCoordinates, correctedRoadElevation } from '../src/editor/corridor-profile.ts'
 import { createTerrain } from '../src/editor/terrain.ts'
@@ -314,6 +315,7 @@ test('a short limiter touch is harmless, sustained abuse permanently disables on
   assert.equal(clean.limiterExposure, 0)
   for (let i = 0; i < 1200 && !car.engineFailed; i++) driveTicks(car, 1)
   assert.ok(car.engineFailed && car.damage === 1)
+  assert.equal(car.failureCause, 'limiter')
   assert.ok(car.activeTime - cut > 9 && car.activeTime - cut < 11)
   const speed = car.speed
   requestShift(car, 3)
@@ -337,11 +339,43 @@ test('forecasting does no harm and one mechanical hit is applied at clutch bite'
     driveTicks(car, 1, coast)
     assert.ok(Math.abs(car.damage - damage) < .02)
     assert.equal(car.engineFailed, damage === 1)
+    assert.equal(car.failureCause, damage === 1 ? 'forced' : undefined)
     assert.ok(car.speed * 3.6 > kmh - 1)
     requestShift(car, gear)
     driveTicks(car, 12, coast)
     assert.ok(Math.abs(car.damage - damage) < .04)
   }
+})
+
+test('a bad shift keeps its cause through a delayed shutdown and the false-alarm combo', () => {
+  const delayed = rolling(140)
+  delayed.failurePlan = bit.geyser
+  requestShift(delayed, 2)
+  driveTicks(delayed, 8, coast)
+  assert.equal(delayed.failures, bit.geyser)
+  assert.equal(delayed.engineFailed, false)
+  assert.equal(delayed.failureCause, 'forced')
+  driveTicks(delayed, 190, coast)
+  assert.equal(delayed.engineFailed, true)
+  assert.equal(delayed.failureCause, 'forced')
+
+  const alarm = rolling(180)
+  alarm.failurePlan = bit.hollywood
+  alarm.comboPlan = comboBit.falseAlarm
+  requestShift(alarm, 1)
+  driveTicks(alarm, 8, coast)
+  assert.equal(alarm.engineFailed, true)
+  assert.equal(alarm.held, bit.hollywood)
+  assert.equal(alarm.failureCause, 'forced')
+  driveTicks(alarm, Math.ceil(silence / dt) + 1, coast)
+  assert.equal(alarm.held, 0)
+  assert.ok(alarm.failures & bit.hollywood)
+  assert.equal(alarm.failureCause, 'forced')
+
+  const staged = createDrive(straight)
+  blowEngine(staged, bit.hollywood, .8)
+  assert.equal(staged.engineFailed, true)
+  assert.equal(staged.failureCause, undefined)
 })
 
 test('braking wins over throttle and stops without reverse or creep', () => {

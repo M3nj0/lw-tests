@@ -12,7 +12,7 @@ The [driver license](game/driver-license.ts) and [portrait styles](game/driver-l
 
 The [track preview and race HUD](game/race-hud.ts) draw the course, shared turn and checkpoint notices, and timing displays with [responsive styles](game/race-hud.css). The [race controller](game/race-control.ts) times sectors from the jacket signal and the [gate crossings](game/course.ts). It waits for the [chassis](game/chassis.ts) to settle before calling a rollover a wreck.
 
-The [shift judge](game/shift-grade.ts) records the first clutch tick and grades accepted manual shifts. The popup shares the gate position in [client styles](game/client.css). See the [acceleration measurements](../.agents/investigations/shift-01.md).
+The [shift judge](game/shift-grade.ts) records the first clutch tick and grades accepted manual shifts. The popup shares the gate position in [client styles](game/client.css). The [race HUD](game/race-hud.ts) shows the [piston supplied by the maintainer](game/angry-broken-piston.png) once the failure starts. The [powertrain](game/dynamics.ts) preserves the cause through delayed shutdowns. See the [acceleration measurements](../.agents/investigations/shift-01.md).
 
 The [pedal hints](game/pedal-hints.ts) pair the controls with [animated pedals](game/pedal-hints.css). After the finish the [return drive](game/home-drive.ts) follows the road back to the original bay.
 

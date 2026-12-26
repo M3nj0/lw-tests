@@ -128,6 +128,26 @@ test('a blown engine freezes the last split, plays the explosion and returns to 
   }
 })
 
+test('the shift piston appears once with the actual failure and never holds the report', () => {
+  for (const delayed of [false, true]) {
+    const { drive } = staged()
+    if (delayed) drive.comboPlan = comboBit.falseAlarm
+    blowEngine(drive, bit.hollywood, .95, 'forced')
+    const scene = afterRace('engine')
+    if (delayed) {
+      assert.equal(scene.takeBrokenShift(drive), false)
+      blowEngine(drive, drive.held, drive.failureSeverity, drive.failureCause)
+    }
+    assert.equal(scene.takeBrokenShift(drive), true)
+    assert.equal(scene.takeBrokenShift(drive), false)
+    drive.failureAge = 3
+    assert.equal(scene.step(drive, 3), 'report')
+    assert.equal(afterRace('wreck').takeBrokenShift(drive), false)
+    drive.failureCause = 'limiter'
+    assert.equal(afterRace('engine').takeBrokenShift(drive), false)
+  }
+})
+
 test('the engine report waits for a delayed blast, and drivable failures do not end a run', () => {
   const { drive, race } = staged()
   blowEngine(drive, bit.limp | bit.exhaustDrop, .3)

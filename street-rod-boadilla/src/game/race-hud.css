@@ -287,6 +287,12 @@
   animation: srb-shift-pop ease both;
 }
 
+.srb-race-broken-piston {
+  /* Twice the shift stamp height, including its vertical padding. */
+  height: calc(2 * (1em + .3em + .38em));
+  width: auto;
+}
+
 .srb-race-shift-stamp[data-grade='horrible'] { --shift-accent: #ff8291; }
 .srb-race-shift-stamp[data-grade='poor'] { --shift-accent: #ffb585; }
 .srb-race-shift-stamp[data-grade='good'] { --shift-accent: #90e7ff; }

@@ -17,7 +17,7 @@ The main menu highlights your marks for the active track below **QUICK RACE**. T
 
 The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The engaged gear is mint. Gold marks the next selection and coral warns of a dangerous or blocked shift. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
 
-When you change between forward gears the lever gives way to a short rating. From best to worst the grades are **Perfect**, **Excellent**, **Great**, **Good**, **Okay**, **Poor** and **Horrible**. Grabbing the lever again clears the rating.
+When you change between forward gears the lever gives way to a short rating. From best to worst the grades are **Perfect**, **Excellent**, **Great**, **Good**, **Okay**, **Poor** and **Horrible**. Grabbing the lever again clears the rating. If a bad shift blows the engine, a still image of a broken piston appears briefly on its own at the lever.
 
 For a perfect upshift, grab the lever just before the 7,700 rpm cut and select the next gear. The window opens at 7,100 rpm in first, 7,400 in second, 7,550 in third and 7,625 in fourth. The game checks the revs when you grab the lever and takes road speed into account. Revving with the clutch open cannot improve the grade. Riding the limiter or skipping gears lowers it. On a downshift aim for 4,200 to 5,600 rpm in the new gear at release.
 

@@ -6,7 +6,7 @@ import { createFlight, landed, stepFlight, stumble, takeOff } from './chassis.ts
 import { coughing, createHarm, suffer } from './damage.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
-import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment } from './failure.ts'
+import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment, type FailureCause } from './failure.ts'
 import { createCrashCombos } from './crash-combos.ts'
 import { createCrashTouches } from './crash-touches.ts'
 import { createPilot, nobody } from './pilot.ts'
@@ -60,6 +60,8 @@ export function createMotion(point: TrackPoint, heading: number, ground: Elevati
     shudder: 0, firingPhase: 0,
     engagementPending: false, limiterCut: false, limiterExposure: 0, damage: 0, engineFailed: false,
     seed: seed >>> 0, rng: seed >>> 0,
+    // The trigger stays available if the failure shuts down the engine later.
+    failureCause: undefined as FailureCause | undefined,
     failures: 0, failureSeverity: 0, failureSeed: 0, failureAge: 0, failurePlan: 0, combos: 0, comboPlan: 0, held: 0, heldFor: 0, extras: 0, extraPlan: 0, cylinders: 4, missPhase: 0,
     seized: false,
     ...createCrashState(seed, obstacles),
@@ -92,8 +94,9 @@ function stopEngine(car: Motion) {
   car.limiterCut = false
 }
 
-export function blowEngine(car: Motion, mask: number, severity: number) {
+export function blowEngine(car: Motion, mask: number, severity: number, cause?: FailureCause) {
   car.failurePlan = 0
+  car.failureCause = cause
   car.failureSeverity = severity
   car.damage = 1
   // A false alarm: the engine dies with a puff, and the real failure comes after a silence.
@@ -162,10 +165,11 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
     // A dying engine does not fail again, except once more by a gear forced past twice its maximum revs.
     const extreme = forced && shaft > 2 * maxRpm && car.failureSeverity < .7
     if (!(car.failures & endingMask) || extreme) {
-      const severity = forced ? failureSeverity('forced', shaft, car.speed) : failureSeverity('limiter', car.rpm, car.speed)
+      const cause = forced ? 'forced' : 'limiter'
+      const severity = failureSeverity(cause, forced ? shaft : car.rpm, car.speed)
       const mask = car.failurePlan || drawFailure(car, severity)
       if (!car.comboPlan && cryWolf(car.rng, mask, car.failures, severity)) car.comboPlan = comboBit.falseAlarm
-      blowEngine(car, mask, severity)
+      blowEngine(car, mask, severity, cause)
       if (car.engineFailed) return 0
     }
   }
@@ -313,7 +317,7 @@ export function stepMotion(car: Motion, input: DriveInput, dt: number) {
 }
 
 function move(car: Motion, input: DriveInput, dt: number) {
-  if (car.held && (car.heldFor -= dt) <= 0) blowEngine(car, car.held, car.failureSeverity)
+  if (car.held && (car.heldFor -= dt) <= 0) blowEngine(car, car.held, car.failureSeverity, car.failureCause)
   if (car.failures) car.failureAge += dt
   // The blast throws the car up. From there the suspension handles the flight and the landing.
   if (struck(car, 'hollywood', dt)) {

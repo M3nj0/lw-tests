@@ -96,10 +96,17 @@ const reportSeconds = 10
 
 export function afterRace(outcome: RaceResult['outcome']) {
   const playOut = outcome === 'wreck' || outcome === 'engine'
+  let pistonPending = outcome === 'engine'
   let age = 0, shownAt = playOut ? undefined : 0
   return {
     playOut,
     quiet: outcome === 'timeout' || outcome === 'falseStart',
+    takeBrokenShift(drive: Drive) {
+      // A false alarm can precede the real blast. The HUD follows the effects clock.
+      if (!pistonPending || drive.held) return false
+      pistonPending = false
+      return drive.failureCause === 'forced'
+    },
     step(drive: Drive, seconds: number) {
       age += seconds
       if (outcome === 'finish') {
