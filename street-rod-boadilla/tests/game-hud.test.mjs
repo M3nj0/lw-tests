@@ -6,7 +6,7 @@ import test from 'node:test'
 // The maintainer looks after the HUD himself. A failure here means that its markup, instruments or style changed.
 // Update a hash only for a change he asked for.
 const approved = {
-  markup: 'a7dff59d6630cf08',
+  markup: '72220a2503cdcb28',
   'instruments.ts': '43856eae90aa8073',
   'shift-indicator.ts': 'bb1f1543e2a0f414',
   'client.css': '0e045b20759dbbf5',
@@ -23,7 +23,7 @@ for (const [name, expected] of Object.entries(approved)) test(`the HUD keeps its
 test('only competition opens a track with a preview and a locked, unlabelled second tile', async () => {
   const client = await source('client.ts')
   assert.doesNotMatch(client, /Calentar|practice/)
-  assert.match(client, /data-mode="race">RACE</)
+  assert.match(client, /data-mode="race">QUICK RACE</)
   assert.match(client, /srb-game-tracks" hidden>\s*<h1>Select Track<\/h1>\s*<button[^>]*srb-game-track"/)
   assert.match(client, /trackButton\.prepend\(trackPreview\(track\)\)/)
   const lock = client.match(/<button [^>]*srb-game-locked[^>]*disabled[^>]*>([\s\S]*?)<\/button>/)

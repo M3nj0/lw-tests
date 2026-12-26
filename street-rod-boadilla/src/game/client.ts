@@ -114,7 +114,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
   root.innerHTML = `
     <canvas class="srb-game-canvas" tabindex="0" aria-label="Driving view"></canvas>
     <div class="srb-game-panel srb-game-modes" role="group" aria-label="Game mode" hidden>
-      <button type="button" data-mode="race">RACE</button>
+      <button type="button" data-mode="race">QUICK RACE</button>
     </div>
     <section class="srb-game-panel srb-game-options" aria-label="Options" hidden>
       <nav class="srb-game-option-tabs" aria-label="Option sections">
