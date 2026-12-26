@@ -6,6 +6,7 @@ import type { SurfaceAt } from './track-road-edge.ts'
 
 const lift = .045
 const halfDepth = 1.05
+const stripeWidth = .4 // metres along the road, excluding the glow
 const veilHeight = .46
 const edgeReach = 12
 
@@ -22,7 +23,7 @@ const vertexShader = `
   }`
 
 const fragmentShader = `
-  uniform float phase, motion;
+  uniform float phase, motion, coreHalfWidth;
   varying vec2 gateUV;
   varying float airborne, distanceFade;
 
@@ -49,7 +50,8 @@ const fragmentShader = `
       float fade = 1.0 - smoothstep(0.67, 1.0, fromLine);
       float halo = bell(fromLine * 2.45) * (0.30 + 0.25 * pulse);
       float shoulder = bell(fromLine * 5.3) * 0.20;
-      float core = bell(fromLine * 12.0);
+      float edge = max(0.018, 0.5 * fwidth(fromLine));
+      float core = 1.0 - smoothstep(coreHalfWidth - edge, coreHalfWidth + edge, fromLine);
       opacity = fade * shimmer * (halo + shoulder + core * (0.44 + pulse * 0.23));
       colour = mix(mix(amber, gold, shoulder * 4.0), bright, core);
     }
@@ -137,7 +139,7 @@ export function createCheckpointLight(checkpoints: readonly Track['start'][], gr
   group.name = 'Checkpoint lights'
   const phase = { value: 0 }, motion = { value: 1 }
   const material = new THREE.ShaderMaterial({
-    vertexShader, fragmentShader, uniforms: { phase, motion },
+    vertexShader, fragmentShader, uniforms: { phase, motion, coreHalfWidth: { value: stripeWidth / (2 * halfDepth) } },
     blending: THREE.AdditiveBlending, transparent: true, depthTest: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false,

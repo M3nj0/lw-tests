@@ -203,3 +203,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Label the menu action QUICK RACE](2026-12-26-quick-race.md)
 - [Capture one manual finish for calibration](2026-12-26-lap-calibration.md)
 - [Set Track 1 deadlines from one manual lap](2026-12-26-track-one-deadlines.md)
+- [Widen the checkpoint stripe to 40 cm](2026-12-26-checkpoint-width.md)

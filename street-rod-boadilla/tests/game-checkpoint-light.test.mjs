@@ -35,6 +35,18 @@ test('the checkpoint light follows the crossing and stops at both uneven road ed
   light.dispose()
 })
 
+test('the bright band spans 40 cm along the driving direction, centred on the timing line', () => {
+  const light = createCheckpointLight([gate], driveGround, roadAt)
+  const [{ geometry, material }] = light.group.children
+  const vertices = geometry.getAttribute('position')
+  const along = Array.from({ length: vertices.count }, (_, i) =>
+    (vertices.getX(i) - gate.point[0]) * gate.direction[0] + (vertices.getZ(i) - gate.point[1]) * gate.direction[1])
+  const halfWidth = material.uniforms.coreHalfWidth.value
+  assert.ok(Math.abs(Math.min(...along) * halfWidth + .2) < .00001)
+  assert.ok(Math.abs(Math.max(...along) * halfWidth - .2) < .00001)
+  light.dispose()
+})
+
 test('only the next checkpoint shines, and reduced motion keeps the light still', () => {
   const lights = createCheckpointLight([gate, { ...gate, point: [124, -168] }], driveGround, roadAt)
   const [first, second] = lights.group.children
