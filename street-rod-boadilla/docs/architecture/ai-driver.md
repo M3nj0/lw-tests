@@ -16,7 +16,9 @@ Enable **Ghost car** before the signal. Enabling it later joins the next race. T
 
 The pale blue car fades within 3 m of the player and disappears within 0.6 m. Its simulation reads the same obstacles and keeps its own damage. It leaves no marks, debris, shadow or sound and cannot hit the player.
 
-The selected driver recorded **57.791 s** in one continuous race. Its five sectors took 19.024, 9.401, 11.564, 8.218 and 9.585 seconds, rounded independently.
+The selected driver recorded **57.956 s** in one continuous race after the Paseo junction repair. Its five sectors took 19.046, 9.461, 11.607, 8.242 and 9.601 seconds, rounded independently.
+
+The shipped policy adjusts the first sector lateral acceleration target from 21.365463 to 21.437463 after removing the kerbs across the start straight. The stored times come from a fresh lap with that adjustment.
 
 ## Train Sector best
 

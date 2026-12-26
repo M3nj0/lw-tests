@@ -213,3 +213,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Round checkpoint credits and the countdown up to whole seconds](2026-12-26-whole-checkpoint-seconds.md)
 - [Build the cherry red Torino coupe](2026-12-26-torino-model.md)
 - [Choose and drive either car from the Track 1 bays](2026-12-26-track-garage.md)
+- [Open the second left turn on the start straight](2026-12-26-paseo-junction.md)

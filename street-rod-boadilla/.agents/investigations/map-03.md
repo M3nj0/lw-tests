@@ -25,6 +25,8 @@ The [municipal phase-two announcement](https://ayuntamientoboadilladelmonte.org/
 
 2026-12-24 verified street-level imagery in all three sectors, implemented the corridor layers and checked their shared seams. The corridor suite sampled the 101 sections in render order and verified the replacement batches for 17 buildings. Both production builds and all 126 tests passed.
 
+2026-12-26 revisited the Paseo junction after the maintainer reported kerbs in the start straight. The old island and the second pavement boundary overlapped the new street layer. A wheel sample found a raised edge across the centre at 93.94 m. A wider sweep and Chrome views showed side strips and a second island contour after the initial centre-line cut. The [surface tests](../../tests/game-surfaces.test.mjs) now check both the approach and the second left turn. The final overhead view showed the lamp on the pavement and one continuous grass outline.
+
 ## Next step
 
 Revisit individual finishes and frontages if newer imagery shows further changes to the renovated streets.

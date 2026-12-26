@@ -14,6 +14,7 @@ import { createParticles } from '../src/game/particles.ts'
 import { createSurfaceEffects } from '../src/game/surface-effects.ts'
 import { createTerrainMap, surfaceNumber, surfaces } from '../src/game/surfaces.ts'
 import { createTrack } from '../src/track.ts'
+import { loadWorld } from '../tools/ai/node-world.mjs'
 
 const dt = 1 / 120
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
@@ -344,6 +345,36 @@ test('the map hands over every kerb that it draws', () => {
   const details = createStreetDetails('Test', surfaces, ground, [], [], kerbs)
   assert.deepEqual(kerbs, [[[0, 0], [4, 0]], [[4, 0], [4, 3]]])
   assert.ok(details.children.length)
+})
+
+test('the start straight and the left turn onto Paseo de Madrid stay clear of kerbs and paving seams', async () => {
+  const { terrain: street } = await loadWorld()
+  const check = (x, z) => {
+    const lift = {}
+    street.liftAt(x, z, x, z, lift)
+    assert.equal(lift.height, 0, 'raised kerb at ' + [x, z])
+    assert.equal(street.surfaceAt(x, z), surfaceNumber.asphalt, 'pavement at ' + [x, z])
+  }
+  for (let distance = 58; distance <= 101; distance += .125) {
+    const { point: [x, z], direction: [dx, dz] } = track.legs[0].sample(distance)
+    const halfWidth = distance < 59 ? 3.5 : 3.75
+    for (let offset = -halfWidth; offset <= halfWidth; offset += .125) check(x - offset * dz, z + offset * dx)
+  }
+  for (let step = 0; step <= 60; step++) {
+    const t = step / 60
+    for (const tyre of [-.754, .754]) check(820 - 4 * (2 * t - t * t) + tyre, -7 + 7 * t)
+  }
+  for (let z = -3; z <= 1; z += .125) {
+    for (let x = 813; x <= 818.5; x += .125) check(x, z)
+  }
+})
+
+test('the grass island between the two side streets has a continuous raised perimeter', () => {
+  const paseo = read('public/map-details/corridors/repair-2-paseo-surfaces.json')
+  const island = paseo.islands.find(ring => ring.every(([x, z]) => x > 817 && x < 824 && z > -3 && z < 5))
+  assert.ok(island)
+  const border = paseo.kerbs.find(run => run[0][0] === island[0][0] && run[0][1] === island[0][1])
+  assert.deepEqual(border, [...island, island[0]])
 })
 
 test('the lab finds a kerb to drive at', () => {
