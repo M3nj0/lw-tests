@@ -1,5 +1,6 @@
 import type { ShiftGrade } from './shift-grade.ts'
 import type { Drive } from './course.ts'
+import type { Harm } from './damage.ts'
 
 type Driver = { nickname: string; plate: string }
 type Entry = Driver & { value: number | null; player: boolean }
@@ -43,12 +44,27 @@ const points: Record<ShiftGrade, number> = {
 }
 
 export function raceScore() {
+  let body: number | undefined
   let shifts = 0, excursions = 0, outside = false
   let contacts = 0, drift = false, intact = false
   const dirty = new Set<number>()
   return {
     shift(grade: ShiftGrade) { shifts += points[grade] },
     driftFinish() { drift = true },
+    bodywork(harm: Harm) {
+      // The damage model keeps the latest 64 dents. Even the smallest
+      // deductions exhaust the pool before an old dent can fall off the list.
+      let lost = 5 * harm.dentCount + 200 * (harm.noseCrush + harm.tailCrush + harm.roofLeft + harm.roofRight)
+      for (const dent of harm.dents) lost += 100 * dent.depth
+      for (const pane of harm.panes) lost += pane.burst ? 25 : 15 * pane.crack
+      for (const lamp of harm.lamps) lost += lamp === 'whole' ? 0 : lamp === 'cracked' ? 5 : 12
+      for (const [id, part] of Object.entries(harm.parts)) {
+        if (id === 'exhaust' || part.state === 'fixed') continue
+        const cost = id.startsWith('mirror') || id === 'plate' || id === 'grille' ? 10 : 30
+        lost += part.state === 'gone' ? cost : cost / 2
+      }
+      body = Math.max(0, 300 - Math.ceil(lost))
+    },
     engine({ damage, engineFailed, failures, cylinders, harm }: Pick<Drive, 'damage' | 'engineFailed' | 'failures' | 'cylinders' | 'harm'>) {
       intact = damage === 0 && !engineFailed && !failures && cylinders === 4 && !harm.dead && !harm.steaming
     },
@@ -75,6 +91,7 @@ export function raceScore() {
       if (excursions) lines.push({ label: 'Off track', points: -Math.min(250 * excursions, sectors + shiftLine.points) })
       lines.push({ label: 'Spare time', points: timePoints })
       if (intact) lines.push({ label: 'Engine intact', points: 100 })
+      if (body !== undefined) lines.push({ label: 'Bodywork', points: body })
       if (drift) lines.push({ label: 'Drift finish', points: 350 })
       const bonuses: ScoreSummary['bonuses'] = []
       if (!excursions) bonuses.push({ label: 'Clean run', factor: 2 })

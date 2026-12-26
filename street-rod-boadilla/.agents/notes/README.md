@@ -189,3 +189,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Show saved standings below Competir](2026-12-26-menu-standings.md)
 - [Keep points for short legal departures](2026-12-26-legal-departures.md)
 - [Reward finishing with an untouched engine](2026-12-26-engine-intact.md)
+- [Award the remaining bodywork points at the finish](2026-12-26-bodywork-points.md)

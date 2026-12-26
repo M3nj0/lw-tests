@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { raceScore } from '../src/game/score.ts'
+import { createHarm } from '../src/game/damage.ts'
 
 const driver = { nickname: 'Driver', plate: 'X' }
 const finish = (score, elapsed = 70) => score.finish(driver, undefined, elapsed, [32, 21, 24, 19, 21]).summary
@@ -79,6 +80,31 @@ test('only an undamaged engine earns its finish award', () => {
     assert.equal(result.lines.find(line => line.label === 'Engine intact')?.points ?? 0, expected)
     assert.equal(result.total, (500 + 47 + expected) * 2)
   }
+})
+
+test('bodywork retains a shrinking pool for actual damage and never charges the same part twice', () => {
+  const run = raceScore(), harm = createHarm()
+  function remaining() {
+    run.bodywork(harm)
+    return finish(run).lines.find(line => line.label === 'Bodywork').points
+  }
+  assert.equal(remaining(), 300)
+  harm.parts.doorLeft.state = 'loose'
+  const loose = remaining()
+  assert.ok(loose < 300)
+  assert.equal(remaining(), loose)
+  harm.parts.doorLeft.state = 'gone'
+  const gone = remaining()
+  assert.ok(gone < loose)
+  harm.dents.push({ depth: .12 })
+  harm.dentCount++
+  harm.noseCrush = .02
+  harm.lamps[0] = 'broken'
+  harm.panes[0].burst = true
+  assert.ok(remaining() < gone)
+  harm.dentCount = 64
+  assert.equal(remaining(), 0)
+  assert.equal(finish(run).total, (500 + 47) * 2)
 })
 
 test('both boards have stable opponents and independently rank the new arrival', () => {
