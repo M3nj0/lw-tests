@@ -29,6 +29,7 @@ In the game, choose **RACE** and **Track 1**, then drive with WASD or the arrow 
 - [Saved selections](editor/README.md) explains where the editor writes named streets and how to read their geometry.
 - [Map assets and attribution](public/README.md) lists the world layers and their sources.
 - [Documentation](docs/README.md) holds current guides and architecture decisions.
+- [Tools](tools/README.md) lists the sector trainer, network experiments and track preview generator.
 - [Tests](tests/README.md) documents the test suite.
 - [Project records](.agents/README.md) links to the change log and investigations.
 - [Pull request template](.github/PULL_REQUEST_TEMPLATE.md) records review and validation evidence.

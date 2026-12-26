@@ -7,7 +7,7 @@ import { driverConfig, stayOnRoad } from '../src/game/ai/config.ts'
 import { lapColumns, recordLap } from '../src/game/ai/lap.ts'
 import { decodeModel, encodeModel } from '../src/game/ai/model.ts'
 import { runEpisode } from '../src/game/ai/episode.ts'
-import { createPolicy } from '../src/game/ai/policy.ts'
+import { createPolicy, genomeSize, layersOf } from '../src/game/ai/policy.ts'
 import { createRoute, wrap } from '../src/game/ai/route.ts'
 import { createSession } from '../src/game/ai/session.ts'
 import { createRandom, driveSeed, evolution, firstGeneration, generationFrom, nextGeneration } from '../tools/ai/evolution.mjs'
@@ -88,7 +88,17 @@ test('a run names its gear unless told otherwise, and a resumed one keeps its po
 })
 
 const world = await loadWorld()
-const champion = decodeModel(readFileSync(new URL('../src/game/ai/models/track-1.json', import.meta.url), 'utf8'))
+// A known parent for the trainer. Starting from zero, press the throttle and
+// aim for third gear. It runs straight on through the first sharp bend.
+function straightDriver() {
+  const config = { ...driverConfig, score: { ...driverConfig.score, version: 'score-v1' } }
+  const layers = layersOf(config), weights = new Float32Array(genomeSize(layers))
+  const stride = layers.at(-2) + 1
+  weights[weights.length - 3 * stride - 1] = 1 // throttle bias
+  const training = { generation: 0, score: 0, time: null, seeds: [1], simulation: 'test' }
+  return decodeModel(encodeModel({ config, layers, weights, training }))
+}
+const champion = straightDriver()
 
 test('a generation from a model holds it four times, and mutations of every size', () => {
   const { weights } = champion, { genomes, steps } = generationFrom(weights, 40, 2)
@@ -116,16 +126,19 @@ test('robust episodes add one drive of each kind, new for each generation', asyn
   assert.deepEqual(lines('robust-parts'), lines('robust'))
   for (const name of ['population.bin', 'state.json', 'best.json', 'best-lap.json']) assert.ok(file('robust-parts', name).equals(file('robust', name)), name)
 
-  // The first drivers are the model itself, so it scores what it is worth: its lap, and the mean of the others.
-  const drive = (seed, trial) => runEpisode(world, route, createPolicy(champion.weights, champion.config, champion.layers), seed, champion.config, undefined, trial).score
-  const worth = drives => drive(1) + drives.reduce((sum, { seed, trial }) => sum + drive(seed, trial), 0) / drives.length
+  // The first generation includes the parent. Judge the saved winner separately on all 96 trials.
+  function worth({ weights, config, layers }, generation, drives) {
+    const drive = (seed, trial) => runEpisode(world, route, createPolicy(weights, config, layers), seed, config, undefined, trial).score
+    return drive(driveSeed(small.seed, generation)) + drives.reduce((sum, { seed, trial }) => sum + drive(seed, trial), 0) / drives.length
+  }
   const [first] = lines('robust'), model = decodeModel(file('robust', 'best.json').toString())
-  assert.ok(first.best >= worth(drawn) - 1e-6, `${first.best} for ${worth(drawn)}`)
+  const baseline = worth(champion, 0, drawn)
+  assert.ok(first.best >= baseline - 1e-6, `${first.best} for ${baseline}`)
   assert.deepEqual(Object.keys(first.others), kinds)
   assert.deepEqual(Object.keys(first.champion.finished), kinds)
   assert.equal(model.training.episodes, 'robust')
   assert.equal(model.training.seeds.length, 97)
-  if (first.best === worth(drawn)) assert.ok(Math.abs(first.champion.score - worth(drawSuite(route))) < 1e-6)
+  assert.ok(Math.abs(model.training.score - worth(model, model.training.generation, drawSuite(route))) < 1e-6)
   assert.deepEqual(decodeModel(encodeModel(model)), model)
 })
 
@@ -169,9 +182,7 @@ test('a run from before there was a choice goes on with the first score and one 
 })
 
 test('a run with the road rule records it, goes on with it and hands it on', async () => {
-  // This driver still leaves the road before the Palace crossing.
-  const robust = decodeModel(readFileSync(new URL('../src/game/ai/models/track-1-robust.json', import.meta.url), 'utf8'))
-  const strict = { ...small, population: 8, episodes: 'robust', from: robust, stayOnRoad: true }
+  const strict = { ...small, population: 8, episodes: 'robust', from: champion, stayOnRoad: true }
   await train({ ...strict, folder: join(root, 'strict'), generations: 2 })
   await train({ ...strict, folder: join(root, 'strict-parts'), generations: 1 })
   await train({ folder: join(root, 'strict-parts'), resume: true, workers: 1, generations: 2, simulation: 'test' })

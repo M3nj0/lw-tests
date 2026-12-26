@@ -28,3 +28,4 @@ Use **Open** for planned or active work, **Confirmed** for evidence that met the
 | [LOAD-01](load-01.md) | How can the browser download and reuse the driving map? | Confirmed | Game web client |
 | [SHIFT-01](shift-01.md) | When should the player upshift for the best acceleration? | Confirmed | Manual shifts |
 | [SCORE-01](score-01.md) | How can a time trial reward skill independently of lap time? | Confirmed | Local competition |
+| [AI-01](ai-01.md) | Can a sector policy reproduce one continuous race under the player's rules? | Confirmed | Track 1, Lab driver and ghost |

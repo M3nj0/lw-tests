@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 import { driverConfig, stayOnRoad } from '../src/game/ai/config.ts'
 import { runEpisode } from '../src/game/ai/episode.ts'
-import { decodeModel } from '../src/game/ai/model.ts'
-import { createPolicy } from '../src/game/ai/policy.ts'
+import { observationNames } from '../src/game/ai/observation.ts'
+import { createPolicy, genomeSize, layersOf } from '../src/game/ai/policy.ts'
 import { createRoute, wrap } from '../src/game/ai/route.ts'
 import { scoreOf, wholeRoute } from '../src/game/ai/score.ts'
 import { createSession, idleFrame } from '../src/game/ai/session.ts'
@@ -15,13 +15,32 @@ import { createPool } from '../tools/ai/pool.mjs'
 import { drawSuite, drawTrial, each, jobsOf, kinds, summarize } from '../tools/ai/trials.mjs'
 
 const world = await loadWorld(), route = createRoute(world.track, world.terrain), suite = drawSuite(route)
-const { weights, config, layers } = decodeModel(await readFile(new URL('../src/game/ai/models/track-1-robust.json', import.meta.url), 'utf8'))
+// A hand-built, single-layer controller. Looking mostly 20 m ahead cuts two corners
+// on Track 1, but the offset correction brings it back for a complete lap.
+const config = { ...driverConfig, hidden: [] }, layers = layersOf(config)
+const weights = new Float32Array(genomeSize(layers)), stride = layers[0] + 1
+const input = name => observationNames.indexOf(name)
+weights[input('offset')] = -4
+weights[input('heading error')] = 1
+weights[input('heading in 20 m')] = 7
+// Forward speed is in units of 60 m/s. Accelerate below 65 km/h and brake above 72.
+weights[stride + input('forward speed')] = -1
+weights[2 * stride - 1] = 65 / 216
+weights[2 * stride + input('forward speed')] = 1
+weights[3 * stride - 1] = -72 / 216
+weights[5 * stride - 1] = -.55 // second gear
 const of = kind => suite.filter(trial => trial.kind === kind)
 const placed = ({ seed, trial: { start } }) => {
   const session = createSession(world, seed)
   placeCar(session.drive, route, world, start)
   return session
 }
+
+test('the robustness command asks for an explicit network before loading the world', () => {
+  const run = spawnSync(process.execPath, ['tools/ai/robust.mjs', '--workers', '1'], { encoding: 'utf8' })
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /--model .*best\.json/)
+})
 
 test('a suite is the same for the same number, with as many drives of each kind', () => {
   assert.deepEqual(drawSuite(route), suite)
@@ -92,7 +111,7 @@ test('a scare holds the controls for its time and then gives them back', () => {
   }
 })
 
-test('the robust driver is out where it leaves the road, but not after a scare or right after a start', () => {
+test('the driver is out where it leaves the road, but not after a scare or right after a start', () => {
   const strict = { ...config, out: { ...config.out, stayOnRoad } }, drive = (config, trial) => {
     const ticks = [], ran = runEpisode(world, route, createPolicy(weights, config, layers), 1, config, ({ point }, _, place) => ticks.push(route.beyondRoad(point, place)), trial)
     return { ...ran, beyond: ticks }
@@ -103,11 +122,12 @@ test('the robust driver is out where it leaves the road, but not after a scare o
   assert.equal(out.score, scoreOf(out, config.score))
   assert.deepEqual(out.beyond, free.beyond.slice(0, out.ticks), 'the rule changes nothing until then')
 
-  // Pardon each excursion around the roundabout with a short scare.
-  const scares = [298, 362].map(metre => ({ metre, seconds: 4 / 120, held: { ...idleFrame, throttle: true } }))
+  // Give the controls back just before each excursion, first at the roundabout and then on the far side of the course.
+  const scares = [298, 1082].map(metre => ({ metre, seconds: 4 / 120, held: { ...idleFrame, throttle: true } }))
   const scared = drive(strict, { scares })
   assert.ok(scared.beyond.some(metres => metres > stayOnRoad.metres), 'it left the road')
-  assert.equal(scared.ending, drive(config, { scares }).ending)
+  assert.equal(scared.ending, 'finished')
+  assert.deepEqual(scared, drive(config, { scares }))
 
   // Put down on the pavement, the car has a second before the rule counts.
   const start = { branch: 0, distance: 303, aside: 1.3, turned: 0, speed: 0 }

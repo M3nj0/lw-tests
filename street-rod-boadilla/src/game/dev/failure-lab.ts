@@ -3,7 +3,6 @@ import { combos, combosIn } from '../combos.ts'
 import { extras, extrasIn } from '../extras.ts'
 import type { Drive, Gear } from '../course.ts'
 import { kinds, tiers, zones, type Contact, type Kind, type Outcome, type Side } from '../collision.ts'
-import { aiModels, type AiModel } from './ai-driver.ts'
 import { postKinds, stageSpeeds, wallAngles, wallSpeeds, type PostKind } from './crash-stage.ts'
 import { surfaces, type SurfaceId } from '../surfaces.ts'
 import { lamps, panes, parts } from '../damage.ts'
@@ -54,15 +53,12 @@ export type LabHost = {
   openOptions(): void
   forgetUser(): void
   aiDrive(on: boolean): void // the trained driver takes the wheel, or gives it back
-  aiModel(name: AiModel): void // which trained driver that is, also in the ghost
   ghost(on: boolean): void // a second car with the trained driver, from the next start on
   aiFinish(): string | undefined // the time of its last finish
   stats(): { particles: number; debris: number; calls: number }
 }
 
 const presets = [['Limiter abuse', .1], ['140 into 2nd', .45], ['130 into 1st', .77], ['180 into 1st', .92], ['220 into 1st', 1]] as const
-
-const aiNames: Record<AiModel, string> = { robust: 'robust, recovers', clean: 'clean, mostly on the road', fast: 'fast, one line' }
 
 const stuntNames: Record<Stunt, string> = { barrel: 'Barrel roll', flip: 'End over end', corkscrew: 'Corkscrew', side: 'Rest on its side', roof: 'Rest on its roof', hero: 'Hero landing', teeter: 'Balance on its side' }
 
@@ -213,7 +209,7 @@ ${[70, 100].map(kmh => `
         <label><input type="checkbox" data-colliders> Show colliders and the last contact</label>`)}${section('AI driver', `
         <label><input type="checkbox" data-ai> Let the AI drive</label>
         <label><input type="checkbox" data-ghost> Ghost car</label>
-        <label>Driver <select data-ai-model>${aiModels.map(name => `<option value="${name}">${aiNames[name]}</option>`).join('')}</select></label>
+        <span>Sector best</span>
         <span>Last finish: <output data-ai-finish>none yet</output></span>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
         <button type="button" data-lab="repair">Repair engine</button>
@@ -230,7 +226,6 @@ ${[70, 100].map(kmh => `
   const target = lab.querySelector<HTMLSelectElement>('select[data-post]')!
   const place = lab.querySelector<HTMLSelectElement>('select[data-place]')!
   const lying = lab.querySelector<HTMLSelectElement>('select[data-rest]')!
-  const aiModel = lab.querySelector<HTMLSelectElement>('select[data-ai-model]')!
   const aiFinish = lab.querySelector<HTMLOutputElement>('output[data-ai-finish]')!
   let notice = ''
 
@@ -432,7 +427,7 @@ ${[70, 100].map(kmh => `
   }
 
   // What needs the pointer or the focus for itself.
-  const untouched = (element: EventTarget | null) => element === slider || element === target || element === slow || element === lying || element === aiModel
+  const untouched = (element: EventTarget | null) => element === slider || element === target || element === slow || element === lying
 
   setSeverity(Number(slider.value))
   lab.addEventListener('input', summarise, { signal })
@@ -444,11 +439,10 @@ ${[70, 100].map(kmh => `
   ai.addEventListener('change', () => host.aiDrive(ai.checked), { signal })
   const ghost = lab.querySelector<HTMLInputElement>('input[data-ghost]')!
   ghost.addEventListener('change', () => host.ghost(ghost.checked), { signal })
-  aiModel.addEventListener('change', () => host.aiModel(aiModel.value as AiModel), { signal })
   const directed = lab.querySelector<HTMLInputElement>('input[data-director]')!, slow = lab.querySelector<HTMLInputElement>('input[data-slow]')!
   directed.addEventListener('change', () => host.direct(directed.checked), { signal })
   slow.addEventListener('input', () => host.slowTo(Number(slow.value)), { signal })
-  for (const control of [slider, slow, aiModel]) control.addEventListener('change', backToGame, { signal })
+  for (const control of [slider, slow]) control.addEventListener('change', backToGame, { signal })
   lab.addEventListener('click', event => {
     const button = (event.target as Element).closest('button')
     if (button?.dataset.lab === 'forget-user') return host.forgetUser()

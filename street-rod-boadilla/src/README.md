@@ -20,6 +20,6 @@ The [driving model](game/dynamics.ts) handles the engine, five-speed gearbox and
 
 The [characters](characters/) folder builds low-poly people from rings, joints and poses, starting with [Pamela](characters/pamela.ts), and the [driver](characters/driver.ts) moves on a [rig](characters/rig.ts) of his own. The [starter](game/starter.ts) places her on the start crossing, and the [character guide](../docs/architecture/characters.md) explains how to make another one.
 
-The [AI driver](../docs/architecture/ai-driver.md) lives in [game/ai](game/ai/). It builds the world without a browser, sees the road as a few numbers and drives through a small network, which the tools in [tools/ai](../tools/ai/) train. In development builds the [adapter](game/dev/ai-driver.ts) puts it at the wheel of the game.
+The [AI driver](../docs/architecture/ai-driver.md) uses [Sector best](game/ai/sector-policy.ts) with [one parameter set per sector](game/ai/models/track-1-sectors.json). Development builds load the [Lab adapter](game/dev/ai-driver.ts) and an independent [ghost](game/dev/ghost.ts). The [tools index](../tools/README.md) covers sector training and offline neural network experiments.
 
 [rally-car.ts](rally-car.ts) builds the rally hatch with its nose along local −Z. Call `roll(metres)` with signed travel and `setSteering(radians)` with front wheel yaw (positive left). The caller positions the returned group. Its [paintwork](car-paintwork.ts) shows scratches and soot, and its [bodywork](car-bodywork.ts) bends.

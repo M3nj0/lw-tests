@@ -2,28 +2,36 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Group, Vector3 } from 'three'
-import { runEpisode } from '../src/game/ai/episode.ts'
-import { decodeModel } from '../src/game/ai/model.ts'
-import { createPolicy } from '../src/game/ai/policy.ts'
+import { streetBands } from '../src/editor/corridor-catalog.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { idleFrame } from '../src/game/ai/session.ts'
 import { tickSeconds } from '../src/game/clock.ts'
-import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
+import { createCourse, createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { createAiDriver } from '../src/game/dev/ai-driver.ts'
 import { createGhost } from '../src/game/dev/ghost.ts'
+import { prepareRace } from '../src/game/race-control.ts'
 import { signalSeconds, startBeep } from '../src/game/starter.ts'
 import { loadWorld } from '../tools/ai/node-world.mjs'
 
-const read = name => readFile(new URL(`../src/game/ai/models/${name}.json`, import.meta.url), 'utf8')
-const world = await loadWorld(), files = { robust: await read('track-1-robust'), clean: await read('track-1-clean'), fast: await read('track-1') }
+const read = async url => JSON.parse(await readFile(url, 'utf8'))
+const world = await loadWorld()
+const { race: plan } = (await read('public/tracks/index.json')).tracks[0]
+const track = prepareRace(world.track, plan), course = createCourse(track)
+const route = createRoute(track, world.terrain)
+const surfaces = await Promise.all(['nacedero', ...streetBands.map(([id]) => id)].map(id =>
+  read(`public/map-details/corridors/${id}-surfaces.json`)))
+const modelFile = new URL('../src/game/ai/models/track-1-sectors.json', import.meta.url)
+const model = await read(modelFile)
 
-const ghosts = (scene = new Group()) => createGhost(world, createAiDriver(world.track, world.terrain, files), scene)
-const start = () => Object.assign(createDrive(world.course, world.ground, 5, world.obstacles, world.terrain), { signalAt: signalSeconds })
+const ghosts = (scene = new Group(), budgets = plan.seconds) => createGhost(
+  { ...world, track, course, route, surfaces, budgets }, createAiDriver(track, world.terrain, model), scene,
+)
+const start = () => Object.assign(createDrive(course, world.ground, 5, world.obstacles, world.terrain), { signalAt: signalSeconds })
 // A player who sets off early, weaves and shifts up.
 function play(drive, i) {
   if (i === 1) requestShift(drive, 1)
   if (i === 300) requestShift(drive, 2)
-  stepDrive(world.course, drive, { ...idleFrame, throttle: true, steer: Math.sin(i / 90) / 3 }, tickSeconds)
+  stepDrive(course, drive, { ...idleFrame, throttle: true, steer: Math.sin(i / 90) / 3 }, tickSeconds)
 }
 const plain = ({ ground, obstacles, terrain, ...drive }) => structuredClone(drive)
 
@@ -42,18 +50,18 @@ test('it stands still up to the third beep, and moves after it', () => {
   let beep
   while (beep !== 'go') {
     const from = player.activeTime
-    stepDrive(world.course, player, idleFrame, tickSeconds)
+    stepDrive(course, player, idleFrame, tickSeconds)
     beep = startBeep(from, player.activeTime)
     ghost.tick(player)
     assert.equal(ghost.drive.activeTime, 0)
   }
   const { point: [x, z] } = ghost.drive
   assert.deepEqual([x, z], start().point)
-  stepDrive(world.course, player, idleFrame, tickSeconds)
+  stepDrive(course, player, idleFrame, tickSeconds)
   ghost.tick(player)
   assert.equal(ghost.drive.activeTime, tickSeconds)
   for (let i = 0; i < 240; i++) {
-    stepDrive(world.course, player, idleFrame, tickSeconds)
+    stepDrive(course, player, idleFrame, tickSeconds)
     ghost.tick(player)
   }
   assert.ok(Math.hypot(ghost.drive.point[0] - x, ghost.drive.point[1] - z) > 5)
@@ -73,29 +81,46 @@ test('the drive of the player is the same with it and without it', () => {
   assert.equal(world.obstacles.size, size)
 })
 
-test('its lap is the one of the trainer, counted from the signal, and it stays at the finish', () => {
-  for (const [name, file] of Object.entries(files)) {
-    const { weights, config, layers } = decodeModel(file), ghost = ghosts(), player = start()
-    let lap
-    runEpisode(world, createRoute(world.track, world.terrain), createPolicy(weights, config, layers), 1, config, drive => { lap = drive })
-    ghost.enable(true)
-    ghost.pick(name)
-    for (let i = 0; i < 80 / tickSeconds && ghost.drive?.finishedAt === undefined; i++) {
-      stepDrive(world.course, player, idleFrame, tickSeconds)
-      ghost.tick(player)
-    }
-    const { drive } = ghost
-    assert.ok(Math.abs(drive.finishedAt - lap.finishedAt) < 1e-6, name)
-    assert.deepEqual(drive.point, lap.point)
-    assert.equal(drive.startedAt, 0)
-    for (let i = 0; i < 60; i++) ghost.tick(player)
-    assert.deepEqual(drive.point, lap.point)
+test('its lap and checkpoints match Sector best from zero, and it stays at the finish', () => {
+  const ghost = ghosts(), player = start()
+  ghost.enable(true)
+  for (let i = 0; i < (model.elapsed + signalSeconds + 8) / tickSeconds && !ghost.result; i++) {
+    stepDrive(course, player, idleFrame, tickSeconds)
+    ghost.tick(player)
   }
+  const { drive, result } = ghost
+  assert.equal(result?.outcome, 'finish')
+  assert.equal(drive.startedAt, 0)
+  assert.equal(drive.finishedAt, result.elapsed)
+  assert.equal(result.splits.length, model.splits.length)
+  assert.ok(Math.abs(result.elapsed - model.elapsed) < 1e-6, `${result.elapsed} versus ${model.elapsed}`)
+  for (const [i, split] of result.splits.entries()) {
+    assert.ok(Math.abs(split - model.splits[i]) < 1e-6, `sector ${i + 1}: ${split} versus ${model.splits[i]}`)
+  }
+  for (let i = 0; i < 150; i++) ghost.tick(player)
+  const at = drive.point
+  for (let i = 0; i < 60; i++) ghost.tick(player)
+  assert.deepEqual(drive.point, at)
+})
+
+test('a late ghost times out under the same sector deadlines as the player', () => {
+  const ghost = ghosts(undefined, [.05, ...plan.seconds.slice(1)]), player = start()
+  ghost.enable(true)
+  for (let i = 0; i < 500 && !ghost.result; i++) {
+    stepDrive(course, player, idleFrame, tickSeconds)
+    ghost.tick(player)
+  }
+  assert.equal(ghost.result?.outcome, 'timeout')
+  assert.equal(ghost.result.elapsed, .05)
+  assert.equal(ghost.drive.finishedAt, undefined)
+  const at = ghost.drive.point
+  ghost.tick(player)
+  assert.equal(ghost.drive.point, at)
 })
 
 test('each start gets a new one, but not a drive that is already on its way', () => {
   const ghost = ghosts(), player = start()
-  for (let i = 0; i < 500; i++) stepDrive(world.course, player, idleFrame, tickSeconds)
+  for (let i = 0; i < 500; i++) stepDrive(course, player, idleFrame, tickSeconds)
   ghost.enable(true)
   ghost.tick(player)
   assert.equal(ghost.drive, undefined)

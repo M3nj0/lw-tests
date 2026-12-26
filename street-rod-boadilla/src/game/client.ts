@@ -969,7 +969,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       ])
       const [ai, rival] = await Promise.all([loadAiDriver(track, terrain), loadAiDriver(track, terrain)])
       active.throwIfAborted()
-      const ghost = createGhost({ course: createCourse(track), ground: surface, obstacles, terrain }, rival, map.scene)
+      const ghost = createGhost({ course, track: competition, route, budgets: plan.seconds, surfaces: map.surfaces, ground: surface, obstacles, terrain }, rival, map.scene)
       active.addEventListener('abort', ghost.dispose, { once: true })
       labCoast = () => ghost.tick(drive)
       labTick = (input, gear) => {
@@ -1371,10 +1371,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           shiftJudge.reset()
           // The lever of the player goes on from the gear that the car is in.
           selectedGear = drive.gear
-        },
-        aiModel(name) {
-          ai.pick(name)
-          ghost.pick(name)
         },
         ghost: ghost.enable,
         aiFinish: () => ai.finish === undefined ? undefined : formatTime(ai.finish),

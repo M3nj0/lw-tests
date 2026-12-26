@@ -1,7 +1,6 @@
-// npm run ai:robust -- [--model src/game/ai/models/track-1.json] [--suite 1] [--workers N]
+// npm run ai:robust -- --model .tmp/ai/runs/night-1/best.json [--suite 1] [--workers N]
 import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { fileURLToPath } from 'node:url'
 import { stayOnRoad } from '../../src/game/ai/config.ts'
 import { decodeModel } from '../../src/game/ai/model.ts'
 import { createRoute } from '../../src/game/ai/route.ts'
@@ -10,11 +9,11 @@ import { createPool } from './pool.mjs'
 import { numberFrom, readOptions } from './runs.mjs'
 import { drawSuite, jobsOf, summarize } from './trials.mjs'
 
-const champion = fileURLToPath(new URL('../../src/game/ai/models/track-1.json', import.meta.url))
 const show = (value, unit, digits = 2) => value === null ? '-' : `${value.toFixed(digits)} ${unit}`
 
 try {
-  const options = readOptions(['model', 'suite', 'workers']), path = options.model ?? champion
+  const options = readOptions(['model', 'suite', 'workers']), path = options.model
+  if (!path) throw new Error('Choose a trained network with --model .tmp/ai/runs/<run>/best.json')
   const { weights, config, layers } = decodeModel(readFileSync(path, 'utf8')), world = await loadWorld()
   const trials = drawSuite(createRoute(world.track, world.terrain), numberFrom(options.suite, 'suite', 1))
   const pool = await createPool(numberFrom(options.workers, 'workers', availableParallelism()), { layers, config })

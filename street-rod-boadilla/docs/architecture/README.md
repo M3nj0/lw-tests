@@ -28,4 +28,4 @@ The [characters](characters.md) page explains how the people in the game are bui
 
 The [saved drives, replay and AI driving proposal](drive-replays.md) describes how human and programmatic drivers could share the same simulation and recording format.
 
-The [AI driver](ai-driver.md) page describes how a small network learns to drive track 1 without a browser, how to start the training and what it leaves.
+The [AI driver guide](ai-driver.md) explains how to train Sector best on Track 1, check its full lap and watch it drive or race its ghost in the Lab. It also documents the separate offline neural network experiments.

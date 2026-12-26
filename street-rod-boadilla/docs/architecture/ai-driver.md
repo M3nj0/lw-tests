@@ -1,10 +1,56 @@
 # The AI driver
 
-The competition starts at the jacket signal, including when a lab driver is at the wheel. The clean driver can complete the four timed sectors and final approach under the player's track limits. The robust driver can trigger a recovery approaching the roundabout. Offline training still uses its own road rule and the full street geometry without competition gates. Results recorded before the [Palace crossing change](../../.agents/notes/2026-12-25-palace-finish.md) include a final turn onto the footway.
+**Sector best** drives Track 1 in the development Lab. It uses one set of steering, braking and shifting parameters for each of the five sectors. The car drives the entire race at 120 ticks per second. It carries its speed, gear, suspension and damage through the four checkpoints. The ghost runs the same policy in its own car.
 
-A small neural network learns to drive the rally hatch along track 1. It uses the simulation of the game itself: the same car, ground, surfaces and obstacles at 120 ticks a second. In development builds it can also [drive in the game](#watch-it-in-the-game). The production build contains none of it.
+## Watch it in the game
 
-## Train one
+1. Run `npm run game:dev` and open the game.
+2. Press **F2** and open **AI driver**. Choose **Let the AI drive** to watch Sector best or **Ghost car** to race it.
+3. Start Track 1. Both options wait for Pamela's jacket signal.
+
+**Let the AI drive** replaces the player's inputs and gear changes until you untick it. You can hand over either way during a lap. **Last finish** shows the driver's last completion time. The [adapter](../../src/game/dev/ai-driver.ts) starts a fresh policy when enabled, when a new drive begins or when the car moves more than 5 m in a tick, as it can after a Lab move or recovery. The [game client](../../src/game/client.ts) loads the adapter and the [sector model](../../src/game/ai/models/track-1-sectors.json) only in development.
+
+### Race against its ghost
+
+Enable **Ghost car** before the signal. Enabling it later joins the next race. The [ghost](../../src/game/dev/ghost.ts) starts its own clock at zero on the third beep and shares the player's simulation ticks, sector budgets and track limits. It can time out independently. Each new race gets a fresh ghost.
+
+The pale blue car fades within 3 m of the player and disappears within 0.6 m. Its simulation reads the same obstacles and keeps its own damage. It leaves no marks, debris, shadow or sound and cannot hit the player.
+
+The selected driver recorded **57.791 s** in one continuous race. Its five sectors took 19.024, 9.401, 11.564, 8.218 and 9.585 seconds, rounded independently.
+
+## Train Sector best
+
+From the project directory, write a candidate to the [scratch directory](../../DEVELOPMENT.md#local-workspace).
+
+```sh
+node tools/ai/train-sectors.mjs .tmp/track-1-sectors.json 8 1100
+```
+
+The [trainer](../../tools/ai/train-sectors.mjs) takes an output path, an integer seed (default 1) and a positive number of trials per sector (default 500). It starts from fixed parameters each time. The [track catalogue](../../public/tracks/index.json) supplies checkpoint positions and time limits. Each trial starts from the exact state at the end of the preceding winning sector. The search keeps the ten fastest distinct valid times in the current sector and varies their parameters. It rejects missed deadlines, contacts, wrecks and engine failures. The fastest valid trial supplies the next sector's starting state.
+
+The final check drives two continuous laps under the [race controller](../../src/game/race-control.ts) and [track limits](../../src/game/track-limits.ts). One starts immediately and the other waits for the jacket. Both must finish without a reposition and match each crossing to within one microsecond. The trainer writes the candidate only after both checks pass. `splits` contains cumulative seconds from the signal to the four checkpoints. `elapsed` is the finish time in seconds. Subtract consecutive times to compare individual sectors.
+
+To install a verified candidate, copy it to `src/game/ai/models/track-1-sectors.json`. Run the [adapter](../../tests/game-ai-driver.test.mjs) and [ghost](../../tests/game-ghost.test.mjs) tests, then check a lap in the browser because the [bridge surface can differ](#differences-from-the-browser).
+
+```sh
+node --test --test-concurrency=1 tests/game-ai-driver.test.mjs tests/game-ghost.test.mjs
+```
+
+### How the sector parameters work
+
+The [policy](../../src/game/ai/sector-policy.ts) uses `drive.checkpoint` to choose a row of `sectors`. Each row has nine numbers in this order.
+
+| Positions | Parameters | Use |
+| --- | --- | --- |
+| 1–2 | Look-ahead time and base distance | Aim the base distance plus the distance the car would travel in that time ahead on its branch. |
+| 3–4 | Yaw damping and steering dead zone | Correct for yaw and sideslip. Steer when the remaining angle exceeds the dead zone. |
+| 5–7 | Lateral acceleration, braking acceleration and braking margin | Estimate safe speed from the bends in the next 180 m and how far the car has to slow down. |
+| 8 | Upshift RPM | Shift up at the threshold. Shift down if the lower gear would run more than 850 RPM below it. |
+| 9 | Lateral offset in metres | Move the target across the road. Positive values aim right. |
+
+## Train a neural network offline
+
+The remaining sections describe the separate network experiments. They use the full street geometry without competition gates, with their own scoring and optional road rule. The network commands read and write `best.json` files in the training run directory. Sector best uses the sector format above. The former Lab drivers and their reference lap have been retired. Historical results from before the [Palace crossing change](../../.agents/notes/2026-12-25-palace-finish.md) include a final turn onto the footway.
 
 ```sh
 npm run ai:train -- --run night-1
@@ -31,7 +77,7 @@ Ctrl+C stops after the current generation. A run that was interrupted at any mom
 
 Train again after a change of the driving model, the collisions or the map. The model file names the commit that it learned on.
 
-## How it works
+## How the network works
 
 The code that a browser could run is in `src/game/ai/`. The commands and everything that needs node are in `tools/ai/`.
 
@@ -93,7 +139,7 @@ Crashes cost what they cost in the game and nothing else. With `score-v1` a fini
 | `leftRoad` | Only with `--stay-on-road`: more than 0.6 m beyond the edge of the road for more than 0.3 s, or at all in the last 80 m of the route. |
 | `timeout` | 180 s. |
 
-`shortcut` is needed because track 1 has no checkpoints and its finish lies 28 m from the exit of the roundabout, about 400 m after the start.
+The network trainer checks for a `shortcut` because its course has no competition gates and the finish lies close to the roundabout exit.
 
 ### The road rule
 
@@ -105,7 +151,7 @@ In the last 80 m of the route there are no 0.3 s: the car is out on the first ti
 
 The edge is the one on the side of the car, and a centre on asphalt or stone is never beside the road. The half width of the score is the mean of both sides, which is too coarse for this. On 2026-12-25 a scratch script looked for places more than 0.6 m beyond that mean, up to 5 m from it, and found asphalt or stone at 1,076 of the 2,301 m of the first branch. On a lopsided road the mean also reaches over the pavement of the narrow side.
 
-On the plain lap the rule would fire here, checked against a drawing of the surfaces. All of it is pavement or ground without data beside it:
+In the 2026-12-25 experiments on the earlier course, the rule applied to the following stretches of pavement or ground without surface data.
 
 | Model | Metres of the route | Time beside the road | Furthest beyond the edge |
 | --- | --- | --- | --- |
@@ -118,7 +164,7 @@ So with the rule the robust model is out at 311 m and the other one at 2,290 m. 
 
 `ai:robust` prints how many metres of the plain lap a model drives that far beside the road, by the same measure: 39.3 m for `track-1-robust.json` and none for `track-1-clean.json`, which learned with the rule. It judges a model with the rules that it learned with, so a model with this rule finishes fewer drives than the same one without it. For `track-1-clean.json` on suite 2 it prints 30, 26 and 10 finishes, and without the rule there are 31, 30 and 13.
 
-Without the strict last 80 m the rule did not cure the end of the lap. The first clean driver, from the run `road-1`, learned that way. It was still up to 2.58 m beyond the edge there, but it crossed the finish before the 0.3 s were over. The present `track-1-clean.json` learned with them and stays on the road up to the line.
+Without the strict last 80 m the rule did not cure the end of the lap. The first clean driver, from the run `road-1`, learned that way. It was still up to 2.58 m beyond the edge there, but it crossed the finish before the 0.3 s were over. The final clean network learned with them and stayed on the road up to the line.
 
 ## A generation
 
@@ -143,26 +189,26 @@ The mutations of a `--from` model start at sizes between 0.01 and 0.15, spread e
 
 The reference lap has two parts. `recording` holds the frames as spans in the [portable format](drive-replays.md#portable-recording). It is a subset of that proposal: `initial` holds the seed, `identity` the commit and the runtime, and `checks` the plain place, heading, speed, revs and gear every 600 ticks and at the end. Digests and the complete initial state are still missing. The other part is for comparing a player later. `metres` has a row for each metre with the seconds of the drive, speed in m/s, gear, revs, metres off the centreline, throttle, brake and handbrake. `shifts` lists every change of gear with its metre, the gears, and the revs and the speed just before it.
 
-## The champions
+## Retired network champions
 
-`src/game/ai/models/` keeps the drivers that are worth keeping. [track-1.json](../../src/game/ai/models/track-1.json) is the `best.json` of the run `real-3`, which used `gear-target`. It comes from generation 557 and finished on all 16 seeds, in 59.7 s on average. The seed only decides what crashes and engine failures do, and this driver touches nothing, so those 16 drives are the same drive. They say nothing about how it copes with a different start or a push. [track-1-lap.json](../../src/game/ai/models/track-1-lap.json) is the `best-lap.json` of the same run.
+The following names identify the 2026-12-25 experiments in the tables below. The previous Lab shipped three network models and one recording.
 
-[track-1-robust.json](../../src/game/ai/models/track-1-robust.json) is the `best.json` of the run `robust-1`: 256 drivers and 400 generations of [robust episodes](#robust-episodes), started from `track-1.json`. It comes from generation 399. Its plain lap takes 59.82 s, 0.14 s more, and it finishes far more often when something [goes differently](#off-its-line). It has no tracked reference lap.
+| Former file | Run | Result on the earlier course |
+| --- | --- | --- |
+| `track-1.json` | `real-3`, generation 557, `gear-target` | 59.7 s on all 16 seeds. With no contact or engine failure the seeds produced identical drives. |
+| `track-1-lap.json` | `real-3` | Reference lap of the same network. |
+| `track-1-robust.json` | `robust-1`, generation 399 of 400, 256 drivers, [robust episodes](#robust-episodes) from `real-3` | 59.82 s on the plain lap and more finishes from other starts. |
+| `track-1-clean.json` | `road-3`, generation 338 of 350, 256 drivers from `robust-1`, seed 8, `score-v2`, strict last 80 m, lap weight 2 | 66.09 s with its centre on the road throughout. |
 
-[track-1-clean.json](../../src/game/ai/models/track-1-clean.json) is the `best.json` of the run `road-3`: 256 drivers and 350 generations of robust episodes with [the road rule](#the-road-rule), its strict last 80 m, `score-v2` and a lap weight of 2, started from `track-1-robust.json` with seed 8. It comes from generation 338. Its centre never leaves the road on the plain lap, which takes 66.09 s. It has no tracked reference lap either. [The three drivers](#the-three-drivers) compares them.
-
-It replaced the driver of the run `road-1`, which is in the git history. [The runs for the clean driver](#the-runs-for-the-clean-driver) says what that cost.
-
-To replace a model, copy the `best.json` of a better run over it, and for `track-1.json` its `best-lap.json` too. Then name the run and its numbers here. Only development code may load them, through a dynamic import behind `import.meta.env.DEV`, so that the production build leaves them out.
+[The three drivers](#the-three-drivers) compares their robustness. [The runs for the clean driver](#the-runs-for-the-clean-driver) explains why `road-3` replaced `road-1`.
 
 ## Off its line
 
 ```sh
-npm run ai:robust
-npm run ai:robust -- --model .tmp/ai/runs/night-1/best.json
+npm run ai:robust -- --model .tmp/ai/runs/night-1/best.json --suite 2
 ```
 
-The command drives a model through the plain lap and 96 other drives, 32 of each kind. Without `--model` it takes `track-1.json`. The same `--suite` number, 1 by default, always gives the same drives. Another number gives other ones.
+Supply the network file with `--model`. The command drives the plain lap and 96 other drives, 32 of each kind. The same `--suite` number, 1 by default, always gives the same drives. Another number gives other ones.
 
 | Kind | What is different |
 | --- | --- |
@@ -178,11 +224,11 @@ The score of a drive from the way counts from its start. Its metres and its seco
 
 ### The three drivers
 
-All tracked models, on 2026-12-25 with suite 2, which chose none of them, and without the road rule for any of them:
+The three retired networks ran suite 2 on 2026-12-25. This suite played no part in choosing them. The road rule was off for all three.
 
 | | `track-1-robust.json` | `track-1-clean.json` | `track-1.json` |
 | --- | --- | --- | --- |
-| Name in the lab | *robust*, the default | *clean* | *fast* |
+| Former Lab name | *robust*, then the default | *clean* | *fast* |
 | Plain lap | 59.82 s | 66.09 s | 59.68 s |
 | `standing` finished | 31 of 32 | 31 of 32 | 15 of 32 |
 | `rolling` finished | 27 of 32 | 30 of 32 | 14 of 32 |
@@ -252,7 +298,7 @@ Of the 61 drives that failed, 23 came to the end of the route and passed beside 
 
 ### The end of the lap
 
-The route turns 83° to the right about 15 m before the finish. The finish counts up to 5.5 m to each side of its middle. The model `track-1.json` cuts the inside of that bend over the pavement at 110 km/h and crosses the line 4.6 m from the middle. With a slightly different approach it passes beyond the 5.5 m, misses the finish and stalls.
+Before the Palace crossing change, the route turned 83° to the right about 15 m before the finish. The finish counts up to 5.5 m to each side of its middle. The model `track-1.json` cuts the inside of that bend over the pavement at 110 km/h and crosses the line 4.6 m from the middle. With a slightly different approach it passes beyond the 5.5 m, misses the finish and stalls.
 
 It does not lack any sight of the road. It sees the bend from 150 m on, and past the end of the route `headingAt`, `leftAt` and `rightAt` go on with their last values, which is a straight road. The score makes the cut worth it: at the edge of the road and beyond, a metre costs 0.35 points, so the last 40 m cost 10.5 points, as much as 0.26 s. That was `score-v1`, which `track-1.json` and `track-1-robust.json` learned with. On the plain lap nothing ever punished the small margin. [Robust episodes](#robust-episodes) do, because a missed finish costs thousands of points.
 
@@ -260,19 +306,7 @@ They moved the place where the car crosses the line, not the cut itself. The rob
 
 The clean model takes the bend on the road and much more slowly, at about 50 km/h. It crosses 1.2 m from the middle, which leaves it 4.3 m to spare. The driver of `road-1` took it at about 80 km/h, ran wide to the left and crossed 4.0 m from the middle.
 
-## Watch it in the game
-
-1. Run `npm run game:dev` and open the game.
-2. Press **F2**, open the **AI driver** section and tick **Let the AI drive**. This works in the menu and during a drive.
-3. Start a drive as usual.
-
-**Driver** picks the model: *robust, recovers*, which is the default, *clean, mostly on the road*, or *fast, one line*. The picked one takes over from the next tick, also during a drive.
-
-The section also shows the time of the last finish of the picked driver. While the box is ticked, the keyboard and the shifter do nothing to the car. Without the tick the player has the controls again from the next tick on. A new drive starts with a fresh policy, and a car that the lab has moved finds its place on the route again.
-
-[ai-driver.ts](../../src/game/dev/ai-driver.ts) stands between the clock and the `tick` of the client. It replaces the input and the shift of the player with those of the model, through the code that the trainer uses, and changes nothing else. The client passes it every tick only in development. The [adapter suite](../../tests/game-ai-driver.test.mjs) checks that it gives the same frames as `runEpisode` for a whole lap.
-
-The lever of the shift indicator belongs to the player and does not follow the gears of the AI driver. It goes to the gear of the car when the box changes.
+## Historical browser laps
 
 On 2026-12-25 the fast driver finished four of four whole laps in Chrome, each in 58.515 s and without a contact. The game starts its clock with the signal at 3 s, about 1.5 s after this driver has crossed the start. With that clock the headless lap takes 58.181 s. The remaining 0.33 s fit the [bridge](#differences-from-the-browser), where the two grounds differ, but that was not isolated.
 
@@ -280,17 +314,9 @@ Later that day each driver drove one lap in the browser pane of the desktop app.
 
 The clean driver of that time, from `road-1`, then drove one lap there in the same way, in 61.070 s, where its headless lap takes 60.932 s with the clock of the game. It had no contact up to the finish. It took the last bend on the road apart from up to 0.6 m on its inside, then ran wide over the grass and the pavement on the left. It crossed the finish 3.3 m beyond the edge and 4.8 m from the middle, so only 0.7 m from missing it.
 
-The present clean driver, from `road-3`, drove one lap there too, in 64.967 s and without a contact. Its centre was never beyond the edge of the road, and it crossed the finish on the road, 0.7 m from the middle. The headless lap takes 64.179 s with the same clock. The browser lap falls behind bit by bit, by 0.15 s at 400 m and 0.7 s at 1,900 m. It also ended with an engine damage of 0.06, where the headless one has none. The cause was not isolated.
+The final clean network, from `road-3`, drove one lap there too, in 64.967 s and without a contact. Its centre was never beyond the edge of the road, and it crossed the finish on the road, 0.7 m from the middle. The headless lap takes 64.179 s with the same clock. The browser lap falls behind bit by bit, by 0.15 s at 400 m and 0.7 s at 1,900 m. It also ended with an engine damage of 0.06, where the headless one has none. The cause was not isolated.
 
-### Race against its ghost
-
-Tick **Ghost car** in the same section to race against the driver instead of watching it. It does not need **Let the AI drive**, and it is off again after a reload, like the rest of the lab. From the next start on, a second car stands on the spot of the player's. It sets off with the third beep, whatever the player does. **Driver** picks who drives it, from the next tick on.
-
-The ghost is pale blue and seen through, without a driver or a shadow. It fades out where it is within 3 m of the player's car, because both start on the same spot. It has no collision with the player, and leaves no marks, debris, smoke or sound.
-
-[ghost.ts](../../src/game/dev/ghost.ts) gives it a drive of its own, on the ticks of the player, so that it pauses and slows down with the game. It drives on when the player has finished, and stays where it crosses the line. It reads the obstacles of the game but cannot change them. What a drive knocks over is noted in that drive, so everything still stands for the player.
-
-Its clock starts with the signal. The headless laps take 61.154 s for the robust driver, 67.179 s for the clean one and 61.181 s for the fast one. These are longer than the plain laps, which count from the start crossing. On 2026-12-25 the robust ghost took 61.061 s in Chrome. The [ghost suite](../../tests/game-ghost.test.mjs) checks the wait, the lap and that the player's drive is the same with and without it.
+The former ghosts started their clocks with the signal. Their headless laps took 61.154 s for the robust network, 67.179 s for the clean one and 61.181 s for the fast one. The plain laps measured from the start crossing. On 2026-12-25 the robust ghost took 61.061 s in Chrome.
 
 ## Differences from the browser
 

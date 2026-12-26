@@ -2,14 +2,23 @@
 // ticks of the player, and sets off with the signal. Nobody observes it, so it leaves no mark, no debris and no sound.
 // Development only, like the driver. The client loads it behind import.meta.env.DEV.
 import * as THREE from 'three'
+import type { Track } from '../../track.ts'
+import type { CorridorSurfaces } from '../../editor/corridor-surfaces.ts'
+import type { Route } from '../ai/route.ts'
 import { tickSeconds } from '../clock.ts'
 import type { Obstacles } from '../collision.ts'
 import { coastOut, createDrive, requestShift, stepDrive, type Course, type Drive, type DriveInput } from '../course.ts'
+import { raceControl } from '../race-control.ts'
 import type { TerrainMap } from '../surfaces.ts'
+import { createTrackLimits } from '../track-limits.ts'
 import { capturePose, createDrivingCar } from '../vehicle.ts'
 import type { createAiDriver } from './ai-driver.ts'
 
-type World = { course: Course; ground: (x: number, z: number) => number; obstacles: Obstacles; terrain: TerrainMap }
+type World = {
+  course: Course; track: Track; route: Route; budgets: readonly number[]; surfaces?: readonly CorridorSurfaces[]
+  ground: (x: number, z: number) => number; obstacles: Obstacles; terrain: TerrainMap
+}
+type Lap = { drive: Drive; pose: ReturnType<typeof capturePose>; race: ReturnType<typeof raceControl>; limits: ReturnType<typeof createTrackLimits> }
 const nobody: DriveInput = { throttle: false, brake: false, steer: 0 }
 const opacity = .45, glow = new THREE.Color(.42, .8, 1) // pale enough to follow from afar on dark asphalt
 const hidden = .6, clear = 3              // metres between the two cars where it is gone, and where it is all there
@@ -63,9 +72,10 @@ function createBody(ground: World['ground'], scene: THREE.Object3D) {
   }
 }
 
-export function createGhost({ course, ground, obstacles, terrain }: World, ai: ReturnType<typeof createAiDriver>, scene: THREE.Object3D) {
+export function createGhost({ course, track, route, budgets, surfaces, ground, obstacles, terrain }: World,
+  ai: ReturnType<typeof createAiDriver>, scene: THREE.Object3D) {
   const around = readOnly(obstacles)
-  let on = false, player: Drive | undefined, drive: Drive | undefined, pose: ReturnType<typeof capturePose>, body: ReturnType<typeof createBody> | undefined
+  let on = false, player: Drive | undefined, lap: Lap | undefined, body: ReturnType<typeof createBody> | undefined
   ai.enable(true)
 
   const signalled = (time: number, signalAt = 0) => time >= signalAt - 1e-6
@@ -74,45 +84,47 @@ export function createGhost({ course, ground, obstacles, terrain }: World, ai: R
   function join(of: Drive) {
     if (of === player) return
     player = of
-    drive = undefined
+    lap = undefined
     if (of.activeTime > 0 && signalled(of.activeTime, of.signalAt)) return
-    drive = createDrive(course, ground, 1, around, terrain)
+    const drive = createDrive(course, ground, 1, around, terrain)
     drive.signalAt = 0 // it does nothing before the signal, so its own clock starts there
-    pose = capturePose(drive)
+    lap = { drive, pose: capturePose(drive), race: raceControl(drive, budgets), limits: createTrackLimits(route, track, surfaces) }
   }
 
   return {
-    get drive() { return drive },
+    get drive() { return lap?.drive },
+    get result() { return lap?.race.result },
     enable(wanted: boolean) {
       on = wanted
-      player = drive = undefined
+      player = lap = undefined
       if (!on) body?.show(0)
     },
-    pick: ai.pick,
     // After each tick of the player, and after the finish of the player for as long as the game goes on.
     tick(of: Drive) {
       if (!on) return
       join(of)
       // The tick that ends with the third beep is still one of waiting.
-      if (!drive || of.finishedAt === undefined && !signalled(of.activeTime - tickSeconds, of.signalAt)) return
-      pose = capturePose(drive)
-      if (drive.finishedAt !== undefined) {
-        coastOut(drive, tickSeconds)
+      if (!lap || of.finishedAt === undefined && !signalled(of.activeTime - tickSeconds, of.signalAt)) return
+      const { drive, race, limits } = lap
+      lap.pose = capturePose(drive)
+      if (race.result) {
+        if (race.result.outcome === 'finish') coastOut(drive, tickSeconds)
         return
       }
       const [input, gear] = ai.frame(drive, nobody)
       if (gear !== undefined) requestShift(drive, gear)
-      stepDrive(course, drive, input, tickSeconds)
+      race.observe(stepDrive(course, drive, input, tickSeconds))
+      if (!race.result && limits.step(drive, tickSeconds)) lap.pose = capturePose(drive)
     },
     // Where the car of the player is on the screen, or nothing while there is none.
     render(of: Drive, fraction: number, beside?: THREE.Vector3) {
       if (on && beside) join(of)
-      if (!on || !beside || !drive) {
+      if (!on || !beside || !lap) {
         body?.show(0)
         return
       }
       body ??= createBody(ground, scene)
-      body.car.render(pose, drive, fraction)
+      body.car.render(lap.pose, lap.drive, fraction)
       // Both cars start on the same spot, where one would flicker inside the other.
       body.show(THREE.MathUtils.smoothstep(body.car.group.position.distanceTo(beside), hidden, clear))
     },

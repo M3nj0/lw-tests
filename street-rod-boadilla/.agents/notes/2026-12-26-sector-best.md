@@ -1,0 +1,3 @@
+﻿# Replace the old networks with a sector time driver
+
+See AI-01. Trained fresh policies on the competition gates and current map using only valid sector times for selection. Tested twelve searches with 600, 1100 or 700 trials per sector. Rejected finalists that failed to repeat both starting conditions. Seed 8 with 1100 trials per sector took 57.790994 s against the initial 67.354846 s. Verified the four splits and finish in the Lab driver and independent ghost over eight seeds. The trainer reproduced the file exactly. Retired all four old model artifacts and made the network experiment tests independent of published weights.
