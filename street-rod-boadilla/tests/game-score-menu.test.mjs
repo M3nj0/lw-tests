@@ -101,32 +101,33 @@ const pages = [
   { title: 'Top speeds', tables: [table('Top Speeds', 7, 2)] },
 ]
 
-const current = section => find(section, 'page-count').textContent
+const dots = section => find(section, 'page-nav').children
+const current = section => dots(section).findIndex(dot => dot.attributes.get('aria-current') === 'true') + 1
 const tables = section => find(section, 'boards').children
 const driver = table => table.children.find(child => child.tag === 'tbody').children.find(row => row.dataset.player === 'true')
 const position = table => find(driver(table), 'rank').textContent
 
-test('normal visits start at the first page and arrows reach a centred single table', t => {
+test('normal visits start at the first page and dots reach a centred single table', t => {
   const { showing, section, key } = mount(t)
   showing(pages.slice(0, 1).concat(pages[3]).map(page => ({
     ...page, tables: page.tables.map(table => ({ ...table, board: { before: table.board.after, after: table.board.after } })),
   })))
-  assert.equal(current(section), '1 / 2')
+  assert.equal(current(section), 1)
   assert.equal(find(tables(section)[0], 'board-title').textContent, 'Best Time Ever')
   assert.equal(tables(section).length, 2)
   assert.equal(key('ArrowRight'), true)
-  assert.equal(current(section), '2 / 2')
+  assert.equal(current(section), 2)
   assert.equal(find(section, 'boards').dataset.single, 'true')
   assert.equal(tables(section).length, 1)
   assert.equal(position(tables(section)[0]), '3')
-  find(section, 'page-prev').dispatchEvent(new Event('click'))
-  assert.equal(current(section), '1 / 2')
+  dots(section)[0].dispatchEvent(new Event('click'))
+  assert.equal(current(section), 1)
 })
 
 test('the automatic pass animates only improved boards and skips unimproved pages', t => {
   const { showing, section, time } = mount(t)
   showing(pages)
-  assert.equal(current(section), '2 / 4')
+  assert.equal(current(section), 2)
   assert.equal(position(tables(section)[0]), '11')
   assert.equal(find(driver(tables(section)[1]), 'board-value').textContent, '450')
   time.advance(700)
@@ -137,14 +138,38 @@ test('the automatic pass animates only improved boards and skips unimproved page
   assert.equal(driver(tables(section)[0]).dataset.moving, 'true')
   assert.equal(driver(tables(section)[1]).dataset.moving, undefined)
   time.advance(900)
-  assert.equal(current(section), '2 / 4')
-  time.advance(3000)
-  assert.equal(current(section), '4 / 4')
+  assert.equal(current(section), 2)
+  time.advance(7639)
+  assert.equal(current(section), 2)
+  time.advance(1)
+  assert.equal(current(section), 4)
   assert.equal(position(tables(section)[0]), '8')
   time.advance(2400)
   assert.equal(position(tables(section)[0]), '3')
   time.advance(5000)
-  assert.equal(current(section), '4 / 4')
+  assert.equal(current(section), 4)
+})
+
+test('standings rotate every ten seconds with wraparound and a fresh interval after choosing a dot', t => {
+  const { showing, section, time, key } = mount(t)
+  showing(pages.map(page => ({
+    ...page, tables: page.tables.map(table => ({ ...table, board: { before: table.board.after, after: table.board.after } })),
+  })))
+  assert.equal(dots(section).length, 4)
+  assert.ok(dots(section).every(dot => dot.tag === 'button' && dot.attributes.get('aria-label') && !dot.textContent))
+  time.advance(9999)
+  assert.equal(current(section), 1)
+  time.advance(1)
+  assert.equal(current(section), 2)
+  time.advance(9000)
+  dots(section)[3].dispatchEvent(new Event('click'))
+  assert.equal(current(section), 4)
+  time.advance(9999)
+  assert.equal(current(section), 4)
+  time.advance(1)
+  assert.equal(current(section), 1)
+  key('ArrowLeft')
+  assert.equal(current(section), 4)
 })
 
 test('manual navigation cancels the queued switch and subsequent visits show final values', t => {
@@ -152,9 +177,9 @@ test('manual navigation cancels the queued switch and subsequent visits show fin
   showing(pages)
   time.advance(1000)
   assert.equal(key('ArrowRight'), true)
-  assert.equal(current(section), '3 / 4')
+  assert.equal(current(section), 3)
   time.advance(6000)
-  assert.equal(current(section), '3 / 4')
+  assert.equal(current(section), 3)
   assert.equal(key('ArrowLeft'), true)
   assert.equal(position(tables(section)[0]), '5')
   assert.equal(driver(tables(section)[0]).dataset.moving, undefined)
@@ -163,11 +188,11 @@ test('manual navigation cancels the queued switch and subsequent visits show fin
 test('reduced motion presents the first improvement without taking over navigation', t => {
   const { showing, time, section } = mount(t, true)
   showing(pages)
-  assert.equal(current(section), '2 / 4')
+  assert.equal(current(section), 2)
   assert.equal(position(tables(section)[0]), '5')
   assert.equal(driver(tables(section)[0]).dataset.moving, undefined)
   time.advance(6000)
-  assert.equal(current(section), '2 / 4')
+  assert.equal(current(section), 2)
 })
 
 test('the hidden menu and open license leave the arrow keys alone', t => {
@@ -175,11 +200,11 @@ test('the hidden menu and open license leave the arrow keys alone', t => {
   showing(pages)
   document.dialog = true
   assert.equal(key('ArrowRight'), false)
-  assert.equal(current(section), '2 / 4')
+  assert.equal(current(section), 2)
   document.dialog = false
   modes.hidden = true
   time.hide()
   assert.equal(key('ArrowRight'), false)
   time.advance(6000)
-  assert.equal(current(section), '2 / 4')
+  assert.equal(current(section), 2)
 })

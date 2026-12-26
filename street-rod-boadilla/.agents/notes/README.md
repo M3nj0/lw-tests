@@ -191,3 +191,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Reward finishing with an untouched engine](2026-12-26-engine-intact.md)
 - [Award the remaining bodywork points at the finish](2026-12-26-bodywork-points.md)
 - [Show one award at a time and replay changed ranks by track](2026-12-26-track-leaderboards.md)
+- [Cycle standings every ten seconds with selectable dots](2026-12-26-standings-dots.md)
