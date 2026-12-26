@@ -115,29 +115,36 @@ function leaderboardTable(title: string, entries: Standings['times'], format: (v
   header.append(heading)
   const body = document.createElement('tbody')
   table.append(caption, columns, header, body)
-  const rows = entries.map(({ nickname, plate, value, player }, index) => {
+  const rows: { row: HTMLTableRowElement; rank: HTMLTableCellElement; mark: HTMLTableCellElement; index: number }[] = []
+  for (const { nickname, plate, value, player } of entries) {
+    if (value === null) continue
+    const index = rows.length
     const row = html('tr', 'board-row')
     if (player) row.dataset.player = 'true'
     const rank = html('td', 'rank', String(index + 1))
     const name = html('th', 'nickname', nickname)
     name.setAttribute('scope', 'row')
-    const mark = html('td', 'board-value', value === null ? '—' : format(value))
+    const mark = html('td', 'board-value', format(value))
     row.append(rank, name, html('td', 'plate', plate), mark)
     body.append(row)
-    return { row, rank, mark, index }
-  })
+    rows.push({ row, rank, mark, index })
+  }
   return { table, body, rows }
 }
 
 export function leaderboard(title: string, board: Board, format: (value: number) => string, reduced: boolean) {
-  const entries = reduced ? board.after : board.before
+  const standings = board.after.filter(entry => entry.value !== null)
+  const after = standings.findIndex(entry => entry.player)
+  const recorded = standings[after]
+  const previous = board.before.find(entry => entry.player)?.value
+  const next = recorded?.value
+  let entries = board.before
+  if (reduced || next == null) entries = standings
+  else if (previous == null) entries = [...board.before.filter(entry => !entry.player), recorded]
   const { table, body, rows } = leaderboardTable(title, entries, format)
-  const before = entries.findIndex(entry => entry.player)
-  const after = board.after.findIndex(entry => entry.player)
+  const before = rows.findIndex(({ row }) => row.dataset.player === 'true')
   const player = rows[before]
-  const previous = entries[before]?.value
-  const next = board.after[after]?.value
-  let settled = reduced
+  let settled = reduced || next == null || (previous == null && after === before)
 
   function rise(animate: boolean) {
     const ordered = [...rows]
@@ -155,17 +162,16 @@ export function leaderboard(title: string, board: Board, format: (value: number)
   return {
     table,
     advance(age: number, animate: boolean) {
-      if (settled || !player || age < newMarks) return false
+      if (settled || !player || next == null || age < newMarks) return false
       if (age >= rankTime) {
         settled = true
-        put(player.mark, next == null ? '—' : format(next))
+        put(player.mark, format(next))
         if (animate) player.row.dataset.markLocked = 'true'
         if (after >= 0 && after < before) rise(animate)
         return false
       }
-      if (next == null || next === previous) return false
-      const start = previous ?? 0
-      put(player.mark, format(Math.round(start + (next - start) * progress(age, newMarks, rankTime))))
+      if (previous == null || next === previous) return false
+      put(player.mark, format(Math.round(previous + (next - previous) * progress(age, newMarks, rankTime))))
       return true
     },
   }

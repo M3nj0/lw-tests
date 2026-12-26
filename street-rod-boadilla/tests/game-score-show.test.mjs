@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { scoreShow } from '../src/game/score-show.ts'
+import { leaderboard, scoreShow } from '../src/game/score-show.ts'
 
 class Element {
   attributes = new Map()
@@ -62,6 +62,41 @@ function findAll(node, label) {
 const find = (node, label) => findAll(node, label)[0]
 const playerAt = rows => rows.findIndex(row => row.dataset.player === 'true') + 1
 
+test('a leaderboard omits an unrecorded pilot but includes a recorded zero', t => {
+  mockDocument(t)
+  const firstZero = makeBoard(Array.from({ length: 10 }, (_, i) => 100 - i), 0, 11)
+  const empty = { before: firstZero.before, after: firstZero.before }
+  for (const reduced of [false, true]) {
+    const emptyRows = findAll(leaderboard('Top Players', empty, String, reduced).table, 'board-row')
+    assert.equal(emptyRows.length, 10)
+    assert.equal(playerAt(emptyRows), 0)
+    assert.deepEqual(emptyRows.map(row => find(row, 'rank').textContent), Array.from({ length: 10 }, (_, i) => String(i + 1)))
+    const last = leaderboard('Top Players', firstZero, String, reduced)
+    const rows = findAll(last.table, 'board-row')
+    assert.equal(rows.length, 11)
+    assert.equal(playerAt(rows), 11)
+    assert.equal(find(rows.at(-1), 'board-value').textContent, '0')
+    last.advance(1.5, true)
+    assert.equal(rows.at(-1).dataset.moving, undefined)
+  }
+})
+
+test('a first mark is already visible at the foot before the pilot rises', t => {
+  mockDocument(t)
+  const board = leaderboard('Top Players', summary.times, String, false)
+  const rows = () => findAll(board.table, 'board-row')
+  const pilot = rows().at(-1)
+  assert.equal(playerAt(rows()), 11)
+  assert.equal(find(pilot, 'board-value').textContent, '65200')
+  assert.equal(board.advance(.9, true), false)
+  assert.equal(find(pilot, 'board-value').textContent, '65200')
+  assert.equal(playerAt(rows()), 11)
+  assert.equal(board.advance(1.4, true), false)
+  assert.equal(playerAt(rows()), 3)
+  assert.equal(rows()[2], pilot)
+  assert.equal(pilot.dataset.moving, 'true')
+})
+
 test('one award at a time feeds a single fixed score after the other clocks stop', t => {
   const { show, stage } = mount(t)
   show.advance(2.4)
@@ -112,6 +147,7 @@ test('only changed ranks appear, starting with the previous position and moving 
   const rows = () => findAll(boards[0], 'board-row')
   assert.equal(playerAt(rows()), 11)
   const player = rows().at(-1)
+  assert.equal(find(player, 'board-value').textContent, '1:05.200')
   show.advance(1.55)
   assert.equal(playerAt(rows()), 3)
   assert.equal(player, rows()[2])
