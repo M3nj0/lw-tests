@@ -1,5 +1,6 @@
 import { CubicBezierCurve, MathUtils, Vector2, Vector3, type Object3D } from 'three'
 import type { Track, TrackPoint } from '../track.ts'
+import type { CarModel } from './car-physics.ts'
 import { lockedRpm, type Drive, type Gear } from './course.ts'
 
 type Arrival = { point: TrackPoint; forward: TrackPoint; speed: number }
@@ -7,19 +8,19 @@ type Sample = { point: TrackPoint; forward: TrackPoint; speed: number; distance:
 
 // Use the real ratios with separate upshift and downshift points so a slight
 // speed change in a bend cannot make the automatic driver hunt between gears.
-function returnGear(speed: number, previous: Gear): Gear {
+function returnGear(speed: number, previous: Gear, model: CarModel): Gear {
   if (speed < 0) return -1
   if (speed === 0) return 0
   let gear = Math.max(1, previous) as Gear
-  while (gear > 1 && lockedRpm(speed, gear) < 2400) gear = (gear - 1) as Gear
-  while (gear < 5 && lockedRpm(speed, gear) > 4400) gear = (gear + 1) as Gear
+  while (gear > 1 && lockedRpm(speed, gear, model) < 2400) gear = (gear - 1) as Gear
+  while (gear < 5 && lockedRpm(speed, gear, model) > 4400) gear = (gear + 1) as Gear
   return gear
 }
 
 export function updateHomeDrive(drive: Drive, { point, forward, speed, steering }: Sample) {
-  const gear = returnGear(speed, drive.gear)
+  const gear = returnGear(speed, drive.gear, drive.model)
   const throttle = Math.abs(speed) < drive.speed ? 0 : Math.min(.6, Math.abs(speed) / 30)
-  const rpm = Math.max(900 + 1500 * throttle, lockedRpm(speed, gear))
+  const rpm = Math.max(900 + 1500 * throttle, lockedRpm(speed, gear, drive.model))
   Object.assign(drive, {
     point, heading: Math.atan2(forward[1], forward[0]), steering, speed: Math.abs(speed), forwardSpeed: speed,
     vx: forward[0] * speed, vz: forward[1] * speed, gear, throttle, rpm,

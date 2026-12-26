@@ -2,6 +2,7 @@
 // Part of the simulation: it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
 // It is made to look right from the chase camera, not to be right.
 import type { TrackPoint } from '../track.ts'
+import { carPhysics, crestDownforce, type CarModel } from './car-physics.ts'
 import { detail } from './random.ts'
 import { surfaces } from './surfaces.ts'
 import type { Suspension } from './suspension.ts'
@@ -24,6 +25,7 @@ export const stunts: readonly Stunt[] = ['barrel', 'flip', 'corkscrew', 'side', 
 
 type Flight = {
   flying: boolean                         // the box is in charge. Otherwise the driving model and the springs are
+  roadJump: boolean                       // ordinary takeoff from the road, clear of an impact or a stunt
   asleep: boolean                         // lying still off its wheels
   y: number                               // height of the centre of mass. Its place on the map follows from `point`
   x: number; z: number
@@ -49,14 +51,14 @@ type Flight = {
 
 export function createFlight(): Flight {
   return {
-    flying: false, asleep: false, x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0,
+    flying: false, roadJump: false, asleep: false, x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0,
     age: 0, still: 0, touching: false, altitude: 0, launches: 0,
     slams: 0, slam: 0, slamX: 0, slamY: 0, slamZ: 0, rub: 0, rubX: 0, rubY: 0, rubZ: 0, dug: 0, toPitch: 0, toRoll: 0, toYaw: 0, teeter: 0, rears: 0, left: 0,
   }
 }
 
 // What the box shares with the driving model. Both keep the speed of the car in the same three numbers.
-export type Vehicle = { seed: number; kerbCount: number; kerbX: number; kerbZ: number } & Pick<Suspension, 'ground' | 'terrain' | 'wheels' | 'bodyY' | 'pitch' | 'roll' | 'verticalSpeed' | 'pitchRate' | 'rollRate'
+export type Vehicle = { seed: number; kerbCount: number; kerbX: number; kerbZ: number; model?: CarModel } & Pick<Suspension, 'ground' | 'terrain' | 'wheels' | 'bodyY' | 'pitch' | 'roll' | 'verticalSpeed' | 'pitchRate' | 'rollRate'
   | 'airborne' | 'flightTime' | 'landingSpeed' | 'landingCount' | 'grip' | 'shovePitch' | 'shoveRoll' | 'shoveUp' | 'sway'> & {
   point: TrackPoint; heading: number; sideslip: number; yawRate: number
   speed: number; forwardSpeed: number; vx: number; vz: number
@@ -145,13 +147,13 @@ function motion(car: Vehicle) {
   return (car.vx ** 2 + car.verticalSpeed ** 2 + car.vz ** 2 + wx * spin[0] + wy * spin[1] + wz * spin[2]) / 2
 }
 
-export function energyOf(car: Vehicle) {
+export function energyOf(car: Vehicle, gravity = flightGravity) {
   turn(car.flight)
-  return motion(car) + flightGravity * car.flight.y
+  return motion(car) + gravity * car.flight.y
 }
 
 // Hand the car from its springs to the box, just as it stands and moves.
-export function takeOff(car: Vehicle) {
+export function takeOff(car: Vehicle, roadJump = false) {
   const { flight, heading, pitch, pitchRate, rollRate } = car
   if (flight.flying) return
   attitude(flight, heading, pitch, car.roll)
@@ -163,6 +165,7 @@ export function takeOff(car: Vehicle) {
   flight.wy = -car.yawRate + m[5] * rollRate
   flight.wz = Math.cos(heading) * pitchRate + m[8] * rollRate
   flight.flying = true
+  flight.roadJump = roadJump
   flight.asleep = flight.touching = false
   flight.age = flight.still = flight.rub = flight.dug = flight.left = flight.teeter = flight.rears = 0
   flight.stunt = undefined
@@ -540,6 +543,7 @@ function nudge(car: Vehicle, i: number, jx: number, jy: number, jz: number) {
 // Hold every point that reaches the ground within this tick, and rub it. Repeated passes let the points share the load.
 function ground(car: Vehicle, dt: number) {
   const { flight } = car, { x: nx, y: ny, z: nz } = normal
+  const { rebound } = carPhysics[car.model ?? 'hatch']
   let any = false, hardest = 0, struck = 0
   for (let i = 0; i < points; i++) {
     held[i] = heldA[i] = heldB[i] = 0
@@ -548,7 +552,7 @@ function ground(car: Vehicle, dt: number) {
     aim[i] = NaN
     if (gap[i] * ny + along * dt >= 0) continue
     any = true
-    const bounce = i < wheels ? rubber.bounce : metal.bounce
+    const bounce = (i < wheels ? rubber.bounce : metal.bounce) * rebound
     // It may still close what is left of the gap.
     aim[i] = along < -soft ? -bounce * along : -Math.max(0, gap[i]) / dt
     if (-along > hardest) {
@@ -708,7 +712,7 @@ function touchDown(car: Vehicle) {
   car.landingCount++
   car.landingSpeed = Math.max(0, -car.verticalSpeed) + .8 * Math.abs(car.pitchRate) + .5 * Math.abs(car.rollRate)
   // Tired springs let a hard landing sink in and rebound.
-  car.sway = Math.max(car.sway, Math.min(.75, .12 * Math.max(0, -car.verticalSpeed)))
+  car.sway = Math.max(car.sway, Math.min(.75, .12 * Math.max(0, -car.verticalSpeed)) * carPhysics[car.model ?? 'hatch'].rebound)
 }
 
 // How the wheels hang: at the end of their travel in the air, and pushed up where they touch.
@@ -786,8 +790,9 @@ export function stepFlight(car: Vehicle, dt: number, steps = 1, meet?: (car: Veh
   const below = measure(car)
   slope(car, below)
   guide(car, dt, below)
-  const before = energyOf(car)
-  car.verticalSpeed -= flightGravity * dt
+  const gravity = flightGravity + (flight.roadJump ? crestDownforce(car.model ?? 'hatch', car.speed) : 0)
+  const before = energyOf(car, gravity)
+  car.verticalSpeed -= gravity * dt
   // The air holds back a car at speed, and its long body turns against it.
   const air = 1 - .0006 * Math.hypot(car.vx, car.verticalSpeed, car.vz) * dt, swirl = Math.exp(-.12 * dt)
   car.vx *= air
@@ -837,16 +842,16 @@ export function stepFlight(car: Vehicle, dt: number, steps = 1, meet?: (car: Veh
   for (let i = 0; i < steps; i++) {
     advance(car, dt / steps)
     if (!meet) continue
-    const had = energyOf(car)
+    const had = energyOf(car, gravity)
     meet(car)
-    given += Math.max(0, energyOf(car) - had)
+    given += Math.max(0, energyOf(car, gravity) - had)
   }
   measure(car)
   let deepest = 0
   for (let i = 0; i < points; i++) deepest = Math.min(deepest, gap[i])
   if (deepest < -.012) flight.y += Math.min(-deepest - .012, .8 * dt)
   // Whatever the ground did, it may not add to the motion.
-  const height = flightGravity * flight.y, moving = motion(car)
+  const height = gravity * flight.y, moving = motion(car)
   if (moving + height > before + given) {
     const keep = Math.sqrt(Math.max(0, before + given - height) / moving)
     car.vx *= keep

@@ -16,6 +16,8 @@ The [track suite](track.test.mjs) checks direction recovery from street picks, s
 
 The [corridor suite](editor-corridor.test.mjs) checks the Nacedero bridge elevation, road and lane continuity, paint containment and terrain conformity, island lamp positions, flag motion, kerb openings, targeted paint removal, block and green paving, blue parking markings, custom roof finishes, tile atlas selection, removal of conflicting furniture and the replacement batches against the bundled building meshes.
 
+The [garage tests](game-garage.test.mjs) check pointer targets at four aspect ratios and clearance on the way out and back. The [Torino tests](torino.test.mjs) check the silhouette, lamps, plain boot, plate, bonnet, steering and damage. The [vehicle comparisons](game-car-physics.test.mjs) check the original hatch against numerical reference samples and compare acceleration, speed, braking, rebound, rejoining and shift windows.
+
 The [rally car suite](rally-car.test.mjs) checks signed travel, front steering, the twin tailpipes, the opening bonnet, parking orientation and tyre contact on the map.
 
 The [race HUD suite](game-race-hud.test.mjs) checks the preview, rotating map, animated notices, shared space for checkpoints and turns, the static piston at the gear lever and result data. The [race control suite](game-race-control.test.mjs) covers early starts, sector deadlines, interpolated splits, driving after a rollover and crashes that leave the car on its roof or side.

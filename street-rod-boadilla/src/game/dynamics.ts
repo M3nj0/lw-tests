@@ -1,27 +1,24 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
 import type { DriveInput, Gear } from './course.ts'
+import { carPhysics, crestDownforce, lockedRpm, wheelRadius as radius, type CarModel } from './car-physics.ts'
 import { collide, createCrashState, fly, gyration, setVelocity, stepLoose, type Obstacles } from './collision.ts'
 import { createFlight, landed, stepFlight, stumble, takeOff } from './chassis.ts'
 import { coughing, createHarm, suffer } from './damage.ts'
 import { comboBit, cryWolf, pickCombos, returnMoment, silence } from './combos.ts'
 import { pickExtras } from './extras.ts'
-import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, maxRpm, failureMoment, type FailureCause } from './failure.ts'
+import { bit, broadsideSlip, drawFailure, dyingFraction, endingMask, engineLife, failureParam, failureSeverity, nextRandom, outcomesIn, seizedMask, failureMoment, type FailureCause } from './failure.ts'
 import { createCrashCombos } from './crash-combos.ts'
 import { createCrashTouches } from './crash-touches.ts'
 import { createPilot, nobody } from './pilot.ts'
 import { createWreck, stepWreck } from './wreck.ts'
-import { createSuspension, gravity, halfBase, mass, stepSuspension } from './suspension.ts'
+import { createSuspension, gravity, halfBase, stepSuspension } from './suspension.ts'
 import { surfaces, type TerrainMap } from './surfaces.ts'
 
-const radius = .34
-const ratios = { [-1]: 6, 0: 0, 1: 3.78, 2: 2.52, 3: 1.81, 4: 1.36, 5: 1.02 }
-const finalDrive = 4.1
-const torque = [[900, 145], [1800, 250], [3000, 380], [4200, 445], [5600, 440],
-  [6500, 425], [7200, 400], [7600, 370], [7800, 350]]
+export { lockedRpm } from './car-physics.ts'
+
 const steering = [[0, 32], [30, 25], [60, 14]]
 const radians = Math.PI / 180
-const topSpeed = 220 / 3.6
 // Rolling resistance on asphalt, in times the weight on the wheels. A car left to roll gains the coasting share as it slows down
 // from `below`, in m/s. At a standstill that is .18 m/s² more.
 const rolling = { base: .015, coasting: .18 / gravity, below: 8 }
@@ -42,7 +39,7 @@ function clamp(value: number, min = 0, max = 1) {
   return Math.max(min, Math.min(max, value))
 }
 
-function curve(points: number[][], x: number) {
+function curve(points: readonly (readonly number[])[], x: number) {
   for (let i = 1; i < points.length; i++) {
     const [end, b] = points[i]
     if (x > end) continue
@@ -52,9 +49,11 @@ function curve(points: number[][], x: number) {
   return points[points.length - 1][1]
 }
 
-export function createMotion(point: TrackPoint, heading: number, ground: Elevation, seed = 1, obstacles?: Obstacles, terrain?: TerrainMap) {
+export function createMotion(point: TrackPoint, heading: number, ground: Elevation, seed = 1, obstacles?: Obstacles,
+  terrain?: TerrainMap, model: CarModel = 'hatch') {
   return {
-    ...createSuspension(point, heading, ground, terrain),
+    ...createSuspension(point, heading, ground, terrain, model),
+    model,
     point, heading, steering: 0, speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
     rearSlide: 0, skid: 0, gear: 0 as Gear, rpm: 900, throttle: 0, clutch: 0, shiftTime: 0,
     shudder: 0, firingPhase: 0,
@@ -70,10 +69,6 @@ export function createMotion(point: TrackPoint, heading: number, ground: Elevati
 }
 
 export type Motion = ReturnType<typeof createMotion>
-
-export function lockedRpm(forwardMps: number, gear: Gear) {
-  return Math.abs(forwardMps) * ratios[gear] * finalDrive * 60 / (2 * Math.PI * radius)
-}
 
 export function canShift(car: Motion, gear: Gear) {
   // Match the direction of travel even when the previous gear was neutral.
@@ -129,6 +124,7 @@ export function blowEngine(car: Motion, mask: number, severity: number, cause?: 
 }
 
 function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boolean, dt: number) {
+  const { ratios, finalDrive, torque, maxRpm, mechanicalRpm, topSpeed, mass } = carPhysics[car.model]
   const pedal = input.throttle && !input.brake && !coughing(car.harm)
   car.shiftTime = input.clutch && car.gear !== 0 ? .16 : Math.max(0, car.shiftTime - dt)
   car.shudder = 0
@@ -144,18 +140,18 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
   const bite = clamp(1 - car.shiftTime / .1)
   const disengaged = car.gear === 0 || input.clutch
   const roadCoupled = loaded && !disengaged && bite > 0
-  const shaft = lockedRpm(forward, car.gear)
-  const forced = roadCoupled && shaft > 8000
+  const shaft = lockedRpm(forward, car.gear, car.model)
+  const forced = roadCoupled && shaft > mechanicalRpm
   if (car.engagementPending && roadCoupled) {
     car.engagementPending = false
     if (forced) {
-      car.damage += clamp((shaft - 8000) / 2500)
+      car.damage += clamp((shaft - mechanicalRpm) / 2500)
       car.rpm = shaft
       for (const wheel of car.wheels) wheel.slip = -.23
     }
   }
   if (forced) car.damage += .2 * dt
-  if (pedal && (car.limiterCut || (car.limiterExposure > 0 && car.rpm >= 7300))) {
+  if (pedal && (car.limiterCut || (car.limiterExposure > 0 && car.rpm >= maxRpm - 400))) {
     car.limiterExposure += dt
     if (car.limiterExposure > 1.25) car.damage += .12 * dt
   } else car.limiterExposure = Math.max(0, car.limiterExposure - dt * 2)
@@ -166,7 +162,7 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
     const extreme = forced && shaft > 2 * maxRpm && car.failureSeverity < .7
     if (!(car.failures & endingMask) || extreme) {
       const cause = forced ? 'forced' : 'limiter'
-      const severity = failureSeverity(cause, forced ? shaft : car.rpm, car.speed)
+      const severity = failureSeverity(cause, forced ? shaft : car.rpm, car.speed, car.model)
       const mask = car.failurePlan || drawFailure(car, severity)
       if (!car.comboPlan && cryWolf(car.rng, mask, car.failures, severity)) car.comboPlan = comboBit.falseAlarm
       blowEngine(car, mask, severity, cause)
@@ -212,7 +208,7 @@ function powertrain(car: Motion, input: DriveInput, forward: number, loaded: boo
   } else car.rpm = Math.max(900, car.rpm - dt * 3500)
 
   if (car.rpm >= maxRpm) car.limiterCut = true
-  else if (car.rpm < 7550) car.limiterCut = false
+  else if (car.rpm < maxRpm - 150) car.limiterCut = false
   if (!roadCoupled) return 0
   if (forced) return -5
   if (car.limiterCut || !pedal) return -(.4 + 1.6 * car.rpm / maxRpm) * car.clutch
@@ -252,6 +248,7 @@ function wheelspin(effort: number, loose: boolean, speed: number) {
 
 // The edge of a kerb holds the car back, turns it and unsettles the tyres. Met at a shallow angle, most of that goes into the turn.
 function mountKerb(car: Motion, dt: number) {
+  const { mass } = carPhysics[car.model]
   const push = Math.hypot(car.kerbX, car.kerbZ), nx = car.kerbX / push, nz = car.kerbZ / push
   // It can stop the car, and it never throws it back.
   const change = Math.min(push * dt / mass, Math.max(0, -(car.vx * nx + car.vz * nz)))
@@ -262,7 +259,12 @@ function mountKerb(car: Motion, dt: number) {
 
 // How fast a wheel without a load turns: with the engine, or on by itself.
 function idle(car: Motion, input: DriveInput, forward: number) {
-  return car.gear === 0 || input.clutch ? forward : (car.gear < 0 ? -1 : 1) * car.rpm / lockedRpm(1, car.gear)
+  return car.gear === 0 || input.clutch ? forward : (car.gear < 0 ? -1 : 1) * car.rpm / lockedRpm(1, car.gear, car.model)
+}
+
+function uprightOnRoad(car: Motion) {
+  return !car.failures && !car.wreck.live && car.touchAge > .25
+    && Math.abs(car.roll) < jump.lean && Math.abs(car.rollRate) < 1
 }
 
 // A tick off the wheels. The pedals reach the engine and nothing else.
@@ -276,6 +278,7 @@ function soar(car: Motion, input: DriveInput, dt: number) {
   const turned = car.wreck.rest && !input.throttle ? 0 : idle(car, input, car.forwardSpeed) * dt / radius
   for (const wheel of car.wheels) if (!(input.handbrake && wheel.ahead < 0)) wheel.spin -= turned
   car.skid = 0
+  if (car.flight.roadJump && (!uprightOnRoad(car) || car.flight.stunt || car.flight.rears)) car.flight.roadJump = false
   if (car.collisionGrace > 0) stepFlight(car, dt)
   else fly(car, dt)
   if (car.loose.length) stepLoose(car, dt)
@@ -359,6 +362,7 @@ function move(car: Motion, input: DriveInput, dt: number) {
   if (car.flight.flying && !landed(car)) return soar(car, input, dt)
   if (car.pinned) return struggle(car, input, dt)
   const { speed, heading, sideslip } = car
+  const { mass, brake, topSpeed, capSpeed } = carPhysics[car.model]
   // Integrate speed along the current path. A direction change has to pass
   // through zero, even when the opposite gear engages at a crawl.
   const sign = (speed > 0 ? car.forwardSpeed : car.gear) < 0 ? -1 : 1
@@ -404,7 +408,7 @@ function move(car: Motion, input: DriveInput, dt: number) {
     const locked = front ? car.seized : input.handbrake
     const folded = front && splayed
     const full = 1.55 * gravity * grip * wheel.load / load * (folded ? .45 : 1), traction = full * under.grip * limb.hold
-    const demand = locked ? -traction : (input.brake ? -14 : effort) * wheel.load / load
+    const demand = locked ? -traction : (input.brake ? -brake : effort) * wheel.load / load
     const push = clamp(demand, -traction, traction)
     const angle = (front ? -car.steering : 0) - Math.atan2(side + sign * car.yawRate * wheel.ahead, Math.max(4, forward))
     longitudinal += push
@@ -464,7 +468,7 @@ function move(car: Motion, input: DriveInput, dt: number) {
   const grade = (fl.height + fr.height - rl.height - rr.height) / (4 * halfBase)
   const slope = gravity * grade / Math.hypot(1, grade)
   let acceleration = longitudinal - drag - support * (roll * gravity * resistance + sign * slope) - .55 * Math.abs(lateral * sideslip)
-  if (load && speed > 216 / 3.6) {
+  if (load && speed > capSpeed) {
     acceleration = Math.min(acceleration, Math.max(-3, (topSpeed - speed) * 2.8))
   }
   if (drive <= 0 && speed < .1) acceleration = Math.min(0, acceleration)
@@ -488,15 +492,19 @@ function move(car: Motion, input: DriveInput, dt: number) {
   // A blow has thrown it off its wheels.
   if (car.flight.flying) return travel
   const kerbs = car.kerbCount
+  const downforce = carPhysics[car.model].crestDownforce && uprightOnRoad(car) ? crestDownforce(car.model, car.speed) : 0
   // Keep the arcade cornering boost out of the body's roll torque.
-  stepSuspension(car, car.point, car.heading, travel, sign * gained / dt, clamp(lateral, -14, 14), dt)
+  stepSuspension(car, car.point, car.heading, travel, sign * gained / dt, clamp(lateral, -14, 14), dt, downforce)
   stumble(car, kerbs, dt)
   if (car.flight.flying) return travel
   // A real jump, off a crest or a kerb. An engine that blows up under the car keeps its own flight.
   if (car.airborne && !car.failures) {
     let below = 0
     for (const wheel of car.wheels) below += wheel.height / 4
-    if (car.bodyY - below > jump.height && (car.verticalSpeed > jump.climb || Math.max(Math.abs(car.pitch), Math.abs(car.roll)) > jump.lean)) takeOff(car)
+    if (car.bodyY - below > jump.height && (car.verticalSpeed > jump.climb || Math.max(Math.abs(car.pitch), Math.abs(car.roll)) > jump.lean)) {
+      const roadJump = downforce > 0 && car.wheels.every(wheel => !wheel.kerb && !wheel.recovering && !surfaces[wheel.surface].loose)
+      takeOff(car, roadJump)
+    }
   }
   if (car.kerbX || car.kerbZ) mountKerb(car, dt)
   car.skid = 0

@@ -1,14 +1,14 @@
+import { carPhysics, type CarModel } from './car-physics.ts'
 import type { Gear } from './course.ts'
 
 const sweep = 264
-const redline = 7700
-const maxRpm = 10000
+const tachMaximum = 10000
 
 export function dialAngle(value: number, maximum: number) {
   return sweep * (Math.max(0, Math.min(1, value / maximum)) - .5)
 }
 
-function dial(name: string, units: string, maximum: number, step: number, divisor: number) {
+function dial(name: string, units: string, maximum: number, step: number, divisor: number, redline = Infinity) {
   const face = document.createElement('div')
   face.className = 'srb-game-dial'
   face.setAttribute('role', 'meter')
@@ -63,13 +63,14 @@ function dial(name: string, units: string, maximum: number, step: number, diviso
 
 type EngineState = { gear: Gear; damage: number; limiter: boolean; failed: boolean; time: number }
 
-export function drivingInstruments(host: HTMLElement) {
-  const speedometer = dial('Speed', 'km/h', 240, 10, 1)
-  const tachometer = dial('Engine speed', 'RPM ×1000', maxRpm, 250, 1000)
+export function drivingInstruments(host: HTMLElement, model: CarModel = 'hatch') {
+  const { maxRpm, mechanicalRpm, shiftLampRpm } = carPhysics[model]
+  const speedometer = dial('Speed', 'km/h', model === 'torino' ? 320 : 240, 10, 1)
+  const tachometer = dial('Engine speed', 'RPM ×1000', tachMaximum, 250, 1000, maxRpm)
   const tach = tachometer.face
   tach.classList.add('srb-game-tach')
-  tach.style.setProperty('--redline', `${dialAngle(redline, maxRpm)}deg`)
-  tach.style.setProperty('--scale-end', `${dialAngle(maxRpm, maxRpm)}deg`)
+  tach.style.setProperty('--redline', `${dialAngle(maxRpm, tachMaximum)}deg`)
+  tach.style.setProperty('--scale-end', `${dialAngle(tachMaximum, tachMaximum)}deg`)
   const lamp = document.createElement('span')
   lamp.className = 'srb-game-shift-light'
   const warning = document.createElement('span')
@@ -97,9 +98,9 @@ export function drivingInstruments(host: HTMLElement) {
     speedometer.set(kilometresPerHour, blend)
     tachometer.set(rpm, blend)
     tach.style.setProperty('--damage', `${damage * 68}deg`)
-    lamp.classList.toggle('is-lit', !failed && gear > 0 && gear < 5 && rpm >= 6800)
+    lamp.classList.toggle('is-lit', !failed && gear > 0 && gear < 5 && rpm >= shiftLampRpm)
     if (reset) warningUntil = 0
-    if (rpm > 8000) warningUntil = time + .65
+    if (rpm > mechanicalRpm) warningUntil = time + .65
     else if (limiter) warningUntil = Math.max(warningUntil, time + .25)
     const message = failed ? 'Engine failure' : time < warningUntil ? 'Engine over-rev' : ''
     if (status.textContent === message && !reset) return

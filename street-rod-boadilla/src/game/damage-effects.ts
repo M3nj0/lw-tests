@@ -51,7 +51,6 @@ export function createDamageEffects({ car, particles, debris, pebbles, loose, wh
   sound: DamageSound
   random?: () => number
 }) {
-  const { poses, looks } = car.skin
   let dents = 0, crushed = 0, clean = true
   let shown: LampState[] = lamps.map(() => 'whole')
   const cracked = panes.map(() => 0)
@@ -84,10 +83,10 @@ export function createDamageEffects({ car, particles, debris, pebbles, loose, wh
   }
 
   function showLamp(drive: Drive, lamp: number, state: LampState) {
-    const name = lamps[lamp], { x, y, z, spot: round } = sockets[lamp], look = looks[pieceIndex[name]], level = lampStates.indexOf(state)
+    const name = lamps[lamp], { x, y, z, spot: round } = sockets[lamp], look = car.skin.looks[pieceIndex[name]], level = lampStates.indexOf(state)
     const crack = level ? 1 : 0, dark = state === 'broken' ? 1 : 0
     look.set(crack, dark, x + .05, y + .02)
-    if (round) looks[pieceIndex[round]].set(crack, dark, .42 * x, .62)
+    if (round) car.skin.looks[pieceIndex[round]].set(crack, dark, .42 * x, .62)
     Object.assign(swings[lamp], { along: .5, across: spread(.6), alongRate: 5, acrossRate: spread(4) })
     if (state === 'whole') return
     if (state === 'cracked') return sound.tick(1)
@@ -113,7 +112,7 @@ export function createDamageEffects({ car, particles, debris, pebbles, loose, wh
     swing.across = Math.max(-1, Math.min(1, swing.across))
     const inward = end < 0 ? drive.harm.noseCrush : drive.harm.tailCrush, at = z - end * .95 * inward
     // The wire bends down over the edge of the socket.
-    poses[pieceIndex[lamps[lamp]]].makeTranslation(x, y - .04, at + end * .02)
+    car.skin.poses[pieceIndex[lamps[lamp]]].makeTranslation(x, y - .04, at + end * .02)
       .multiply(step.makeRotationFromEuler(turn.set(end * (1.28 - swing.along), 0, swing.across, 'ZXY')))
       .multiply(step.makeTranslation(-x, -y, -(at - end * wire)))
   }
@@ -128,8 +127,8 @@ export function createDamageEffects({ car, particles, debris, pebbles, loose, wh
     steam.reset()
     shown = lamps.map(() => 'whole')
     cracked.fill(0)
-    for (const name of lamps) poses[pieceIndex[name]].identity()
-    for (const look of looks) look.set(0, 0, 0, 0)
+    for (const name of lamps) car.skin.poses[pieceIndex[name]].identity()
+    for (const look of car.skin.looks) look.set(0, 0, 0, 0)
     pebbles.clear()
   }
 
@@ -156,7 +155,7 @@ export function createDamageEffects({ car, particles, debris, pebbles, loose, wh
         const pane = harm.panes[i], amount = pane.burst ? 2 : pane.crack
         if (amount === cracked[i]) continue
         cracked[i] = amount
-        looks[pieceIndex[panes[i]]].set(amount, 0, i < 2 ? pane.right : -pane.ahead, Math.max(.95, Math.min(1.3, pane.up + .3)))
+        car.skin.looks[pieceIndex[panes[i]]].set(amount, 0, i < 2 ? pane.right : -pane.ahead, Math.max(.95, Math.min(1.3, pane.up + .3)))
         if (pane.burst) shower(drive, i)
         else sound.glass(.45)
       }

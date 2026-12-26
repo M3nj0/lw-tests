@@ -1,4 +1,5 @@
 import type { Track } from '../../track.ts'
+import { carPhysics } from '../car-physics.ts'
 import { lockedRpm, type Drive, type Gear } from '../course.ts'
 import type { TerrainMap } from '../surfaces.ts'
 import { createRoute, wrap, type Hint } from './route.ts'
@@ -35,17 +36,21 @@ export function createSectorPolicy(track: Road, _terrain: TerrainMap, model: Sec
     const error = wrap(target - drive.heading - drive.sideslip - drive.yawRate * damping)
     // Work back from the speed each corner permits over the braking distance.
     let limit = 62 ** 2
+    // The heavier coupe needs a little more margin at the roundabout and on corner entry.
+    const cornering = drive.model === 'torino' ? lateral * .94 : lateral
     const curve = radii[branch]
     for (let m = Math.floor(distance); m < curve.length && m < distance + 180; m += 2) {
-      limit = Math.min(limit, lateral * curve[m] + 2 * braking * Math.max(0, m - distance - lead))
+      limit = Math.min(limit, cornering * curve[m] + 2 * braking * Math.max(0, m - distance - lead))
     }
     const desired = Math.sqrt(limit)
     const frame: Frame = { ...idleFrame, steer: error > dead ? 1 : error < -dead ? -1 : 0,
       throttle: speed < desired, brake: speed > desired + .35 }
     if (!drive.shiftTime) {
+      // The training marks were measured on the hatch. Keep their fraction of the rev range.
+      const scale = carPhysics[drive.model].maxRpm / carPhysics.hatch.maxRpm
       if (gear <= 0) frame.shift = 1
-      else if (gear < 5 && lockedRpm(speed, gear) > rpm) frame.shift = (gear + 1) as Gear
-      else if (gear > 1 && lockedRpm(speed, (gear - 1) as Gear) < rpm - 850) frame.shift = (gear - 1) as Gear
+      else if (gear < 5 && lockedRpm(speed, gear, drive.model) > rpm * scale) frame.shift = (gear + 1) as Gear
+      else if (gear > 1 && lockedRpm(speed, (gear - 1) as Gear, drive.model) < (rpm - 850) * scale) frame.shift = (gear - 1) as Gear
     }
     return frame
   }

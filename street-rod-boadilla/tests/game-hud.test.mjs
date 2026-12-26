@@ -7,8 +7,8 @@ import test from 'node:test'
 // Update a hash only for a change he asked for.
 const approved = {
   markup: '72220a2503cdcb28',
-  'instruments.ts': '43856eae90aa8073',
-  'shift-indicator.ts': 'bb1f1543e2a0f414',
+  'instruments.ts': '4600b6643cdb7818',
+  'shift-indicator.ts': '6b4711d11be2d1c7',
   'client.css': '0e045b20759dbbf5',
 }
 

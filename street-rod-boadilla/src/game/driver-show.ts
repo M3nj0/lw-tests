@@ -37,17 +37,20 @@ export function createDriver({ car, scene, ground, view, kerbs, particles, shado
   sound: DriverSound
 }) {
   const figure = buildFigure(driver), body = createBody(figure, ground), { rig } = body, { group } = figure
-  const acts = createActs({ body, car: car.group, scene, view, kerbs, particles, sound })
+  // The driver can leave the car. His stunts still need its moving coordinate frame.
+  const frame = new THREE.Group()
+  const acts = createActs({ body, car: frame, scene, view, kerbs, particles, sound })
   const cast: Cast = { x: 0, y: 0, z: 0, wayX: 1, wayZ: 0, scenes: 0, busy: false }
-  car.group.add(group)
+  car.group.add(frame, group)
   const { at: [wheelX, wheelY, wheelZ], radius, tilt } = cockpit.wheel
-  const axis = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt)), step = new THREE.Matrix4(), wheel = car.skin.poses[pieceIndex['steeringWheel' as Piece]]
+  const axis = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt)), step = new THREE.Matrix4()
   const hand = new THREE.Vector3(), pole = new THREE.Vector3(), down = new THREE.Vector3(), turn = new THREE.Quaternion()
   // How far he leans ahead and to the right, in radians, and how fast that changes.
   const lean = { ahead: 0, side: 0, aheadRate: 0, sideRate: 0 }
   let before = 0, contacts = 0, slams = 0, push = 0, steer = 0, hidden = false
 
   function sit() {
+    if (frame.parent !== car.group) car.group.add(frame)
     if (group.parent !== car.group) car.group.add(group)
     group.position.set(...cockpit.hips)
     group.rotation.set(0, Math.PI, 0)
@@ -89,6 +92,7 @@ export function createDriver({ car, scene, ground, view, kerbs, particles, shado
   }
 
   function hold(steering: number) {
+    const wheel = car.skin.poses[pieceIndex['steeringWheel' as Piece]]
     wheel.makeTranslation(wheelX, wheelY, wheelZ).multiply(step.makeRotationAxis(axis, steering * rack)).multiply(step.makeTranslation(-wheelX, -wheelY, -wheelZ))
     for (const side of [-1, 1] as const) {
       const angle = side * grips - clamp(steering * rack, -1.7, 1.7), up = radius * Math.cos(angle), right = radius * Math.sin(angle)
@@ -163,6 +167,7 @@ export function createDriver({ car, scene, ground, view, kerbs, particles, shado
       if (!hidden) shadows.cast(x, y - .75 * body.planted, z, Math.PI / 2 - body.yaw, .42 + .2 * (1 - body.planted), .34)
     },
     dispose() {
+      frame.removeFromParent()
       figure.dispose()
     },
   }

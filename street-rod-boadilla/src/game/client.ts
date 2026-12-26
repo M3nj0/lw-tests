@@ -1,4 +1,8 @@
 import './client.css'
+import './garage.css'
+import { createGarage, type Bay, type GaragePlan } from './garage.ts'
+import { garagePicker } from './garage-picker.ts'
+import { carPhysics } from './car-physics.ts'
 import './driver-license.css'
 import { showDriverLicense } from './driver-license.ts'
 import { localPlayer } from './player.ts'
@@ -83,7 +87,7 @@ import { createStarter, signalSeconds, startBeep, type Act } from './starter.ts'
 import { createSurfaceEffects } from './surface-effects.ts'
 import { createTerrainMap } from './surfaces.ts'
 import { createSuspension } from './suspension.ts'
-import { capturePose, createDrivingCar, pullOut } from './vehicle.ts'
+import { capturePose, pullOut } from './vehicle.ts'
 import { createWreckEffects } from './wreck-effects.ts'
 import { createWreckFire } from './wreck-fire.ts'
 import { renewWreck, stepWreck, wreckHere } from './wreck.ts'
@@ -96,8 +100,8 @@ const chaseRadius = 6.15
 const chaseHeight = 2.6
 const raceMusicUrl = new URL('./magical-sound-shower-cover.mp3', import.meta.url).href
 
-type Phase = 'menu' | 'track' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
-type Catalogue = { active: string; tracks: { id: string; name: string; race: RacePlan }[] }
+type Phase = 'menu' | 'track' | 'garage' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
+type Catalogue = { active: string; tracks: { id: string; name: string; garage: GaragePlan; race: RacePlan }[] }
 
 function formatTime(seconds: number) {
   const total = Math.floor(seconds * 1000)
@@ -157,7 +161,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
   let renderer: THREE.WebGLRenderer | undefined
   let world: Awaited<ReturnType<typeof loadMap>> | undefined
-  let vehicle: ReturnType<typeof createDrivingCar> | undefined
+  let fleet: ReturnType<typeof createGarage> | undefined
   let frame = 0
   let disposed = false
   const abort = () => dispose(signal.reason)
@@ -168,7 +172,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     lifecycle.abort(reason)
     signal.removeEventListener('abort', abort)
     cancelAnimationFrame(frame)
-    vehicle?.dispose()
+    fleet?.dispose()
     world?.dispose()
     renderer?.dispose()
     root.remove()
@@ -183,7 +187,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const trackButton = tracks.querySelector('button')!
     const hud = root.querySelector<HTMLDivElement>('.srb-game-hud')!
     const countFrame = frameRate(root)
-    const updateInstruments = drivingInstruments(hud.querySelector('.srb-game-dials')!)
+    const dials = hud.querySelector<HTMLElement>('.srb-game-dials')!
+    let updateInstruments: ReturnType<typeof drivingInstruments>
     const fade = root.querySelector<HTMLDivElement>('.srb-game-fade')!
     const { signal: active } = lifecycle
     const pedals = pedalHints(root, window, active)
@@ -269,7 +274,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }, { signal: active })
     canvas.addEventListener('webglcontextrestored', () => { contextLost = false }, { signal: active })
 
-    const map = await loadMap(active, view.capabilities.getMaxAnisotropy(), view.capabilities.maxTextureSize, { assets })
+    const map = await loadMap(active, view.capabilities.getMaxAnisotropy(), view.capabilities.maxTextureSize, { assets, showParkedCar: false })
     if (active.aborted) {
       map.dispose()
       active.throwIfAborted()
@@ -296,28 +301,30 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const upright = await map.standing(tilesAlong(road))
     active.throwIfAborted()
 
-    const parked = map.rallyCar
-    const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(parked.quaternion)
-    const initialAngle = Math.atan2(nose.z, nose.x) + 1.03
     const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 1.3)
     const surface = createDrivingGround(map.ground, tiles.terrain, survey.bridge, (x, z) => {
       const ground = map.ground(x, z)
       ray.ray.origin.set(x, ground + .5, z)
       return map.terrainAt(ray)?.y ?? ground
     })
-    const car = createDrivingCar(surface, surface)
+    const garage = createGarage(entry.garage, surface, map.scene)
+    const { car } = garage
+    fleet = garage
+    let parked = garage.selected.parked
+    const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(parked.quaternion)
+    const initialAngle = Math.atan2(nose.z, nose.x) + 1.03
+    const picker = garagePicker(root, camera, garage.bays, reducedMotion, active, startRace)
+    const pulloutAim = new THREE.Vector3()
+    let pulloutRadius = 0, pulloutHeight = 0
     const player = localPlayer()
     const showStandings = scoreMenu(modes, active)
     function personalizeCar(plate: string) {
-      setCarRegistration(parked, plate)
-      setCarRegistration(car.group, plate)
+      for (const bay of garage.bays) setCarRegistration(bay.vehicle.group, plate)
     }
     if (player.profile) personalizeCar(player.profile.plate)
     const obstacles = createObstacles()
     const chase = chaseCamera(camera, surface, lineOfSight(obstacles))
-    vehicle = car
-    car.group.visible = false
-    map.scene.add(car.group)
+
     const starter = createStarter(course, surface)
     map.scene.add(starter.group)
     active.addEventListener('abort', starter.dispose, { once: true })
@@ -377,6 +384,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     map.scene.add(scars.group, shadows.mesh)
     for (const { dispose } of [scars, shadows]) active.addEventListener('abort', dispose, { once: true })
     const driver = createDriver({ car, scene: map.scene, ground: surface, view: camera.position, kerbs: map.kerbs, particles, shadows, sound })
+    driver.group.visible = false
     active.addEventListener('abort', driver.dispose, { once: true })
     const wallMarks = createWallMarks(), skins = new Map<number, Skin>(faces), breakage = createBreakage()
     // Take the drawn blocks of a low wall or a hedge out of the map, `reach` more on each side of a point.
@@ -531,7 +539,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
             canvas.focus({ preventScroll: true })
           } else showModes(true)
         }
-        else if (phase === 'track') showModes(true)
+        else if (phase === 'garage') {
+          picker.close()
+          phase = 'track'
+          tracks.hidden = false
+          trackButton.focus({ preventScroll: true })
+        } else if (phase === 'track') showModes(true)
         else if (phase === 'pullout' || phase === 'driving' || phase === 'finish' || phase === 'home') returnToMenu()
       },
     })
@@ -540,6 +553,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       acceptsShift: () => driving() || drivingReport(),
       canEngage: gear => canShift(drive, gear),
       sensitivity: () => shiftSensitivity,
+      mechanicalRpm: () => carPhysics[drive.model].mechanicalRpm,
       gear: () => selectedGear,
       clutch: held => {
         clutchHeld = held
@@ -556,7 +570,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         selectedGear = next
         simulation.queue(performance.now(), next)
       },
-      forecastRpm: gear => drivingReport() ? 0 : lockedRpm(drive.forwardSpeed, gear),
+      forecastRpm: gear => drivingReport() ? 0 : lockedRpm(drive.forwardSpeed, gear, drive.model),
     })
     compete.addEventListener('click', () => {
       if (phase !== 'menu') return
@@ -566,12 +580,24 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       music.prepare()
       trackButton.focus({ preventScroll: true })
     }, { signal: active })
-    trackButton.addEventListener('click', async event => {
+    trackButton.addEventListener('click', () => {
       if (phase !== 'track') return
+      tracks.hidden = true
+      phase = 'garage'
+      picker.open(parked.position)
+    }, { signal: active })
+
+    async function startRace(bay: Bay, event: Event) {
+      if (phase !== 'garage') return
       const unlimited = import.meta.env.DEV && manual && await unlimitedCalibration()
-      if (active.aborted || phase !== 'track') return
+      if (active.aborted || phase !== 'garage') return
+      pulloutAim.copy(picker.close())
+      garage.choose(bay)
+      parked = bay.parked
+      dials.replaceChildren()
+      updateInstruments = drivingInstruments(dials, bay.model)
       controls.clear()
-      drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain)
+      drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain, bay.model)
       drive.signalAt = signalSeconds
       race = raceControl(drive, plan.seconds, { unlimited })
       score = raceScore()
@@ -596,17 +622,17 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const staging = sampleCar(drive)
       departure = pullOut(parked, staging)
       pulloutTime = travelled = 0
-      pulloutAngle = cameraAngle
-      pulloutTurn = angleBetween(cameraAngle, Math.atan2(-staging.forward[1], -staging.forward[0]))
-      tracks.hidden = true
+      const { x, y, z } = camera.position.clone().sub(parked.position)
+      pulloutRadius = Math.hypot(x, z)
+      pulloutHeight = y
+      pulloutAngle = Math.atan2(z, x)
+      pulloutTurn = angleBetween(pulloutAngle, Math.atan2(-staging.forward[1], -staging.forward[0]))
       phase = 'pullout'
       pedals.show()
       playSounds(event.isTrusted)
-      car.takeOver(parked)
-      parked.visible = false
-      car.group.visible = true
+      driver.group.visible = true
       canvas.focus({ preventScroll: true })
-    }, { signal: active })
+    }
     function playSounds(trusted = false) {
       music.play(sound.play(drive, trusted))
     }
@@ -716,7 +742,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function updateStarter(seconds: number) {
       // She is not there until the player has chosen a track.
-      let act: Act = { name: phase === 'menu' || phase === 'track' ? 'away' : 'wait' }
+      let act: Act = { name: phase === 'menu' || phase === 'track' || phase === 'garage' ? 'away' : 'wait' }
       if (phase === 'home' || phase === 'returning' && homeTime > 0) act = { name: 'home' }
       else if (phase === 'pullout') act = { name: 'greet', progress: Math.min(1, pulloutTime / pulloutSeconds) }
       else if (phase === 'driving') act = { name: 'start', time: drive.activeTime + simulation.fraction * tickSeconds }
@@ -861,8 +887,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           underfoot.reset()
           director.reset()
           setPace(1)
-          car.group.visible = false
-          parked.visible = true
+          driver.group.visible = false
+          garage.park()
           starter.reset()
           orbitTime = 0
           chase.start(0)
@@ -878,6 +904,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         orbit()
         return
       }
+      if (phase === 'garage') return picker.update(seconds)
       if (phase === 'pullout' && departure) {
         pulloutTime += Math.min(.65, visibleSeconds)
         const progress = Math.min(1, pulloutTime / pulloutSeconds)
@@ -899,8 +926,15 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         travelled = now.distance
         cameraAngle = pulloutAngle + pulloutTurn * blend
         cameraPose(car.group.position, cameraAngle,
-          THREE.MathUtils.lerp(menuRadius(), chaseRadius, blend), THREE.MathUtils.lerp(orbitHeight, chaseHeight, blend),
+          THREE.MathUtils.lerp(pulloutRadius, chaseRadius, blend), THREE.MathUtils.lerp(pulloutHeight, chaseHeight, blend),
           2.9 * blend, now.forward, seconds)
+        if (blend < 1) {
+          const aim = car.group.position.clone()
+          aim.x += 2.9 * blend * now.forward[0]
+          aim.y += .87
+          aim.z += 2.9 * blend * now.forward[1]
+          camera.lookAt(aim.lerp(pulloutAim, 1 - THREE.MathUtils.smoothstep(progress, 0, .45)))
+        }
         if (progress === 1) {
           phase = 'driving'
           pedals.ready()
@@ -1002,13 +1036,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         renewWreck(drive)
         Object.assign(drive, { speed, sideslip, forwardSpeed: (reverse ? -1 : 1) * speed * Math.cos(sideslip), yawRate: 0, steering: 0, rearSlide: 0 })
         drive.gear = selectedGear = gear
-        drive.rpm = Math.max(900, lockedRpm(drive.forwardSpeed, gear))
+        drive.rpm = Math.max(900, lockedRpm(drive.forwardSpeed, gear, drive.model))
         drive.shiftTime = 0
         drive.engagementPending = false
       }
       // Put the car back on its wheels where it lies.
       const rightCar = () => {
-        Object.assign(drive, createSuspension(drive.point, drive.heading, surface, terrain), {
+        Object.assign(drive, createSuspension(drive.point, drive.heading, surface, terrain, drive.model), {
           flight: createFlight(), pinned: 0, stun: 0, speed: 0, forwardSpeed: 0, vx: 0, vz: 0, yawRate: 0, sideslip: 0,
         })
         renewWreck(drive)
@@ -1018,7 +1052,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const setDown = ({ point, direction }: { point: TrackPoint; direction: TrackPoint }) => {
         const heading = Math.atan2(direction[1], direction[0])
         settle(0, 0, false, 1)
-        Object.assign(drive, createSuspension(point, heading, surface, terrain), { flight: createFlight(), point, heading, vx: 0, vz: 0, checkpoint: course.checkpoints.length })
+        Object.assign(drive, createSuspension(point, heading, surface, terrain, drive.model), { flight: createFlight(), point, heading, vx: 0, vz: 0, checkpoint: course.checkpoints.length })
         lastPose = capturePose(drive)
         chase.start(heading)
       }
@@ -1059,7 +1093,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         planted.push({ id, model })
         if (planted.length > 16) unplant(planted.shift()!)
       }
-      const cruise = (speed: number): Gear => ([1, 2, 3, 4, 5] as const).find(gear => lockedRpm(speed, gear) < 6000) ?? 5
+      const cruise = (speed: number): Gear => ([1, 2, 3, 4, 5] as const).find(gear => lockedRpm(speed, gear, drive.model) < carPhysics[drive.model].shiftLampRpm) ?? 5
       const clearSight = lineOfSight(obstacles)
       const wallFor = (kind: 'wall' | 'parapet' | 'hedge') => {
         if (kind === 'wall') return openWall([...faces].filter(([, { front }]) => front).map(([id]) => obstacles.get(id)!), terrain, road, clearSight, drive.point)

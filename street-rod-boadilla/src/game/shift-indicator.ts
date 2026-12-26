@@ -77,6 +77,7 @@ export function shiftIndicator(host: HTMLElement, signal: AbortSignal, options: 
   acceptsShift: () => boolean
   canEngage: (gear: Gear) => boolean
   sensitivity?: () => number
+  mechanicalRpm?: () => number
 }) {
   const { canvas } = options
   const frame = document.createElement('div')
@@ -134,7 +135,8 @@ export function shiftIndicator(host: HTMLElement, signal: AbortSignal, options: 
   function render(next: Gear | undefined) {
     const current = options.gear()
     const locked = next !== undefined && next !== current && !options.canEngage(next)
-    const danger = !locked && next !== undefined && next !== 0 && next !== current && options.forecastRpm(next) > 8000
+    const danger = !locked && next !== undefined && next !== 0 && next !== current &&
+      options.forecastRpm(next) > (options.mechanicalRpm?.() ?? 8000)
     if (engaged === current && candidate === next && hazardous === danger && blocked === locked) return
 
     engaged = current

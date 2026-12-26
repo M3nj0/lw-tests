@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { carPhysics } from '../src/game/car-physics.ts'
 import { createCourse, createDrive, requestShift, sampleCar, stepDrive } from '../src/game/course.ts'
 import { drivingControls } from '../src/game/controls.ts'
 import { shiftIndicator } from '../src/game/shift-indicator.ts'
@@ -126,11 +127,50 @@ test('the cluster exposes independent speed and RPM meters, shift light and fail
   assert.equal(tach.attributes['aria-valuenow'], '900')
 })
 
-function shifter(t) {
+test('the Torino gets a 320 km/h scale while the hatch keeps its original maximum', t => {
+  const { host } = mockDocument(t)
+  for (const [model, maximum] of [['hatch', 240], ['torino', 320]]) {
+    host.children = []
+    const show = drivingInstruments(host, model)
+    const [speed] = host.children
+    assert.equal(speed.attributes['aria-valuemax'], String(maximum))
+    assert.equal(speed.children.filter(child => child.className === 'srb-game-dial-number').at(-1).textContent, String(maximum))
+    show(maximum * .75, 900, { gear: 5, time: 0, damage: 0, limiter: false, failed: false })
+    assert.equal(speed.attributes['aria-valuenow'], String(maximum * .75))
+    const needle = speed.children.find(child => child.className === 'srb-game-dial-needle')
+    assert.equal(needle.style.rotate, '66deg')
+  }
+})
+
+test('the redline, shift light and over-rev warning use the selected engine’s limits', t => {
+  const { host } = mockDocument(t)
+  for (const model of ['hatch', 'torino']) {
+    host.children = []
+    const show = drivingInstruments(host, model)
+    const [, tach, status] = host.children
+    const lamp = tach.children.find(child => child.className === 'srb-game-shift-light')
+    const { maxRpm, mechanicalRpm, shiftLampRpm } = carPhysics[model]
+    assert.equal(tach.style['--redline'], `${dialAngle(maxRpm, 10000)}deg`)
+    const state = { gear: 2, time: 0, damage: 0, limiter: false, failed: false }
+    show(60, shiftLampRpm - 1, state)
+    assert.equal(lamp.classList.has('is-lit'), false)
+    show(60, shiftLampRpm, { ...state, time: 1 })
+    assert.equal(lamp.classList.has('is-lit'), true)
+    show(60, mechanicalRpm, { ...state, time: 2 })
+    assert.equal(status.textContent, '')
+    show(60, mechanicalRpm + 1, { ...state, time: 3 })
+    assert.equal(status.textContent, 'Engine over-rev')
+    show(60, maxRpm - 50, { ...state, time: 4, limiter: true })
+    assert.equal(status.textContent, 'Engine over-rev')
+  }
+})
+
+function shifter(t, mechanicalRpm) {
   const { host, canvas, lifecycle } = mockDocument(t)
   const state = { gear: 0, rpm: 7000, enabled: true, blocked: undefined, events: [] }
   const indicator = shiftIndicator(host, lifecycle.signal, {
     canvas, gear: () => state.gear, forecastRpm: () => state.rpm, acceptsShift: () => state.enabled,
+    mechanicalRpm,
     canEngage: gear => gear !== state.blocked,
     shift: gear => { state.gear = gear; state.events.push(gear) },
     clutch: held => state.events.push(held),
@@ -357,6 +397,18 @@ test('a dangerous downshift warns without blocking release', t => {
   send(window, 'mouseup', ...positions[2])
   assert.deepEqual(state.events, [true, 2, false])
   assert.equal(frame.hidden, true)
+})
+
+test('the shifter uses the selected car’s mechanical limit and refreshes it during a grab', t => {
+  let threshold = 6500
+  const { state, indicator, canvas, frame } = shifter(t, () => threshold)
+  state.rpm = 6700
+  send(canvas, 'pointerdown', ...positions[0])
+  send(canvas, 'pointermove', ...positions[3])
+  assert.equal(frame.classList.has('is-hazardous'), true)
+  threshold = 6700
+  indicator.refresh()
+  assert.equal(frame.classList.has('is-hazardous'), false)
 })
 
 test('only a left mouse press while driving opens the clutch and every cancellation releases it once', t => {

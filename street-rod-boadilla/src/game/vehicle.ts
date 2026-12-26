@@ -48,8 +48,7 @@ export function placeCar(car: ReturnType<typeof createRallyCar>, tyreRadius: num
   }
 }
 
-export function createDrivingCar(ground: Ground, shadowGround: Ground) {
-  const car = createRallyCar(true)
+export function createDrivingCar(ground: Ground, shadowGround: Ground, car = createRallyCar(true)) {
   const tyreRadius = car.wheels[0].pivot.position.y
   const geometry = new THREE.PlaneGeometry(2.35, 4.55, 6, 8).rotateX(-Math.PI / 2)
   const positions = geometry.attributes.position

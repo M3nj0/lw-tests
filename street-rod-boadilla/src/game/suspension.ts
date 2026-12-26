@@ -1,12 +1,12 @@
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { TrackPoint } from '../track.ts'
+import { carPhysics, type CarModel } from './car-physics.ts'
 import { softness, surfaces, type Lift, type TerrainMap } from './surfaces.ts'
 
 export const gravity = 9.81
-export const mass = 1100
+export const mass = carPhysics.hatch.mass
 export const halfBase = 1.22
 const halfTrack = .754
-const staticLoad = mass * gravity / 4
 const bump = .11
 const droop = .18
 
@@ -36,8 +36,9 @@ function valid(height: number) {
   return Number.isFinite(height) && height !== -50
 }
 
-export function createSuspension(point: TrackPoint, heading: number, ground: Elevation, terrain?: TerrainMap) {
+export function createSuspension(point: TrackPoint, heading: number, ground: Elevation, terrain?: TerrainMap, model: CarModel = 'hatch') {
   const dx = Math.cos(heading), dz = Math.sin(heading)
+  const staticLoad = carPhysics[model].mass * gravity / 4
   const center = ground(...point)
   const wheels: Wheel[] = [halfBase, -halfBase].flatMap(ahead => [-halfTrack, halfTrack].map(right => {
     const height = heightAt(ground, point, dx, dz, ahead, right)
@@ -136,11 +137,13 @@ function absorb(car: Suspension, dt: number) {
   if (!car.sway) car.shovePitch = car.shoveRoll = car.shoveUp = 0
 }
 
-export function stepSuspension(car: Suspension, point: TrackPoint, heading: number, travel: number,
-  acceleration: number, lateral: number, dt: number) {
+export function stepSuspension(car: Suspension & { model?: CarModel }, point: TrackPoint, heading: number, travel: number,
+  acceleration: number, lateral: number, dt: number, downforce = 0) {
   const dx = Math.cos(heading), dz = Math.sin(heading)
+  const physics = carPhysics[car.model ?? 'hatch']
+  const scale = physics.mass / mass, staticLoad = physics.mass * gravity / 4
   // For a second after an impact the body rocks on its springs before the dampers gather it.
-  const damper = 4000 * (1 - .82 * car.sway)
+  const damper = physics.damping * (1 - .82 * car.sway)
   // The tyres slide after it, so the turn that it forces on the car leans the body less.
   const leaning = lateral * (1 - .7 * car.sway)
   if (car.sway) absorb(car, dt)
@@ -199,9 +202,10 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     const fraction = rate > 0 ? Math.min(1, (predicted + droop) / (rate * dt)) : 1
     impact = Math.max(impact, rate)
     const stop = Math.max(0, predicted - .06)
-    const spring = staticLoad + 33000 * predicted + 1200000 * stop * stop
+    const spring = staticLoad + 33000 * scale * predicted + 1200000 * scale * stop * stop
     const loadAt = (pace: number) => Math.min(staticLoad * 15, Math.max(0, spring + damper * pace) * fraction)
-    wheel.load = loadAt(over ? Math.max(-cushion, Math.min(cushion, rate)) : Math.min(7, rate))
+    // At high compression speed the damper valve opens, taking the edge off a bump without losing rebound damping.
+    wheel.load = loadAt(over ? Math.max(-cushion, Math.min(cushion, rate)) : Math.min(physics.dampingCompressionLimit, rate))
     force += wheel.load
     if (climbing) {
       // The edge meets the whole wheel, however little of it reaches the body.
@@ -232,11 +236,15 @@ export function stepSuspension(car: Suspension, point: TrackPoint, heading: numb
     car.grip = Math.min(1, car.grip + dt / .12)
   }
   car.airborne = !grounded
-  car.verticalSpeed += (force / mass - gravity) * dt
+  const support = force / physics.mass
+  // The aero assist gathers the car as it unloads over a crest. The normal ride height and grip need no extra load.
+  const unloading = downforce && car.wheels.every(wheel => !wheel.kerb && !wheel.recovering && !surfaces[wheel.surface].loose)
+    ? downforce * Math.max(0, 1 - support / gravity) : 0
+  car.verticalSpeed += (support - gravity - unloading) * dt
   car.bodyY += car.verticalSpeed * dt + penetration
-  const lever = grounded ? mass * .34 : 0
-  car.pitchRate += ((pitchTorque + acceleration * lever) / 1500 - car.pitchRate) * dt
-  car.rollRate += ((rollTorque + leaning * lever) / 650 - car.rollRate) * dt
+  const lever = grounded ? physics.mass * .34 : 0
+  car.pitchRate += ((pitchTorque + acceleration * lever) / (1500 * scale) - car.pitchRate) * dt
+  car.rollRate += ((rollTorque + leaning * lever) / (650 * scale) - car.rollRate) * dt
   if (car.sway) restrain(car, dt)
   car.pitch = Math.max(-.55, Math.min(.55, car.pitch + car.pitchRate * dt))
   car.roll = Math.max(-.55, Math.min(.55, car.roll + car.rollRate * dt))

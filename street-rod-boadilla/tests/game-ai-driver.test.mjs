@@ -5,7 +5,7 @@ import { streetBands } from '../src/editor/corridor-catalog.ts'
 import { createSession, idleFrame } from '../src/game/ai/session.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { tickSeconds } from '../src/game/clock.ts'
-import { createCourse } from '../src/game/course.ts'
+import { createCourse, createDrive, lockedRpm, requestShift, stepDrive } from '../src/game/course.ts'
 import { createAiDriver } from '../src/game/dev/ai-driver.ts'
 import { prepareRace, raceControl } from '../src/game/race-control.ts'
 import { signalSeconds } from '../src/game/starter.ts'
@@ -53,6 +53,37 @@ test('the adapter sends no inputs until the real start signal, and starts the po
   assert.deepEqual(ai.frame(drive, player, 2), [expected, shift])
   active.step({ ...expected, shift })
   assert.equal(drive.startedAt, signalSeconds)
+})
+
+test('Sector best uses the selected gearbox for Torino launches and shifts', async () => {
+  const ai = adapter(await read(modelFile))
+  ai.enable(true)
+  const drive = createDrive(course, world.ground, 1, world.obstacles, world.terrain, 'torino')
+  assert.equal(ai.frame(drive, idleFrame)[1], 1)
+  drive.gear = 1
+  drive.forwardSpeed = 5500 / lockedRpm(1, 1, drive.model)
+  assert.equal(ai.frame(drive, idleFrame)[1], undefined)
+  drive.forwardSpeed = 6500 / lockedRpm(1, 1, drive.model)
+  assert.equal(ai.frame(drive, idleFrame)[1], 2)
+})
+
+test('the Lab driver can take the Torino through all four gates and the finish', async () => {
+  const ai = adapter(await read(modelFile))
+  const drive = createDrive(course, world.ground, 1, world.obstacles, world.terrain, 'torino')
+  drive.signalAt = signalSeconds
+  const race = raceControl(drive, plan.seconds)
+  const surfaces = await Promise.all(['nacedero', ...streetBands.map(([id]) => id)].map(id =>
+    read(`public/map-details/corridors/${id}-surfaces.json`)))
+  const limits = createTrackLimits(createRoute(track, world.terrain), track, surfaces)
+  ai.enable(true)
+  while (!race.result && drive.activeTime < 130) {
+    const [input, gear] = ai.frame(drive, idleFrame)
+    if (gear !== undefined) requestShift(drive, gear)
+    race.observe(stepDrive(course, drive, input, tickSeconds))
+    if (!race.result) assert.equal(limits.step(drive, tickSeconds), false)
+  }
+  assert.equal(race.result?.outcome, 'finish')
+  assert.equal(race.result.splits.length, 4)
 })
 
 test('Sector best completes the actual checkpoints and road rules from the jacket signal', async () => {

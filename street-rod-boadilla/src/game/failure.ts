@@ -1,4 +1,5 @@
 import { detail, scramble } from './random.ts'
+import { carPhysics, type CarModel } from './car-physics.ts'
 
 // Part of the simulation. Changing the generator, a weight, an exclusion or the
 // draw order changes what a recorded drive does and needs a new id.
@@ -24,7 +25,7 @@ export type Outcome = {
 }
 
 // The top of the engine's working range, where the limiter cuts in.
-export const maxRpm = 7700
+export const maxRpm = carPhysics.hatch.maxRpm
 
 export const bit = Object.fromEntries(ids.map((id, i) => [id, 1 << i])) as Record<OutcomeId, number>
 
@@ -121,13 +122,14 @@ export function dyingFraction(state: { failures: number; failureSeed: number; fa
   return state.engineFailed || life === Infinity ? 0 : clamp(state.failureAge / life)
 }
 
-export function failureSeverity(cause: FailureCause, shaftRpm: number, speed: number) {
+export function failureSeverity(cause: FailureCause, shaftRpm: number, speed: number, model: CarModel = 'hatch') {
   const kmh = speed * 3.6
   if (cause === 'limiter') return .1 + .1 * clamp(kmh / 200)
   const fast = clamp((kmh - 60) / 160)
+  const { maxRpm, mechanicalRpm } = carPhysics[model]
   // Any gear that forces more than twice the maximum revs is extreme. Road speed only sets how much.
   if (shaftRpm > 2 * maxRpm) return .7 + .15 * clamp((shaftRpm - 2 * maxRpm) / 9000) + .15 * fast
-  return Math.min(.69, .15 + .55 * clamp((shaftRpm - 8000) / 12000) + .3 * fast)
+  return Math.min(.69, .15 + .55 * clamp((shaftRpm - mechanicalRpm) / 12000) + .3 * fast)
 }
 
 export function failureTier(severity: number): Tier {

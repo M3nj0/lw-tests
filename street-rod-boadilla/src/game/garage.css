@@ -1,0 +1,87 @@
+.srb-garage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  background: linear-gradient(180deg, #020a18a6, transparent 27%, transparent 65%, #030c1bd9);
+  touch-action: manipulation;
+  user-select: none;
+  outline: none;
+  animation: srb-game-enter .28s ease-out both;
+}
+
+.srb-garage.is-aimed { cursor: pointer; }
+
+.srb-garage-title {
+  display: flex;
+  align-items: center;
+  gap: .38em;
+  margin: max(5.5vh, env(safe-area-inset-top)) 0 0;
+  color: #f3fbff;
+  font: italic 900 min(8vh, 8.6vw, 4.5rem)/1 Bahnschrift, 'Arial Narrow', system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .025em;
+  text-shadow: 0 .06em #071320, 0 0 .18em #071320, 0 .1em .45em #071320;
+}
+
+.srb-garage-title::before, .srb-garage-title::after {
+  content: '';
+  width: .56em;
+  height: .62em;
+  transform: skewX(-17deg);
+  background: linear-gradient(90deg, #83fbe588 18%, transparent 18% 33%, #83fbe5c9 33% 56%, transparent 56% 71%, #83fbe5 71%);
+  filter: drop-shadow(0 .05em .07em #071320);
+}
+
+.srb-garage-title::after { transform: skewX(-17deg) scaleX(-1); }
+
+.srb-garage-lineup {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  justify-items: center;
+  align-items: center;
+  width: min(94vw, 110vh, 74rem);
+  margin-bottom: max(7.5vh, env(safe-area-inset-bottom) + .75rem);
+}
+
+.srb-game .srb-garage-lineup button,
+.srb-game .srb-garage-lineup button:hover {
+  border: none;
+  background: none;
+  box-shadow: none;
+  position: relative;
+  padding: .5em .35em;
+  font: italic 950 min(4.5vw, 5.4vh, 3.4rem)/1 Bahnschrift, 'Arial Narrow', system-ui, sans-serif;
+  color: #f3fbff;
+  text-transform: uppercase;
+  letter-spacing: .02em;
+  text-shadow: 0 .07em .02em #04101f, 0 .12em .3em #020b19;
+  white-space: nowrap;
+  transition: color .18s, transform .2s, opacity .2s;
+}
+
+.srb-garage-lineup button::after {
+  content: '';
+  position: absolute;
+  inset: auto .2em .19em;
+  height: .1em;
+  transform: skew(-32deg) scaleX(.24);
+  background: currentColor;
+  box-shadow: 0 0 .38em currentColor;
+  transition: transform .24s;
+}
+
+.srb-game .srb-garage-lineup button.is-focused {
+  transform: translateY(-.1em) scale(1.09);
+  color: #83fbe5;
+}
+
+.srb-garage-lineup button.is-focused::after { transform: skew(-32deg); }
+.srb-garage.is-aimed button:not(.is-focused) { opacity: .73; }
+
+@media (prefers-reduced-motion: reduce) {
+  .srb-garage, .srb-game .srb-garage button, .srb-garage button::after { transition: none; animation: none; }
+  .srb-game .srb-garage-lineup button.is-focused { transform: none; }
+}

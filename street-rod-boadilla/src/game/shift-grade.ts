@@ -1,13 +1,9 @@
 import type { Gear } from './course.ts'
 import { lockedRpm, requestShift, type Motion } from './dynamics.ts'
-import { maxRpm } from './failure.ts'
+import { carPhysics } from './car-physics.ts'
 
 const grades = ['perfect', 'excellent', 'great', 'good', 'okay', 'poor', 'horrible'] as const
 export type ShiftGrade = typeof grades[number]
-
-// RPM gained in roughly the last 120 ms of a flat-out pull in each gear.
-// The straight-line sweep in game-shift-grade.test.mjs checks both time and pace.
-const perfectMargin = [0, 600, 300, 150, 75]
 
 function penalty(error: number, limits: number[]) {
   const index = limits.findIndex(limit => error <= limit)
@@ -15,28 +11,30 @@ function penalty(error: number, limits: number[]) {
 }
 
 function sample(car: Motion) {
+  const { maxRpm } = carPhysics[car.model]
   return {
     gear: car.gear,
-    rpm: Math.min(car.rpm, lockedRpm(car.forwardSpeed, car.gear)),
+    rpm: Math.min(car.rpm, lockedRpm(car.forwardSpeed, car.gear, car.model)),
     cut: car.limiterCut || car.rpm >= maxRpm,
-    late: car.rpm >= 7300 ? car.limiterExposure : 0,
+    late: car.rpm >= maxRpm - 400 ? car.limiterExposure : 0,
   }
 }
 
 function score(start: ReturnType<typeof sample>, car: Motion): ShiftGrade | undefined {
   const from = start.gear, to = car.gear
   if (from <= 0 || to <= 0 || from === to) return
-  const landing = lockedRpm(car.forwardSpeed, to)
+  const { maxRpm, perfectMargin, downshiftBand } = carPhysics[car.model]
+  const landing = lockedRpm(car.forwardSpeed, to, car.model)
   if (landing >= maxRpm) return 'horrible'
   if (to < from) {
-    // On a downshift the new gear should land on the 4200–5600 rpm torque plateau.
-    const miss = Math.max(4200 - landing, landing - 5600)
+    // On a downshift the new gear should land in its engine's usable torque band.
+    const miss = Math.max(downshiftBand[0] - landing, landing - downshiftBand[1])
     return grades[penalty(miss, [0, 350, 700, 1100, 1500, 1900])]
   }
 
   // Allow for coasting during the gesture, but do not reward wheelspin or a
   // long coast that leaves the next gear far below its useful range.
-  const rpm = Math.min(start.rpm, lockedRpm(car.forwardSpeed, from) + 100)
+  const rpm = Math.min(start.rpm, lockedRpm(car.forwardSpeed, from, car.model) + 100)
   const early = maxRpm - rpm
   const margin = perfectMargin[from]
   const timing = penalty(early, [margin, margin + 350, margin + 900, 2100, 3400, 4700])

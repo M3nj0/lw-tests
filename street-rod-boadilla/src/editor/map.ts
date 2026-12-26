@@ -73,7 +73,7 @@ function disposeModel(model: THREE.Group) {
   for (const material of materials) material.dispose()
 }
 
-export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextureSize: number, { assets }: { assets?: MapAssets } = {}) {
+export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextureSize: number, { assets, showParkedCar = true }: { assets?: MapAssets; showParkedCar?: boolean } = {}) {
   const loader = new THREE.TextureLoader()
   const gltf = new GLTFLoader()
   async function request(path: string) {
@@ -185,8 +185,9 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const roads = createRoadIndex(readJson)
   const locate = createLocationLookup(readJson, terrain.ground, roads)
   const highlight = createStreetHighlight(scene, corridor.surface)
-  const rallyCar = parkedRallyCar(terrain.ground)
-  scene.add(rallyCar, terrain.group, corridor.group, frontage, ...streetDetails)
+  const rallyCar = showParkedCar ? parkedRallyCar(terrain.ground) : undefined
+  if (rallyCar) scene.add(rallyCar)
+  scene.add(terrain.group, corridor.group, frontage, ...streetDetails)
   const width = mapBounds.max - mapBounds.min
   const center = (mapBounds.min + mapBounds.max) / 2
   const water = new THREE.Mesh(new THREE.PlaneGeometry(width, width), new THREE.MeshBasicMaterial({ map: waterImage }))
@@ -372,7 +373,7 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     treesLayer.dispose()
     highlight.dispose()
     disposeModel(corridor.group)
-    disposeModel(rallyCar)
+    if (rallyCar) disposeModel(rallyCar)
     disposeModel(frontage)
     for (const detail of streetDetails) disposeModel(detail)
     for (const surface of [water, ocean]) {

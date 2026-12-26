@@ -67,6 +67,7 @@ export function createCrashTouchShows({ car, scene, ground, particles, debris, s
     plate() {},
     wiper() {
       strokes = 0
+      if (wiper.parent !== car.group) car.group.add(wiper)
       wiper.visible = true
     },
     alarm() { blinks = 0 },

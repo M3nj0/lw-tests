@@ -1,6 +1,7 @@
 // What the car hits, where on the car, how hard, and what that does to both. Part of the simulation:
 // it runs on the 120 Hz tick, reads no clock and no Math.random, and knows nothing about three.js.
 import { calmTilt, perform, push, rearUp, setRates, steadiness, tiltOf, stepFlight, takeOff, toCar, toWay, toWorld, yieldAt, centre, type Place, type Stunt, type Vehicle } from './chassis.ts'
+import { carPhysics } from './car-physics.ts'
 import { detail, scramble } from './random.ts'
 import { fallOf, isRod, overlap, placeRod, reboundRod, stepRod, type LooseRod, type Ride, type Rod } from './rods.ts'
 import { shake } from './suspension.ts'
@@ -19,7 +20,6 @@ export type HeightBand = 'under' | 'bumper' | 'body' | 'above'
 // The outline of the hatch seen from above, and the heights between which it can touch something.
 export const footprint = { length: 2.05, width: .91, bottom: .18, top: 1.5 } // half length and half width
 
-const hatchMass = 1000
 // The square of the radius of gyration about the vertical axis.
 export const gyration = (footprint.length ** 2 + footprint.width ** 2) / 3
 const reach = Math.hypot(footprint.length, footprint.width)
@@ -705,7 +705,8 @@ function comeAcross(car: Body, body: LooseRod) {
   rod.wait = .22
   if (closing < .5) return
   // What drops on to it slides along it, as fast as the car goes under it.
-  const past = Math.hypot(car.vx - body.vx, car.vz - body.vz), weight = (kinds[body.kind] as Kind).mass / hatchMass
+  const past = Math.hypot(car.vx - body.vx, car.vz - body.vz)
+  const weight = (kinds[body.kind] as Kind).mass / carPhysics[car.model ?? 'hatch'].collisionMass
   record(car, body, {
     ahead: -z, right: x, up: top, zone: 'roof', bottom: top, top: top + .2, closing, sliding: past, slideAhead: -1, slideRight: 0, slideUp: 0,
     normalAhead: 0, normalRight: 0, normalUp: 1, aloft: true, tier: crashTier(closing, past), faceX: 0, faceZ: 0, x: body.x, z: body.z,
@@ -1083,6 +1084,7 @@ function topple({ kind, closing, sliding, normalAhead, right, seed }: Contact) {
 const dazed = { from: 3, full: 24, longest: 1.1 } // m/s, m/s and seconds
 
 function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
+  const mass = carPhysics[car.model ?? 'hatch'].collisionMass
   const kind: Kind = kinds[obstacle.kind]
   laid.from = laid.to = NaN
   if (kind.post) foldCorner(at, kind.glance)
@@ -1143,19 +1145,19 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
   const loose = gives ? 1 / (kind.torn ?? kind.mass) : moving ? 1 / kind.mass : 0
   const felt = gives ? feltShare(closing) : 1
   const twist = kind.solid && !kind.post && !again ? cornering : 1
-  const impulse = felt * (1 + bounce) * closing / (1 / hatchMass + twist * lever ** 2 / (hatchMass * gyration) + loose)
-  const rub = sliding > 0 ? Math.min((kind.friction ?? friction) * impulse / hatchMass, sliding) / sliding : 0
+  const impulse = felt * (1 + bounce) * closing / (1 / mass + twist * lever ** 2 / (mass * gyration) + loose)
+  const rub = sliding > 0 ? Math.min((kind.friction ?? friction) * impulse / mass, sliding) / sliding : 0
   // The tyres catch the car within a tenth of a second, so the kick has to be sharp to show.
   const kick = gives ? 2.6 : twist
-  car.yawRate = clamp(car.yawRate + kick * impulse * lever / (hatchMass * gyration), -fastestTurn, fastestTurn)
-  setVelocity(car, car.vx + impulse * nx / hatchMass - rub * slideX, car.vz + impulse * nz / hatchMass - rub * slideZ, before, -normalAhead)
+  car.yawRate = clamp(car.yawRate + kick * impulse * lever / (mass * gyration), -fastestTurn, fastestTurn)
+  setVelocity(car, car.vx + impulse * nx / mass - rub * slideX, car.vz + impulse * nz / mass - rub * slideZ, before, -normalAhead)
   if (!again && closing > .25) {
     const before = toss.up
     if (gives || moving) throwUp(car, contact, kind.lift)
     // What throws the car up does not make it dive.
     shake(car, contact, (moving ? .4 : gives ? kind.jolt ?? 1 : 1) * clamp(1 - (toss.up - before) / launching))
     // The tyres lose their hold for a moment.
-    if (closing > 1) car.grip = Math.min(car.grip, 1 - .75 * Math.min(1, impulse / hatchMass / 8))
+    if (closing > 1) car.grip = Math.min(car.grip, 1 - .75 * Math.min(1, impulse / mass / 8))
     if (kind.solid && !gives) car.stun = Math.max(car.stun, dazed.longest * clamp((closing - dazed.from) / (dazed.full - dazed.from)))
   }
 
@@ -1315,6 +1317,7 @@ function clipHead(car: Body, { id, ax, az, base, top }: Obstacle, { closing, see
 
 // A blow against the car in the air, wherever it lands.
 function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
+  const mass = carPhysics[car.model ?? 'hatch'].collisionMass
   const { flight } = car, { gap, x, y, z, nx: ox, ny: oy, nz: oz } = touch
   const moving = 'spin' in obstacle ? obstacle : undefined
   const { x: nx, y: ny, z: nz } = toWay(car, ox, oy, oz, way), { x: rx, y: ry, z: rz } = toWay(car, x, y - centre, z, spot)
@@ -1361,7 +1364,7 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
   }
   const gives = gave(done) || clips
   const bounce = closing > .6 && !gives ? bounceOf(kind, closing, sliding) : 0
-  const loose = clips ? hatchMass / kinds.lantern.mass : gives ? hatchMass / (kind.torn ?? kind.mass) : moving ? hatchMass / kind.mass : 0
+  const loose = clips ? mass / kinds.lantern.mass : gives ? mass / (kind.torn ?? kind.mass) : moving ? mass / kind.mass : 0
   const blow = (gives ? feltShare(closing) : 1) * (1 + bounce) * closing / (yieldAt(car, rx, ry, rz, nx, ny, nz) + loose)
   const rub = sliding > 0 ? Math.min((kind.friction ?? friction) * blow, sliding) / sliding : 0
   // The stone goes away under the car. It must not work like a ramp.
@@ -1379,7 +1382,7 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
     tiltOf(car, tilt)
     calmTilt(car, share * (tilt.pitch - pitch), share * (tilt.roll - roll))
   }
-  if (moving) knock(car, moving, blow * hatchMass / kind.mass, nx, nz, x, ox, closing, seed)
+  if (moving) knock(car, moving, blow * mass / kind.mass, nx, nz, x, ox, closing, seed)
   // What holds pushes the car out.
   if (!gives && !moving && gap < 0) {
     flight.x += gap * nx

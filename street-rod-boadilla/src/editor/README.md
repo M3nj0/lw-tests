@@ -20,4 +20,4 @@
 
 See the [creation viewport guide](../../docs/editor.md) for user controls.
 
-[parked-car.ts](parked-car.ts) places the [rally hatch](../rally-car.ts) in the first diagonal bay beside the Track 1 crossing and aligns its tyres with the elevation grid.
+[parked-car.ts](parked-car.ts) places the [rally hatch](../rally-car.ts) in the first diagonal bay beside the Track 1 crossing and aligns its tyres with the elevation grid. The game disables that editor model and puts the [track garage](../game/garage.ts) in the scene instead.

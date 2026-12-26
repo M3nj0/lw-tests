@@ -4,6 +4,13 @@
     {
       "id": "track-1-v1-draft",
       "name": "Track 1",
+      "garage": {
+        "forward": [1.621, -4.46],
+        "bays": [
+          { "model": "hatch", "name": "Rally Hatch", "point": [883.87984, 70.32755] },
+          { "model": "torino", "name": "Torino", "point": [885.76984, 72.25555] }
+        ]
+      },
       "race": {
         "after": "roundabout-exit",
         "metres": [

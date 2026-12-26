@@ -1,7 +1,7 @@
 import type { CorridorSurfaces } from '../editor/corridor-surfaces.ts'
 import type { Track, TrackPoint } from '../track.ts'
 import { wrap, type Hint, type Place, type Route } from './ai/route.ts'
-import { gearAt } from './ai/trial.ts'
+import { gearAtSpeed } from './car-physics.ts'
 import { createFlight, tumbling } from './chassis.ts'
 import { protectionSeconds } from './recovery.ts'
 import { footprint } from './collision.ts'
@@ -124,12 +124,12 @@ function pastEnd(route: Route, track: Track, point: TrackPoint, { branch, distan
 function rejoin(drive: Drive, route: Route, { branch, distance }: Hint) {
   const point = route.pointAt(branch, distance), heading = route.headingAt(branch, distance)
   const { speed, ground, terrain, frontDrop, kerbCount, landingCount, flight } = drive
-  const suspension = createSuspension(point, heading, ground, terrain), gear = gearAt(speed)
+  const suspension = createSuspension(point, heading, ground, terrain, drive.model), gear = gearAtSpeed(speed, drive.model)
   suspension.wheels.forEach((wheel, i) => { wheel.drop = drive.wheels[i].drop })
   Object.assign(drive, suspension, {
     point, heading, forwardSpeed: speed, vx: speed * Math.cos(heading), vz: speed * Math.sin(heading),
     yawRate: 0, sideslip: 0, steering: 0, rearSlide: 0, skid: 0, gear,
-    rpm: drive.engineFailed ? drive.rpm : Math.max(900, lockedRpm(speed, gear)),
+    rpm: drive.engineFailed ? drive.rpm : Math.max(900, lockedRpm(speed, gear, drive.model)),
     shiftTime: 0, engagementPending: false, frontDrop, kerbCount, landingCount,
     pinned: 0, stun: 0, touching: 0, touchAge: Infinity, over: 0, collisionGrace: protectionSeconds,
     flight: { ...createFlight(), launches: flight.launches, slams: flight.slams },

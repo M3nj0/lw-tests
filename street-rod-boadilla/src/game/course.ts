@@ -1,5 +1,6 @@
 import type { Track, TrackPoint } from '../track.ts'
 import { createMotion, lockedRpm, stepMotion, type Motion } from './dynamics.ts'
+import type { CarModel } from './car-physics.ts'
 import type { Elevation } from '../editor/corridor-profile.ts'
 import type { Obstacles } from './collision.ts'
 import type { TerrainMap } from './surfaces.ts'
@@ -32,14 +33,15 @@ export type Drive = Motion & {
   finishedAt?: number
 }
 
-export function engineRpm({ speed, gear, rpm }: Pick<Drive, 'speed' | 'gear'> & { rpm?: number }) {
-  return rpm ?? Math.max(900, lockedRpm(speed, gear))
+export function engineRpm({ speed, gear, rpm, model }: Pick<Drive, 'speed' | 'gear'> & { rpm?: number; model?: CarModel }) {
+  return rpm ?? Math.max(900, lockedRpm(speed, gear, model))
 }
 
-export function createDrive(course: Course, ground: Elevation = () => 0, seed = 1, obstacles?: Obstacles, terrain?: TerrainMap): Drive {
+export function createDrive(course: Course, ground: Elevation = () => 0, seed = 1, obstacles?: Obstacles,
+  terrain?: TerrainMap, model: CarModel = 'hatch'): Drive {
   const { point: [x, z], direction: [dx, dz] } = course.start
   return {
-    ...createMotion([x - 4 * dx, z - 4 * dz], Math.atan2(dz, dx), ground, seed, obstacles, terrain),
+    ...createMotion([x - 4 * dx, z - 4 * dz], Math.atan2(dz, dx), ground, seed, obstacles, terrain, model),
     activeTime: 0, checkpoint: 0, checkpointTimes: [],
   }
 }
