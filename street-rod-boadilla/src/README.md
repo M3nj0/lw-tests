@@ -6,7 +6,7 @@ The [game entry](../game/index.html) loads the [game bootstrap](game/main.ts), w
 
 The [car registration](car-registration.ts) prints the owner's text on the rear plate of the [rally hatch](rally-car.ts). The parked model, [driving car](game/vehicle.ts) and detached plate use the same face coordinates.
 
-The H-pattern lever uses the [race HUD palette](game/race-hud.css) for engaged, candidate and warning states.
+The [checkpoint light](game/checkpoint-light.ts) follows the road under the next timed gate. Its sweep stops for reduced motion. The H-pattern lever uses the [race HUD palette](game/race-hud.css) for engaged, candidate and warning states.
 
 The [driver license](game/driver-license.ts) and [portrait styles](game/driver-license.css) collect a [local profile](game/player.ts). Lab can remove that profile and its records after confirmation. At a successful finish, the [scoring rules](game/score.ts) build independent time and score standings. The score checks engine damage and remaining bodywork at the finish and uses the track warning and recovery so brief departures keep the clean run. The [score sequence](game/score-show.ts) synchronizes [full-screen animation](game/score-show.css) and sounds with the live results clock and retains each settled item below the total. After registration or loading a saved license the game opens directly on the standings. The [standings menu](game/score-menu.ts) and its [styles](game/score-menu.css) share the result tables, rotating them every ten seconds with a dot for each page. [Track records](game/track-records.ts) build daily, skill and sector rankings from the local history. The first saved reference marks keep the synthetic field stable when a personal record improves.
 

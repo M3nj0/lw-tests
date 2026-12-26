@@ -16,6 +16,8 @@ import { homeDrive, updateHomeDrive } from './home-drive.ts'
 import { afterRace, prepareRace, raceControl, type RacePlan } from './race-control.ts'
 import { recoveryVisible } from './recovery.ts'
 import { createTrackLimits } from './track-limits.ts'
+import { createRoadSurface } from './track-road-edge.ts'
+import { createCheckpointLight } from './checkpoint-light.ts'
 import { createRaceHud, trackPreview } from './race-hud.ts'
 import './frame-rate.css'
 import * as THREE from 'three'
@@ -343,6 +345,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     })
     const terrain = createTerrainMap(map.surfaces, map.kerbs)
     const route = createRoute(track, terrain)
+    const checkpointLight = createCheckpointLight(competition.checkpoints, surface, createRoadSurface(map.surfaces))
+    map.scene.add(checkpointLight.group)
+    active.addEventListener('abort', checkpointLight.dispose, { once: true })
     // The model of everything that a crash can move, by the id of its obstacle.
     const standing = new Map<number, THREE.Object3D>()
     function addBollard(model: THREE.Group) {
@@ -928,6 +933,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const { x, y, z } = camera.position
       map.update(x, y, z)
       inspect?.()
+      const activeCheckpoint = phase === 'driving' && !stagedScene && !race.result ? drive.checkpoint : undefined
+      checkpointLight.update(activeCheckpoint, performance.now() / 1000, reducedMotion.matches)
       view.render(map.scene, camera)
     }
 

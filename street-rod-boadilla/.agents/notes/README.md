@@ -199,3 +199,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Forget the current driver in Lab](2026-12-26-forget-local-driver.md)
 - [Replace the old networks with a sector time driver](2026-12-26-sector-best.md)
 - [Match the gear lever to the HUD](2026-12-26-shifter-palette.md)
+- [Light the active checkpoint across the road](2026-12-26-checkpoint-halo.md)
