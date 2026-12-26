@@ -67,6 +67,27 @@ test('the first track puts four timed gates on the common road past the roundabo
   assert.deepEqual(track.checkpoints, [], 'training sessions keep their own gates')
 })
 
+test('Track 1 accepts the calibration lap and times out a millisecond late at any crossing', () => {
+  const marks = [20.85072987813292, 32.55663998611078, 45.90995170927077, 55.077234761916934, 75.59748082699438]
+  const timed = createCourse(prepareRace(track, entry.race))
+  for (const late of [-1, ...marks.keys()]) {
+    const drive = createDrive(timed)
+    drive.signalAt = 3
+    const race = raceControl(drive, entry.race.seconds)
+    for (const [i, mark] of marks.entries()) {
+      drive.activeTime = drive.signalAt + mark + (i === late ? .001 : 0)
+      if (i === timed.checkpoints.length) drive.finishedAt = drive.activeTime
+      else drive.checkpointTimes.push(drive.activeTime)
+      race.observe(0)
+      if (i === late) {
+        assert.equal(race.result?.outcome, 'timeout', 'sector ' + (i + 1))
+        break
+      }
+    }
+    if (late === -1) assert.equal(race.result?.outcome, 'finish')
+  }
+})
+
 test('only crossing before the jacket drops ends the race with a false start', () => {
   const { drive, race, cross } = staged()
   for (const [t, digit] of [[0, 3], [1, 2], [2, 1], [3, 0], [4, undefined]]) {
