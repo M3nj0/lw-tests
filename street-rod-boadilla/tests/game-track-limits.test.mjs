@@ -181,6 +181,23 @@ test('the first manual tick after repositioning counts input and still checks th
   assert.deepEqual(drive.point, [28, 0])
 })
 
+test('a tumble beyond the limit completes before the wheels can rejoin the road', () => {
+  const setup = prepare(straight), { drive, limits } = setup
+  follow(setup, 0, 48)
+  drive.point = [48, 11]
+  drive.flight.flying = true
+  drive.rollRate = 8
+  assert.equal(limits.step(drive, tickSeconds), false, 'a free roll before its first roof impact')
+  drive.rollRate = 0
+  drive.wreck.live = true
+  assert.equal(limits.step(drive, tickSeconds), false)
+  assert.equal(drive.flight.flying, true)
+  assert.deepEqual(drive.point, [48, 11])
+  drive.flight.flying = false
+  assert.equal(limits.step(drive, tickSeconds), true)
+  assert.deepEqual(drive.point, [38, 0])
+})
+
 test('rejoining preserves speed and damage and resamples the road at the new pose', () => {
   const ground = (x, z) => 112 + x / 100 + z / 5
   const setup = prepare(straight, undefined, ground), { drive, course, limits } = setup

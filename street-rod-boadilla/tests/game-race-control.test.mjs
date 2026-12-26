@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createTrack } from '../src/track.ts'
+import { createObstacles } from '../src/game/collision.ts'
+import { stageImpact, stuntStages } from '../src/game/dev/crash-stage.ts'
+import { takeOff } from '../src/game/chassis.ts'
 import { blowEngine, coastOut, createCourse, createDrive, stepDrive } from '../src/game/course.ts'
 import { bit } from '../src/game/failure.ts'
 import { comboBit } from '../src/game/combos.ts'
@@ -151,6 +154,59 @@ test('running out of time beats a late checkpoint or a late finish', () => {
     assert.equal(race.result.outcome, 'timeout')
     assert.equal(race.result.splits.length, last ? 2 : 0)
     assert.equal(race.frame().remaining, 0)
+  }
+})
+
+function tumble(stunt, seed) {
+  const road = createCourse(createTrack({ version: 1, name: 'Runout', points: [[0, 0], [10000, 0]], checkpoints: [] }))
+  const obstacles = createObstacles()
+  const { zone, kmh } = stuntStages[stunt ?? 'flip']
+  const { ahead, right } = stageImpact(zone, kmh, .15)
+  if (stunt) obstacles.add({ kind: 'bollard', at: [ahead, right], radius: .15, base: 0, bottom: 0, top: .64 })
+  const drive = createDrive(road, undefined, seed, obstacles)
+  Object.assign(drive, { point: [0, 0], signalAt: 0, speed: kmh / 3.6, forwardSpeed: kmh / 3.6, vx: kmh / 3.6, gear: 4 })
+  drive.flight.plan = stunt
+  if (!stunt) {
+    Object.assign(drive, { bodyY: 1.6, roll: 2.4, rollRate: 10.5, verticalSpeed: -1 })
+    takeOff(drive)
+  }
+  const race = raceControl(drive, [60])
+  const tick = (input = idle) => race.observe(stepDrive(road, drive, input, dt))
+  return { race, drive, tick }
+}
+
+test('a roll can drive on after landing, including an unplanned roll and a slow rock back onto the tyres', () => {
+  for (const [plan, seed] of [['flip', 1], ['teeter', 6], ['barrel', 9], [undefined, 14]]) {
+    const { race, drive, tick } = tumble(plan, seed)
+    let turns = 0
+    for (let i = 0; i < 1800; i++) {
+      tick()
+      assert.equal(race.result, undefined, `${plan} at tick ${i}`)
+      if (drive.wreck.crashes && drive.flight.flying) turns++
+      if (turns && !drive.flight.flying) break
+    }
+    assert.ok(turns > 100 && !drive.flight.flying && drive.pilot.aboard)
+    const before = drive.activeTime
+    for (let i = 0; i < 12; i++) tick({ ...idle, steer: 1, throttle: true })
+    assert.ok(drive.steering < 0 && drive.throttle > 0)
+    assert.ok(race.frame().elapsed > before)
+    assert.equal(race.result, undefined)
+    drive.wreck.crashes++
+    drive.wreck.cause = 'square'
+    race.observe(0)
+    assert.equal(race.result.outcome, 'wreck')
+  }
+})
+
+test('landing on the roof or side ends a roll only once motion has settled', () => {
+  for (const plan of ['roof', 'side']) {
+    const { race, drive, tick } = tumble(plan, 1)
+    for (let i = 0; i < 1800 && !drive.flight.asleep; i++) {
+      tick()
+      if (!drive.flight.asleep) assert.equal(race.result, undefined)
+    }
+    assert.equal(drive.wreck.rest, plan)
+    assert.equal(race.result.outcome, 'wreck')
   }
 })
 

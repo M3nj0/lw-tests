@@ -1,4 +1,5 @@
 import type { Track } from '../track.ts'
+import { tumbling } from './chassis.ts'
 import type { Drive } from './course.ts'
 import type { RaceFrame, RaceResult } from './race-hud.ts'
 
@@ -34,6 +35,24 @@ export function raceControl(drive: Drive, budgets: readonly number[]) {
   let deadline = signal + budgets[0]
   let topSpeed = 0, distance = 0
   let result: RaceResult | undefined
+  let recoveredCrashes = 0, rolling = false
+
+  function wrecked() {
+    const { wreck, flight, harm, pilot } = drive
+    // The impact starts the camera and damage effects immediately. A rollover
+    // is only conclusive when the chassis settles or hands back to the tyres.
+    if (wreck.crashes === 0) return false
+    if (!pilot.aboard || harm.dead || wreck.rest) return true
+    if (wreck.crashes === recoveredCrashes) return false
+    if (flight.flying && !flight.asleep && (rolling || tumbling(drive) || wreck.cause === 'rolled')) {
+      rolling = true
+      return false
+    }
+    if (!rolling || flight.flying || drive.pinned || harm.limbs.some(wheel => wheel.lost)) return true
+    recoveredCrashes = wreck.crashes
+    rolling = false
+    return false
+  }
 
   function end(outcome: RaceResult['outcome'], time: number) {
     result = { outcome, elapsed: Math.max(0, time - signal), splits, topSpeed, distance }
@@ -47,7 +66,7 @@ export function raceControl(drive: Drive, budgets: readonly number[]) {
       distance += Math.abs(metres)
       topSpeed = Math.max(topSpeed, Math.abs(drive.finishSpeed ?? drive.speed))
       if (drive.falseStartAt !== undefined) return end('falseStart', drive.falseStartAt)
-      if (drive.wreck.crashes) return end('wreck', drive.activeTime)
+      if (wrecked()) return end('wreck', drive.activeTime)
       if (drive.engineFailed) return end('engine', drive.activeTime)
       while (splits.length < drive.checkpointTimes.length) {
         const crossing = drive.checkpointTimes[splits.length]

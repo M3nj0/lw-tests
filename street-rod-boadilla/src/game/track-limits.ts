@@ -2,7 +2,7 @@ import type { CorridorSurfaces } from '../editor/corridor-surfaces.ts'
 import type { Track, TrackPoint } from '../track.ts'
 import { wrap, type Hint, type Place, type Route } from './ai/route.ts'
 import { gearAt } from './ai/trial.ts'
-import { createFlight } from './chassis.ts'
+import { createFlight, tumbling } from './chassis.ts'
 import { protectionSeconds } from './recovery.ts'
 import { footprint } from './collision.ts'
 import { lockedRpm, type Drive } from './course.ts'
@@ -192,6 +192,8 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
       timeOffRoad = outside ? timeOffRoad + seconds : 0
       const tooLong = inside && outside && outside.seconds > insideSeconds + precision
       const tooFar = beyond > (inside ? insideMetres : outsideMetres) + precision
+      // Rejoining replaces the chassis pose. Let a tumbling car land first.
+      if (drive.flight.flying && (drive.wreck.live || tumbling(drive))) return false
       if (tooFar || tooLong || pastEnd(route, track, drive.point, place) > outsideMetres + precision) {
         hint = { branch, distance: Math.max(0, distance - setback) }
         rejoin(drive, route, hint)

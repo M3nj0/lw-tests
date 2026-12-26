@@ -641,6 +641,13 @@ function advance(car: Vehicle, dt: number) {
 const upright = { pitch: .5, roll: .42, spin: 3.2, turn: 5, aside: 36 }
 const droop = .12, bump = .09
 
+// A free roll may be under way before the first roof impact.
+export function tumbling(car: Vehicle) {
+  return car.flight.flying && (!!car.flight.stunt || !!car.flight.rears ||
+    Math.abs(car.roll) > upright.roll || Math.abs(car.pitch) > upright.pitch ||
+    Math.abs(car.rollRate) > upright.spin || Math.abs(car.pitchRate) > upright.spin)
+}
+
 // Whether the car stands, or is about to land, on its wheels.
 function lands(car: Vehicle) {
   const { flight } = car

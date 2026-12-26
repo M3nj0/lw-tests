@@ -182,3 +182,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Register a local driver and count driving awards at the finish](2026-12-26-local-race-results.md)
 - [Wait two seconds before the off-track warning](2026-12-26-off-track-warning-delay.md)
 - [Raise the checkpoint text above the road](2026-12-26-checkpoint-text.md)
+- [Wait for a rollover to resolve](2026-12-26-rollover-resolution.md)
