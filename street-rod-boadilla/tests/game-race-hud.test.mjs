@@ -79,7 +79,7 @@ test('the live map keeps the car up while translating and rotating the course', 
   assert.equal(find(view, 'radar'), undefined)
   assert.equal(find(view, 'track-backdrop'), undefined)
   assert.equal(find(view, 'live-map').name, 'svg')
-  assert.equal(find(view, 'timers').textContent, 'Time20.0sLAP0:00.000')
+  assert.equal(find(view, 'timers').textContent, 'Time20sLAP0:00.000')
   const course = find(view, 'map-course'), marker = find(view, 'car')
   const initial = course.getAttribute('transform')
   assert.match(initial, /scale\(/)
@@ -100,7 +100,15 @@ test('an unlimited lap shows infinity with a running lap clock and restores seco
   assert.equal(find(view, 'drain-fill').style.transform, 'scaleX(1)')
   update()
   assert.equal(find(view, 'seconds').hidden, false)
-  assert.equal(find(view, 'remaining-time').textContent, '20.0')
+  assert.equal(find(view, 'remaining-time').textContent, '20')
+})
+
+test('Time rounds positive fractions up to whole seconds and stops at zero', t => {
+  const { view, update } = mount(t)
+  for (const [remaining, text] of [[5.001, '6'], [5, '5'], [.001, '1'], [0, '0']]) {
+    update({ remaining })
+    assert.equal(find(view, 'remaining-time').textContent, text)
+  }
 })
 
 test('the countdown leads into the clocks, checkpoint and turn', t => {
@@ -117,7 +125,7 @@ test('the countdown leads into the clocks, checkpoint and turn', t => {
   update({ elapsed: 15.1, remaining: 4.99 })
   assert.equal(notice.textContent, '')
   assert.equal(find(view, 'total-time').textContent, '0:15.100')
-  assert.equal(find(view, 'remaining-time').textContent, '5.0')
+  assert.equal(find(view, 'remaining-time').textContent, '5')
   assert.equal(find(view, 'remaining').dataset.critical, 'true')
   update({ elapsed: 17, checkpoint: 1, turn: 'left' })
   assert.equal(notice.textContent, 'CHECKPOINT')

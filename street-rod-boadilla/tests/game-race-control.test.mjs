@@ -67,14 +67,16 @@ test('the first track puts four timed gates on the common road past the roundabo
   assert.deepEqual(track.checkpoints, [], 'training sessions keep their own gates')
 })
 
-test('Track 1 accepts the calibration lap and times out a millisecond late at any crossing', () => {
+test('Track 1 rounds each sector up and times out a millisecond after each cumulative deadline', () => {
   const marks = [23.83702613702085, 36.262088049013045, 51.66664110427421, 64.65789555265674, 77.52715801600178]
+  assert.deepEqual(entry.race.seconds, marks.map((mark, i) => Math.ceil(mark - (marks[i - 1] ?? 0))))
   const timed = createCourse(prepareRace(track, entry.race))
-  for (const late of [-1, ...marks.keys()]) {
+  const deadlines = [24, 37, 53, 66, 79]
+  function replay(crossings, late = -1) {
     const drive = createDrive(timed)
     drive.signalAt = 3
     const race = raceControl(drive, entry.race.seconds)
-    for (const [i, mark] of marks.entries()) {
+    for (const [i, mark] of crossings.entries()) {
       drive.activeTime = drive.signalAt + mark + (i === late ? .001 : 0)
       if (i === timed.checkpoints.length) drive.finishedAt = drive.activeTime
       else drive.checkpointTimes.push(drive.activeTime)
@@ -84,8 +86,11 @@ test('Track 1 accepts the calibration lap and times out a millisecond late at an
         break
       }
     }
-    if (late === -1) assert.equal(race.result?.outcome, 'finish')
+    if (late < 0) assert.equal(race.result?.outcome, 'finish')
   }
+  replay(marks)
+  replay(deadlines)
+  for (const i of deadlines.keys()) replay(deadlines, i)
 })
 
 test('only crossing before the jacket drops ends the race with a false start', () => {

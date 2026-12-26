@@ -8,7 +8,7 @@ On the machine running the development game, create an empty `.tmp/calibration-a
 
 The [local timing middleware](../game/calibration.mjs) accepts a single manual finish from the game on that machine. It writes the track ID, four cumulative checkpoint seconds and total seconds to `.tmp/calibration.json` and consumes the flag. The ghost can run beside the driver. Handing control to the AI disqualifies the lap.
 
-Subtract consecutive marks starting at zero to obtain the opening time and four checkpoint credits. Move the previous capture out of the way before arming another run. The game development server blocks direct file requests for these scratch files. The deployed game has no timing endpoint.
+Subtract consecutive marks at full precision starting at zero, then round each difference up to the next whole second to obtain the opening time and four checkpoint credits. Move the previous capture out of the way before arming another run. The game development server blocks direct file requests for these scratch files. The deployed game has no timing endpoint.
 
 ## Build and preview
 

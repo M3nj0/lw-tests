@@ -301,7 +301,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       const elapsedText = clockText(frame.elapsed)
       const unlimited = frame.remaining === Infinity
       if (secondsUnit.hidden !== unlimited) secondsUnit.hidden = unlimited
-      const remainingText = unlimited ? '\u221e' : (Math.ceil(Math.max(0, frame.remaining) * 10) / 10).toFixed(1)
+      const remainingText = unlimited ? '\u221e' : String(Math.ceil(Math.max(0, frame.remaining)))
       if (totalTime.textContent !== elapsedText) totalTime.textContent = elapsedText
       if (remainingTime.textContent !== remainingText) remainingTime.textContent = remainingText
       const critical = String(frame.elapsed > 0 && frame.remaining <= 5)
