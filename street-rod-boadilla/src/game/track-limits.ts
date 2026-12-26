@@ -151,7 +151,7 @@ export function createTrackLimits(route: Route, track: Track, surfaces?: readonl
   const warnings = route.branches.map((line, branch) => warningsOf(route, branch, line, passages[branch]))
   if (track.name === 'Track 2') {
     const secondCurve = warnings.flat().filter(warning => !warning.fork)[1]
-    if (secondCurve) secondCurve.lookAhead = 65
+    if (secondCurve) secondCurve.lookAhead = 25
   }
   const announced = new Set<string>()
   let approach: string | undefined
