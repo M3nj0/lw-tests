@@ -26,7 +26,7 @@ import { loadMap } from '../editor/map.ts'
 import { createTrack, type TrackPoint } from '../track.ts'
 import type { PostKind } from './dev/crash-stage.ts'
 import { canDriveReport, drivingControls } from './controls.ts'
-import { angleBetween, chaseCamera, introOrbit, type Aloft } from './chase.ts'
+import { angleBetween, chaseCamera, type Aloft } from './chase.ts'
 import { centre as centreHeight, createFlight } from './chassis.ts'
 import { createObstacles, kinds, knockOver, lineOfSight, stepLoose, type Outcome, type OutcomeId } from './collision.ts'
 import { crashComboBit, type CrashComboId } from './crash-combos.ts'
@@ -93,7 +93,7 @@ const chaseRadius = 6.15
 const chaseHeight = 2.6
 const raceMusicUrl = new URL('./magical-sound-shower-cover.mp3', import.meta.url).href
 
-type Phase = 'orbit' | 'menu' | 'track' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
+type Phase = 'menu' | 'track' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
 type Catalogue = { active: string; tracks: { id: string; name: string; race: RacePlan }[] }
 
 function formatTime(seconds: number) {
@@ -112,7 +112,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
   root.innerHTML = `
     <canvas class="srb-game-canvas" tabindex="0" aria-label="Driving view"></canvas>
     <div class="srb-game-panel srb-game-modes" role="group" aria-label="Game mode" hidden>
-      <button type="button" data-mode="race" lang="es">Competir</button>
+      <button type="button" data-mode="race">RACE</button>
     </div>
     <section class="srb-game-panel srb-game-options" aria-label="Options" hidden>
       <nav class="srb-game-option-tabs" aria-label="Option sections">
@@ -312,7 +312,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     if (player.profile) personalizeCar(player.profile.plate)
     const obstacles = createObstacles()
     const chase = chaseCamera(camera, surface, lineOfSight(obstacles))
-    const intro = introOrbit()
     vehicle = car
     car.group.visible = false
     map.scene.add(car.group)
@@ -420,7 +419,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()
 
-    let phase: Phase = 'orbit'
+    let phase: Phase = 'menu'
     let lastHeading = 0, lastFacing = 0
     let drive = createDrive(course, surface, 1, obstacles, terrain)
     let lastPose = capturePose(drive)
@@ -439,7 +438,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       sound.slow(rate)
     }
     let timer = 0
-    let introTimer: number | undefined
     let paused = false
     let blurred = false
     let orbitTime = 0
@@ -476,23 +474,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
 
     function orbit() {
-      cameraAngle = initialAngle + (phase === 'orbit' ? intro.angle : orbitTime * .17)
+      cameraAngle = initialAngle + orbitTime * .17
       cameraPose(parked.position, cameraAngle, menuRadius(), orbitHeight, 0, [0, 0], 0)
     }
 
-    canvas.addEventListener('click', () => {
-      if (!player.profile || phase !== 'orbit' || introTimer !== undefined) return
-      introTimer = window.setTimeout(() => {
-        intro.finish()
-        orbit()
-        showModes()
-      }, intro.fastForward() * 1000)
-    }, { signal: active })
-    active.addEventListener('abort', () => clearTimeout(introTimer), { once: true })
-
     function showModes(focus = false) {
-      clearTimeout(introTimer)
-      introTimer = undefined
       phase = 'menu'
       tracks.hidden = true
       options.hidden = true
@@ -722,7 +708,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function updateStarter(seconds: number) {
       // She is not there until the player has chosen a track.
-      let act: Act = { name: phase === 'orbit' || phase === 'menu' || phase === 'track' ? 'away' : 'wait' }
+      let act: Act = { name: phase === 'menu' || phase === 'track' ? 'away' : 'wait' }
       if (phase === 'home' || phase === 'returning' && homeTime > 0) act = { name: 'home' }
       else if (phase === 'pullout') act = { name: 'greet', progress: Math.min(1, pulloutTime / pulloutSeconds) }
       else if (phase === 'driving') act = { name: 'start', time: drive.activeTime + simulation.fraction * tickSeconds }
@@ -877,12 +863,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         }
         return
       }
-      if (phase === 'orbit' || phase === 'menu' || phase === 'track') {
+      if (phase === 'menu' || phase === 'track') {
         if (!player.profile) return
-        if (phase === 'orbit') intro.advance(visibleSeconds)
-        else orbitTime += seconds
+        orbitTime += seconds
         orbit()
-        if (phase === 'orbit' && intro.finished) showModes()
         return
       }
       if (phase === 'pullout' && departure) {
@@ -1410,10 +1394,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     active.throwIfAborted()
     draw()
     ready = true
-    if (!player.profile && phase !== 'photo') {
-      showDriverLicense(root, active, (nickname, plate) => {
+    if (phase !== 'photo') {
+      if (player.profile) showModes(true)
+      else showDriverLicense(root, active, (nickname, plate) => {
         personalizeCar(player.register(nickname, plate).plate)
-        canvas.focus({ preventScroll: true })
+        showModes(true)
       })
     }
     frame = requestAnimationFrame(render)

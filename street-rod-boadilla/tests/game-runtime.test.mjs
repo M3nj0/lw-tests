@@ -7,7 +7,7 @@ import { canDriveReport, drivingControls } from '../src/game/controls.ts'
 import { stepMotion } from '../src/game/dynamics.ts'
 import { nobody } from '../src/game/pilot.ts'
 import { afterRace, raceControl } from '../src/game/race-control.ts'
-import { chaseCamera, introOrbit } from '../src/game/chase.ts'
+import { chaseCamera } from '../src/game/chase.ts'
 import { createDrivingCar, capturePose } from '../src/game/vehicle.ts'
 import { bit } from '../src/game/failure.ts'
 import { audioLevels, boomLevels, drivingSound, louderBang, misfireLevels, popLevels } from '../src/game/sound.ts'
@@ -71,41 +71,6 @@ test('engine controls are specific to its visible report and leave the other end
   for (const outcome of ['wreck', 'finish', 'timeout', 'falseStart', undefined]) {
     assert.equal(canDriveReport(outcome, true), false)
   }
-})
-
-test('fast-forward completes the remaining intro orbit in one second without restarting it', () => {
-  const intro = introOrbit()
-  intro.advance(2)
-  const angle = intro.angle
-  assert.equal(intro.fastForward(), 1)
-  assert.equal(intro.angle, angle)
-  intro.advance(.5)
-  assert.ok(intro.angle > angle && intro.angle < Math.PI * 2)
-  assert.equal(intro.fastForward(), .5)
-  intro.advance(.49)
-  assert.equal(intro.finished, false)
-  intro.advance(.02)
-  assert.equal(intro.finished, true)
-  assert.equal(intro.angle, Math.PI * 2)
-})
-
-test('the intro keeps its usual duration unless a click can finish it sooner', () => {
-  const intro = introOrbit()
-  intro.advance(5.5)
-  assert.equal(intro.finished, false)
-  assert.ok(Math.abs(intro.fastForward() - .3) < 1e-8)
-  intro.advance(.29)
-  assert.equal(intro.finished, false)
-  intro.advance(.02)
-  assert.equal(intro.finished, true)
-})
-
-test('the intro can finish at its click deadline while rendering is behind', () => {
-  const intro = introOrbit()
-  intro.fastForward()
-  intro.finish()
-  assert.equal(intro.finished, true)
-  assert.equal(intro.angle, Math.PI * 2)
 })
 
 test('slow renders retain debt, interleaved timer pumps never double count or backdate commands', () => {

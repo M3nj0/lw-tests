@@ -1,26 +1,6 @@
 import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
 import type { LineOfSight } from './collision.ts'
 
-export function introOrbit() {
-  const duration = 5.8
-  const fastForwardSeconds = 1
-  let age = 0
-  let rate = 1
-
-  return {
-    advance(seconds: number) {
-      age = Math.min(duration, age + seconds * rate)
-    },
-    fastForward() {
-      rate = Math.max(rate, (duration - age) / fastForwardSeconds)
-      return (duration - age) / rate
-    },
-    finish() { age = duration },
-    get angle() { return MathUtils.smoothstep(age, 0, duration) * Math.PI * 2 },
-    get finished() { return age >= duration },
-  }
-}
-
 export function angleBetween(from: number, to: number) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from))
 }

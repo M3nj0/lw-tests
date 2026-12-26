@@ -50,12 +50,7 @@
   pointer-events: none;
 }
 
-.srb-game-modes:has(> .srb-score-menu) > [data-mode='race'] {
-  min-width: clamp(7.5rem, 15vw, 12rem);
-  padding-block: .67em;
-  font-size: clamp(1rem, 1.65vw, 1.35rem);
-  pointer-events: auto;
-}
+.srb-game-modes > [data-mode='race'] { pointer-events: auto; }
 
 .srb-score-menu {
   --mint: #83fbe5;

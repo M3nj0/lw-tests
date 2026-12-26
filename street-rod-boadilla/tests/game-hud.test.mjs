@@ -6,7 +6,7 @@ import test from 'node:test'
 // The maintainer looks after the HUD himself. A failure here means that its markup, instruments or style changed.
 // Update a hash only for a change he asked for.
 const approved = {
-  markup: 'd6b01791c72ff546',
+  markup: 'a7dff59d6630cf08',
   'instruments.ts': '43856eae90aa8073',
   'shift-indicator.ts': 'bb1f1543e2a0f414',
   'client.css': '532baefb76601fd1',
@@ -23,12 +23,19 @@ for (const [name, expected] of Object.entries(approved)) test(`the HUD keeps its
 test('only competition opens a track with a preview and a locked, unlabelled second tile', async () => {
   const client = await source('client.ts')
   assert.doesNotMatch(client, /Calentar|practice/)
-  assert.match(client, /data-mode="race"[^>]*>Competir/)
+  assert.match(client, /data-mode="race">RACE</)
   assert.match(client, /srb-game-tracks" hidden>\s*<h1>Select Track<\/h1>\s*<button[^>]*srb-game-track"/)
   assert.match(client, /trackButton\.prepend\(trackPreview\(track\)\)/)
   const lock = client.match(/<button [^>]*srb-game-locked[^>]*disabled[^>]*>([\s\S]*?)<\/button>/)
   assert.ok(lock)
   assert.equal(lock[1].replace(/<[^>]*>/g, '').trim(), '')
+})
+
+test('returning drivers and newly registered drivers reach the standings without the intro or a canvas click', async () => {
+  const client = await source('client.ts')
+  assert.doesNotMatch(client, /introOrbit|introTimer|canvas\.addEventListener\('click'/)
+  assert.match(client, /if \(player\.profile\) showModes\(true\)/)
+  assert.match(client, /personalizeCar\(player\.register\(nickname, plate\)\.plate\)\s+showModes\(true\)/)
 })
 
 test('the starting view has no written driving instructions', async () => {

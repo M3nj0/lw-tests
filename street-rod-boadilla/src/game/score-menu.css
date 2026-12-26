@@ -1,3 +1,39 @@
+.srb-game-modes:has(> .srb-score-menu) > button[data-mode='race'] {
+  position: relative;
+  margin-top: clamp(.5rem, 2.2dvh, 1.5rem);
+  translate: 0 clamp(.5rem, 2.2dvh, 1.5rem);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .42em;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  padding: .24em 1.15em .29em;
+  color: #042137;
+  font: italic 950 clamp(1.35rem, min(5.2vw, 5.85dvh), 3rem)/1 Bahnschrift, 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  letter-spacing: -.035em;
+  background: linear-gradient(175deg, #c0fff2, #83fbe5 48%, #58e8d0 50%, #62ebdc);
+  box-shadow: inset 0 .06em #e4fffe, inset 0 -.095em #138f98;
+  clip-path: polygon(.48em 0, 100% 0, calc(100% - .48em) 100%, 0 100%);
+  transition: scale .14s ease, filter .14s ease;
+}
+.srb-game-modes > [data-mode='race']::before,
+.srb-game-modes > [data-mode='race']::after {
+  content: '';
+  width: 1.16em;
+  height: .58em;
+  background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) 0 0 / .29em .29em;
+  transform: skewX(-17deg);
+  mask-image: linear-gradient(90deg, transparent, black);
+}
+.srb-game-modes > [data-mode='race']::after { transform: skewX(-17deg) scaleX(-1); }
+.srb-game-modes > button[data-mode='race']:is(:focus-visible, :hover) {
+  scale: 1.055;
+  filter: brightness(1.13);
+}
+.srb-game-modes > button[data-mode='race']:active { scale: .97; }
+
 .srb-score-menu {
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   height: min(100%, 78dvh, 41rem);

@@ -195,3 +195,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Set synthetic targets from saved personal records](2026-12-26-pace-rivals.md)
 - [Show the first recorded mark throughout a promotion](2026-12-26-first-marks.md)
 - [Keep the full award breakdown](2026-12-26-settled-awards.md)
+- [Open the standings as soon as the driver is ready](2026-12-26-direct-race.md)
