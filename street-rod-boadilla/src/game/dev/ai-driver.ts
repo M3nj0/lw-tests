@@ -7,7 +7,9 @@ import type { TerrainMap } from '../surfaces.ts'
 
 const jump = 5 // metres that a lab move or a rejoin can cover in one tick
 
-export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, model: SectorModel) {
+export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, model: SectorModel,
+  ...variants: (SectorModel & { car: Drive['model'] })[]) {
+  const forCar = (car: Drive['model']) => variants.find(row => row.car === car) ?? model
   let on = false, last: number | undefined
   let current: { drive: Drive; policy: ReturnType<typeof createSectorPolicy>; x: number; z: number } | undefined
 
@@ -17,6 +19,7 @@ export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, 
   }
 
   return {
+    ghostCar(car: Drive['model']) { return forCar(car) === model ? 'hatch' as const : car },
     enable(wanted: boolean) {
       noteFinish()
       current = undefined
@@ -33,7 +36,7 @@ export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, 
       const [x, z] = drive.point
       if (current?.drive !== drive || Math.hypot(x - current.x, z - current.z) > jump) {
         noteFinish()
-        current = { drive, policy: createSectorPolicy(track, terrain, model), x, z }
+        current = { drive, policy: createSectorPolicy(track, terrain, forCar(drive.model)), x, z }
       }
       current.x = x
       current.z = z
@@ -44,8 +47,14 @@ export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, 
 }
 
 export async function loadAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, id = 'track-1-v1-draft') {
-  const { default: encoded } = id === 'track-2'
-    ? await import('../ai/models/track-2-sectors.json?raw')
-    : await import('../ai/models/track-1-sectors.json?raw')
+  if (id === 'track-2') {
+    const [hatch, mini, torino] = await Promise.all([
+      import('../ai/models/track-2-sectors.json?raw'),
+      import('../ai/models/track-2-mini.json?raw'),
+      import('../ai/models/track-2-torino.json?raw'),
+    ])
+    return createAiDriver(track, terrain, JSON.parse(hatch.default), JSON.parse(mini.default), JSON.parse(torino.default))
+  }
+  const { default: encoded } = await import('../ai/models/track-1-sectors.json?raw')
   return createAiDriver(track, terrain, JSON.parse(encoded) as SectorModel)
 }

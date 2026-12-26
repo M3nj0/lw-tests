@@ -10,7 +10,7 @@ type Space = { model: CarModel; name: string; point: TrackPoint }
 export type GaragePlan = { forward: TrackPoint; bays: Space[] }
 export type Bay = Space & { parked: Group; vehicle: ReturnType<typeof createDrivingCar> }
 
-const factories = { hatch: createRallyCar, torino: createTorino, mini: createMini }
+export const carFactories = { hatch: createRallyCar, torino: createTorino, mini: createMini }
 
 export function createGarage(plan: GaragePlan, ground: (x: number, z: number) => number, scene: Scene) {
   const [dx, dz] = plan.forward
@@ -18,7 +18,7 @@ export function createGarage(plan: GaragePlan, ground: (x: number, z: number) =>
   if (!length || !plan.bays.length) throw Error('A garage needs a direction and at least one car.')
   const forward: TrackPoint = [dx / length, dz / length]
   const bays: Bay[] = plan.bays.map(space => {
-    const vehicle = createDrivingCar(ground, ground, factories[space.model](true))
+    const vehicle = createDrivingCar(ground, ground, carFactories[space.model](true))
     vehicle.move(space.point, forward, 0, 0)
     scene.add(vehicle.group)
     // Keep an independent transform for the return path while the actual car is racing.

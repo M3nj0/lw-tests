@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import type { Track } from '../../track.ts'
 import type { CorridorSurfaces } from '../../editor/corridor-surfaces.ts'
 import type { Route } from '../ai/route.ts'
+import { carFactories } from '../garage.ts'
 import { tickSeconds } from '../clock.ts'
 import type { Obstacles } from '../collision.ts'
 import { coastOut, createDrive, requestShift, stepDrive, type Course, type Drive, type DriveInput } from '../course.ts'
@@ -30,8 +31,8 @@ function readOnly(obstacles: Obstacles): Obstacles {
 }
 
 // The car, drawn in two passes: first only its depth and then its colour, so that one does not see its inside through its doors.
-function createBody(ground: World['ground'], scene: THREE.Object3D) {
-  const car = createDrivingCar(ground, ground), meshes: THREE.Mesh[] = [], materials = new Map<THREE.Material, THREE.Material>()
+function createBody(ground: World['ground'], scene: THREE.Object3D, model: Drive['model']) {
+  const car = createDrivingCar(ground, ground, carFactories[model](true)), meshes: THREE.Mesh[] = [], materials = new Map<THREE.Material, THREE.Material>()
   car.restore()
   car.group.traverse(object => { if (object instanceof THREE.Mesh) meshes.push(object) })
   const passes: { mesh: THREE.Mesh; depth: THREE.Mesh }[] = []
@@ -62,7 +63,7 @@ function createBody(ground: World['ground'], scene: THREE.Object3D) {
   }
   scene.add(car.group)
   return {
-    car,
+    car, model,
     show(share: number) {
       car.group.visible = share > .01
       for (const material of materials.keys()) material.opacity = opacity * share
@@ -86,7 +87,7 @@ export function createGhost({ course, track, route, budgets, unlimited, surfaces
     player = of
     lap = undefined
     if (of.activeTime > 0 && signalled(of.activeTime, of.signalAt)) return
-    const drive = createDrive(course, ground, 1, around, terrain)
+    const drive = createDrive(course, ground, 1, around, terrain, ai.ghostCar(of.model))
     drive.signalAt = 0 // it does nothing before the signal, so its own clock starts there
     lap = { drive, pose: capturePose(drive), race: raceControl(drive, budgets, { unlimited }), limits: createTrackLimits(route, track, surfaces) }
   }
@@ -123,7 +124,10 @@ export function createGhost({ course, track, route, budgets, unlimited, surfaces
         body?.show(0)
         return
       }
-      body ??= createBody(ground, scene)
+      if (body?.model !== lap.drive.model) {
+        body?.car.dispose()
+        body = createBody(ground, scene, lap.drive.model)
+      }
       body.car.render(lap.pose, lap.drive, fraction)
       // Both cars start on the same spot, where one would flicker inside the other.
       body.show(THREE.MathUtils.smoothstep(body.car.group.position.distanceTo(beside), hidden, clear))

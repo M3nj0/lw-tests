@@ -218,3 +218,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Add the Mini Cooper and tune its low-speed steering](2026-12-26-mini-cooper.md)
 - [Race Track 2 and return to the shared garage](2026-12-26-track-two.md)
 - [Show Good Enough for an acceptable shift](2026-12-26-good-enough.md)
+- [Train the Track 2 driver and ghost for each car](2026-12-26-three-drivers.md)

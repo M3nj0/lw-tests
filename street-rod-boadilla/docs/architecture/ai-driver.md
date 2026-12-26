@@ -16,7 +16,7 @@ Enable **Ghost car** before the signal. Enabling it later joins the next race. T
 
 The pale blue car fades within 3 m of the player and disappears within 0.6 m. Its simulation reads the same obstacles and keeps its own damage. It leaves no marks, debris, shadow or sound and cannot hit the player.
 
-The selected driver recorded **57.956 s** in one continuous race after the Paseo junction repair. Its five sectors took 19.046, 9.461, 11.607, 8.242 and 9.601 seconds, rounded independently.
+On Track 1 the selected driver recorded **57.956 s** in one continuous race after the Paseo junction repair. Its five sectors took 19.046, 9.461, 11.607, 8.242 and 9.601 seconds, rounded independently.
 
 The shipped policy adjusts the first sector lateral acceleration target from 21.365463 to 21.437463 after removing the kerbs across the start straight. The stored times come from a fresh lap with that adjustment.
 
@@ -26,10 +26,12 @@ From the project directory, write a candidate to the [scratch directory](../../D
 
 ```sh
 node tools/ai/train-sectors.mjs .tmp/track-1-sectors.json 8 1100
-node tools/ai/train-sectors.mjs .tmp/track-2-sectors.json 3 170 track-2
+node tools/ai/train-sectors.mjs .tmp/track-2-sectors.json 5 400 track-2
+node tools/ai/train-sectors.mjs .tmp/track-2-mini.json 5 310 track-2 mini
+node tools/ai/train-sectors.mjs .tmp/track-2-torino.json 3 240 track-2 torino
 ```
 
-The optional final argument selects the track. It defaults to Track 1. The Track 2 Rally Hatch ghost finishes in 52.659 s.
+The fourth and fifth arguments select the track and car. The defaults are Track 1 and the Rally Hatch. On Track 2 both the driver and ghost use the selected car and its own sector parameters. The Mini Cooper completed the lap in 50.457 s, the Rally Hatch in 51.184 s and the Torino in 52.495 s.
 
 The [trainer](../../tools/ai/train-sectors.mjs) takes an output path, an integer seed (default 1) and a positive number of trials per sector (default 500). It starts from fixed parameters each time. The [track catalogue](../../public/tracks/index.json) supplies checkpoint positions and clock credits. Each sector has the accumulated credits less the time already spent reaching it. Each trial starts from the exact state at the end of the preceding winning sector. The search keeps the ten fastest distinct valid times in the current sector and varies their parameters. It rejects missed deadlines, contacts, wrecks and engine failures. The fastest valid trial supplies the next sector's starting state.
 

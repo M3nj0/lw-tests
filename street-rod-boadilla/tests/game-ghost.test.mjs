@@ -165,20 +165,29 @@ test('the Track 2 ghost takes all four gates and finishes within the calibrated 
   const plan = (await read('public/tracks/index.json')).tracks[1].race
   const road = prepareRace(town.track, plan)
   const course = createCourse(road)
-  const model = await read('src/game/ai/models/track-2-sectors.json')
+  const models = await Promise.all(['sectors', 'mini', 'torino'].map(name => read('src/game/ai/models/track-2-' + name + '.json')))
+  const scene = new Group()
   const ghost = createGhost({
     ...town, track: road, course, route: createRoute(road, town.terrain), surfaces, budgets: plan.seconds,
-  }, createAiDriver(road, town.terrain, model), new Group())
-  const player = createDrive(course, town.ground, 1, town.obstacles, town.terrain)
-  player.signalAt = signalSeconds
+  }, createAiDriver(road, town.terrain, ...models), scene)
   ghost.enable(true)
-  for (let i = 0; i < 75 / tickSeconds && !ghost.result; i++) {
-    player.activeTime += tickSeconds
-    ghost.tick(player)
+  for (const model of models) {
+    const car = model.car ?? 'hatch'
+    const player = createDrive(course, town.ground, 1, town.obstacles, town.terrain, car)
+    player.signalAt = signalSeconds
+    ghost.render(player, 0, new Vector3())
+    assert.equal(scene.children.length, 1)
+    assert.equal(ghost.drive.model, car)
+    for (let i = 0; i < 75 / tickSeconds && !ghost.result; i++) {
+      player.activeTime += tickSeconds
+      ghost.tick(player)
+    }
+    assert.equal(ghost.result?.outcome, 'finish', car)
+    assert.equal(ghost.drive.contactCount, 0, car)
+    assert.equal(ghost.result.splits.length, 4)
+    ghost.result.splits.forEach((time, i) => assert.ok(Math.abs(time - model.splits[i]) < 1e-6, car))
+    assert.ok(Math.abs(ghost.result.elapsed - model.elapsed) < 1e-6, car)
   }
-  assert.equal(ghost.result?.outcome, 'finish')
-  assert.equal(ghost.result.splits.length, 4)
-  ghost.result.splits.forEach((time, i) => assert.ok(Math.abs(time - model.splits[i]) < 1e-6))
-  assert.ok(Math.abs(ghost.result.elapsed - model.elapsed) < 1e-6)
   ghost.dispose()
+  assert.equal(scene.children.length, 0)
 })

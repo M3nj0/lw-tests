@@ -12,6 +12,8 @@ The [minimap suite](editor-minimap.test.mjs) checks the fixed zoom, centering an
 
 The [street selection suite](editor-streets.test.mjs) checks picking and extending selections across tiles, shared junctions and street name changes. It also checks that the shortest connection uses road length and that an unconnected crossing stays separate. The [save suite](editor-selection-store.test.mjs) checks named records and concurrent saves. The [address search suite](editor-address-search.test.mjs) checks street names, abbreviations and typed addresses.
 
+The [ghost suite](game-ghost.test.mjs) changes cars on Track 2 and checks the four splits, finish time, collisions and disposal of the previous model.
+
 The [catalogue](game-catalogue.test.mjs) checks the two clocks, spare seconds and road coverage. The [Track 2 suite](game-track-2.test.mjs) checks all 112 selected streets, the four checkpoints and the return to each parking bay.
 
 The [track suite](track.test.mjs) checks direction recovery from street picks, start and finish, checkpoints, arrow height on sloping roads and editor cleanup. It also checks directed branches and checks the street sections of the first track against the saved selection and its finish against the Palace crossing paint.
