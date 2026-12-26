@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { scoreShow } from '../src/game/score-show.ts'
+import { localPlayer } from '../src/game/player.ts'
+import { scoreMenu, scoreShow } from '../src/game/score-show.ts'
+import { raceScore } from '../src/game/score.ts'
 
 class Element {
   attributes = new Map()
@@ -42,10 +44,14 @@ const summary = {
   scores: makeBoard(Array.from({ length: 10 }, (_, i) => 5550 - i * 100), 860, 11),
 }
 
-function mount(t, reduced = false, result = summary) {
+function mockDocument(t) {
   const previous = globalThis.document
   globalThis.document = { createElement: name => new Element(name), createElementNS: (_, name) => new Element(name) }
   t.after(() => { globalThis.document = previous })
+}
+
+function mount(t, reduced = false, result = summary) {
+  mockDocument(t)
   const report = new Element('section')
   const show = scoreShow(report, result, reduced)
   return { show, report, stage: report.children[0] }
@@ -57,6 +63,39 @@ function findAll(node, label) {
 
 const find = (node, label) => findAll(node, label)[0]
 const playerAt = rows => rows.findIndex(row => row.dataset.player === 'true') + 1
+
+test('the menu shows both saved standings and refreshes the ranks beside the existing button', t => {
+  mockDocument(t)
+  const menu = new Element('div')
+  const compete = new Element('button')
+  menu.append(compete)
+  const show = scoreMenu(menu)
+  const saved = new Map()
+  const store = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) }
+  const player = localPlayer(store)
+  player.register('<Pilot>', 'BOA & 9')
+  show(player.standings('track-1'))
+  const boards = () => findAll(menu, 'board')
+  const own = board => findAll(board, 'board-row').find(row => row.dataset.player === 'true')
+  assert.deepEqual(boards().map(board => find(board, 'board-title').textContent), ['Best Time Ever', 'Top Players'])
+  for (const board of boards()) {
+    assert.equal(findAll(board, 'board-row').length, 11)
+    assert.equal(find(own(board), 'board-value').textContent, '—')
+  }
+
+  player.finish('track-2', raceScore(), 47, [100])
+  const last = player.finish('track-1', raceScore(), 55.25, [50, 50])
+  show(localPlayer(store).standings('track-1'))
+  const [times, scores] = boards()
+  assert.equal(boards().length, 2)
+  assert.equal(find(own(times), 'rank').textContent, '1')
+  assert.equal(find(own(times), 'board-value').textContent, '0:55.250')
+  assert.equal(find(own(scores), 'board-value').textContent, String(last.total))
+  assert.equal(find(own(scores), 'nickname').textContent, '<Pilot>')
+  assert.equal(find(own(scores), 'plate').textContent, 'BOA & 9')
+  assert.equal(menu.children[0], compete)
+  assert.equal(find(menu, 'tally'), undefined)
+})
 
 test('points count in by line and lock the total when the last row settles', t => {
   const { show, stage } = mount(t)

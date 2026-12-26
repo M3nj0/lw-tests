@@ -1,9 +1,10 @@
-import type { raceScore, Records } from './score.ts'
+import { raceStandings, type raceScore, type Records } from './score.ts'
 
 const profileKey = 'street-rod-boadilla:driver:v1'
 const characters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 type Profile = { id: string; nickname: string; plate: string }
 type Store = Pick<Storage, 'getItem' | 'setItem'>
+const recordsKey = (id: string, track: string) => `${profileKey}:${id}:${track}`
 
 export function clipText(value: string, limit: number) {
   for (const { index } of characters.segment(value)) {
@@ -38,6 +39,10 @@ export function localPlayer(store: Store | undefined = browserStore()) {
     try { return JSON.parse(memory.get(key) ?? store?.getItem(key) ?? 'null') }
     catch { return undefined }
   }
+  function readRecords(key: string) {
+    const stored = read(key)
+    return isRecords(stored) ? stored : undefined
+  }
   function write(key: string, data: Profile | Records) {
     const json = JSON.stringify(data)
     try {
@@ -49,6 +54,9 @@ export function localPlayer(store: Store | undefined = browserStore()) {
   let profile = isProfile(saved) ? saved : undefined
   return {
     get profile() { return profile },
+    standings(track: string) {
+      return raceStandings(profile, profile && readRecords(recordsKey(profile.id, track)))
+    },
     register(nickname: string, plate: string) {
       if (!validField(nickname, 16) || !validField(plate, 10)) throw new Error('Invalid driver details.')
       const id = crypto.getRandomValues(new Uint32Array(4)).join('-')
@@ -58,9 +66,8 @@ export function localPlayer(store: Store | undefined = browserStore()) {
     },
     finish(track: string, run: ReturnType<typeof raceScore>, elapsed: number, budgets: readonly number[]) {
       if (!profile) throw new Error('Missing local driver.')
-      const key = `${profileKey}:${profile.id}:${track}`
-      const saved = read(key)
-      const { records, summary } = run.finish(profile, isRecords(saved) ? saved : undefined, elapsed, budgets)
+      const key = recordsKey(profile.id, track)
+      const { records, summary } = run.finish(profile, readRecords(key), elapsed, budgets)
       write(key, records)
       return summary
     },

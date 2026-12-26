@@ -186,3 +186,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Match the turn arrow to the checkpoint text](2026-12-26-turn-cue.md)
 - [Keep steering while the blown engine report is visible](2026-12-26-engine-report-controls.md)
 - [Allow two continuous seconds beyond the distance limit](2026-12-26-distance-grace.md)
+- [Show saved standings below Competir](2026-12-26-menu-standings.md)

@@ -24,7 +24,7 @@ The [shift grade suite](game-shift-grade.test.mjs) checks clutch sampling, accep
 
 The [registration suite](game-car-registration.test.mjs) checks text, texture reuse, body and loose plate shaders, detachment and disposal.
 
-The [license](game-driver-license.test.mjs) and [player](game-player.test.mjs) suites check form controls, Unicode, storage failures and personal records. The [points](game-score.test.mjs) and [score presentation](game-score-show.test.mjs) suites check the driving awards, deductions, timing of each addition and independent movement in both standings. The [race control tests](game-race-control.test.mjs) also cover a handbrake slide after the line.
+The [license](game-driver-license.test.mjs) and [player](game-player.test.mjs) suites check form controls, Unicode, storage failures and personal records. The [points](game-score.test.mjs) and [score presentation](game-score-show.test.mjs) suites check the driving awards, deductions, timing of each addition and independent movement in both standings and the saved menu rankings for each track. The [race control tests](game-race-control.test.mjs) also cover a handbrake slide after the line.
 
 The [pedal hints suite](game-pedal-hints.test.mjs) checks the first key and the end of pullout in both orders. The [return drive suite](game-home-drive.test.mjs) checks the route, tyres, clearances, gear changes and final pose.
 

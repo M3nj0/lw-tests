@@ -4,6 +4,7 @@ type Driver = { nickname: string; plate: string }
 type Entry = Driver & { value: number | null; player: boolean }
 type Board = { before: Entry[]; after: Entry[] }
 export type Records = { time: number; score: number }
+export type Standings = { times: Entry[]; scores: Entry[] }
 export type ScoreSummary = {
   lines: { label: string; points: number }[]
   bonuses: { label: string; factor: number }[]
@@ -26,14 +27,14 @@ const opponents = [
   { nickname: 'Tatu Nukki', plate: 'TATU-5', time: 96273, score: 246 },
 ]
 
-function board(driver: Driver, key: 'time' | 'score', old: Records | undefined, next: Records): Board {
-  const rivals = opponents.map(row => ({ nickname: row.nickname, plate: row.plate, value: row[key], player: false }))
-  const rank = (value: number | null): Entry[] => {
-    const rows: Entry[] = [...rivals, { nickname: driver.nickname, plate: driver.plate, value, player: true }]
+export function raceStandings(driver?: Driver, records?: Records): Standings {
+  function rank(key: keyof Records) {
+    const rows: Entry[] = opponents.map(row => ({ nickname: row.nickname, plate: row.plate, value: row[key], player: false }))
+    if (driver) rows.push({ nickname: driver.nickname, plate: driver.plate, value: records?.[key] ?? null, player: true })
     return rows.sort((a, b) => a.value === null ? 1 : b.value === null ? -1
       : key === 'time' ? a.value - b.value : b.value - a.value)
   }
-  return { before: rank(old?.[key] ?? null), after: rank(next[key]) }
+  return { times: rank('time'), scores: rank('score') }
 }
 
 const points: Record<ShiftGrade, number> = {
@@ -74,8 +75,11 @@ export function raceScore() {
       const records = {
         time: Math.min(old?.time ?? time, time), score: Math.max(old?.score ?? 0, total),
       }
+      const before = raceStandings(driver, old), after = raceStandings(driver, records)
       const summary: ScoreSummary = {
-        lines, bonuses, total, times: board(driver, 'time', old, records), scores: board(driver, 'score', old, records),
+        lines, bonuses, total,
+        times: { before: before.times, after: after.times },
+        scores: { before: before.scores, after: after.scores },
       }
       return { records, summary }
     },

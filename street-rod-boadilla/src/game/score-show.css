@@ -37,6 +37,58 @@
   font-variant-numeric: tabular-nums;
 }
 
+.srb-game-modes:not([hidden]):has(> .srb-score-menu) {
+  inset: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: center;
+  gap: clamp(.45rem, 1.65dvh, .85rem);
+  width: auto;
+  max-width: none;
+  padding: max(1.25rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  transform: none;
+  pointer-events: none;
+}
+
+.srb-game-modes:has(> .srb-score-menu) > [data-mode='race'] {
+  min-width: clamp(7.5rem, 15vw, 12rem);
+  padding-block: .67em;
+  font-size: clamp(1rem, 1.65vw, 1.35rem);
+  pointer-events: auto;
+}
+
+.srb-score-menu {
+  --mint: #83fbe5;
+  --gold: #ffda7c;
+  --race-type: Bahnschrift, 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: min(100%, 92rem);
+  height: min(100%, 70dvh, 37rem);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 .075em #021022, 0 0 .36em #021022ee, 0 .1em .5em #021022b0;
+}
+
+.srb-score-menu::before {
+  content: '';
+  position: absolute;
+  inset: -1.6rem -3vw;
+  z-index: -1;
+  background: linear-gradient(90deg, #041325d9, #041325be 31%, #04132532 49% 51%, #041325be 69%, #041325d9);
+  mask-image: linear-gradient(transparent, black 12% 87%, transparent);
+}
+
+.srb-score-menu .srb-score-boards { gap: clamp(.75rem, 14cqw, 14rem); }
+.srb-score-menu .srb-score-boards::before { display: none; }
+.srb-score-menu .srb-score-board-title { font-size: min(3.1cqw, 8.5cqh); }
+
+.srb-score-menu .srb-score-board-title::before,
+.srb-score-menu .srb-score-board-title::after { width: 1.05em; }
+
 .srb-score-show [hidden] { display: none; }
 .srb-score-show[data-phase='waiting'] .srb-score-tally { visibility: hidden; }
 .srb-score-show[data-phase='tally'] .srb-score-tally { animation: srb-score-appear .35s cubic-bezier(.15, .85, .3, 1) both; }
@@ -247,6 +299,10 @@
 
 
 @media (max-aspect-ratio: 1/1) {
+  .srb-score-menu .srb-score-boards { gap: 3cqw; }
+  .srb-score-menu .srb-score-board-title { font-size: min(4.8cqw, 7cqh); }
+  .srb-score-menu .srb-score-board-row { font-size: min(3.15cqw, 4.2cqh); }
+  .srb-score-menu::before { background: #041325c7; }
   .srb-score-tally { grid-template: 59% 38% / 32% 1fr; gap: 3%; width: 90%; font-size: min(6.7cqw, 6cqh); }
   .srb-score-lines, .srb-score-bonuses { grid-area: 1 / 1 / 2 / 3; }
   .srb-score-tally:has(.srb-score-bonus-row) .srb-score-lines { padding-bottom: 9cqh; }

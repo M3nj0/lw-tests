@@ -5,6 +5,7 @@ import { localPlayer } from './player.ts'
 import { setCarRegistration } from '../car-registration.ts'
 import './race-hud.css'
 import './score-show.css'
+import { scoreMenu } from './score-show.ts'
 import { raceScore } from './score.ts'
 import './pedal-hints.css'
 import { pedalHints } from './pedal-hints.ts'
@@ -302,6 +303,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     })
     const car = createDrivingCar(surface, surface)
     const player = localPlayer()
+    const showStandings = scoreMenu(modes)
     function personalizeCar(plate: string) {
       setCarRegistration(parked, plate)
       setCarRegistration(car.group, plate)
@@ -493,6 +495,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       phase = 'menu'
       tracks.hidden = true
       options.hidden = true
+      showStandings(player.standings(catalogue.active))
       modes.hidden = false
       if (focus) compete.focus({ preventScroll: true })
     }

@@ -1,4 +1,4 @@
-import type { ScoreSummary } from './score.ts'
+import type { ScoreSummary, Standings } from './score.ts'
 
 type Board = ScoreSummary['times']
 type Cue = 'count' | 'lock' | 'done'
@@ -136,14 +136,20 @@ function calculation(summary: ScoreSummary) {
   }
 }
 
-function leaderboard(title: string, board: Board, format: (value: number) => string, reduced: boolean) {
+const boardDetails = {
+  times: { title: 'Best Time Ever', column: 'Time', format: duration },
+  scores: { title: 'Top Players', column: 'Points', format: points },
+}
+
+function leaderboardTable(kind: keyof Standings, entries: Standings['times']) {
+  const { title, column, format } = boardDetails[kind]
   const table = html('table', 'board')
   const caption = html('caption', 'board-title', title)
   const columns = document.createElement('colgroup')
   columns.append(html('col', 'rank-col'), html('col', 'nickname-col'), html('col', 'plate-col'), html('col', 'value-col'))
   const header = html('thead', 'board-header')
   const heading = document.createElement('tr')
-  for (const label of ['Rank', 'Driver', 'Plate', title === 'Best Time Ever' ? 'Time' : 'Points']) {
+  for (const label of ['Rank', 'Driver', 'Plate', column]) {
     const cell = html('th', 'visually-hidden', label)
     cell.setAttribute('scope', 'col')
     heading.append(cell)
@@ -151,7 +157,6 @@ function leaderboard(title: string, board: Board, format: (value: number) => str
   header.append(heading)
   const body = document.createElement('tbody')
   table.append(caption, columns, header, body)
-  const entries = reduced ? board.after : board.before
   const rows = entries.map(({ nickname, plate, value, player }, index) => {
     const row = html('tr', 'board-row')
     if (player) row.dataset.player = 'true'
@@ -163,7 +168,12 @@ function leaderboard(title: string, board: Board, format: (value: number) => str
     body.append(row)
     return { row, rank, mark, index }
   })
+  return { table, body, rows, format }
+}
 
+function leaderboard(kind: keyof Standings, board: Board, reduced: boolean) {
+  const entries = reduced ? board.after : board.before
+  const { table, body, rows, format } = leaderboardTable(kind, entries)
   const before = entries.findIndex(entry => entry.player)
   const after = board.after.findIndex(entry => entry.player)
   const player = rows[before]
@@ -203,11 +213,21 @@ function leaderboard(title: string, board: Board, format: (value: number) => str
   }
 }
 
+export function scoreMenu(menu: HTMLElement) {
+  const section = html('div', 'menu')
+  const boards = html('div', 'boards')
+  section.append(boards)
+  menu.append(section)
+  return (standings: Standings) => {
+    boards.replaceChildren(leaderboardTable('times', standings.times).table, leaderboardTable('scores', standings.scores).table)
+  }
+}
+
 export function scoreShow(report: HTMLElement, summary: ScoreSummary, reduced: boolean) {
   const stage = html('div', 'show')
   const boards = html('div', 'boards')
-  const times = leaderboard('Best Time Ever', summary.times, duration, reduced)
-  const scores = leaderboard('Top Players', summary.scores, points, reduced)
+  const times = leaderboard('times', summary.times, reduced)
+  const scores = leaderboard('scores', summary.scores, reduced)
   const tally = reduced ? undefined : calculation(summary)
   boards.append(times.table, scores.table)
   boards.hidden = !reduced
