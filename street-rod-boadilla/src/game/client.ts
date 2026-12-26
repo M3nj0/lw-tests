@@ -1232,6 +1232,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         planted.push({ id: obstacles.add({ kind: 'wall', at: [px - ex, pz - ez], to: [px + ex, pz + ez], radius: .15, base, bottom: 0, top: 2.5 }), model })
       }
       mountFailureLab(root, active, {
+        forgetUser() {
+          if (!player.forget(() => window.confirm("Forget this user? This will delete this driver's license and all their saved records."))) return
+          dispose()
+          window.location.reload()
+        },
         crashCombo: id => staged(() => {
           clearLab?.()
           mendBody()

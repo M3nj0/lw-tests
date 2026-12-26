@@ -23,6 +23,8 @@ For a perfect upshift, grab the lever just before the 7,700 rpm cut and select t
 
 Lift off the throttle below 29 km/h and the car rolls to a stop sooner, because its rolling resistance grows as it slows down. In neutral this also happens while you rev the engine.
 
+To start over in development, choose **Lab → Car → Forget this user**. Confirm to erase this license and its marks on all tracks, then return to registration. Cancel to keep them.
+
 In the development build, open **Lab** and choose **Options** in the Car section to adjust sound levels or gearbox sensitivity. Higher sensitivity takes less mouse movement to change gears. Closing Options returns focus to the driving view so keyboard controls remain available.
 
 For **2 → 3**, sweep up and slightly right. The middle column catches the lever as you cross neutral, even on a diagonal. A straight upward pull goes from second to first. For **4 → 5**, sweep up and right into the outer column. Mouse travel stays the same at every window size.

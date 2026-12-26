@@ -52,6 +52,7 @@ export type LabHost = {
   hideDriver(on: boolean): void
   seatDriver(): void // put him back at the wheel
   openOptions(): void
+  forgetUser(): void
   aiDrive(on: boolean): void // the trained driver takes the wheel, or gives it back
   aiModel(name: AiModel): void // which trained driver that is, also in the ghost
   ghost(on: boolean): void // a second car with the trained driver, from the next start on
@@ -216,7 +217,8 @@ ${[70, 100].map(kmh => `
         <span>Last finish: <output data-ai-finish>none yet</output></span>`)}${section('Car', `
         <button type="button" data-lab="place">Place at 220 in 5th</button>
         <button type="button" data-lab="repair">Repair engine</button>
-        <button type="button" data-lab="options">Options</button>`)}
+        <button type="button" data-lab="options">Options</button>
+        <button type="button" data-lab="forget-user">Forget this user</button>`)}
       <p class="srb-failure-lab-readout"></p>
     </div>`
   root.append(lab)
@@ -449,6 +451,7 @@ ${[70, 100].map(kmh => `
   for (const control of [slider, slow, aiModel]) control.addEventListener('change', backToGame, { signal })
   lab.addEventListener('click', event => {
     const button = (event.target as Element).closest('button')
+    if (button?.dataset.lab === 'forget-user') return host.forgetUser()
     if (button === toggle) open()
     else if (button?.dataset.lab === 'options') host.openOptions()
     else if (button) act(button)

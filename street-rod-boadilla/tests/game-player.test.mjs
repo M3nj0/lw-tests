@@ -5,7 +5,14 @@ import { raceScore } from '../src/game/score.ts'
 
 function storage() {
   const data = new Map()
-  return { data, getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) }
+  return {
+    data,
+    get length() { return data.size },
+    key: index => [...data.keys()][index] ?? null,
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+    removeItem: key => data.delete(key),
+  }
 }
 
 test('one local driver survives a reload with ten unrestricted visible plate characters', () => {
@@ -23,6 +30,59 @@ test('one local driver survives a reload with ten unrestricted visible plate cha
   assert.equal(driver.plate, plate)
   assert.deepEqual(localPlayer(store).profile, driver)
   assert.equal(localPlayer(storage()).profile, undefined)
+})
+
+test('forgetting the current driver requires confirmation and only removes that driver and marks', () => {
+  const store = storage()
+  const local = localPlayer(store)
+  const previous = local.register('Previous driver', 'OLD')
+  local.finish('track-1-v1-draft', raceScore(), 78, [100])
+  const driver = local.register('Current driver', 'ACTIVE')
+  local.finish('track-1-v1-draft', raceScore(), 81, [100])
+  local.finish('track-2', raceScore(), 90, [100])
+  const profileKey = 'street-rod-boadilla:driver:v1'
+  const closeId = `${profileKey}:${driver.id}0:track-1-v1-draft`
+  const previousKey = `${profileKey}:${previous.id}:track-1-v1-draft`
+  store.setItem(closeId, 'another driver')
+  store.setItem('another-app:settings', 'keep')
+  const saved = new Map(store.data)
+
+  assert.equal(local.forget(() => false), false)
+  assert.deepEqual(store.data, saved)
+  assert.equal(local.profile, driver)
+
+  assert.equal(local.forget(() => true), true)
+  assert.equal(local.profile, undefined)
+  assert.equal(localPlayer(store).profile, undefined)
+  assert.deepEqual(local.menu('track-1-v1-draft', [100]), [])
+  assert.deepEqual([...store.data], [
+    [previousKey, saved.get(previousKey)], [closeId, 'another driver'], ['another-app:settings', 'keep'],
+  ])
+  assert.equal(local.forget(() => { throw new Error('there is no driver to confirm') }), false)
+})
+
+test('forgetting an older session preserves the driver stored by another tab', () => {
+  const store = storage()
+  const oldTab = localPlayer(store)
+  const old = oldTab.register('Previous driver', 'OLD')
+  oldTab.finish('track-1-v1-draft', raceScore(), 78, [100])
+  const newTab = localPlayer(store)
+  const current = newTab.register('Current driver', 'NEW')
+  newTab.finish('track-1-v1-draft', raceScore(), 69, [100])
+  assert.equal(oldTab.forget(() => true), true)
+  assert.equal(oldTab.profile, undefined)
+  assert.deepEqual(localPlayer(store).profile, current)
+  assert.ok([...store.data.keys()].some(key => key.includes(current.id)))
+  assert.ok([...store.data.keys()].every(key => !key.includes(old.id)))
+})
+
+test('forgetting a driver also clears a session with no persistent storage', () => {
+  const local = localPlayer()
+  local.register('Temporary driver', 'TMP')
+  local.finish('track-1-v1-draft', raceScore(), 68, [100])
+  assert.equal(local.forget(() => true), true)
+  assert.equal(local.profile, undefined)
+  assert.deepEqual(local.menu('track-1-v1-draft', [100]), [])
 })
 
 test('broken or blocked storage cannot prevent a session', () => {

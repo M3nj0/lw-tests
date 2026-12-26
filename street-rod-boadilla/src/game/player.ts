@@ -12,7 +12,7 @@ const characters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 type Profile = { id: string; nickname: string; plate: string }
 type Pace = Records & { history: TrackHistory }
 type Saved = Pace & { rivals: Pace }
-type Store = Pick<Storage, 'getItem' | 'setItem'>
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 const recordsKey = (id: string, track: string) => `${profileKey}:${id}:${track}`
 
 export function clipText(value: string, limit: number) {
@@ -41,11 +41,16 @@ function browserStore() {
   try { return window.localStorage } catch { return undefined }
 }
 
+function parse(value: string | null | undefined): unknown {
+  try { return JSON.parse(value ?? 'null') }
+  catch { return undefined }
+}
+
 export function localPlayer(store: Store | undefined = browserStore()) {
   // Storage may be disabled or full. Keep a working session even in that case.
   const memory = new Map<string, string>()
   function read(key: string): unknown {
-    try { return JSON.parse(memory.get(key) ?? store?.getItem(key) ?? 'null') }
+    try { return parse(memory.get(key) ?? store?.getItem(key)) }
     catch { return undefined }
   }
   function readRecords(key: string): Saved | undefined {
@@ -95,6 +100,29 @@ export function localPlayer(store: Store | undefined = browserStore()) {
       profile = { id, nickname, plate }
       write(profileKey, profile)
       return profile
+    },
+    forget(confirm: () => boolean) {
+      const current = profile
+      if (!current || !confirm() || profile !== current) return false
+      const prefix = recordsKey(current.id, '')
+      if (store) {
+        try {
+          const marks: string[] = []
+          for (let index = 0; index < store.length; index++) {
+            const key = store.key(index)
+            if (key?.startsWith(prefix)) marks.push(key)
+          }
+          // Removing a key changes the indices. Collect the marks first and delete the license last.
+          for (const key of marks) store.removeItem(key)
+          const stored = parse(store.getItem(profileKey))
+          if (isProfile(stored) && stored.id === current.id) store.removeItem(profileKey)
+        } catch { return false }
+      }
+      for (const key of memory.keys()) if (key.startsWith(prefix)) memory.delete(key)
+      memory.delete(profileKey)
+      profile = undefined
+      replay = undefined
+      return true
     },
     finish(track: string, run: ReturnType<typeof raceScore>, elapsed: number, budgets: readonly number[], splits: readonly number[] = [], finishSpeed?: number) {
       if (!profile) throw new Error('Missing local driver.')

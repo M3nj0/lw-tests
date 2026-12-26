@@ -196,3 +196,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Show the first recorded mark throughout a promotion](2026-12-26-first-marks.md)
 - [Keep the full award breakdown](2026-12-26-settled-awards.md)
 - [Open the standings as soon as the driver is ready](2026-12-26-direct-race.md)
+- [Forget the current driver in Lab](2026-12-26-forget-local-driver.md)
