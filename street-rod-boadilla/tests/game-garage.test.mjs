@@ -24,8 +24,8 @@ function clearsNeighbour(moving, stationary) {
   const centre = new Vector2(...stationary.point)
   const forward = new Vector2(...garage.forward).normalize()
   const across = new Vector2(-forward.y, forward.x)
-  const length = bay => bay.model === 'torino' ? 2.65 : 2.14
-  const halfWidth = bay => bay.model === 'torino' ? 1.22 : 1.03
+  const length = bay => bay.model === 'torino' ? 2.65 : bay.model === 'mini' ? 1.83 : 2.14
+  const halfWidth = bay => bay.model === 'torino' ? 1.22 : bay.model === 'mini' ? 1.01 : 1.03
   const reach = (axis, ahead, right, bay) =>
     Math.abs(axis.dot(ahead)) * length(bay) + Math.abs(axis.dot(right)) * halfWidth(bay)
   return ({ point, forward: heading }) => {
@@ -36,27 +36,32 @@ function clearsNeighbour(moving, stationary) {
   }
 }
 
-test('the catalogue assigns two adjoining bays to Track 1 and both return to their own spot', t => {
-  assert.deepEqual(garage.bays.map(b => b.model), ['hatch', 'torino'])
+test('the catalogue assigns three bays to Track 1 and all cars return to their own spot', t => {
+  assert.deepEqual(garage.bays.map(b => b.model), ['hatch', 'torino', 'mini'])
   const { bays, car, choose, park } = mount(t)
-  assert.deepEqual(bays.map(b => b.vehicle.group.name), ['Rally hatch', 'Torino'])
+  assert.deepEqual(bays.map(b => b.vehicle.group.name), ['Rally hatch', 'Torino', 'Mini Cooper'])
   const start = sampleCar(createDrive(createCourse(track)))
   const [dx, dz] = garage.forward
   const across = new Vector3(-dz, 0, dx).normalize()
-  const spacing = bays[1].parked.position.clone().sub(bays[0].parked.position).dot(across)
-  assert.ok(spacing - 1.03 - 1.22 >= .95, 'leave at least 95 cm between the parked mirrors')
+  for (const [bay, width] of [[bays[1], 1.22], [bays[2], 1.01]]) {
+    const spacing = Math.abs(bay.parked.position.clone().sub(bays[0].parked.position).dot(across))
+    assert.ok(spacing - 1.03 - width >= .95, 'leave at least 95 cm between the parked mirrors')
+  }
   for (const bay of [...bays, bays[0]]) {
-    const other = bays.find(b => b !== bay)
+    const others = bays.filter(b => b !== bay)
     choose(bay)
     assert.equal(car.group, bay.vehicle.group)
     assert.equal(car.skin, bay.vehicle.skin)
     const out = pullOut(bay.parked, start)
     assert.deepEqual(out.sample(1).point, start.point)
-    const clear = clearsNeighbour(bay, other)
+    const checks = others.map(other => clearsNeighbour(bay, other))
+    const clear = pose => checks.every(check => check(pose))
     for (let i = 0; i <= 100; i++) assert.ok(clear(out.sample(i / 100)), bay.name + ' departure')
     car.move(start.point, start.forward, 5, .15)
-    assert.ok(other.vehicle.group.position.equals(other.parked.position))
-    assert.ok(other.vehicle.group.visible)
+    for (const other of others) {
+      assert.ok(other.vehicle.group.position.equals(other.parked.position))
+      assert.ok(other.vehicle.group.visible)
+    }
     const home = homeDrive(track, { point: track.finish.point, forward: track.finish.direction, speed: 20 }, bay.parked)
     for (let t = 0; t < home.duration; t += .02) assert.ok(clear(home.sample(t)), bay.name + ' return')
     const arrival = home.sample(home.duration)
@@ -68,7 +73,7 @@ test('the catalogue assigns two adjoining bays to Track 1 and both return to the
   }
 })
 
-test('camera framing and pointer selection keep both cars accessible in landscape and portrait', t => {
+test('camera framing and pointer selection keep all three cars accessible in landscape and portrait', t => {
   const { bays } = mount(t)
   const camera = new PerspectiveCamera(60, 1, .2, 42000)
   for (const aspect of [16/9, 4/3, 390/844, 21/9]) {
@@ -84,7 +89,7 @@ test('camera framing and pointer selection keep both cars accessible in landscap
         assert.ok(Math.abs(point.x) < .9 && Math.abs(point.y) < .75)
         assert.equal(pickBay(bays, camera, point.x, point.y)?.model, bay.model)
       }
-      assert.equal(pickBay(bays, camera, 0, .98), undefined)
+      assert.equal(pickBay(bays, camera, 0, .98)?.model, undefined)
     }
   }
 })

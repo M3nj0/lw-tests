@@ -377,10 +377,16 @@ function move(car: Motion, input: DriveInput, dt: number) {
   const drive = sign === gearSign ? torqueDemand : -Math.abs(torqueDemand)
   const support = clamp(load / (mass * gravity))
   const grip = support * car.grip
+  const kmh = speed * 3.6
+  // The Mini has more steering lock and a quicker rack in town. Blend back to the common response by 75 km/h.
+  const citySteering = car.model === 'mini' ? clamp((75 - kmh) / 40) : 0
   // Limit keyboard lock by both the rack and a 22 m/s² lateral acceleration
-  // budget. The bicycle radius then grows with speed even at full throttle.
-  const lock = Math.min(radians * curve(steering, speed * 3.6), Math.atan2(2 * halfBase * cornering, speed ** 2))
-  car.steering += (-input.steer * lock - car.steering) * (1 - Math.exp(-dt / (input.steer ? .075 : .055)))
+  // budget, with some extra room for the Mini in slow corners.
+  const rack = radians * curve(steering, kmh) * (1 + .3 * citySteering)
+  const cornerLock = Math.atan2(2 * halfBase * cornering * (1 + .18 * citySteering), speed ** 2)
+  const lock = Math.min(rack, cornerLock)
+  const response = (input.steer ? .075 : .055) * (1 - .32 * citySteering)
+  car.steering += (-input.steer * lock - car.steering) * (1 - Math.exp(-dt / response))
   const { harm } = car
   // A bent steering is off by the same share of the lock, whatever the driver does. Folded or locked front wheels barely steer.
   const steer = clamp(-car.steering / lock + (harm.lame ? harm.bias + harm.toe : 0), -1, 1) * (splayed ? .3 : car.seized ? .35 : 1)

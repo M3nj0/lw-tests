@@ -2,7 +2,7 @@
 
 The [track catalogue](tracks/index.json) stores the initial countdown followed by the seconds added at each checkpoint. Track 1 uses differences between successive crossings in one manual calibration lap, starting from the signal.
 
-Each entry also defines its garage. The forward vector points from the bays toward the road. Each bay gives the vehicle model, its display name and its centre in map coordinates. Track 1 spaces the cars across the diagonal markings beside the start to leave room for the wide Torino.
+Each entry also defines its garage. The forward vector points from the bays toward the road. Each bay gives the vehicle model, its display name and its centre in map coordinates. Track 1 spaces the Torino, Rally Hatch and Mini Cooper across the diagonal markings beside the start to leave room for the wide Torino.
 
 The Track 1 selection card uses the same OpenStreetMap geography and Catastro building footprints as the local map. Run `node tools/build-track-backdrop.mjs` from the project root after changing those tiles or the course extent to refresh `src/game/track-backdrop-data.json`.
 

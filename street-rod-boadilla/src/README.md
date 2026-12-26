@@ -4,7 +4,7 @@
 
 The [game entry](../game/index.html) loads the [game bootstrap](game/main.ts), which downloads the map and mounts the [driving client](game/client.ts).
 
-The [car registration](car-registration.ts) prints the owner's text on the rear plate of the [Rally Hatch](rally-car.ts) and [Torino](torino.ts). The parked model, [driving car](game/vehicle.ts) and detached plate use the same face coordinates.
+The [car registration](car-registration.ts) prints the owner's text on the rear plate of the [Rally Hatch](rally-car.ts), [Torino](torino.ts) and [Mini Cooper](mini.ts). The parked model, [driving car](game/vehicle.ts) and detached plate use the same face coordinates.
 
 The [garage](game/garage.ts) builds one driveable model per bay in the [track catalogue](../public/tracks/index.json). The [picker](game/garage-picker.ts) compares hits on each scaled body and cabin in world space, and moves the camera over the real road. The [labels](game/garage.css) follow the same left-to-right order as the vehicles. Each car keeps a separate transform for its parking space. Its exhaust outlets locate both the visible pipes and their effects. The [vehicle profiles](game/car-physics.ts) carry gear ratios, torque, suspension, braking and shift thresholds through a race and its return. The Lab driver scales shift targets to the selected gearbox. The ghost still runs the original hatch.
 

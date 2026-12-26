@@ -1,6 +1,6 @@
 import type { Gear } from './course.ts'
 
-export type CarModel = 'hatch' | 'torino'
+export type CarModel = 'hatch' | 'torino' | 'mini'
 
 type CarPhysics = {
   mass: number
@@ -46,6 +46,16 @@ export const carPhysics: Readonly<Record<CarModel, Readonly<CarPhysics>>> = {
     topSpeed: 300 / 3.6, capSpeed: 296 / 3.6, brake: 15.15,
     damping: 8200, dampingCompressionLimit: 1.2, crestDownforce: 8, rebound: .58,
     perfectMargin: [0, 210, 100, 52, 27], downshiftBand: [3900, 5450],
+  },
+  mini: {
+    mass: 740, collisionMass: 680,
+    ratios: { [-1]: 6, 0: 0, 1: 3.65, 2: 2.38, 3: 1.88, 4: 1.55, 5: 1.25 },
+    finalDrive: 4.25,
+    torque: [[900, 175], [1800, 320], [2800, 400], [4000, 355], [5600, 335], [6700, 327], [7400, 315], [7800, 300], [8200, 287]],
+    maxRpm: 8000, mechanicalRpm: 8350, shiftLampRpm: 7050, rejoinRpm: 6750,
+    topSpeed: 180 / 3.6, capSpeed: 176 / 3.6, brake: 12.55,
+    damping: 3825, dampingCompressionLimit: 7, crestDownforce: 0, rebound: 1,
+    perfectMargin: [0, 620, 370, 210, 130], downshiftBand: [4550, 5900],
   },
 }
 

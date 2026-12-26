@@ -25,12 +25,16 @@ Losses round up to the nearest tenth of a millisecond. These are simulation resu
 
 The [Torino comparison](../../tests/game-car-physics.test.mjs) starts at 3,700 rpm, with the same two clutch hold times. The 6,500 rpm limiter and five longer ratios give the coupe a different window. The sweep checks that each quickest clean change earns Perfect and that every sampled Perfect change comes within 30 ms of that gear's best.
 
+The Mini Cooper sweep uses the same clutch holds with an 8,000 rpm cut. Perfect opens at 7,380, 7,630, 7,790 and 7,870 rpm. Each window lasts 12 to 18 ticks. The quickest Perfect sample is within one tick of the best time in each gear, and all Perfect samples finish within 30 ms of the best.
+
 ## History
 
 - 2026-12-26. Opened the timing comparison.
 - 2026-12-26. Confirmed the last clean shifts give the fastest acceleration in the sweep.
 
 - 2026-12-26. Repeated the comparison with the Torino and its longer first three gears.
+
+- 2026-12-26. Checked all four upshifts in the Mini Cooper.
 
 ## Next step
 

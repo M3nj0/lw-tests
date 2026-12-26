@@ -42,7 +42,7 @@
   grid-auto-columns: 1fr;
   justify-items: center;
   align-items: center;
-  width: min(94vw, 110vh, 74rem);
+  width: min(96vw, 142vh, 86rem);
   margin-bottom: max(7.5vh, env(safe-area-inset-bottom) + .75rem);
 }
 
@@ -53,7 +53,7 @@
   box-shadow: none;
   position: relative;
   padding: .5em .35em;
-  font: italic 950 min(4.5vw, 5.4vh, 3.4rem)/1 Bahnschrift, 'Arial Narrow', system-ui, sans-serif;
+  font: italic 950 min(3.75vw, 5.4vh, 3.4rem)/1 Bahnschrift, 'Arial Narrow', system-ui, sans-serif;
   color: #f3fbff;
   text-transform: uppercase;
   letter-spacing: .02em;

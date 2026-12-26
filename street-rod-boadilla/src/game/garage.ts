@@ -1,5 +1,6 @@
 import { Box3, Group, Matrix4, Ray, Raycaster, Vector2, Vector3, type PerspectiveCamera, type Scene } from 'three'
 import { createRallyCar } from '../rally-car.ts'
+import { createMini } from '../mini.ts'
 import { createTorino } from '../torino.ts'
 import type { TrackPoint } from '../track.ts'
 import type { CarModel } from './car-physics.ts'
@@ -9,7 +10,7 @@ type Space = { model: CarModel; name: string; point: TrackPoint }
 export type GaragePlan = { forward: TrackPoint; bays: Space[] }
 export type Bay = Space & { parked: Group; vehicle: ReturnType<typeof createDrivingCar> }
 
-const factories = { hatch: createRallyCar, torino: createTorino }
+const factories = { hatch: createRallyCar, torino: createTorino, mini: createMini }
 
 export function createGarage(plan: GaragePlan, ground: (x: number, z: number) => number, scene: Scene) {
   const [dx, dz] = plan.forward
@@ -49,26 +50,33 @@ export function createGarage(plan: GaragePlan, ground: (x: number, z: number) =>
 }
 
 // A front three-quarter view from the street. Slide toward the pointed-at bay
-// while keeping the neighbouring car in frame so the mouse can switch back.
+// while keeping the neighbouring cars in frame so the mouse can switch back.
 export function garageView(bays: Bay[], focus: Bay | undefined, aspect: number) {
   const target = new Vector3()
   for (const bay of bays) target.add(bay.parked.position)
   target.multiplyScalar(1 / bays.length)
   const nose = new Vector3(0, 0, -1).applyQuaternion(bays[0].parked.quaternion).setY(0).normalize()
   const across = new Vector3(-nose.z, 0, nose.x)
-  const side = focus ? Math.sign(new Vector3().subVectors(focus.parked.position, target).dot(across)) : 0
-  if (focus) target.lerp(focus.parked.position, .34)
+  const side = focus ? new Vector3().subVectors(focus.parked.position, target).dot(across) : 0
+  if (focus) target.lerp(focus.parked.position, .21)
   target.y += .78
-  const angle = Math.atan2(nose.z, nose.x) + .36 + side * .17
-  const radius = Math.max(focus ? 6.55 : 7.15, 2.7 + 6.5 / aspect)
+  const angle = Math.atan2(nose.z, nose.x) + .235 + Math.atan2(side, 24)
+  const centre = target.dot(across)
+  const span = Math.max(...bays.map(bay => Math.abs(bay.parked.position.dot(across) - centre) + bay.parked.scale.x))
+  const radius = Math.max(focus ? 7.2 : 8, 2.35 + span * 1.94 / aspect)
   const eye = target.clone().add(new Vector3(Math.cos(angle) * radius, (focus ? 1.1 : 1.52) + .06 * radius, Math.sin(angle) * radius))
   return { eye, target }
 }
 
 // Intersect the actual orientation of each car, without counting shadows, the
 // ground between spaces or the empty area above the bonnet as a click.
-const body = new Box3(new Vector3(-.92, .08, -2.13), new Vector3(.92, .98, 2.13))
-const cabin = new Box3(new Vector3(-.81, .96, -.95), new Vector3(.81, 1.51, 1.48))
+function profile(length: number, roof: number, rear: number) {
+  return [
+    new Box3(new Vector3(-.92, .08, -length), new Vector3(.92, .98, length)),
+    new Box3(new Vector3(-.81, .96, -.95), new Vector3(.81, roof, rear)),
+  ]
+}
+const profiles = { hatch: profile(2.13, 1.51, 1.48), torino: profile(2.22, 1.48, 1.48), mini: profile(1.93, 1.6, 1.69) }
 export function pickBay(bays: Bay[], camera: PerspectiveCamera, x: number, y: number) {
   const pointer = new Raycaster()
   pointer.setFromCamera(new Vector2(x, y), camera)
@@ -76,7 +84,7 @@ export function pickBay(bays: Bay[], camera: PerspectiveCamera, x: number, y: nu
   let closest = Infinity, picked: Bay | undefined
   for (const bay of bays) {
     ray.copy(pointer.ray).applyMatrix4(inverse.copy(bay.parked.matrixWorld).invert())
-    for (const shape of [body, cabin]) {
+    for (const shape of profiles[bay.model]) {
       if (!ray.intersectBox(shape, hit)) continue
       const distance = pointer.ray.origin.distanceToSquared(hit.applyMatrix4(bay.parked.matrixWorld))
       if (distance < closest) {
