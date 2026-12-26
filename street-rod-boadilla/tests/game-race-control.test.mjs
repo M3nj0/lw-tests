@@ -164,6 +164,28 @@ test('the engine report waits for a delayed blast, and drivable failures do not 
   expectTenSecondsOfResults(scene, drive)
 })
 
+test('an unlimited calibration keeps all four exact splits and the lap clock running', () => {
+  const { drive } = staged()
+  const race = raceControl(drive, entry.race.seconds, { unlimited: true })
+  const marks = [100.125, 201.25, 300.375, 501.625]
+  for (const mark of marks) {
+    drive.activeTime = drive.signalAt + mark - 1
+    race.observe(0)
+    assert.equal(race.result, undefined)
+    drive.activeTime += 1
+    drive.checkpointTimes.push(drive.activeTime)
+    race.observe(0)
+    assert.equal(race.frame().remaining, Infinity)
+    assert.equal(race.frame().elapsed, mark)
+    assert.equal(race.frame().checkpoint, drive.checkpointTimes.length)
+  }
+  drive.activeTime = drive.finishedAt = drive.signalAt + 650.25
+  race.observe(0)
+  assert.equal(race.result.outcome, 'finish')
+  assert.deepEqual(race.result.splits, marks)
+  assert.equal(race.result.elapsed, 650.25)
+})
+
 test('the clock times out at each cumulative deadline even without a crossing', () => {
   for (const [index, deadline] of [15, 23, 29].entries()) {
     const { drive, race } = staged()

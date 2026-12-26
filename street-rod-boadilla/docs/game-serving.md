@@ -4,7 +4,9 @@ Run `npm run game:dev` and open `http://localhost:5174/`. Start the creation vie
 
 ## Capture one calibration lap
 
-On the machine running the development game, create an empty `.tmp/calibration-armed` file before crossing the finish. Every checkpoint and the finish keep their regular deadlines. A timeout ends the race and leaves the capture armed for a retry. The [local timing middleware](../game/calibration.mjs) accepts a single manual finish from the game on that machine. It writes the track ID, four cumulative checkpoint seconds and total seconds to `.tmp/calibration.json` and consumes the flag. The ghost can run beside the driver. Handing control to the AI disqualifies the lap.
+On the machine running the development game, create an empty `.tmp/calibration-armed` file before crossing the finish. Every checkpoint and the finish keep their regular deadlines. A timeout ends the race and leaves the capture armed for a retry. For unlimited calibration, write `unlimited` into the flag before selecting the track. The manual run shows infinity for Time and keeps LAP and the crossing times running. It skips the standings. The first valid finish consumes the flag, so the next run uses normal deadlines again.
+
+The [local timing middleware](../game/calibration.mjs) accepts a single manual finish from the game on that machine. It writes the track ID, four cumulative checkpoint seconds and total seconds to `.tmp/calibration.json` and consumes the flag. The ghost can run beside the driver. Handing control to the AI disqualifies the lap.
 
 Subtract consecutive marks starting at zero to obtain the opening time and four checkpoint credits. Move the previous capture out of the way before arming another run. The game development server blocks direct file requests for these scratch files. The deployed game has no timing endpoint.
 

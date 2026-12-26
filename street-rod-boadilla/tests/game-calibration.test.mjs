@@ -51,6 +51,17 @@ test('a same-machine GET reports when armed with no payload, Origin or cache', a
   assert.equal((await call({ url: endpoint + '/elsewhere' })).passed, true)
 })
 
+test('only an explicitly unlimited capture lifts the clock until the first manual finish', async t => {
+  const { call, flag, arm } = await setup(t)
+  const check = async () => (await call({ method: 'GET' })).headers['x-calibration-clock']
+  await arm()
+  assert.equal(await check(), undefined)
+  await writeFile(flag, 'unlimited\n')
+  assert.equal(await check(), 'unlimited')
+  await call()
+  assert.equal(await check(), undefined)
+})
+
 test('only the first armed finish is written, with the supplied precision and no identifiers', async t => {
   const { arm, call, file, flag } = await setup(t)
   assert.equal((await call()).status, 204)

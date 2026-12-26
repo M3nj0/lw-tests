@@ -200,13 +200,14 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   const totalTime = html('span', 'total-time')
   const remaining = html('div', 'remaining')
   const runningTime = html('div', 'running-time')
+  const secondsUnit = html('span', 'seconds', 's')
   const remainingTime = html('span', 'remaining-time')
   const drain = html('div', 'drain')
   const fill = html('div', 'drain-fill')
   const outline = liveMap(track)
 
   total.append(html('span', 'label', 'LAP'), totalTime)
-  runningTime.append(remainingTime, html('span', 'seconds', 's'))
+  runningTime.append(remainingTime, secondsUnit)
   drain.setAttribute('aria-hidden', 'true')
   drain.append(fill)
   remaining.append(html('span', 'label', 'Time'), runningTime, drain)
@@ -298,12 +299,14 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       if (hud.dataset.state === 'results') return
       setState('driving')
       const elapsedText = clockText(frame.elapsed)
-      const remainingText = (Math.ceil(Math.max(0, frame.remaining) * 10) / 10).toFixed(1)
+      const unlimited = frame.remaining === Infinity
+      if (secondsUnit.hidden !== unlimited) secondsUnit.hidden = unlimited
+      const remainingText = unlimited ? '\u221e' : (Math.ceil(Math.max(0, frame.remaining) * 10) / 10).toFixed(1)
       if (totalTime.textContent !== elapsedText) totalTime.textContent = elapsedText
       if (remainingTime.textContent !== remainingText) remainingTime.textContent = remainingText
       const critical = String(frame.elapsed > 0 && frame.remaining <= 5)
       if (remaining.dataset.critical !== critical) remaining.dataset.critical = critical
-      const fraction = frame.budget > 0 ? Math.max(0, Math.min(1, frame.remaining / frame.budget)) : 0
+      const fraction = unlimited ? 1 : frame.budget > 0 ? Math.max(0, Math.min(1, frame.remaining / frame.budget)) : 0
       fill.style.transform = `scaleX(${fraction})`
       const [x, z] = frame.point
       if (previousX !== x || previousZ !== z || previousHeading !== frame.heading) {

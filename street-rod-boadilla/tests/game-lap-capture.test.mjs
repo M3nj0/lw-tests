@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calibrationArmed, captureLap } from '../src/game/dev/capture-lap.ts'
+import { calibrationArmed, unlimitedCalibration, captureLap } from '../src/game/dev/capture-lap.ts'
 
 const track = 'track-1-v1-draft'
 const splits = [17.02246, 34.844, 47.15, 63.091]
@@ -33,6 +33,14 @@ test('only an armed development server requests timing data', async () => {
   assert.equal(await calibrationArmed(async () => ({ status: 200 })), true)
   assert.equal(await calibrationArmed(async () => ({ status: 204 })), false)
   assert.equal(await calibrationArmed(async () => { throw Error('Offline') }), false)
+})
+
+test('the infinite clock needs an armed server and an explicit opt-in', async () => {
+  const headers = new Headers({ 'X-Calibration-Clock': 'unlimited' })
+  assert.equal(await unlimitedCalibration(async () => ({ status: 200, headers })), true)
+  assert.equal(await unlimitedCalibration(async () => ({ status: 200, headers: new Headers() })), false)
+  assert.equal(await unlimitedCalibration(async () => ({ status: 204, headers })), false)
+  assert.equal(await unlimitedCalibration(async () => { throw Error('Offline') }), false)
 })
 
 test('an unavailable dev server cannot interrupt the finish', async () => {

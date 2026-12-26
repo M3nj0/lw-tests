@@ -2,11 +2,20 @@ import type { RaceResult } from '../race-hud.ts'
 
 const endpoint = '/__street-rod/calibration'
 
-export async function calibrationArmed(send = fetch) {
+async function calibrationStatus(send: typeof fetch) {
   try {
     const ready = await send(endpoint, { cache: 'no-store', mode: 'same-origin' })
-    return ready.status === 200
-  } catch { return false }
+    return ready.status === 200 ? ready : undefined
+  } catch { return undefined }
+}
+
+export async function calibrationArmed(send = fetch) {
+  return !!await calibrationStatus(send)
+}
+
+export async function unlimitedCalibration(send = fetch) {
+  const ready = await calibrationStatus(send)
+  return ready?.headers.get('X-Calibration-Clock') === 'unlimited'
 }
 
 export async function captureLap(manual: boolean, track: string, result: RaceResult, send = fetch) {

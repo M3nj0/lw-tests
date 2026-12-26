@@ -2,7 +2,7 @@ import './client.css'
 import './driver-license.css'
 import { showDriverLicense } from './driver-license.ts'
 import { localPlayer } from './player.ts'
-import { captureLap } from './dev/capture-lap.ts'
+import { captureLap, unlimitedCalibration } from './dev/capture-lap.ts'
 import { setCarRegistration } from '../car-registration.ts'
 import './race-hud.css'
 import './score-show.css'
@@ -566,12 +566,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       music.prepare()
       trackButton.focus({ preventScroll: true })
     }, { signal: active })
-    trackButton.addEventListener('click', event => {
+    trackButton.addEventListener('click', async event => {
       if (phase !== 'track') return
+      const unlimited = import.meta.env.DEV && manual && await unlimitedCalibration()
+      if (active.aborted || phase !== 'track') return
       controls.clear()
       drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain)
       drive.signalAt = signalSeconds
-      race = raceControl(drive, plan.seconds)
+      race = raceControl(drive, plan.seconds, { unlimited })
       score = raceScore()
       eligible = manual
       limits = createTrackLimits(route, track, map.surfaces)
@@ -761,7 +763,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       score.engine(drive)
       score.bodywork(drive.harm)
       if (drive.finishDrift) score.driftFinish()
-      const summary = eligible && result.outcome === 'finish'
+      const summary = eligible && !race.unlimited && result.outcome === 'finish'
         ? player.finish(catalogue.active, score, result.elapsed, plan.seconds, result.splits, drive.finishSpeed) : undefined
       if (import.meta.env.DEV) void captureLap(eligible, catalogue.active, result)
       raceHud.results(result, reducedMotion.matches, summary)

@@ -28,11 +28,11 @@ export function prepareRace(track: Track, plan: RacePlan): Track {
 
 const tolerance = 1e-6
 
-export function raceControl(drive: Drive, budgets: readonly number[]) {
+export function raceControl(drive: Drive, budgets: readonly number[], { unlimited = false } = {}) {
   if (drive.signalAt === undefined) throw new Error('A race needs a start signal.')
   const signal = drive.signalAt
   const splits: number[] = []
-  let deadline = signal + budgets[0]
+  let deadline = unlimited ? Infinity : signal + budgets[0]
   let topSpeed = 0, distance = 0
   let result: RaceResult | undefined
   let recoveredCrashes = 0, rolling = false
@@ -59,6 +59,7 @@ export function raceControl(drive: Drive, budgets: readonly number[]) {
   }
 
   return {
+    unlimited,
     get result() { return result },
     // Read exactly once after a physics tick, before any track-limit correction.
     observe(metres: number) {

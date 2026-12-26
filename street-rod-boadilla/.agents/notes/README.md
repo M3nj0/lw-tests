@@ -208,3 +208,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Carry the clock across checkpoints](2026-12-26-checkpoint-credit.md)
 - [Enforce the clock during lap capture](2026-12-26-timeout-calibration.md)
 - [Show the piston for a failed gear change](2026-12-26-broken-shift-piston.md)
+- [Allow one unlimited manual calibration lap](2026-12-26-unlimited-calibration.md)

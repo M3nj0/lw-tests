@@ -91,6 +91,18 @@ test('the live map keeps the car up while translating and rotating the course', 
   assert.equal(find(view, 'car'), marker)
 })
 
+test('an unlimited lap shows infinity with a running lap clock and restores seconds afterwards', t => {
+  const { view, update } = mount(t)
+  update({ elapsed: 125, remaining: Infinity, budget: Infinity })
+  assert.equal(find(view, 'remaining-time').textContent, '\u221e')
+  assert.equal(find(view, 'seconds').hidden, true)
+  assert.equal(find(view, 'total-time').textContent, '2:05.000')
+  assert.equal(find(view, 'drain-fill').style.transform, 'scaleX(1)')
+  update()
+  assert.equal(find(view, 'seconds').hidden, false)
+  assert.equal(find(view, 'remaining-time').textContent, '20.0')
+})
+
 test('the countdown leads into the clocks, checkpoint and turn', t => {
   const { view, update } = mount(t)
   const notice = find(view, 'notice'), turn = find(view, 'turn')

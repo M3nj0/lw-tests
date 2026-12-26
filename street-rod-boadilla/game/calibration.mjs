@@ -1,4 +1,4 @@
-import { link, lstat, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { link, lstat, mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const endpoint = '/__street-rod/calibration'
@@ -89,7 +89,10 @@ export function gameCalibration(folder) {
           if (!allowed(request)) return end(403)
           const armed = !(await info(file)) && (await info(flag))?.isFile()
           if (!armed) return end(204)
-          if (request.method === 'GET') return end(200)
+          if (request.method === 'GET') {
+            if ((await readFile(flag, 'utf8')).trim() === 'unlimited') response.setHeader('X-Calibration-Clock', 'unlimited')
+            return end(200)
+          }
           const { payload, status } = await readFinish(request)
           if (payload) await capture(folder, file, flag, payload)
           end(status ?? 204)
