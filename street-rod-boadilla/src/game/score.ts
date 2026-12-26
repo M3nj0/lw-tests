@@ -19,25 +19,42 @@ export type ScoreSummary = {
 
 // Driver names from the 2024 Rally Finland entry list. Plates and results are fictional.
 const opponents = [
-  { nickname: 'Roope Korhonen', plate: 'ROO-027', time: 60682, score: 3097 },
-  { nickname: 'Hikaru Kogure', plate: 'HK-044', time: 62410, score: 4057 },
-  { nickname: 'Jan Solans', plate: 'SOL-023', time: 64831, score: 2146 },
-  { nickname: 'Robert Virves', plate: 'RV-028', time: 68329, score: 2654 },
-  { nickname: 'Yuki Yamamoto', plate: 'YUKI-37', time: 70904, score: 1391 },
-  { nickname: 'Mikko Heikkilä', plate: 'MH-032', time: 74065, score: 1114 },
-  { nickname: 'Benjamin Korhola', plate: 'BK-043', time: 78018, score: 1783 },
-  { nickname: 'Juhana Raitanen', plate: 'JR-046', time: 82560, score: 557 },
-  { nickname: 'Anssi Rytkönen', plate: 'AR-047', time: 89106, score: 809 },
-  { nickname: 'Tatu Nukki', plate: 'TATU-5', time: 96273, score: 246 },
+  { nickname: 'Roope Korhonen', plate: 'ROO-027' },
+  { nickname: 'Hikaru Kogure', plate: 'HK-044' },
+  { nickname: 'Jan Solans', plate: 'SOL-023' },
+  { nickname: 'Robert Virves', plate: 'RV-028' },
+  { nickname: 'Yuki Yamamoto', plate: 'YUKI-37' },
+  { nickname: 'Mikko Heikkilä', plate: 'MH-032' },
+  { nickname: 'Benjamin Korhola', plate: 'BK-043' },
+  { nickname: 'Juhana Raitanen', plate: 'JR-046' },
+  { nickname: 'Anssi Rytkönen', plate: 'AR-047' },
+  { nickname: 'Tatu Nukki', plate: 'TATU-5' },
 ]
 
-export function trackOpponents(track: string) {
-  return track === 'track-1-v1-draft' ? opponents : []
+// The list is ordered by lap time. Vary the points order independently.
+const scoreRanks = [1, 0, 3, 2, 5, 6, 4, 8, 7, 9]
+export const defaultPace = { time: 86000, score: 1200 }
+
+// Round each target independently so a lower daily target can never
+// overtake the same driver's all-time mark through rounding.
+export function below(target: number, rank: number) {
+  const best = target - 1
+  return Math.max(0, Math.min(best - rank, Math.round(best * (10 - rank) / 10)))
 }
 
-export function raceStandings(track: string, driver?: Driver, records?: Records): Standings {
+export function trackOpponents(track: string, pace: Records = defaultPace) {
+  if (track !== 'track-1-v1-draft') return []
+  const time = pace.time || defaultPace.time, score = pace.score || defaultPace.score
+  const gap = Math.max(1, Math.min(2400, Math.floor((116000 - time) / opponents.length)))
+  return opponents.map((driver, i) => ({
+    ...driver, time: time + 100 + i * gap,
+    score: below(score, scoreRanks[i]),
+  }))
+}
+
+export function raceStandings(track: string, driver?: Driver, records?: Records, pace?: Records): Standings {
   function rank(key: keyof Records) {
-    const rows: Entry[] = trackOpponents(track).map(row => ({ nickname: row.nickname, plate: row.plate, value: row[key], player: false }))
+    const rows: Entry[] = trackOpponents(track, pace).map(row => ({ nickname: row.nickname, plate: row.plate, value: row[key], player: false }))
     if (driver) rows.push({ nickname: driver.nickname, plate: driver.plate, value: records?.[key] ?? null, player: true })
     return rows.sort((a, b) => a.value === null ? 1 : b.value === null ? -1
       : key === 'time' ? a.value - b.value : b.value - a.value)
@@ -87,7 +104,7 @@ export function raceScore() {
       if (!outside && (offTrack || recovered)) excursions++
       outside = offTrack && !recovered
     },
-    finish(driver: Driver, old: Records | undefined, elapsed: number, budgets: readonly number[], track = 'track-1-v1-draft') {
+    finish(driver: Driver, old: Records | undefined, elapsed: number, budgets: readonly number[], track = 'track-1-v1-draft', pace?: Records) {
       // Compare the same milliseconds the driver sees. Each checkpoint starts a fresh budget,
       // so the sum of all unused seconds is the sum of the budgets less the lap time.
       const time = Math.round(elapsed * 1000)
@@ -112,7 +129,7 @@ export function raceScore() {
       const records = {
         time: Math.min(old?.time ?? time, time), score: Math.max(old?.score ?? 0, total),
       }
-      const before = raceStandings(track, driver, old), after = raceStandings(track, driver, records)
+      const before = raceStandings(track, driver, old, pace), after = raceStandings(track, driver, records, pace)
       const summary: ScoreSummary = {
         lines, bonuses, total,
         times: { before: before.times, after: after.times },

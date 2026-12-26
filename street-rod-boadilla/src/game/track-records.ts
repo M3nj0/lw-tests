@@ -1,5 +1,6 @@
-import { trackOpponents, type Board, type Driver } from './score.ts'
+import { below, defaultPace, trackOpponents, type Board, type Driver, type Records } from './score.ts'
 import { duration, points } from './score-show.ts'
+import { detail } from './random.ts'
 
 const records = [
   'clean', 'untouched', 'streak', 'finishRemaining', 'finishKmh',
@@ -113,29 +114,34 @@ export function updateHistory(old: TrackHistory, previousBest: number | undefine
   return history
 }
 
-type Opponent = ReturnType<typeof trackOpponents>[number]
 type ReadMark = (history: TrackHistory) => number | null | undefined
-type RivalMark = (opponent: Opponent, index: number) => number
-
-const variation = (index: number, salt: number, range: number) =>
-  Math.abs((index + 1) * (793 + salt * 41) + salt * 137) % range
-const untouchedTime = ({ time }: Opponent, index: number) => time + 420 + variation(index, 1, 1900)
-const bestSpeed = (index: number) => 126 + variation(index, 2, 55)
 const speed = (kmh: number) => `${kmh} km/h`
 const seconds = (ms: number) => `${(ms / 1000).toFixed(3)} s`
 
 export function extraPages(track: string, driver: Driver, current: TrackHistory, previous: TrackHistory | undefined,
-  budgets: readonly number[], day: string): MenuPage[] {
-  const opponents = trackOpponents(track)
+  budgets: readonly number[], day: string, pace?: Records & { history: TrackHistory }): MenuPage[] {
+  const opponents = trackOpponents(track, pace)
+  const seed = pace?.history ?? readHistory(undefined)
+  const lap = pace?.time || defaultPace.time
+  const score = pace?.score || defaultPace.score
   const dayNumber = Math.floor(Date.parse(day) / 86400000) || 0
   const dailyTime: ReadMark = history => history.today?.day === day ? history.today.time : undefined
   const dailyScore: ReadMark = history => history.today?.day === day ? history.today.score : undefined
   const before = previous ?? current
+  let category = 0
 
-  function table(title: string, value: ReadMark, rival: RivalMark, order = 1, format = duration) {
-    const rows = opponents.map((opponent, i) => ({
-      nickname: opponent.nickname, plate: opponent.plate, value: rival(opponent, i), player: false,
-    }))
+  function table(title: string, value: ReadMark, fallback: number, step: number, format = duration, gap = 1) {
+    // Keep a stable order within each discipline. Daily marks follow the
+    // all-time order so no rival beats its own personal record for the day.
+    const salt = category++
+    const target = value(seed) ?? fallback
+    const order = Math.sign(step)
+    const rows = opponents.map((driver, i) => ({ driver, key: salt === 0 ? driver.time :
+      salt === 1 ? -driver.score : detail(1, i, salt) })).sort((a, b) => a.key - b.key)
+      .map(({ driver }, i) => ({
+        nickname: driver.nickname, plate: driver.plate, player: false,
+        value: step < 0 ? below(target || fallback, i) : target + gap + i * step,
+      }))
     function rank(saved: number | null | undefined): Board['before'] {
       const entries: Board['before'] = [...rows, { ...driver, value: saved ?? null, player: true }]
       return entries.sort((a, b) => a.value === null ? 1 : b.value === null ? -1 : order * (a.value - b.value))
@@ -143,35 +149,35 @@ export function extraPages(track: string, driver: Driver, current: TrackHistory,
     return { title, board: { before: rank(value(before)), after: rank(value(current)) }, format }
   }
 
+  const timeToday = lap + 200 + Math.floor(detail(1, dayNumber, 0) * 950)
+  const scoreToday = Math.max(1, score - 5 - Math.floor(detail(1, dayNumber, 1) * score * .05))
   const pages = [
     { title: 'Today', tables: [
-      table('Best Time Today', dailyTime, ({ time }, i) => time + 330 + variation(i, dayNumber, 5100)),
-      table('Top Score Today', dailyScore, ({ score }, i) => score - 30 - variation(i, dayNumber + 19, Math.min(320, score - 30)), -1, points),
+      table('Best Time Today', dailyTime, timeToday, 2400, duration, 100),
+      table('Top Score Today', dailyScore, scoreToday, -1, points),
     ] },
     { title: 'Clean Driving', tables: [
-      table('Clean Run', row => row.clean, (opponent, i) => untouchedTime(opponent, i) + 360 + variation(i, 3, 1400)),
-      table('No Contact', row => row.untouched, untouchedTime),
+      table('Clean Run', row => row.clean, lap + 1800, 2100, duration, 100),
+      table('No Contact', row => row.untouched, lap + 900, 2100, duration, 100),
     ] },
     { title: 'Precision', tables: [
-      table('Perfect Shift Streak', row => row.streak, (_, i) => 2 + variation(i, 4, 6), -1, points),
-      table('Least Time Left', row => row.finishRemaining, (_, i) =>
-        Math.min(Math.round((budgets.at(-1) ?? 0) * 1000), 310 + variation(i, 5, 2300)), 1, seconds),
+      table('Perfect Shift Streak', row => row.streak, 11, -1, points),
+      table('Least Time Left', row => row.finishRemaining, 3200, 580, seconds, 50),
     ] },
     { title: 'Finish Speed', tables: [
-      table('Finish Speed', row => row.finishKmh, (_, i) => bestSpeed(i), -1, speed),
-      table('Drift Finish Speed', row => row.driftKmh, (_, i) => bestSpeed(i) - 13 - variation(i, 6, 28), -1, speed),
+      table('Finish Speed', row => row.finishKmh, 112, -1, speed),
+      table('Drift Finish Speed', row => row.driftKmh, 85, -1, speed),
     ] },
     { title: 'Lap Comparison', tables: [
-      table('Closest Laps', row => row.consistency, (_, i) => 48 + variation(i, 7, 720), 1, seconds),
-      table('Biggest Time Gain', row => row.improvement, (_, i) => 580 + variation(i, 8, 5300), -1, seconds),
+      table('Closest Laps', row => row.consistency, 1200, 410, seconds, 50),
+      table('Biggest Time Gain', row => row.improvement, 1650, -1, seconds),
     ] },
   ]
 
   const total = budgets.reduce((sum, budget) => sum + budget, 0)
-  const sectors = budgets.map((budget, i) => table(`Sector ${i + 1}`, row => row.sectors[i], ({ time }, index) =>
-    Math.round(time * budget / total * (.93 + variation(index, i + 9, 60) / 1000))),
-  )
-  const average = table('Three-Lap Average', row => row.average, ({ time }, i) => time + 870 + variation(i, 10, 4500))
+  const sectors = budgets.map((budget, i) => table(`Sector ${i + 1}`, row => row.sectors[i],
+    Math.round(lap * budget / total), Math.round(budget * 18), duration, 50))
+  const average = table('Three-Lap Average', row => row.average, lap + 2100, 2100, duration, 100)
   pages.push({ title: 'Lap Pace', tables: [average, ...sectors.slice(0, 1)] })
   for (let i = 1; i < sectors.length; i += 2) {
     pages.push({ title: 'Sector Times', tables: sectors.slice(i, i + 2) })

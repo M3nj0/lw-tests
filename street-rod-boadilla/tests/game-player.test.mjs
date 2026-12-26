@@ -55,6 +55,39 @@ test('existing marks survive the upgrade without assigning them a false date', (
   assert.deepEqual(next.pages[1].tables.map(mark), [78000, next.total])
 })
 
+test('existing personal bests set stable, beatable and spaced rivals without rewriting the driver', () => {
+  const store = storage()
+  const { id } = localPlayer(store).register('D', '001')
+  const track = 'track-1-v1-draft', budgets = [32, 21, 24, 19, 21]
+  const key = 'street-rod-boadilla:driver:v1:' + id + ':' + track
+  const date = new Date()
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-')
+  const history = {
+    today: { day, time: 91500, score: 610 }, clean: 95621, untouched: 93000,
+    finishKmh: 88, driftKmh: 72, consistency: 1340, improvement: 830,
+    streak: 12, average: 94300, finishRemaining: 1500, sectors: [25100, 17500, 18000, 15500, 14800],
+  }
+  store.setItem(key, JSON.stringify({ time: 91000, score: 640, history }))
+  const local = localPlayer(store)
+  const rows = local.menu(track, budgets).flatMap(page => page.tables.map(t => t.board.after))
+  for (const list of rows) {
+    assert.ok(list[0].player, list[0].nickname)
+    assert.equal(new Set(list.map(item => item.value)).size, 11)
+  }
+  assert.equal(rows[0][1].value, 91100)
+  assert.equal(rows[1][1].value, 639)
+  assert.equal(rows[2][1].value, 91600)
+  assert.equal(rows[3][1].value, 609)
+  const finish = local.finish(track, raceScore(), 72, budgets, [20, 33, 45, 59], 41)
+  const again = localPlayer(store).menu(track, budgets).flatMap(page => page.tables)
+  const rivals = list => list.filter(row => !row.player)
+  for (const [i, { board }] of finish.pages.flatMap(page => page.tables).entries()) {
+    assert.deepEqual(board.before, rows[i])
+    assert.deepEqual(rivals(board.after), rivals(rows[i]))
+    assert.deepEqual(again[i].board.after, board.after)
+  }
+})
+
 test('a finish supplies per-track boards to results and a single replay on menu return', () => {
   const store = storage()
   const local = localPlayer(store)

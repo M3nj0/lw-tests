@@ -88,6 +88,15 @@ test('old and damaged saves cannot invent daily, sector or consecutive-lap recor
   assert.deepEqual(marks(badSplits).slice(10), [null, null, null, null, null, null])
 })
 
+test('all track tables start with ten plausible marks and several different targets to beat', () => {
+  for (const { board, title } of tables(empty())) {
+    const values = board.after.filter(row => !row.player).map(row => row.value)
+    assert.equal(values.length, 10)
+    assert.ok(values.every(value => Number.isSafeInteger(value) && value > 0), title)
+    assert.ok(new Set(values).size >= 5, title)
+  }
+})
+
 test('rivals have repeatable daily values within their all-time records and no rows on another track', () => {
   const historic = new Map(trackOpponents(track).map(row => [row.plate, row]))
   const today = tables(empty()).slice(0, 2), tomorrow = tables(empty(), undefined, secondDay).slice(0, 2)

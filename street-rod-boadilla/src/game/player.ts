@@ -1,4 +1,4 @@
-import { raceStandings, type raceScore, type Records } from './score.ts'
+import { defaultPace, raceStandings, type raceScore, type Records } from './score.ts'
 import { mainPage } from './score-show.ts'
 import { extraPages, readHistory, updateHistory, type MenuPage, type TrackHistory } from './track-records.ts'
 
@@ -10,6 +10,8 @@ function localDay() {
 const profileKey = 'street-rod-boadilla:driver:v1'
 const characters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 type Profile = { id: string; nickname: string; plate: string }
+type Pace = Records & { history: TrackHistory }
+type Saved = Pace & { rivals: Pace }
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 const recordsKey = (id: string, track: string) => `${profileKey}:${id}:${track}`
 
@@ -46,11 +48,16 @@ export function localPlayer(store: Store | undefined = browserStore()) {
     try { return JSON.parse(memory.get(key) ?? store?.getItem(key) ?? 'null') }
     catch { return undefined }
   }
-  function readRecords(key: string) {
+  function readRecords(key: string): Saved | undefined {
     const stored = read(key)
-    return isRecords(stored) ? { ...stored, history: readHistory('history' in stored ? stored.history : undefined) } : undefined
+    if (!isRecords(stored)) return
+    const history = readHistory('history' in stored ? stored.history : undefined)
+    // Migrate old personal bests once. Subsequent runs race the same field.
+    const seed = 'rivals' in stored && isRecords(stored.rivals) ? stored.rivals : stored
+    const rivals = { time: seed.time, score: seed.score, history: readHistory('history' in seed ? seed.history : undefined) }
+    return { time: stored.time, score: stored.score, history, rivals }
   }
-  function write(key: string, data: Profile | (Records & { history: TrackHistory })) {
+  function write(key: string, data: Profile | Saved) {
     const json = JSON.stringify(data)
     try {
       if (store) {
@@ -75,10 +82,10 @@ export function localPlayer(store: Store | undefined = browserStore()) {
         if (previous.day === day) return previous.pages
       }
       const saved = readRecords(recordsKey(profile.id, track))
-      const { times, scores } = raceStandings(track, profile, saved)
+      const { times, scores } = raceStandings(track, profile, saved, saved?.rivals)
       return [
         mainPage({ times: { before: times, after: times }, scores: { before: scores, after: scores } }),
-        ...extraPages(track, profile, saved?.history ?? readHistory(undefined), undefined, budgets, day),
+        ...extraPages(track, profile, saved?.history ?? readHistory(undefined), undefined, budgets, day, saved?.rivals),
       ]
     },
     register(nickname: string, plate: string) {
@@ -93,15 +100,16 @@ export function localPlayer(store: Store | undefined = browserStore()) {
       if (!profile) throw new Error('Missing local driver.')
       const key = recordsKey(profile.id, track)
       const old = readRecords(key), day = localDay()
-      const { records, summary } = run.finish(profile, old, elapsed, budgets, track)
+      const rivals = old?.rivals ?? { ...defaultPace, history: readHistory(undefined) }
+      const { records, summary } = run.finish(profile, old, elapsed, budgets, track, rivals)
       const previous = old?.history ?? readHistory(undefined)
       const history = updateHistory(previous, old?.time, {
         ...run.stats(), time: Math.round(elapsed * 1000), score: summary.total,
         splits: splits.map(split => Math.round(split * 1000)), finishKmh: Math.abs(finishSpeed ?? NaN) * 3.6,
       }, budgets, day)
-      const pages = [mainPage(summary), ...extraPages(track, profile, history, previous, budgets, day)]
+      const pages = [mainPage(summary), ...extraPages(track, profile, history, previous, budgets, day, rivals)]
       replay = { track, day, pages }
-      write(key, { ...records, history })
+      write(key, { ...records, history, rivals })
       return { ...summary, pages }
     },
   }
