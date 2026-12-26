@@ -9,7 +9,7 @@ const approved = {
   markup: 'a7dff59d6630cf08',
   'instruments.ts': '43856eae90aa8073',
   'shift-indicator.ts': 'bb1f1543e2a0f414',
-  'client.css': '532baefb76601fd1',
+  'client.css': '0e045b20759dbbf5',
 }
 
 const source = async file => (await readFile(new URL(`../src/game/${file}`, import.meta.url), 'utf8')).replaceAll('\r\n', '\n')

@@ -350,14 +350,14 @@
   position: absolute;
   width: 100%;
   height: 100%;
-  stroke: #151917;
+  stroke: var(--race-deep);
   stroke-width: 3.2cqh;
 }
 
-.srb-game-shifter-gate path + path { stroke: #d7cebb; stroke-width: 1.55cqh; }
+.srb-game-shifter-gate path + path { stroke: var(--race-muted); stroke-width: 1.55cqh; }
 
 .srb-game-shifter-gate circle {
-  fill: #e5dfcb;
+  fill: var(--race-ink);
   stroke-width: 1;
 }
 
@@ -373,29 +373,30 @@
   font-size: 11cqh;
   font-weight: 720;
   line-height: 1;
-  text-shadow: 0 1px 2px #000;
+  color: var(--race-ink);
+  text-shadow: 0 1px 2px var(--race-deep);
 }
 
 .srb-game-shifter-gear.is-engaged {
-  background: var(--game-accent);
-  color: #141c1a;
+  background: var(--race-accent);
+  color: var(--race-deep);
   text-shadow: none;
-  box-shadow: 0 0 4cqh #ffa74038;
+  box-shadow: 0 0 4cqh color-mix(in srgb, var(--race-accent) 22%, transparent);
 }
 
 .srb-game-shifter-gear.is-candidate {
-  color: var(--game-accent);
-  box-shadow: 0 0 0 .85cqh currentColor, 0 0 5cqh #ffa74050;
+  color: var(--race-next);
+  box-shadow: 0 0 0 .85cqh currentColor, 0 0 5cqh color-mix(in srgb, var(--race-next) 31%, transparent);
 }
 
 .srb-game-shifter.is-blocked .is-candidate {
-  color: #ff9075;
+  color: var(--race-warn);
   text-decoration: line-through;
   box-shadow: 0 0 0 .85cqh currentColor;
 }
 
 .srb-game-shifter.is-hazardous .is-candidate {
-  color: #ff9075;
+  color: var(--race-warn);
   box-shadow: none;
 }
 
@@ -417,12 +418,12 @@
   width: 24cqh;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 20%, #8e8879, #444640 36%, #171a18 58%, #070909 76%, #343332);
-  box-shadow: inset 0 .4cqh .35cqh #fff1ca80, inset 0 -.3cqh .4cqh #000, 2cqh 5cqh 3cqh #000a;
+  background: radial-gradient(circle at 34% 20%, #78878f, #324650 36%, #12252e 58%, var(--race-deep) 76%, #25323b);
+  box-shadow: inset 0 .4cqh .35cqh color-mix(in srgb, var(--race-ink) 50%, transparent), inset 0 -.3cqh .4cqh #000, 2cqh 5cqh 3cqh #000a;
 }
 
 .srb-game-shifter.is-grabbed .srb-game-shifter-knob {
-  outline: .8cqh solid var(--game-accent);
+  outline: .8cqh solid var(--race-accent);
 }
 
 .srb-game-shifter-knob svg {
@@ -431,12 +432,12 @@
   padding: 9%;
   margin-bottom: 10%;
   margin-right: 5%;
-  color: #fff3da;
+  color: var(--race-ink);
   border: .65cqh solid transparent;
   border-radius: 50%;
-  background: linear-gradient(155deg, #585d56, #161917 75%) padding-box,
-    linear-gradient(150deg, #fff4d9, #897c66 42%, #d7cebb 65%, #62594c) border-box;
-  box-shadow: 0 .5cqh .6cqh #000b, inset 0 0 0 .5cqh #171b18;
+  background: linear-gradient(155deg, #526a78, var(--race-deep) 75%) padding-box,
+    linear-gradient(150deg, var(--race-ink), #566d7a 42%, var(--race-muted) 65%, #31434e) border-box;
+  box-shadow: 0 .5cqh .6cqh #000b, inset 0 0 0 .5cqh var(--race-deep);
 }
 
 @media (max-width: 759px) {

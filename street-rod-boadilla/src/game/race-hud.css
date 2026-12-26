@@ -1,5 +1,6 @@
 .srb-race-hud,
-.srb-race-map-outline {
+.srb-race-map-outline,
+.srb-game-shifter {
   --race-ink: #f3fbff;
   --race-muted: #a9bdcb;
   --race-accent: #83fbe5;

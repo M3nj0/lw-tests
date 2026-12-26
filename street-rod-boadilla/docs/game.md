@@ -15,7 +15,7 @@ The main menu highlights your marks for the active track below **RACE**. The sta
 | Hold left mouse, move and release | Grab the shifter and disengage the clutch, then select the indicated gear on release. |
 | **Escape** | Return to the main menu from selection or driving |
 
-The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
+The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The engaged gear is mint. Gold marks the next selection and coral warns of a dangerous or blocked shift. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
 
 When you change between forward gears the lever gives way to a short rating. From best to worst the grades are **Perfect**, **Excellent**, **Great**, **Good**, **Okay**, **Poor** and **Horrible**. Grabbing the lever again clears the rating.
 
