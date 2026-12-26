@@ -27,6 +27,7 @@ export type Drive = Motion & {
   falseStartAt?: number
   checkpointTimes: number[]
   finishSpeed?: number
+  finishDrift?: { age: number; metres: number }
   startedAt?: number
   finishedAt?: number
 }
@@ -98,16 +99,30 @@ export function stepDrive(course: Course, drive: Drive, input: DriveInput, secon
   drive.finishSpeed = drive.forwardSpeed < 0 ? -drive.speed : drive.speed
   // A car in the air cannot stop at the line. `coastOut` brings it down.
   if (drive.flight.flying) return travel * finish
-  drive.speed = drive.forwardSpeed = drive.vx = drive.vz = drive.yawRate = 0
   drive.point = [from[0] + (to[0] - from[0]) * finish, from[1] + (to[1] - from[1]) * finish]
   drive.heading = heading + (drive.heading - heading) * finish
+  if (input.handbrake && drive.rearSlide > .2 && Math.abs(drive.sideslip) > .1 && drive.skid > 0) {
+    drive.finishDrift = { age: 0, metres: 0 }
+  } else drive.speed = drive.forwardSpeed = drive.vx = drive.vz = drive.yawRate = 0
   return travel * finish
 }
 
 const braking: DriveInput = { throttle: false, brake: true, steer: 0 }
+const sliding: DriveInput = { throttle: false, brake: false, steer: 0, handbrake: true }
 
-// Let a car that crossed the finish off its wheels come down and roll to a stop. The clock has stopped. False once it stands.
+// The clock has stopped. Carry a slide past the line and let the tyres catch
+// before the first bend of the return. A flying car still needs to land.
 export function coastOut(drive: Drive, seconds: number) {
+  const drift = drive.finishDrift
+  if (drift) {
+    drift.metres += stepMotion(drive, drift.age < .12 ? sliding : braking, seconds)
+    drift.age += seconds
+    if (drift.age >= .6 || drift.metres >= 9 || drive.speed < 1 || drive.flight.flying) {
+      drive.finishDrift = undefined
+      drive.finishSpeed = drive.forwardSpeed < 0 ? -drive.speed : drive.speed
+    }
+    return true
+  }
   if (drive.finishedAt === undefined || drive.flight.asleep || !drive.flight.flying && !drive.speed) return false
   stepMotion(drive, braking, seconds)
   return true

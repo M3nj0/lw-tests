@@ -83,7 +83,7 @@ export function afterRace(outcome: RaceResult['outcome']) {
     step(drive: Drive, seconds: number) {
       age += seconds
       if (outcome === 'finish') {
-        return drive.flight.flying && !drive.flight.asleep ? 'report' : 'home'
+        return drive.finishDrift || drive.flight.flying && !drive.flight.asleep ? 'report' : 'home'
       }
       if (shownAt === undefined) {
         const pendingFailure = outcome === 'engine' && (drive.held || drive.failureAge < 3)

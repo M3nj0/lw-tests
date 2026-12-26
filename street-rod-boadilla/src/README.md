@@ -6,6 +6,8 @@ The [game entry](../game/index.html) loads the [game bootstrap](game/main.ts), w
 
 The [car registration](car-registration.ts) prints the owner's text on the rear plate of the [rally hatch](rally-car.ts). The parked model, [driving car](game/vehicle.ts) and detached plate use the same face coordinates.
 
+The [driver license](game/driver-license.ts) and [portrait styles](game/driver-license.css) collect a [local profile](game/player.ts). At a successful finish, the [scoring rules](game/score.ts) build independent time and score standings. The [score sequence](game/score-show.ts) synchronizes [full-screen animation](game/score-show.css) and sounds with the live results clock.
+
 The [track preview and race HUD](game/race-hud.ts) draw the course and timing displays with [responsive styles](game/race-hud.css). The [race controller](game/race-control.ts) times sectors from the jacket signal and the [gate crossings](game/course.ts).
 
 The [shift judge](game/shift-grade.ts) records the first clutch tick and grades accepted manual shifts. The popup shares the gate position in [client styles](game/client.css). See the [acceleration measurements](../.agents/investigations/shift-01.md).

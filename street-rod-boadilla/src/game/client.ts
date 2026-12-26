@@ -1,5 +1,11 @@
 import './client.css'
+import './driver-license.css'
+import { showDriverLicense } from './driver-license.ts'
+import { localPlayer } from './player.ts'
+import { setCarRegistration } from '../car-registration.ts'
 import './race-hud.css'
+import './score-show.css'
+import { raceScore } from './score.ts'
 import './pedal-hints.css'
 import { pedalHints } from './pedal-hints.ts'
 import { createRoute } from './ai/route.ts'
@@ -295,6 +301,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       return map.terrainAt(ray)?.y ?? ground
     })
     const car = createDrivingCar(surface, surface)
+    const player = localPlayer()
+    function personalizeCar(plate: string) {
+      setCarRegistration(parked, plate)
+      setCarRegistration(car.group, plate)
+    }
+    if (player.profile) personalizeCar(player.profile.plate)
     const obstacles = createObstacles()
     const chase = chaseCamera(camera, surface, lineOfSight(obstacles))
     const intro = introOrbit()
@@ -412,6 +424,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let selectedGear = drive.gear
     let clutchHeld = false
     const shiftJudge = createShiftJudge()
+    let score = raceScore()
+    let eligible = true
     let manual = true
     let previous: number | undefined
     const simulation = drivingClock()
@@ -464,7 +478,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
 
     canvas.addEventListener('click', () => {
-      if (phase !== 'orbit' || introTimer !== undefined) return
+      if (!player.profile || phase !== 'orbit' || introTimer !== undefined) return
       introTimer = window.setTimeout(() => {
         intro.finish()
         orbit()
@@ -553,6 +567,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain)
       drive.signalAt = signalSeconds
       race = raceControl(drive, plan.seconds)
+      score = raceScore()
+      eligible = manual
       limits = createTrackLimits(route, track, map.surfaces)
       settling = homeTime = homeDistance = 0
       reported = stagedScene = false
@@ -619,15 +635,19 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       lastPose = capturePose(drive)
       if (manual && !stagedScene) {
         const grade = shiftJudge.tick(drive, !!input.clutch, gear)
+        if (grade && drive.activeTime >= signalSeconds) score.shift(grade)
         if (grade && !clutchHeld) raceHud.shift(grade)
       } else if (gear !== undefined) requestShift(drive, gear)
       if (gear === selectedGear) selectedGear = drive.gear
       const before = drive.activeTime
+      const sector = drive.checkpoint
       if (stagedScene) {
         stepMotion(drive, input, tickSeconds)
         drive.activeTime += tickSeconds
       } else race.observe(stepDrive(course, drive, input, tickSeconds))
-      if (!stagedScene && !race.result && limits.step(drive, tickSeconds)) {
+      const recovered = !stagedScene && !race.result && limits.step(drive, tickSeconds)
+      if (!stagedScene && drive.startedAt !== undefined) score.road(!!limits.outside, recovered, sector, drive.contactCount)
+      if (recovered) {
         shiftJudge.reset()
         selectedGear = drive.gear
         lastPose = capturePose(drive)
@@ -732,10 +752,15 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function showReport() {
       if (reported) return
       reported = true
-      raceHud.results(race.result!, reducedMotion.matches)
+      const result = race.result!
+      if (drive.finishDrift) score.driftFinish()
+      const summary = eligible && result.outcome === 'finish'
+        ? player.finish(catalogue.active, score, result.elapsed, plan.seconds) : undefined
+      raceHud.results(result, reducedMotion.matches, summary)
     }
 
     function finishDrive(seconds: number, shaking: number, real: number) {
+      const drifting = !!drive.finishDrift
       // The race clock is frozen. The impact, engine failure, pilot and camera keep moving.
       for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) {
         const pose = capturePose(drive)
@@ -745,7 +770,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           drive.activeTime += tickSeconds
           lastPose = pose
           observeCar()
-        } else if (drive.flight.flying && coastOut(drive, tickSeconds)) {
+        } else if ((drive.flight.flying || drive.finishDrift) && coastOut(drive, tickSeconds)) {
           lastPose = pose
           observeCar()
         } else {
@@ -758,7 +783,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         }
       }
       const fraction = settling / tickSeconds
-      if (ending.playOut || drive.flight.flying) showCar(fraction)
+      if (ending.playOut || drive.flight.flying || drifting) showCar(fraction)
       renderDrive(seconds, shaking, real, fraction)
       const action = ending.step(drive, real)
       if (action === 'report') showReport()
@@ -835,6 +860,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         return
       }
       if (phase === 'orbit' || phase === 'menu' || phase === 'track') {
+        if (!player.profile) return
         if (phase === 'orbit') intro.advance(visibleSeconds)
         else orbitTime += seconds
         orbit()
@@ -952,6 +978,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       active.addEventListener('abort', colliders.dispose, { once: true })
       const settle = (speed: number, sideslip: number, reverse: boolean, gear: Gear) => {
         stagedScene = true
+        eligible = false
         drive.collisionGrace = 0
         car.group.visible = true
         raceHud.hide()
@@ -1332,6 +1359,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         aiDrive(on) {
           ai.enable(on)
           manual = !on
+          if (on) eligible = false
           shiftJudge.reset()
           // The lever of the player goes on from the gear that the car is in.
           selectedGear = drive.gear
@@ -1363,6 +1391,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     active.throwIfAborted()
     draw()
     ready = true
+    if (!player.profile && phase !== 'photo') {
+      showDriverLicense(root, active, (nickname, plate) => {
+        personalizeCar(player.register(nickname, plate).plate)
+        canvas.focus({ preventScroll: true })
+      })
+    }
     frame = requestAnimationFrame(render)
     return () => dispose()
   } catch (error) {

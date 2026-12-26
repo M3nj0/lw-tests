@@ -1,5 +1,7 @@
 import type { Track, TrackPoint } from '../track.ts'
 import type { ShiftGrade } from './shift-grade.ts'
+import type { ScoreSummary } from './score.ts'
+import { scoreShow } from './score-show.ts'
 import { trackBackdrop } from './track-backdrop.ts'
 
 export type RaceFrame = {
@@ -235,6 +237,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   root.append(hud)
 
   let tally: ReturnType<typeof tallyResults> | undefined
+  let scores: ReturnType<typeof scoreShow> | undefined
   let shiftTimer: ReturnType<typeof setTimeout> | undefined
   let checkpoint = 0, checkpointUntil = 0, turnUntil = 0
   let lastTurn: RaceFrame['turn']
@@ -269,6 +272,8 @@ export function createRaceHud(root: HTMLElement, track: Track) {
 
   return {
     hide() {
+      scores?.dispose()
+      scores = undefined
       tally = undefined
       setState('hidden')
       checkpoint = checkpointUntil = turnUntil = 0
@@ -333,7 +338,9 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       shiftTimer = setTimeout(clearShiftFeedback, shiftNoticeMilliseconds)
     },
 
-    results(result: RaceResult, reduced = false) {
+    results(result: RaceResult, reduced = false, summary?: ScoreSummary) {
+      scores?.dispose()
+      scores = summary && result.outcome === 'finish' ? scoreShow(report, summary, reduced) : undefined
       report.dataset.outcome = result.outcome
       resultTitle.textContent = resultTitles[result.outcome]
       tally = tallyResults(result, resultTime, splits, statistics)
@@ -341,7 +348,8 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       setState('results')
     },
     advanceResults(seconds: number) {
-      return tally?.(seconds)
+      const cue = tally?.(seconds)
+      return scores?.advance(seconds) ?? cue
     },
   }
 }

@@ -1,0 +1,83 @@
+import type { ShiftGrade } from './shift-grade.ts'
+
+type Driver = { nickname: string; plate: string }
+type Entry = Driver & { value: number | null; player: boolean }
+type Board = { before: Entry[]; after: Entry[] }
+export type Records = { time: number; score: number }
+export type ScoreSummary = {
+  lines: { label: string; points: number }[]
+  bonuses: { label: string; factor: number }[]
+  total: number
+  times: Board
+  scores: Board
+}
+
+// Driver names from the 2024 Rally Finland entry list. Plates and results are fictional.
+const opponents = [
+  { nickname: 'Roope Korhonen', plate: 'ROO-027', time: 60682, score: 3097 },
+  { nickname: 'Hikaru Kogure', plate: 'HK-044', time: 62410, score: 4057 },
+  { nickname: 'Jan Solans', plate: 'SOL-023', time: 64831, score: 2146 },
+  { nickname: 'Robert Virves', plate: 'RV-028', time: 68329, score: 2654 },
+  { nickname: 'Yuki Yamamoto', plate: 'YUKI-37', time: 70904, score: 1391 },
+  { nickname: 'Mikko Heikkilä', plate: 'MH-032', time: 74065, score: 1114 },
+  { nickname: 'Benjamin Korhola', plate: 'BK-043', time: 78018, score: 1783 },
+  { nickname: 'Juhana Raitanen', plate: 'JR-046', time: 82560, score: 557 },
+  { nickname: 'Anssi Rytkönen', plate: 'AR-047', time: 89106, score: 809 },
+  { nickname: 'Tatu Nukki', plate: 'TATU-5', time: 96273, score: 246 },
+]
+
+function board(driver: Driver, key: 'time' | 'score', old: Records | undefined, next: Records): Board {
+  const rivals = opponents.map(row => ({ nickname: row.nickname, plate: row.plate, value: row[key], player: false }))
+  const rank = (value: number | null): Entry[] => {
+    const rows: Entry[] = [...rivals, { nickname: driver.nickname, plate: driver.plate, value, player: true }]
+    return rows.sort((a, b) => a.value === null ? 1 : b.value === null ? -1
+      : key === 'time' ? a.value - b.value : b.value - a.value)
+  }
+  return { before: rank(old?.[key] ?? null), after: rank(next[key]) }
+}
+
+const points: Record<ShiftGrade, number> = {
+  perfect: 200, excellent: 140, great: 100, good: 65, okay: 25, poor: -40, horrible: -100,
+}
+
+export function raceScore() {
+  let shifts = 0, excursions = 0, outside = false
+  let contacts = 0, drift = false
+  const dirty = new Set<number>()
+  return {
+    shift(grade: ShiftGrade) { shifts += points[grade] },
+    driftFinish() { drift = true },
+    road(offTrack: boolean, recovered: boolean, sector = 0, contactCount = 0) {
+      if (offTrack || recovered || contactCount > contacts) dirty.add(sector)
+      contacts = contactCount
+      // Rejoining clears the track warning even when the first tick out was already too far.
+      if (!outside && (offTrack || recovered)) excursions++
+      outside = offTrack && !recovered
+    },
+    finish(driver: Driver, old: Records | undefined, elapsed: number, budgets: readonly number[]) {
+      // Compare the same milliseconds the driver sees. Each checkpoint starts a fresh budget,
+      // so the sum of all unused seconds is the sum of the budgets less the lap time.
+      const time = Math.round(elapsed * 1000)
+      const spare = Math.max(0, budgets.reduce((sum, seconds) => sum + seconds, 0) * 1000 - time)
+      const timePoints = Math.floor(spare / 1000)
+      const lines = [
+        { label: 'Shifts', points: shifts },
+        { label: 'Clean sectors', points: (budgets.length - dirty.size) * 100 },
+        { label: 'Spare time', points: timePoints },
+      ]
+      if (excursions) lines.push({ label: 'Off track', points: -250 * excursions })
+      if (drift) lines.push({ label: 'Drift finish', points: 350 })
+      const bonuses: ScoreSummary['bonuses'] = []
+      if (!excursions) bonuses.push({ label: 'Clean run', factor: 2 })
+      const base = lines.reduce((sum, line) => sum + line.points, 0)
+      const total = Math.max(0, bonuses.reduce((sum, bonus) => sum * bonus.factor, base))
+      const records = {
+        time: Math.min(old?.time ?? time, time), score: Math.max(old?.score ?? 0, total),
+      }
+      const summary: ScoreSummary = {
+        lines, bonuses, total, times: board(driver, 'time', old, records), scores: board(driver, 'score', old, records),
+      }
+      return { records, summary }
+    },
+  }
+}

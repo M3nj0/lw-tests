@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createTrack } from '../src/track.ts'
-import { blowEngine, createCourse, createDrive, stepDrive } from '../src/game/course.ts'
+import { blowEngine, coastOut, createCourse, createDrive, stepDrive } from '../src/game/course.ts'
 import { bit } from '../src/game/failure.ts'
 import { comboBit } from '../src/game/combos.ts'
 import { prepareRace, raceControl, afterRace } from '../src/game/race-control.ts'
@@ -30,6 +30,31 @@ function staged() {
   }
   return { drive, race, cross }
 }
+
+test('only a real handbrake slide at the line carries on before the automatic return', () => {
+  for (const [handbrake, slip, drifting] of [[true, .24, true], [true, -.24, true], [false, .24, false], [true, 0, false]]) {
+    const { drive, race, cross } = staged()
+    cross(10, 4)
+    cross(20, 6)
+    Object.assign(drive, { point: [29.95, 0], speed: 20, heading: -slip, sideslip: slip,
+      rearSlide: handbrake ? .9 : 0, activeTime: 9 })
+    race.observe(stepDrive(course, drive, { ...idle, handbrake }, dt))
+    assert.equal(race.result.outcome, 'finish')
+    assert.equal(!!drive.finishDrift, drifting)
+    if (!drifting) continue
+    const report = afterRace('finish'), time = drive.finishedAt
+    assert.ok(drive.speed > 19)
+    assert.equal(report.step(drive, dt), 'report')
+    let frames = 0
+    while (report.step(drive, dt) !== 'home' && frames++ < 120) {
+      assert.equal(coastOut(drive, dt), true)
+      assert.equal(drive.finishedAt, time)
+    }
+    assert.ok(frames >= 30 && frames < 90)
+    assert.ok(drive.point[0] > 34 && drive.point[0] < 41)
+    assert.ok(Math.abs(drive.sideslip) < .1)
+  }
+})
 
 test('the first track puts four timed gates on the common road past the roundabout', () => {
   const timed = prepareRace(track, entry.race)

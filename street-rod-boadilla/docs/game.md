@@ -1,5 +1,7 @@
 # Driving Track 1
 
+On the first visit, enter a nickname of up to 16 characters and a plate of up to 10 on the driver's license. The plate accepts spaces, punctuation and emoji. It stays on the hatch in the parking bay, during the race and on the way home. The browser keeps one profile and separate records for each track in local storage. Clearing site data clears those records. If storage is unavailable, the profile lasts for this session.
+
 Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. The camera circles the parked hatch before the menu opens at the top. Click the driving view during the intro to finish the remaining camera movement within one second. The [game serving guide](game-serving.md) covers the separate game build and map cache.
 
 Choose **Competir** to open **Select Track**. The large first card draws the full course and roundabout over the local streets and buildings. The padlock reserves the next slot. Select **Track 1** to start the *Magical Sound Shower* cover as the hatch pulls out of the bay. The car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down. Two short beeps count in, and the third, long one sounds as the jacket comes down and the clock starts. The route crosses the Nacedero bridge, allows either direction around the Mártires roundabout and finishes on the painted pedestrian crossing by the Palace.
@@ -54,6 +56,24 @@ Follow the white course outline at the top right. It turns around your car. A br
 Exceeding a limit places the car up to 10 m back on the road, facing forward at the same speed. You have control immediately. The car blinks four times while protected from collisions for 1.5 seconds. With reduced motion the car stays visible. The clock keeps running, checkpoints still count and the car keeps its damage.
 
 After the Palace crossing the hatch drives back across the bridge, crosses the start and reverses into its original space. The automatic driver selects a gear for the current speed, shifts into reverse for parking and idles in neutral in the bay. Pamela stays at the start and watches the car return. The full-screen results count up to the final time, cumulative checkpoint times, top speed and distance. Each value settles with a click. With reduced motion enabled the numbers appear immediately. A destructive crash freezes your result at impact and plays out before the report appears. After a wreck, a blown engine, a false start or a timeout, the game returns to the menu ten seconds after the results appear. Press Escape to return sooner.
+
+### Points and standings
+
+Only a completed race updates your records. Each award appears in turn, then the game counts its points into the total. The standings appear over the return drive.
+
+| Action | Points |
+| --- | ---: |
+| Perfect, Excellent, Great, Good or Okay shift | +200, +140, +100, +65 or +25 |
+| Poor or Horrible shift | −40 or −100 |
+| Sector without a collision or a trip off the road | +100 |
+| Whole second saved across all sectors | +1 |
+| Each continuous trip off the road | −250 |
+| Slide across the finish with the handbrake on | +350 |
+| Stay on the road throughout | ×2 |
+
+The total cannot fall below zero. A handbrake slide continues briefly beyond the line while the timer stays frozen. The automatic driver takes over from the moving car.
+
+**Best Time Ever** keeps the fastest finish to the millisecond. **Top Players** keeps the highest single-race score. The highlighted entries start at the previous positions. Only an improved mark can move you up. The ten opponents use names from the [Rally Finland 2024 entry list](https://juwra.com/finland_2024_entries.html) with fictional plates, times and points.
 
 ## Driving effects
 

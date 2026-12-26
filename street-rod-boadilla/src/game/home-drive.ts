@@ -23,6 +23,7 @@ export function updateHomeDrive(drive: Drive, { point, forward, speed, steering 
   Object.assign(drive, {
     point, heading: Math.atan2(forward[1], forward[0]), steering, speed: Math.abs(speed), forwardSpeed: speed,
     vx: forward[0] * speed, vz: forward[1] * speed, gear, throttle, rpm,
+    sideslip: 0, yawRate: 0, rearSlide: 0,
     shudder: 0, skid: 0, shiftTime: 0, engagementPending: false, limiterCut: false, limiterExposure: 0,
   })
 }

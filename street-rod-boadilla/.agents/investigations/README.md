@@ -27,3 +27,4 @@ Use **Open** for planned or active work, **Confirmed** for evidence that met the
 | [FX-02](fx-02.md) | How should the car collide, and how can every crash look different? | Open | Driving, collisions |
 | [LOAD-01](load-01.md) | How can the browser download and reuse the driving map? | Confirmed | Game web client |
 | [SHIFT-01](shift-01.md) | When should the player upshift for the best acceleration? | Confirmed | Manual shifts |
+| [SCORE-01](score-01.md) | How can a time trial reward skill independently of lap time? | Confirmed | Local competition |
