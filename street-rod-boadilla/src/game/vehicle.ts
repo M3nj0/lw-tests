@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Crush } from '../car-bodywork.ts'
-import { createRallyCar, tailpipes, type Graze, type Scratch, type SootArea } from '../rally-car.ts'
+import { createRallyCar, type Graze, type Scratch, type SootArea } from '../rally-car.ts'
 import { pieceIndex, type Piece } from '../car-parts.ts'
 import { looseRegistrationMaterial } from '../car-registration.ts'
 import type { TrackPoint } from '../track.ts'
@@ -34,9 +34,10 @@ export function placeCar(car: ReturnType<typeof createRallyCar>, tyreRadius: num
   const [dx, dz] = forward
   const back = new THREE.Vector3(-dx, 0, -dz)
   const right = new THREE.Vector3(-dz, 0, dx)
-  back.y = (ground(x + back.x * 1.22, z + back.z * 1.22) - ground(x - back.x * 1.22, z - back.z * 1.22)) / 2.44
-  right.y = (ground(x + right.x * .754, z + right.z * .754) - ground(x - right.x * .754, z - right.z * .754)) / 1.508
   const { group, wheels } = car
+  const base = 1.22 * group.scale.z, track = .754 * group.scale.x
+  back.y = (ground(x + back.x * base, z + back.z * base) - ground(x - back.x * base, z - back.z * base)) / (2 * base)
+  right.y = (ground(x + right.x * track, z + right.z * track) - ground(x - right.x * track, z - right.z * track)) / (2 * track)
   group.position.set(x, ground(x, z), z)
   group.up.crossVectors(back, right).normalize()
   group.lookAt(back.add(group.position))
@@ -44,12 +45,14 @@ export function placeCar(car: ReturnType<typeof createRallyCar>, tyreRadius: num
   const mount = new THREE.Vector3()
   for (const { pivot } of wheels) {
     mount.copy(pivot.position).setY(0).applyMatrix4(group.matrixWorld)
-    pivot.position.y = tyreRadius + (ground(mount.x, mount.z) - mount.y) / group.up.y
+    pivot.position.y = tyreRadius + (ground(mount.x, mount.z) - mount.y) / (group.up.y * group.scale.y)
   }
 }
 
 export function createDrivingCar(ground: Ground, shadowGround: Ground, car = createRallyCar(true)) {
   const tyreRadius = car.wheels[0].pivot.position.y
+  const scale = car.group.scale.x, hanger = car.parts.exhausts.position.clone()
+  const visual = new THREE.Vector3(), simulated = new THREE.Vector3()
   const geometry = new THREE.PlaneGeometry(2.35, 4.55, 6, 8).rotateX(-Math.PI / 2)
   const positions = geometry.attributes.position
   const colors = new THREE.BufferAttribute(new Float32Array(positions.count * 4), 4)
@@ -78,7 +81,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
     const flat = lying > .1 ? along : upward, long = Math.hypot(flat.x, flat.z) || 1, dx = flat.x / long, dz = flat.z / long
     across.set(1, 0, 0).applyQuaternion(quaternion)
     const reach = (x: number, z: number) => 2.05 * Math.abs(along.x * x + along.z * z) + .66 * Math.abs(upward.x * x + upward.z * z) + .91 * Math.abs(across.x * x + across.z * z)
-    const height = Math.max(0, my - surface - centre), blur = 1.12 + .1 * height
+    const height = Math.max(0, my - surface - centre * scale), blur = (1.12 + .1 * height) * scale
     const length = reach(dx, dz) * blur / 2.275, width = reach(-dz, dx) * blur / 1.175
     shadow.material.opacity = 1 / (1 + height * .8)
     inverse.copy(matrixWorld).invert()
@@ -106,7 +109,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
       shadowPoint.set(positions.getX(i), 0, positions.getZ(i)).applyMatrix4(car.group.matrixWorld)
       const sample = shadowGround(shadowPoint.x, shadowPoint.z)
       const height = Number.isFinite(sample) ? sample : surface
-      positions.setY(i, (height - shadowPoint.y + .012) / Math.max(.25, car.group.up.y))
+      positions.setY(i, (height - shadowPoint.y + .012) / (Math.max(.25, car.group.up.y) * scale))
     }
     positions.needsUpdate = true
     geometry.computeBoundingSphere()
@@ -118,7 +121,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
 
   // Where every part belongs. Failures can blow some of them off.
   const order = [...car.group.children]
-  const homes = Object.values(car.parts).map(part => ({ part, position: part.position.clone(), rotation: part.rotation.clone() }))
+  const homes = Object.values(car.parts).map(part => ({ part, position: part.position.clone(), rotation: part.rotation.clone(), scale: part.scale.clone() }))
 
   const tracks = car.wheels.map(({ pivot }) => pivot.position.x)
 
@@ -168,6 +171,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
   const roof = [.12, 1.62, .35] as const
   function carryEngine(mesh: THREE.Mesh) {
     car.group.add(mesh)
+    mesh.scale.copy(homes.find(home => home.part === car.parts.engine)!.scale)
     mesh.rotation.set(.12, .5, 1.45)
     mesh.geometry.computeBoundingBox()
     const centre = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyEuler(mesh.rotation)
@@ -182,7 +186,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
     tuckPipes()
   }
   function tuckPipes() {
-    if (car.parts.exhausts.parent === car.group) car.parts.exhausts.position.z = 1.72 - .85 * tail
+    if (car.parts.exhausts.parent === car.group) car.parts.exhausts.position.z = hanger.z - .85 * tail
   }
   function beat() {
     car.beat()
@@ -215,7 +219,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
   function copyWheel(index: number) {
     const copy = new THREE.Mesh(car.wheels[index].axle.geometry, car.wheels[index].axle.material)
     car.wheels[index].axle.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale)
-    copy.scale.setScalar(1)
+    copy.scale.setScalar(scale)
     return copy
   }
   // Bent wheels lean, and wobble as they turn.
@@ -270,10 +274,10 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
   // Undo everything a failed engine did to the car.
   function restore() {
     if (homes.some(({ part }) => part.parent !== car.group)) for (const child of order) car.group.add(child)
-    for (const { part, position, rotation } of homes) {
+    for (const { part, position, rotation, scale } of homes) {
       part.position.copy(position)
       part.rotation.copy(rotation)
-      part.scale.setScalar(1)
+      part.scale.copy(scale)
     }
     car.silencer.visible = false
     setExhaustHeat(0)
@@ -323,8 +327,17 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
       wheels.forEach(({ pivot, axle }, i) => {
         const from = previous.wheels[i], to = drive.wheels[i]
         // The extra engine vibration moves only the sprung body.
-        pivot.position.y = tyreRadius + blend(from.offset, to.offset) + rock * pivot.position.z
-        axle.rotation.x = departureSpin + blend(from.spin, to.spin)
+        pivot.position.y = tyreRadius + blend(from.offset, to.offset) / scale + rock * pivot.position.z
+        // The visible wheel can be on a different part of a slope than the suspension probe.
+        // Move only the mesh, preserving the suspension travel and wheel slip in the simulation.
+        if (scale !== 1 && !aloft && to.contact && group.up.y > .5) {
+          simulated.set(pivot.position.x, 0, pivot.position.z).applyQuaternion(group.quaternion)
+          visual.copy(simulated).multiplyScalar(scale).add(group.position)
+          simulated.add(group.position)
+          const delta = ground(visual.x, visual.z) - ground(simulated.x, simulated.z) - (visual.y - simulated.y)
+          if (Number.isFinite(delta)) pivot.position.y += THREE.MathUtils.clamp(delta, -.14, .14) / (scale * group.up.y)
+        }
+        axle.rotation.x = departureSpin + blend(from.spin, to.spin) / scale
       })
       group.updateMatrixWorld(true)
       if (aloft) castShadow()
@@ -334,17 +347,18 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
     anchor(point: readonly [number, number, number], target: THREE.Vector3) {
       return car.group.localToWorld(target.fromArray(point))
     },
+    outlets: car.outlets.map(() => new THREE.Vector3()),
     // World position of a tailpipe outlet and the unit vector pointing out of it.
     tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3) {
       const { exhausts } = car.parts
-      const [x, y, z] = tailpipes[index]
+      const [x, y, z] = car.outlets[index]
       if (exhausts.parent !== car.group || !exhausts.visible) {
         // Without the exhaust, the engine breathes out under the middle of the car.
         car.group.localToWorld(position.set(.4 * x, y + .03, z - .9))
         backward.set(0, 0, 1).transformDirection(car.group.matrixWorld)
         return
       }
-      exhausts.localToWorld(position.set(x, y - .205, z - 1.72))
+      exhausts.localToWorld(position.set(x, y, z).sub(hanger))
       backward.set(0, 0, 1).transformDirection(exhausts.matrixWorld)
     },
     dispose() {

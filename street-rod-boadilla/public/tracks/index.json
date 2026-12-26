@@ -8,7 +8,7 @@
         "forward": [1.621, -4.46],
         "bays": [
           { "model": "hatch", "name": "Rally Hatch", "point": [883.87984, 70.32755] },
-          { "model": "torino", "name": "Torino", "point": [885.76984, 72.25555] }
+          { "model": "torino", "name": "Torino", "point": [886.71984, 72.60083] }
         ]
       },
       "race": {

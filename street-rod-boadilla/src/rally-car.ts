@@ -317,9 +317,9 @@ function body(hollow: boolean) {
   return finish()
 }
 
-function exhausts() {
+function exhausts(outlets: readonly Point[]) {
   const { disc, finish } = assembly()
-  for (const [x, y, z] of tailpipes) {
+  for (const [x, y, z] of outlets) {
     disc(steel, [x, y, z - .21], .05, .42)
     disc(0xd7d9e2, [x, y, z - .05], .058, .1)
     disc(0x08080a, [x, y, z + .001], .045, .004)
@@ -327,8 +327,9 @@ function exhausts() {
   const mesh = finish()
   mesh.name = 'Exhausts'
   // Put the origin at the front hanger so the pipes can hang from it.
-  mesh.geometry.translate(0, -.205, -1.72)
-  mesh.position.set(0, .205, 1.72)
+  const [, height, tip] = outlets[0], hanger = (100 * tip - 42) / 100
+  mesh.geometry.translate(0, -height, -hanger)
+  mesh.position.set(0, height, hanger)
   return mesh
 }
 
@@ -380,12 +381,13 @@ export function createRallyCar(fine = false) {
 type Panel = ReturnType<ReturnType<typeof assembly>['finish']>
 
 // Keep moving parts, plate registration and damage handling identical across body styles.
-export function mountCar(fine: boolean, { name, shell, bonnet, rearBumper, tyre, cuts, engine = engineBlock(), glazed = fine }: {
+export function mountCar(fine: boolean, { name, shell, bonnet, rearBumper, tyre, cuts, engine = engineBlock(), glazed = fine, outlets = tailpipes }: {
   name: string; shell: Panel; bonnet: Panel; rearBumper: Panel; tyre: Panel; cuts?: readonly Cut[]; engine?: Panel; glazed?: boolean
+  outlets?: readonly Point[]
 }) {
   const group = new THREE.Group()
   group.name = name
-  const pipes = exhausts(), muffler = silencer()
+  const pipes = exhausts(outlets), muffler = silencer()
   pipes.add(muffler)
   if (fine) for (const mesh of [shell, bonnet, rearBumper]) mesh.geometry = refine(mesh.geometry, mesh.position)
   if (fine && cuts) carve(shell.geometry, cuts)
@@ -421,7 +423,7 @@ export function mountCar(fine: boolean, { name, shell, bonnet, rearBumper, tyre,
       }
       if (stumps[index]) stumps[index]!.visible = lost
     },
-    group, wheels, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, ...colours,
+    group, wheels, outlets, parts: { exhausts: pipes, bonnet, engine, rearBumper }, silencer: muffler, ...colours,
     // The pipes and the wheels have colours of their own, and they burn too.
     char(nose: number, all: number) {
       colours.char(nose, all)
@@ -438,7 +440,7 @@ export function mountCar(fine: boolean, { name, shell, bonnet, rearBumper, tyre,
       for (const { pivot } of wheels) if (pivot.position.z < 0) pivot.rotation.y = radians
     },
     roll(metres: number) {
-      for (const { axle } of wheels) axle.rotation.x -= metres / radius
+      for (const { axle } of wheels) axle.rotation.x -= metres / (radius * group.scale.x)
     },
   }
 }

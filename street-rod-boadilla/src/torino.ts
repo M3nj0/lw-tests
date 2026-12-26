@@ -386,7 +386,10 @@ export function createTorino(fine = false) {
   tail(parts)
   const shell = parts.finish()
   shell.material.roughness = .39
-  return mountCar(fine, {
+  const car = mountCar(fine, {
     name: 'Torino', shell, bonnet: bonnetPanel(), rearBumper: rearBumperBar(), tyre: wheel(), engine: engineBlock(), glazed: true,
+    outlets: [[-.42, .205, 2.14]],
   })
+  car.group.scale.setScalar(1.18)
+  return car
 }

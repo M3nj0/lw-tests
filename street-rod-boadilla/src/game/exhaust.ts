@@ -208,7 +208,7 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
     },
     emit(outlets: readonly Vec[], backward: Vec, vx: number, vz: number, seconds: number, reduced: boolean) {
       flash -= seconds
-      for (let i = 0; i < trail.length; i++) {
+      for (let i = 0; i < outlets.length; i++) {
         const from = trail[i], to = outlets[i], pipe = pipes[i]
         const { shade, blue, alpha, oil } = pipe.levels
         const dark = Math.min(smokeCap, puffs + Math.floor(pipe.chuffs))
@@ -233,8 +233,8 @@ export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(s
       placed = true
       puffs = 0
       for (const { strength, left, right } of fired) {
-        if (left) backfire(outlets[0], backward, vx, vz, strength, reduced)
-        if (right) backfire(outlets[1], backward, vx, vz, strength, reduced)
+        if (left || outlets.length === 1) backfire(outlets[0], backward, vx, vz, strength, reduced)
+        if (right && outlets.length > 1) backfire(outlets[1], backward, vx, vz, strength, reduced)
       }
       fired.length = 0
     },

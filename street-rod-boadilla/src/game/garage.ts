@@ -60,7 +60,7 @@ export function garageView(bays: Bay[], focus: Bay | undefined, aspect: number) 
   if (focus) target.lerp(focus.parked.position, .34)
   target.y += .78
   const angle = Math.atan2(nose.z, nose.x) + .36 + side * .17
-  const radius = Math.max(focus ? 5.85 : 6.35, 2.2 + 5.55 / aspect)
+  const radius = Math.max(focus ? 6.55 : 7.15, 2.7 + 6.5 / aspect)
   const eye = target.clone().add(new Vector3(Math.cos(angle) * radius, (focus ? 1.1 : 1.52) + .06 * radius, Math.sin(angle) * radius))
   return { eye, target }
 }
@@ -78,7 +78,7 @@ export function pickBay(bays: Bay[], camera: PerspectiveCamera, x: number, y: nu
     ray.copy(pointer.ray).applyMatrix4(inverse.copy(bay.parked.matrixWorld).invert())
     for (const shape of [body, cabin]) {
       if (!ray.intersectBox(shape, hit)) continue
-      const distance = ray.origin.distanceToSquared(hit)
+      const distance = pointer.ray.origin.distanceToSquared(hit.applyMatrix4(bay.parked.matrixWorld))
       if (distance < closest) {
         closest = distance
         picked = bay

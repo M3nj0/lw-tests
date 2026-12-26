@@ -33,7 +33,6 @@ export function createFailureEffects({
   camera: FailureCamera
   random?: () => number
 }) {
-  const outlets = [new THREE.Vector3(), new THREE.Vector3()] as const
   // Shows share these three lasting sounds. The loudest request of each frame wins.
   const wanted: Partial<Record<'steam' | 'scrape' | 'fire', number>> = {}
   const want = (name: keyof typeof wanted) => (level: number) => { wanted[name] = Math.max(wanted[name] ?? 0, level) }
@@ -62,7 +61,7 @@ export function createFailureEffects({
   }
 
   function aim() {
-    outlets.forEach((outlet, i) => car.tailpipe(i, outlet, backward))
+    car.outlets.forEach((outlet, i) => car.tailpipe(i, outlet, backward))
   }
 
   // Combos take their fixed details from slots of their own, after the outcomes.
@@ -72,7 +71,7 @@ export function createFailureEffects({
     const context: ShowContext = {
       drive, severity, param: slot => failureParam(seed, index, slot),
       flash: { flash: (strength: number) => { if (!reducedMotion) flash.flash(strength) } },
-      particles, stream, burnt, debris, props, oil, fire, fireballs, decals, scene, ground, sound: mixed, car, outlets, backward, reduced: reducedMotion, random,
+      particles, stream, burnt, debris, props, oil, fire, fireballs, decals, scene, ground, sound: mixed, car, outlets: car.outlets, backward, reduced: reducedMotion, random,
       beat: beat => camera.direct(beat, .5 + .5 * severity),
       shake: (shake, shakeHold = 0) => camera.direct({ shake, shakeHold }),
       side: failureParam(seed, index, 7) < .5 ? -1 : 1,

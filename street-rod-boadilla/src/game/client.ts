@@ -430,7 +430,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const underfoot = createSurfaceEffects({ particles, debris, sound, camera: chase })
     map.scene.add(underfoot.group)
     active.addEventListener('abort', underfoot.dispose, { once: true })
-    const outlets = [new THREE.Vector3(), new THREE.Vector3()]
     const backward = new THREE.Vector3()
 
     let phase: Phase = 'menu'
@@ -727,6 +726,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
 
     function emitExhaust(vx: number, vz: number, seconds: number) {
+      const { outlets } = car
       outlets.forEach((outlet, i) => car.tailpipe(i, outlet, backward))
       exhaust.emit(outlets, backward, vx, vz, seconds, reducedMotion.matches)
     }
@@ -762,8 +762,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const middle = new THREE.Vector3(), aloft: Aloft = { flying: false, x: 0, y: 0, z: 0, altitude: 0 }
     const star = { centre: new THREE.Vector3(), nose: new THREE.Vector3() }
     function followCar(seconds: number, directed: number, real: number) {
-      middle.set(0, centreHeight, 0).applyQuaternion(car.group.quaternion)
-      Object.assign(aloft, { flying: drive.flight.flying, x: middle.x, y: middle.y - centreHeight, z: middle.z, altitude: drive.flight.altitude })
+      const visualCentre = centreHeight * car.group.scale.y
+      middle.set(0, visualCentre, 0).applyQuaternion(car.group.quaternion)
+      Object.assign(aloft, { flying: drive.flight.flying, x: middle.x, y: middle.y - visualCentre, z: middle.z, altitude: drive.flight.altitude })
       chase.follow(car.group.position, lastHeading, drive.vx, drive.vz, seconds, reducedMotion.matches, directed, aloft)
       star.centre.addVectors(car.group.position, middle)
       star.nose.set(0, 0, -1).applyQuaternion(car.group.quaternion)

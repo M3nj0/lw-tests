@@ -29,6 +29,7 @@ export type FailureSound = {
 }
 type CarPart = 'bonnet' | 'engine' | 'rearBumper' | 'exhausts'
 export type FailureCar = {
+  outlets: THREE.Vector3[]
   tailpipe(index: number, position: THREE.Vector3, backward: THREE.Vector3): void
   anchor(point: readonly [number, number, number], target: THREE.Vector3): THREE.Vector3
   setExhaustHeat(level: number): void
@@ -60,7 +61,7 @@ export type ShowContext = {
   ground(x: number, z: number): number
   sound: FailureSound
   car: FailureCar
-  outlets: readonly [THREE.Vector3, THREE.Vector3]
+  outlets: readonly THREE.Vector3[]
   backward: THREE.Vector3
   reduced: boolean
   random(): number

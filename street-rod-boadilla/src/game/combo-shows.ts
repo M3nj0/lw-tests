@@ -143,7 +143,7 @@ function machineGun(): Show {
       const due = volley.filter(delay => delay <= 0).length
       volley = volley.filter(delay => delay > 0).map(delay => delay - seconds)
       for (let i = 0; i < due; i++) {
-        const pipe = (volley.length + i) % 2, outlet = outlets[pipe]
+        const pipe = (volley.length + i) % outlets.length, outlet = outlets[pipe]
         flames[pipe] = .09
         sound.pop(.65)
         shake(.16)
@@ -178,7 +178,7 @@ const smokeRings: Show = {
   start(context) { context.beat({ push: -1.5, look: .5, attack: .2, hold: 1.8, release: 1.2 }) },
   frame(context, age, seconds) {
     const { drive, sound, outlets, backward, particles, param } = context
-    const [left, right] = outlets
+    const [left, right = left] = outlets
     for (let ring = 0; ring < 3 + Math.floor(3 * param(1)); ring++) {
       if (!reached(.15 + .3 * ring, age, seconds)) continue
       sound.bang({ crack: 0, thump: .6, decay: .07 })

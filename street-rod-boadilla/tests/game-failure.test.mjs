@@ -431,6 +431,7 @@ function stage(mask, reduced = false, live = 0, realFlash) {
       whistle: level => whistles.push(level), scrape: level => scrapes.push(level), fire: level => fires.push(level),
     },
     car: {
+      outlets: [new THREE.Vector3(), new THREE.Vector3()],
       tailpipe(index, position, backward) {
         position.set(0, .2, index ? .42 : -.42)
         backward.set(-1, 0, 0)

@@ -46,7 +46,7 @@ const lastGasp: Show = {
     const { drive, sound, outlets, param, reduced, particles } = context
     const count = 1 + Math.floor(3 * param(1)), first = 2.6 + 2.5 * param(2)
     for (let i = 0; i < count; i++) {
-      const at = first + i * (.35 + .5 * param(3)), outlet = outlets[i % 2]
+      const at = first + i * (.35 + .5 * param(3)), outlet = outlets[i % outlets.length]
       if (reached(at, age, seconds)) {
         sound.pop(.8)
         context.shake(.3)

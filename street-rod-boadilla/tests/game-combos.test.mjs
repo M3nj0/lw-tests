@@ -17,7 +17,7 @@ const outcomesOf = ({ needs, spark }) => needs | (spark & -spark)
 const drawn = combos.filter(({ needs }) => needs)
 
 // Play a forced combo and note what it asks for, with the age at which it did.
-function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, extras = 0, each = () => {} } = {}) {
+function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, extras = 0, pipes = 2, each = () => {} } = {}) {
   const log = [], at = { x: 0, y: 0, z: 0 }
   let age = 0, live = 0
   const note = name => (...args) => { log.push({ name, age, args }) }
@@ -36,6 +36,7 @@ function play(id, seconds, { kmh = 100, reduced = false, extra = 0, seed = 3, ex
     scene: new THREE.Scene(), ground: () => 0,
     sound: Object.fromEntries(['bang', 'boom', 'pop', 'clang', 'steam', 'tick', 'whistle', 'scrape', 'fire'].map(name => [name, note(name)])),
     car: {
+      outlets: Array.from({ length: pipes }, () => new THREE.Vector3()),
       tailpipe(index, position, backward) {
         place(position)
         position.z += index ? .42 : -.42
@@ -166,6 +167,15 @@ test('the machine gun fires at once and again at each lift of the throttle, unti
   assert.equal(within(7.1, 9), 0)
   assert.ok(of('pipes').some(({ age, args }) => age > .5 && args[0] < .3), 'the pipes hop')
   assert.ok(of('heat').some(({ args }) => args[0] > .6), 'the pipes glow')
+})
+
+test('one exhaust handles every shot and centres the smoke rings on its tip', () => {
+  const shots = play('machineGun', 2, { pipes: 1 })
+  assert.equal(shots.of('pop').length, 9)
+  const ring = play('smokeRings', 1, { pipes: 1 }).of('particle').filter(({ args: [p] }) => p.alpha === .85)
+  assert.ok(ring.length >= 30)
+  const centre = ring.reduce((sum, { args: [p] }) => sum + p.z, 0) / ring.length
+  assert.ok(Math.abs(centre + .42) < .001)
 })
 
 test('smoke rings leave before the smoke screen and reach the camera', () => {
